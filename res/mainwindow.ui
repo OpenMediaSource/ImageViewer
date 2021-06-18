@@ -14,8 +14,401 @@
    <string>MainWindow</string>
   </property>
   <widget class="QWidget" name="centralwidget"/>
-  <widget class="QMenuBar" name="menubar"/>
+  <widget class="QMenuBar" name="menubar">
+   <property name="geometry">
+    <rect>
+     <x>0</x>
+     <y>0</y>
+     <width>800</width>
+     <height>26</height>
+    </rect>
+   </property>
+   <widget class="QMenu" name="menuFile">
+    <property name="title">
+     <string>文件</string>
+    </property>
+    <addaction name="actionOpen"/>
+    <addaction name="actionClose"/>
+    <addaction name="actionExit"/>
+   </widget>
+   <widget class="QMenu" name="menuFormat">
+    <property name="title">
+     <string>格式</string>
+    </property>
+    <widget class="QMenu" name="menuYUV444">
+     <property name="title">
+      <string>YUV444系列</string>
+     </property>
+     <addaction name="actionYUV"/>
+     <addaction name="actionAYUV"/>
+     <addaction name="action444P"/>
+     <addaction name="actionYV24"/>
+     <addaction name="actionYV32"/>
+     <addaction name="actionY410"/>
+     <addaction name="actionY416"/>
+    </widget>
+    <widget class="QMenu" name="menuYUV422">
+     <property name="title">
+      <string>YUV422系列</string>
+     </property>
+     <addaction name="actionYUY2_YUYV"/>
+     <addaction name="actionVYUY"/>
+     <addaction name="actionYVYU"/>
+     <addaction name="actionP208"/>
+     <addaction name="action422H"/>
+     <addaction name="actionY210"/>
+     <addaction name="actionY216"/>
+     <addaction name="actionYV16"/>
+     <addaction name="actionP010"/>
+     <addaction name="actionP016"/>
+    </widget>
+    <widget class="QMenu" name="menuYUV440">
+     <property name="title">
+      <string>YUV440系列</string>
+     </property>
+     <addaction name="action422V"/>
+    </widget>
+    <widget class="QMenu" name="menuYUV420">
+     <property name="title">
+      <string>YUV420系列</string>
+     </property>
+     <addaction name="actionNV12"/>
+     <addaction name="actionNV21"/>
+     <addaction name="actionYV12"/>
+     <addaction name="actionI420"/>
+     <addaction name="actionI010"/>
+    </widget>
+    <widget class="QMenu" name="menuYUV411">
+     <property name="title">
+      <string>YUV411系列</string>
+     </property>
+     <addaction name="actionNV11"/>
+     <addaction name="action411P"/>
+     <addaction name="action411R"/>
+    </widget>
+    <widget class="QMenu" name="menuRGB">
+     <property name="title">
+      <string>RGB系列</string>
+     </property>
+     <addaction name="actionRGBA_2"/>
+     <addaction name="actionBGRA"/>
+     <addaction name="actionARGB"/>
+     <addaction name="actionABGR"/>
+     <addaction name="actionRGBX"/>
+     <addaction name="actionGBRX"/>
+     <addaction name="actionXRGB"/>
+     <addaction name="actionRGBP"/>
+     <addaction name="actionBGRP"/>
+     <addaction name="actionBGR565"/>
+     <addaction name="actionRGB565"/>
+     <addaction name="actionARGB64"/>
+     <addaction name="actionABGR64"/>
+     <addaction name="actionAR30"/>
+     <addaction name="actionAB30"/>
+    </widget>
+    <widget class="QMenu" name="menuGRAY">
+     <property name="title">
+      <string>GRAY系列</string>
+     </property>
+     <addaction name="actionY800"/>
+     <addaction name="actionAI44"/>
+     <addaction name="actionY8"/>
+     <addaction name="actionY16"/>
+    </widget>
+    <widget class="QMenu" name="menuNormal">
+     <property name="title">
+      <string>常用格式</string>
+     </property>
+     <addaction name="actionPNG"/>
+     <addaction name="actionJPEG"/>
+     <addaction name="actionBMP"/>
+    </widget>
+    <addaction name="menuNormal"/>
+    <addaction name="menuYUV444"/>
+    <addaction name="menuYUV422"/>
+    <addaction name="menuYUV420"/>
+    <addaction name="menuYUV440"/>
+    <addaction name="menuYUV411"/>
+    <addaction name="menuRGB"/>
+    <addaction name="menuGRAY"/>
+   </widget>
+   <widget class="QMenu" name="menu_4">
+    <property name="title">
+     <string>转换</string>
+    </property>
+    <addaction name="actionFmtTrans"/>
+   </widget>
+   <widget class="QMenu" name="menu_5">
+    <property name="title">
+     <string>帮助</string>
+    </property>
+   </widget>
+   <addaction name="menuFile"/>
+   <addaction name="menuFormat"/>
+   <addaction name="menu_4"/>
+   <addaction name="menu_5"/>
+  </widget>
   <widget class="QStatusBar" name="statusbar"/>
+  <action name="actionOpen">
+   <property name="text">
+    <string>打开</string>
+   </property>
+  </action>
+  <action name="actionClose">
+   <property name="text">
+    <string>关闭</string>
+   </property>
+  </action>
+  <action name="actionExit">
+   <property name="text">
+    <string>退出</string>
+   </property>
+  </action>
+  <action name="actionYUV">
+   <property name="text">
+    <string>YUV</string>
+   </property>
+  </action>
+  <action name="actionAYUV">
+   <property name="text">
+    <string>AYUV</string>
+   </property>
+  </action>
+  <action name="action444P">
+   <property name="text">
+    <string>444P</string>
+   </property>
+  </action>
+  <action name="actionYV24">
+   <property name="text">
+    <string>YV24</string>
+   </property>
+  </action>
+  <action name="actionYV32">
+   <property name="text">
+    <string>YV32</string>
+   </property>
+  </action>
+  <action name="actionY410">
+   <property name="text">
+    <string>Y410</string>
+   </property>
+  </action>
+  <action name="actionY416">
+   <property name="text">
+    <string>Y416</string>
+   </property>
+  </action>
+  <action name="actionYUY2_YUYV">
+   <property name="text">
+    <string>YUY2(YUYV)</string>
+   </property>
+  </action>
+  <action name="actionP208">
+   <property name="text">
+    <string>P208</string>
+   </property>
+  </action>
+  <action name="action422H">
+   <property name="text">
+    <string>422H</string>
+   </property>
+  </action>
+  <action name="actionY210">
+   <property name="text">
+    <string>Y210</string>
+   </property>
+  </action>
+  <action name="actionY216">
+   <property name="text">
+    <string>Y216</string>
+   </property>
+  </action>
+  <action name="actionYV16">
+   <property name="text">
+    <string>YV16</string>
+   </property>
+  </action>
+  <action name="actionP010">
+   <property name="text">
+    <string>P010</string>
+   </property>
+  </action>
+  <action name="actionP016">
+   <property name="text">
+    <string>P016</string>
+   </property>
+  </action>
+  <action name="actionVYUY">
+   <property name="text">
+    <string>VYUY</string>
+   </property>
+  </action>
+  <action name="actionYVYU">
+   <property name="text">
+    <string>YVYU</string>
+   </property>
+  </action>
+  <action name="actionNV12">
+   <property name="text">
+    <string>NV12</string>
+   </property>
+  </action>
+  <action name="actionNV21">
+   <property name="text">
+    <string>NV21</string>
+   </property>
+  </action>
+  <action name="actionYV12">
+   <property name="text">
+    <string>YV12(IMC3)</string>
+   </property>
+  </action>
+  <action name="actionI420">
+   <property name="text">
+    <string>I420(IYUV)</string>
+   </property>
+  </action>
+  <action name="actionI010">
+   <property name="text">
+    <string>I010</string>
+   </property>
+  </action>
+  <action name="action422V">
+   <property name="text">
+    <string>422V</string>
+   </property>
+  </action>
+  <action name="actionNV11">
+   <property name="text">
+    <string>NV11</string>
+   </property>
+  </action>
+  <action name="action411P">
+   <property name="text">
+    <string>411P</string>
+   </property>
+  </action>
+  <action name="action411R">
+   <property name="text">
+    <string>411R</string>
+   </property>
+  </action>
+  <action name="actionRGBA_2">
+   <property name="text">
+    <string>RGBA</string>
+   </property>
+  </action>
+  <action name="actionBGRA">
+   <property name="text">
+    <string>BGRA</string>
+   </property>
+  </action>
+  <action name="actionARGB">
+   <property name="text">
+    <string>ARGB</string>
+   </property>
+  </action>
+  <action name="actionABGR">
+   <property name="text">
+    <string>ABGR</string>
+   </property>
+  </action>
+  <action name="actionRGBX">
+   <property name="text">
+    <string>RGBX</string>
+   </property>
+  </action>
+  <action name="actionGBRX">
+   <property name="text">
+    <string>BGRX</string>
+   </property>
+  </action>
+  <action name="actionXRGB">
+   <property name="text">
+    <string>XRGB</string>
+   </property>
+  </action>
+  <action name="actionRGBP">
+   <property name="text">
+    <string>RGBP</string>
+   </property>
+  </action>
+  <action name="actionBGRP">
+   <property name="text">
+    <string>BGRP</string>
+   </property>
+  </action>
+  <action name="actionBGR565">
+   <property name="text">
+    <string>BGR565</string>
+   </property>
+  </action>
+  <action name="actionRGB565">
+   <property name="text">
+    <string>RGB565</string>
+   </property>
+  </action>
+  <action name="actionARGB64">
+   <property name="text">
+    <string>ARGB64</string>
+   </property>
+  </action>
+  <action name="actionABGR64">
+   <property name="text">
+    <string>ABGR64</string>
+   </property>
+  </action>
+  <action name="actionAR30">
+   <property name="text">
+    <string>AR30</string>
+   </property>
+  </action>
+  <action name="actionAB30">
+   <property name="text">
+    <string>AB30</string>
+   </property>
+  </action>
+  <action name="actionY800">
+   <property name="text">
+    <string>Y800</string>
+   </property>
+  </action>
+  <action name="actionAI44">
+   <property name="text">
+    <string>AI44</string>
+   </property>
+  </action>
+  <action name="actionY8">
+   <property name="text">
+    <string>Y8</string>
+   </property>
+  </action>
+  <action name="actionY16">
+   <property name="text">
+    <string>Y16</string>
+   </property>
+  </action>
+  <action name="actionPNG">
+   <property name="text">
+    <string>PNG</string>
+   </property>
+  </action>
+  <action name="actionJPEG">
+   <property name="text">
+    <string>JPEG</string>
+   </property>
+  </action>
+  <action name="actionBMP">
+   <property name="text">
+    <string>BMP</string>
+   </property>
+  </action>
+  <action name="actionFmtTrans">
+   <property name="text">
+    <string>格式转换</string>
+   </property>
+  </action>
  </widget>
  <resources/>
  <connections/>
