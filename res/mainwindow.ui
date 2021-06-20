@@ -28,7 +28,7 @@
    <bool>false</bool>
   </property>
   <widget class="QWidget" name="centralwidget">
-   <layout class="QGridLayout" name="gridLayout" columnstretch="0,0">
+   <layout class="QGridLayout" name="gridLayout" columnstretch="0">
     <item row="0" column="0">
      <layout class="QVBoxLayout" name="verticalLayout" stretch="1,8">
       <property name="spacing">
@@ -88,7 +88,7 @@
                <number>5</number>
               </property>
               <item>
-               <widget class="QLabel" name="filePath">
+               <widget class="QLabel" name="labelPath">
                 <property name="font">
                  <font>
                   <pointsize>12</pointsize>
@@ -103,7 +103,7 @@
                </widget>
               </item>
               <item>
-               <widget class="QLineEdit" name="lineEdit">
+               <widget class="QLineEdit" name="lineEditPath">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
                   <horstretch>0</horstretch>
@@ -137,7 +137,7 @@
                <number>5</number>
               </property>
               <item>
-               <widget class="QLabel" name="label">
+               <widget class="QLabel" name="labelSize">
                 <property name="font">
                  <font>
                   <pointsize>12</pointsize>
@@ -152,7 +152,7 @@
                </widget>
               </item>
               <item>
-               <widget class="QLineEdit" name="lineEdit_2">
+               <widget class="QLineEdit" name="lineEditSize">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
                   <horstretch>0</horstretch>
@@ -164,10 +164,13 @@
                   <pointsize>16</pointsize>
                  </font>
                 </property>
+                <property name="text">
+                 <string>1920x1080</string>
+                </property>
                </widget>
               </item>
               <item>
-               <widget class="QLabel" name="label_2">
+               <widget class="QLabel" name="labelFormat">
                 <property name="font">
                  <font>
                   <pointsize>12</pointsize>
@@ -182,7 +185,7 @@
                </widget>
               </item>
               <item>
-               <widget class="QLineEdit" name="lineEdit_3">
+               <widget class="QLineEdit" name="lineEditFomat">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
                   <horstretch>0</horstretch>
@@ -193,6 +196,9 @@
                  <font>
                   <pointsize>16</pointsize>
                  </font>
+                </property>
+                <property name="text">
+                 <string>YUYV</string>
                 </property>
                </widget>
               </item>
@@ -233,6 +239,11 @@
      <height>32</height>
     </rect>
    </property>
+   <property name="font">
+    <font>
+     <pointsize>12</pointsize>
+    </font>
+   </property>
    <widget class="QMenu" name="menuFile">
     <property name="font">
      <font>
@@ -257,7 +268,7 @@
     </property>
     <widget class="QMenu" name="menuYUV444">
      <property name="title">
-      <string>YUV444系列</string>
+      <string>YUV444 Series</string>
      </property>
      <addaction name="actionYUV"/>
      <addaction name="actionAYUV"/>
@@ -269,9 +280,9 @@
     </widget>
     <widget class="QMenu" name="menuYUV422">
      <property name="title">
-      <string>YUV422系列</string>
+      <string>YUV422 Series</string>
      </property>
-     <addaction name="actionYUY2_YUYV"/>
+     <addaction name="actionYUY2"/>
      <addaction name="actionVYUY"/>
      <addaction name="actionYVYU"/>
      <addaction name="actionP208"/>
@@ -284,13 +295,13 @@
     </widget>
     <widget class="QMenu" name="menuYUV440">
      <property name="title">
-      <string>YUV440系列</string>
+      <string>YUV440 Series</string>
      </property>
      <addaction name="action422V"/>
     </widget>
     <widget class="QMenu" name="menuYUV420">
      <property name="title">
-      <string>YUV420系列</string>
+      <string>YUV420 Series</string>
      </property>
      <addaction name="actionNV12"/>
      <addaction name="actionNV21"/>
@@ -300,7 +311,7 @@
     </widget>
     <widget class="QMenu" name="menuYUV411">
      <property name="title">
-      <string>YUV411系列</string>
+      <string>YUV411 Series</string>
      </property>
      <addaction name="actionNV11"/>
      <addaction name="action411P"/>
@@ -308,9 +319,9 @@
     </widget>
     <widget class="QMenu" name="menuRGB">
      <property name="title">
-      <string>RGB系列</string>
+      <string>RGB Series</string>
      </property>
-     <addaction name="actionRGBA_2"/>
+     <addaction name="actionRGBA"/>
      <addaction name="actionBGRA"/>
      <addaction name="actionARGB"/>
      <addaction name="actionABGR"/>
@@ -328,7 +339,7 @@
     </widget>
     <widget class="QMenu" name="menuGRAY">
      <property name="title">
-      <string>GRAY系列</string>
+      <string>GRAY Series</string>
      </property>
      <addaction name="actionY800"/>
      <addaction name="actionAI44"/>
@@ -337,7 +348,7 @@
     </widget>
     <widget class="QMenu" name="menuNormal">
      <property name="title">
-      <string>常用格式</string>
+      <string>Normal Format</string>
      </property>
      <addaction name="actionPNG"/>
      <addaction name="actionJPEG"/>
@@ -373,11 +384,21 @@
      <string>帮助</string>
     </property>
    </widget>
-   <widget class="QMenu" name="menu">
+   <widget class="QMenu" name="menuSize">
+    <property name="font">
+     <font>
+      <pointsize>12</pointsize>
+     </font>
+    </property>
     <property name="title">
      <string>尺寸</string>
     </property>
     <widget class="QMenu" name="menu1080P">
+     <property name="font">
+      <font>
+       <pointsize>12</pointsize>
+      </font>
+     </property>
      <property name="title">
       <string>1080P</string>
      </property>
@@ -401,14 +422,14 @@
    </widget>
    <addaction name="menuFile"/>
    <addaction name="menuFormat"/>
-   <addaction name="menu"/>
+   <addaction name="menuSize"/>
    <addaction name="menuTrans"/>
    <addaction name="menuHelp"/>
   </widget>
   <widget class="QStatusBar" name="statusbar"/>
   <action name="actionOpen">
    <property name="text">
-    <string>打开</string>
+    <string>Open</string>
    </property>
    <property name="font">
     <font>
@@ -418,12 +439,12 @@
   </action>
   <action name="actionClose">
    <property name="text">
-    <string>关闭</string>
+    <string>Close</string>
    </property>
   </action>
   <action name="actionExit">
    <property name="text">
-    <string>退出</string>
+    <string>Exit</string>
    </property>
   </action>
   <action name="actionYUV">
@@ -496,7 +517,7 @@
     </font>
    </property>
   </action>
-  <action name="actionYUY2_YUYV">
+  <action name="actionYUY2">
    <property name="text">
     <string>YUY2(YUYV)</string>
    </property>
@@ -686,7 +707,7 @@
     </font>
    </property>
   </action>
-  <action name="actionRGBA_2">
+  <action name="actionRGBA">
    <property name="text">
     <string>RGBA</string>
    </property>
@@ -908,7 +929,7 @@
   </action>
   <action name="actionFmtTrans">
    <property name="text">
-    <string>格式转换</string>
+    <string>Format Trans</string>
    </property>
    <property name="font">
     <font>
@@ -920,15 +941,30 @@
    <property name="text">
     <string>1920x1080</string>
    </property>
+   <property name="font">
+    <font>
+     <pointsize>12</pointsize>
+    </font>
+   </property>
   </action>
   <action name="action1280x720">
    <property name="text">
     <string>1280x720</string>
    </property>
+   <property name="font">
+    <font>
+     <pointsize>12</pointsize>
+    </font>
+   </property>
   </action>
   <action name="action720x480">
    <property name="text">
     <string>720x480</string>
+   </property>
+   <property name="font">
+    <font>
+     <pointsize>12</pointsize>
+    </font>
    </property>
   </action>
  </widget>

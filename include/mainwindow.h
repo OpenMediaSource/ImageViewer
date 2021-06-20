@@ -2,6 +2,8 @@
 #define MAINWINDOW_H
 
 #include <QMainWindow>
+#include <QMessageBox>
+#include <QFileDialog>
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
@@ -17,5 +19,11 @@ public:
 
 private:
     Ui::MainWindow *ui;
+
+public slots:
+    void sizeChanged(QAction *action);
+    void formatChanged(QAction *action);
+    void showImage();
+    void fileChanged(QAction *action);
 };
 #endif // MAINWINDOW_H
