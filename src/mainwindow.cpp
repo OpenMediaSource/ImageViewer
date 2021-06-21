@@ -93,7 +93,6 @@ void MainWindow::fileChanged(QAction * action)
              {
                    qApp->exit(0);
              }
-
     }
 
 }
