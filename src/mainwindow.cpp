@@ -89,14 +89,10 @@ void MainWindow::fileChanged(QAction * action)
     }
     else if(action->text()==tr("Exit"))
     {
-<<<<<<< HEAD
         if (!(QMessageBox::information(this,tr("exit tip"),tr("Do you really want exit ?"),tr("Yes"),tr("No"))))
              {
                    qApp->exit(0);
              }
-=======
-
->>>>>>> a0800a9678b22776bd29dba589472b05e92fae9d
     }
 
 }
