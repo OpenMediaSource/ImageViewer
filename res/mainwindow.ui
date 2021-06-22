@@ -30,7 +30,7 @@
   <widget class="QWidget" name="centralwidget">
    <layout class="QGridLayout" name="gridLayout" columnstretch="0">
     <item row="0" column="0">
-     <layout class="QVBoxLayout" name="verticalLayout" stretch="1,8">
+     <layout class="QVBoxLayout" name="verticalLayout" stretch="1,5">
       <property name="spacing">
        <number>0</number>
       </property>
@@ -224,7 +224,7 @@
        </layout>
       </item>
       <item>
-       <widget class="QPushButton" name="imageviewer"/>
+       <widget class="ImageWidget" name="widget" native="true"/>
       </item>
      </layout>
     </item>
@@ -968,6 +968,14 @@
    </property>
   </action>
  </widget>
+ <customwidgets>
+  <customwidget>
+   <class>ImageWidget</class>
+   <extends>QWidget</extends>
+   <header location="global">imagewidget.h</header>
+   <container>1</container>
+  </customwidget>
+ </customwidgets>
  <resources/>
  <connections/>
 </ui>
