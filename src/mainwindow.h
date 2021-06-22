@@ -23,7 +23,6 @@ private:
 public slots:
     void sizeChanged(QAction *action);
     void formatChanged(QAction *action);
-    void showImage();
     void fileChanged(QAction *action);
 };
 #endif // MAINWINDOW_H

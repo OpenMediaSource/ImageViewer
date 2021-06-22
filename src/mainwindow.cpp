@@ -9,7 +9,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(ui->menuFile,SIGNAL(triggered(QAction *)),this,SLOT(fileChanged(QAction *)));
     connect(ui->menuSize,SIGNAL(triggered(QAction *)),this,SLOT(sizeChanged(QAction *)));
     connect(ui->menuFormat,SIGNAL(triggered(QAction *)),this,SLOT(formatChanged(QAction *)));
-    connect(ui->showButton, SIGNAL(clicked()), this, SLOT(showImage()));
+    connect(ui->showButton, SIGNAL(clicked()), ui->widget, SLOT(update()));
 }
 
 MainWindow::~MainWindow()
@@ -31,23 +31,6 @@ void MainWindow::formatChanged(QAction *action)
     qDebug("this is a formatChanged test");
     ui->lineEditFomat->setText(action->text());
 }
-void MainWindow::showImage()
-{
-    qDebug("this is a show test");
-#if 0
-    QImage img(fileName);
-    img=img.scaled(ui->label->width(),ui->label->height(),Qt::KeepAspectRatio);//Qt::KeepAspectRatio自适应大小，不变形
-    ui->label->setPixmap(QPixmap::fromImage(img));
-    if(img.isNull())
-    {
-        QMessageBox::information(this,"信息","打开文件失败");
-    }
-    else
-    {
-
-    }
-#endif
-}
 
 void MainWindow::fileChanged(QAction * action)
 {
@@ -66,26 +49,12 @@ void MainWindow::fileChanged(QAction * action)
         }
         else
         {
-
+            ui->widget->addImage(fileName);
         }
     }
     else if(action->text()==tr("Close"))
     {
-        //打开图片操作
-        QString fileName = QFileDialog::getOpenFileName(
-                    this, tr("open image file"),
-                    "./", tr("Image files(*.bmp *.jpg *.pbm *.pgm *.png *.ppm *.xbm *.xpm);;All files (*.*)"));
 
-        if(fileName.isEmpty())
-        {
-            QMessageBox mesg;
-            mesg.warning(this,tr("warning"),tr("open image file failed !"));
-            return;
-        }
-        else
-        {
-
-        }
     }
     else if(action->text()==tr("Exit"))
     {

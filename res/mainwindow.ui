@@ -420,9 +420,17 @@
     <addaction name="menu720P"/>
     <addaction name="menu480P"/>
    </widget>
+   <widget class="QMenu" name="menu">
+    <property name="title">
+     <string>模式</string>
+    </property>
+    <addaction name="actionsingle"/>
+    <addaction name="actionmuti"/>
+   </widget>
    <addaction name="menuFile"/>
    <addaction name="menuFormat"/>
    <addaction name="menuSize"/>
+   <addaction name="menu"/>
    <addaction name="menuTrans"/>
    <addaction name="menuHelp"/>
   </widget>
@@ -960,6 +968,26 @@
   <action name="action720x480">
    <property name="text">
     <string>720x480</string>
+   </property>
+   <property name="font">
+    <font>
+     <pointsize>12</pointsize>
+    </font>
+   </property>
+  </action>
+  <action name="actionsingle">
+   <property name="text">
+    <string>single-image</string>
+   </property>
+   <property name="font">
+    <font>
+     <pointsize>12</pointsize>
+    </font>
+   </property>
+  </action>
+  <action name="actionmuti">
+   <property name="text">
+    <string>muti-image</string>
    </property>
    <property name="font">
     <font>
