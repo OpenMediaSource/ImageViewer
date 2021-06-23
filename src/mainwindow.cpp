@@ -24,7 +24,22 @@ MainWindow::~MainWindow()
 void MainWindow::sizeChanged(QAction *action)
 {
     qDebug("this is a sizeChanged test");
-    ui->lineEditSize->setText(action->text());
+    QString sizeString=action->text();
+    QString width,height;
+    if(sizeString.contains('X'))
+    {
+       QStringList list=sizeString.split("X");
+       width=list[0];
+       height=list[1];
+    }
+    else if(sizeString.contains('x'))
+    {
+       QStringList list=sizeString.split("x");
+       width=list[0];
+       height=list[1];
+    }
+    ui->lineEditWidth->setText(width);
+    ui->lineEditHeight->setText(height);
 }
 void MainWindow::formatChanged(QAction *action)
 {
