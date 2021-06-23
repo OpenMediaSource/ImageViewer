@@ -85,7 +85,9 @@ protected:
 private:
     //image file name vector
     QVector<QString> imageFileVector;
+
     //resolution info
+
     int width;
     int height;
     int format;
