@@ -22,7 +22,7 @@ enum QImgFmt{
     IMAGE_FORMAT_Y410,
     IMAGE_FORMAT_Y416,
     // YUV422 series
-    IMAGE_FORMAT_YUV2,
+    IMAGE_FORMAT_YUY2,
     IMAGE_FORMAT_VYUY,
     IMAGE_FORMAT_YVYU,
     IMAGE_FORMAT_P208,
@@ -63,12 +63,7 @@ enum QImgFmt{
     IMAGE_FORMAT_MAX
 };
 
-static QMap<QString,QPair<int,int>> resMap={
-    {"1920x1080",QPair<int,int>(1920,1080)},
-    {"1280x720",QPair<int,int>(1280,720)},
-    {"720x480",QPair<int,int>(720,480)}
-};
-
+extern QMap<QString,QImgFmt> formatStringMap;
 
 class ImageWidget : public QWidget
 {
@@ -79,6 +74,10 @@ public:
     ~ImageWidget();
     void addImage(const QString imagePath);
     void setShowMode(int mode);
+    void setImageWidth(int width);
+    void setImageHeight(int height);
+    void setImageFormat(int height);
+
 
 protected:
     void paintEvent(QPaintEvent *) override;
@@ -87,7 +86,9 @@ private:
     //image file name vector
     QVector<QString> imageFileVector;
     //resolution string
-    QString imgMap;
+    int width;
+    int height;
+    int format;
     //show image mode :
     //      0 for single show,i for mutiple image show
     int showMode;

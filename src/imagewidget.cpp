@@ -1,5 +1,35 @@
 #include "imagewidget.h"
-
+#if 1
+QMap<QString,QImgFmt> formatStringMap={
+    {"PNG",IMAGE_FORMAT_PNG},
+    {"JPEG",IMAGE_FORMAT_JPEG},
+    {"BMP",IMAGE_FORMAT_BMP},
+    {"YUV",IMAGE_FORMAT_YUV},
+    {"AYUV",IMAGE_FORMAT_AYUV},
+    {"444P",IMAGE_FORMAT_444P},
+    {"YV24",IMAGE_FORMAT_YV32},
+    {"Y410",IMAGE_FORMAT_Y410},
+    {"Y416",IMAGE_FORMAT_Y416},
+    {"YUY2(YUYV)",IMAGE_FORMAT_YUY2},
+    {"VYUY",IMAGE_FORMAT_VYUY},
+    {"YVYU",IMAGE_FORMAT_YVYU},
+    {"P208",IMAGE_FORMAT_P208},
+    {"422H",IMAGE_FORMAT_422H},
+    {"Y210",IMAGE_FORMAT_Y210},
+    {"YV16",IMAGE_FORMAT_YV16},
+    {"P010",IMAGE_FORMAT_P010},
+    {"P016",IMAGE_FORMAT_P016},
+    {"NV12",IMAGE_FORMAT_NV12},
+    {"NV21",IMAGE_FORMAT_NV21},
+    {"YV12(IMC3)",IMAGE_FORMAT_YV12},
+    {"I420(IYUV)",IMAGE_FORMAT_I420},
+    {"I010",IMAGE_FORMAT_I010},
+    {"422V",IMAGE_FORMAT_422V},
+    {"NV11",IMAGE_FORMAT_NV11},
+    {"411P",IMAGE_FORMAT_411P},
+    {"411R",IMAGE_FORMAT_411R}
+};
+#endif
 ImageWidget::ImageWidget(QWidget *parent) : QWidget(parent)
 {
     imageFileVector.clear();
@@ -45,6 +75,7 @@ void ImageWidget::addImage(const QString imagePath)
     }
     imageFileVector.push_back(imagePath);
 }
+
 void ImageWidget::setShowMode(int mode)
 {
     showMode=mode;
