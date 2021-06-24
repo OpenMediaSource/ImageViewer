@@ -1,6 +1,6 @@
 #include "imagewidget.h"
-#if 1
-QMap<QString,QImgFmt> formatStringMap={
+#if 0
+ QMap<QString,QImgFmt> ImageWidget::formatStringMap={
     {"PNG",IMAGE_FORMAT_PNG},
     {"JPEG",IMAGE_FORMAT_JPEG},
     {"BMP",IMAGE_FORMAT_BMP},
