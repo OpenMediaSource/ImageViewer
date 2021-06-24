@@ -85,11 +85,10 @@ protected:
 private:
     //image file name vector
     QVector<QString> imageFileVector;
-
-    //resolution info
-
+    //image resolution
     int width;
     int height;
+    //image format
     int format;
     //show image mode :
     //      0 for single show,i for mutiple image show
