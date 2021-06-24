@@ -78,6 +78,8 @@ public:
     void setImageHeight(int height);
     void setImageFormat(int height);
 
+    //string and image format map array
+    QMap<QString,QImgFmt> formatStringMap;
 
 protected:
     void paintEvent(QPaintEvent *) override;
