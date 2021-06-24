@@ -90,8 +90,7 @@ private:
     int height;
     //image format
     int format;
-    //show image mode :
-    //      0 for single show,i for mutiple image show
+    //show image mode : 0 for single show,i for mutiple image show
     int showMode;
 };
 
