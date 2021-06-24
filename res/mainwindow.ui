@@ -226,7 +226,7 @@
                  </font>
                 </property>
                 <property name="text">
-                 <string>YUYV</string>
+                 <string>PNG</string>
                 </property>
                </widget>
               </item>
@@ -448,7 +448,7 @@
     <addaction name="menu720P"/>
     <addaction name="menu480P"/>
    </widget>
-   <widget class="QMenu" name="menu">
+   <widget class="QMenu" name="menuMode">
     <property name="title">
      <string>模式</string>
     </property>
@@ -458,7 +458,7 @@
    <addaction name="menuFile"/>
    <addaction name="menuFormat"/>
    <addaction name="menuSize"/>
-   <addaction name="menu"/>
+   <addaction name="menuMode"/>
    <addaction name="menuTrans"/>
    <addaction name="menuHelp"/>
   </widget>
@@ -484,6 +484,9 @@
    </property>
   </action>
   <action name="actionYUV">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>YUV</string>
    </property>
@@ -494,6 +497,9 @@
    </property>
   </action>
   <action name="actionAYUV">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>AYUV</string>
    </property>
@@ -504,6 +510,9 @@
    </property>
   </action>
   <action name="action444P">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>444P</string>
    </property>
@@ -514,6 +523,9 @@
    </property>
   </action>
   <action name="actionYV24">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>YV24</string>
    </property>
@@ -524,6 +536,9 @@
    </property>
   </action>
   <action name="actionYV32">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>YV32</string>
    </property>
@@ -534,6 +549,9 @@
    </property>
   </action>
   <action name="actionY410">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>Y410</string>
    </property>
@@ -544,6 +562,9 @@
    </property>
   </action>
   <action name="actionY416">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>Y416</string>
    </property>
@@ -554,6 +575,9 @@
    </property>
   </action>
   <action name="actionYUY2">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>YUY2(YUYV)</string>
    </property>
@@ -564,6 +588,9 @@
    </property>
   </action>
   <action name="actionP208">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>P208</string>
    </property>
@@ -574,6 +601,9 @@
    </property>
   </action>
   <action name="action422H">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>422H</string>
    </property>
@@ -584,6 +614,9 @@
    </property>
   </action>
   <action name="actionY210">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>Y210</string>
    </property>
@@ -594,6 +627,9 @@
    </property>
   </action>
   <action name="actionY216">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>Y216</string>
    </property>
@@ -604,6 +640,9 @@
    </property>
   </action>
   <action name="actionYV16">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>YV16</string>
    </property>
@@ -614,6 +653,9 @@
    </property>
   </action>
   <action name="actionP010">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>P010</string>
    </property>
@@ -624,6 +666,9 @@
    </property>
   </action>
   <action name="actionP016">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>P016</string>
    </property>
@@ -634,6 +679,9 @@
    </property>
   </action>
   <action name="actionVYUY">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>VYUY</string>
    </property>
@@ -644,6 +692,9 @@
    </property>
   </action>
   <action name="actionYVYU">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>YVYU</string>
    </property>
@@ -654,6 +705,9 @@
    </property>
   </action>
   <action name="actionNV12">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>NV12</string>
    </property>
@@ -664,6 +718,9 @@
    </property>
   </action>
   <action name="actionNV21">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>NV21</string>
    </property>
@@ -674,6 +731,9 @@
    </property>
   </action>
   <action name="actionYV12">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>YV12(IMC3)</string>
    </property>
@@ -684,6 +744,9 @@
    </property>
   </action>
   <action name="actionI420">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>I420(IYUV)</string>
    </property>
@@ -694,6 +757,9 @@
    </property>
   </action>
   <action name="actionI010">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>I010</string>
    </property>
@@ -704,6 +770,9 @@
    </property>
   </action>
   <action name="action422V">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>422V</string>
    </property>
@@ -714,6 +783,9 @@
    </property>
   </action>
   <action name="actionNV11">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>NV11</string>
    </property>
@@ -724,6 +796,9 @@
    </property>
   </action>
   <action name="action411P">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>411P</string>
    </property>
@@ -734,6 +809,9 @@
    </property>
   </action>
   <action name="action411R">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>411R</string>
    </property>
@@ -744,6 +822,9 @@
    </property>
   </action>
   <action name="actionRGBA">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>RGBA</string>
    </property>
@@ -754,6 +835,9 @@
    </property>
   </action>
   <action name="actionBGRA">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>BGRA</string>
    </property>
@@ -764,6 +848,9 @@
    </property>
   </action>
   <action name="actionARGB">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>ARGB</string>
    </property>
@@ -774,6 +861,9 @@
    </property>
   </action>
   <action name="actionABGR">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>ABGR</string>
    </property>
@@ -784,6 +874,9 @@
    </property>
   </action>
   <action name="actionRGBX">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>RGBX</string>
    </property>
@@ -794,6 +887,9 @@
    </property>
   </action>
   <action name="actionGBRX">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>BGRX</string>
    </property>
@@ -804,6 +900,9 @@
    </property>
   </action>
   <action name="actionXRGB">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>XRGB</string>
    </property>
@@ -814,6 +913,9 @@
    </property>
   </action>
   <action name="actionRGBP">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>RGBP</string>
    </property>
@@ -824,6 +926,9 @@
    </property>
   </action>
   <action name="actionBGRP">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>BGRP</string>
    </property>
@@ -834,6 +939,9 @@
    </property>
   </action>
   <action name="actionBGR565">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>BGR565</string>
    </property>
@@ -844,6 +952,9 @@
    </property>
   </action>
   <action name="actionRGB565">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>RGB565</string>
    </property>
@@ -854,6 +965,9 @@
    </property>
   </action>
   <action name="actionARGB64">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>ARGB64</string>
    </property>
@@ -864,6 +978,9 @@
    </property>
   </action>
   <action name="actionABGR64">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>ABGR64</string>
    </property>
@@ -874,6 +991,9 @@
    </property>
   </action>
   <action name="actionAR30">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>AR30</string>
    </property>
@@ -884,6 +1004,9 @@
    </property>
   </action>
   <action name="actionAB30">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>AB30</string>
    </property>
@@ -894,6 +1017,9 @@
    </property>
   </action>
   <action name="actionY800">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>Y800</string>
    </property>
@@ -904,6 +1030,9 @@
    </property>
   </action>
   <action name="actionAI44">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>AI44</string>
    </property>
@@ -914,6 +1043,9 @@
    </property>
   </action>
   <action name="actionY8">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>Y8</string>
    </property>
@@ -924,6 +1056,9 @@
    </property>
   </action>
   <action name="actionY16">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>Y16</string>
    </property>
@@ -934,6 +1069,12 @@
    </property>
   </action>
   <action name="actionPNG">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="checked">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>PNG</string>
    </property>
@@ -944,6 +1085,9 @@
    </property>
   </action>
   <action name="actionJPEG">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>JPEG</string>
    </property>
@@ -954,6 +1098,9 @@
    </property>
   </action>
   <action name="actionBMP">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>BMP</string>
    </property>
@@ -964,6 +1111,12 @@
    </property>
   </action>
   <action name="actionFmtTrans">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="checked">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>Format Trans</string>
    </property>
@@ -974,6 +1127,12 @@
    </property>
   </action>
   <action name="action1920x1080">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="checked">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>1920x1080</string>
    </property>
@@ -984,6 +1143,9 @@
    </property>
   </action>
   <action name="action1280x720">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>1280x720</string>
    </property>
@@ -994,6 +1156,9 @@
    </property>
   </action>
   <action name="action720x480">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>720x480</string>
    </property>
@@ -1004,6 +1169,12 @@
    </property>
   </action>
   <action name="actionsingle">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="checked">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>single-image</string>
    </property>
@@ -1014,6 +1185,12 @@
    </property>
   </action>
   <action name="actionmuti">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="checked">
+    <bool>false</bool>
+   </property>
    <property name="text">
     <string>muti-image</string>
    </property>

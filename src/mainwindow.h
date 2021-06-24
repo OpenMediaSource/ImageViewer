@@ -24,5 +24,7 @@ public slots:
     void sizeChanged(QAction *action);
     void formatChanged(QAction *action);
     void fileChanged(QAction *action);
+    void modeChanged(QAction *action);
+    void showImage();
 };
 #endif // MAINWINDOW_H

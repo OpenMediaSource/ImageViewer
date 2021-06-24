@@ -9,7 +9,8 @@ MainWindow::MainWindow(QWidget *parent)
     connect(ui->menuFile,SIGNAL(triggered(QAction *)),this,SLOT(fileChanged(QAction *)));
     connect(ui->menuSize,SIGNAL(triggered(QAction *)),this,SLOT(sizeChanged(QAction *)));
     connect(ui->menuFormat,SIGNAL(triggered(QAction *)),this,SLOT(formatChanged(QAction *)));
-    connect(ui->showButton, SIGNAL(clicked()), ui->widget, SLOT(update()));
+    connect(ui->menuMode,SIGNAL(triggered(QAction *)),this,SLOT(modeChanged(QAction *)));
+    connect(ui->showButton, SIGNAL(clicked()), this, SLOT(showImage()));
 }
 
 MainWindow::~MainWindow()
@@ -64,7 +65,7 @@ void MainWindow::fileChanged(QAction * action)
         }
         else
         {
-            ui->widget->addImage(fileName);
+            ui->lineEditPath->setText(fileName);
         }
     }
     else if(action->text()==tr("Close"))
@@ -80,4 +81,20 @@ void MainWindow::fileChanged(QAction * action)
     }
 
 }
+void MainWindow::modeChanged(QAction * action)
+{
+    if(action->text()==tr("single-image"))
+        ui->widget->setShowMode(0);
+    else if(action->text()==tr("muti-image"))
+        ui->widget->setShowMode(1);
+}
 
+void MainWindow::showImage()
+{
+    ui->widget->addImage(ui->lineEditPath->text());
+    ui->widget->setImageWidth(ui->lineEditWidth->text().toInt());
+    ui->widget->setImageHeight(ui->lineEditHeight->text().toInt());
+    QMap<QString,QImgFmt>::iterator it = ImageWidget::formatStringMap.find(ui->lineEditFomat->text());
+    ui->widget->setImageFormat(it.value());
+    ui->widget->update();
+}

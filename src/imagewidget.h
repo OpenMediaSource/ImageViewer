@@ -83,13 +83,13 @@ protected:
     void paintEvent(QPaintEvent *) override;
 
 private:
-    //image file name vector
+    void chooseBestRect(QRect& rect,QPixmap& image);  //image file name vector
     QVector<QString> imageFileVector;
     //image resolution
-    int width;
-    int height;
+    int imageWidth;
+    int imageHeight;
     //image format
-    int format;
+    int imageFormat;
     //show image mode : 0 for single show,i for mutiple image show
     int showMode;
 };

@@ -63,7 +63,33 @@ void ImageWidget::paintEvent(QPaintEvent* event)
         //绝对路径
         QString file_path = fileinfo.absolutePath();
 #endif
-        painter.drawPixmap(rect(),QPixmap(imageFileVector[i]));
+        QPixmap image(imageFileVector[i]);
+        QRect rect;
+        chooseBestRect(rect,image);
+        painter.drawPixmap(rect,image);
+    }
+}
+void ImageWidget::chooseBestRect(QRect& rect,QPixmap& image)
+{
+    float imageRatio=image.width()*1.0/image.height();
+    float widgetRatio=width()*1.0/height();
+    if(widgetRatio<imageRatio)
+    {
+        int w=width();
+        int h=height()*imageRatio;
+        rect.setLeft(0);
+        rect.setTop((height()-h)/2);
+        rect.setRight(width());
+        rect.setBottom((height()+h)/2);
+    }
+    else
+    {
+        int w=width()*imageRatio;
+        int h=height();
+        rect.setTop(0);
+        rect.setLeft((width()-w)/2);
+        rect.setBottom(height());
+        rect.setRight((width()+w)/2);
     }
 }
 
@@ -79,4 +105,16 @@ void ImageWidget::addImage(const QString imagePath)
 void ImageWidget::setShowMode(int mode)
 {
     showMode=mode;
+}
+void ImageWidget::setImageWidth(int width)
+{
+    imageWidth=width;
+}
+void ImageWidget::setImageHeight(int height)
+{
+    imageHeight=height;
+}
+void ImageWidget::setImageFormat(int format)
+{
+    imageFormat=format;
 }
