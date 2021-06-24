@@ -63,8 +63,6 @@ enum QImgFmt{
     IMAGE_FORMAT_MAX
 };
 
-extern QMap<QString,QImgFmt> formatStringMap;
-
 class ImageWidget : public QWidget
 {
     Q_OBJECT
@@ -79,7 +77,7 @@ public:
     void setImageFormat(int height);
 
     //string and image format map array
-    QMap<QString,QImgFmt> formatStringMap;
+    static QMap<QString,QImgFmt> formatStringMap;
 
 protected:
     void paintEvent(QPaintEvent *) override;
