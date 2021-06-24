@@ -1,6 +1,6 @@
 #include "imagewidget.h"
-#if 0
- QMap<QString,QImgFmt> ImageWidget::formatStringMap={
+
+QMap<QString,QImgFmt> ImageWidget::formatStringMap={
     {"PNG",IMAGE_FORMAT_PNG},
     {"JPEG",IMAGE_FORMAT_JPEG},
     {"BMP",IMAGE_FORMAT_BMP},
@@ -29,7 +29,7 @@
     {"411P",IMAGE_FORMAT_411P},
     {"411R",IMAGE_FORMAT_411R}
 };
-#endif
+
 ImageWidget::ImageWidget(QWidget *parent) : QWidget(parent)
 {
     imageFileVector.clear();
