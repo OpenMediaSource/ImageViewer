@@ -22,11 +22,13 @@ INCLUDEPATH += \
 LIBS +=
 
 SOURCES += \
+    src/imagedata.cpp \
     src/imagewidget.cpp \
     src/main.cpp \
     src/mainwindow.cpp
 
 HEADERS += \
+    src/imagedata.h \
     src/imagewidget.h \
     src/mainwindow.h
 

@@ -6,6 +6,7 @@
 #include <QFileInfo>
 #include <QPair>
 #include <QMap>
+#include "imagedata.h"
 
 enum QImgFmt{
      IMAGE_FORMAT_NONE=0,
