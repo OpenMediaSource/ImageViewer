@@ -3,6 +3,7 @@
 #include <QSharedPointer>
 #include <QByteArray>
 #include <QFile>
+#include <QSize>
 #include <QDataStream>
 #include <QFileInfo>
 
@@ -61,21 +62,39 @@ enum QImgFmt{
     IMAGE_FORMAT_AB30,
     IMAGE_FORMAT_MAX
 };
+enum MemFormat
+{
+    MEM_FMT_PLANE,
+    MEM_FMT_PACKET
+};
 
+#define COMPONENT_NUM 4
 class ImageData
 {
 public:
-    ImageData(QString image,QImgFmt format);
+    ImageData(QString image,QImgFmt format,QSize size);
     ~ImageData(){};
+    // image base info
     QString file;
     QByteArray dataByte;
-    QImgFmt format;
-    QByteArray YData;
-    QByteArray UData;
-    QByteArray VData;
-    QByteArray AData;
+    QImgFmt imageFormat;
+    QSize imageSize;
+    //image mem layout info
+    MemFormat memFormat;
+    //Y,U,V,A or R,G,B,A order in offset or stride array
+    // and its units is bits or bytes accorfing to unitsFlag
+    //0 for bytes and 1 for bits
+    int unitFlag;
+    int offset[COMPONENT_NUM];
+    int stride[COMPONENT_NUM];
+    //YUVA component data
+    QByteArray componentData[COMPONENT_NUM];
 private:
     void readComponentData();
+    void getImageMemInfo();
+    void getImageMemFormat();
+    void getImageMemStride();
+    void getImageMemOffset();
 };
 class YUVData:public ImageData
 {
