@@ -60,6 +60,10 @@ enum QImgFmt{
     IMAGE_FORMAT_ABGR64,
     IMAGE_FORMAT_AR30,
     IMAGE_FORMAT_AB30,
+    //gray series
+    IMAGE_FORMAT_Y16,
+    IMAGE_FORMAT_Y8,
+    IMAGE_FORMAT_Y800,
     IMAGE_FORMAT_MAX
 };
 enum MemFormat
@@ -87,6 +91,11 @@ public:
     int unitFlag;
     int offset[COMPONENT_NUM];
     int stride[COMPONENT_NUM];
+    int usedSizePerPixes[COMPONENT_NUM];
+    union
+    {    int bytesPerPixes;
+         int bitsPerPixes;
+    }sizePerPixes;
     //YUVA component data
     QByteArray componentData[COMPONENT_NUM];
 private:
