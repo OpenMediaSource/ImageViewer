@@ -91,10 +91,12 @@ public:
     int unitFlag;
     int offset[COMPONENT_NUM];
     int stride[COMPONENT_NUM];
-    int usedSizePerPixes[COMPONENT_NUM];
     union
-    {    int bytesPerPixes;
-         int bitsPerPixes;
+    {
+        int bytesPerPixes;
+        int bitsPerPixes;
+        //used real size for component Y,U,V or R,G,B
+        float usedSize[COMPONENT_NUM];
     }sizePerPixes;
     //YUVA component data
     QByteArray componentData[COMPONENT_NUM];

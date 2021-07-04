@@ -24,25 +24,33 @@ void ImageData::getImageMemInfo()
         unitFlag=0;
         sizePerPixes.bytesPerPixes=3;
         offset[i]=0;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=1;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=2;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=-1;
+        sizePerPixes.usedSize[i]=-1;
         stride[i++]=-1;
         break;
     case IMAGE_FORMAT_AYUV:
         memFormat=MEM_FMT_PACKET;
         unitFlag=0;
-        sizePerPixes.bytesPerPixes=3;
+        sizePerPixes.bytesPerPixes=4;
         offset[i]=1;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=2;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=3;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=0;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         break;
     case IMAGE_FORMAT_RGBA:
@@ -50,12 +58,16 @@ void ImageData::getImageMemInfo()
         unitFlag=0;
         sizePerPixes.bytesPerPixes=4;
         offset[i]=0;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=1;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=2;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=3;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         break;
     case IMAGE_FORMAT_BGRA:
@@ -63,10 +75,13 @@ void ImageData::getImageMemInfo()
         unitFlag=0;
         sizePerPixes.bytesPerPixes=4;
         offset[i]=2;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=1;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=0;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=3;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
@@ -76,12 +91,16 @@ void ImageData::getImageMemInfo()
         unitFlag=0;
         sizePerPixes.bytesPerPixes=4;
         offset[i]=3;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=2;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=1;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=0;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         break;
     case IMAGE_FORMAT_ARGB:
@@ -89,12 +108,16 @@ void ImageData::getImageMemInfo()
         unitFlag=0;
         sizePerPixes.bytesPerPixes=4;
         offset[i]=1;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=2;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=3;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=0;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         break;
     case IMAGE_FORMAT_RGBX:
@@ -102,12 +125,16 @@ void ImageData::getImageMemInfo()
         unitFlag=0;
         sizePerPixes.bytesPerPixes=4;
         offset[i]=0;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=1;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=2;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=-1;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         break;
     case IMAGE_FORMAT_BGRX:
@@ -115,12 +142,16 @@ void ImageData::getImageMemInfo()
         unitFlag=0;
         sizePerPixes.bytesPerPixes=4;
         offset[i]=2;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=1;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=0;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=-1;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         break;
     case IMAGE_FORMAT_XRGB:
@@ -128,12 +159,16 @@ void ImageData::getImageMemInfo()
         unitFlag=0;
         sizePerPixes.bytesPerPixes=4;
         offset[i]=1;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=2;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=3;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=-1;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         break;
     case IMAGE_FORMAT_BGR565:
@@ -141,12 +176,16 @@ void ImageData::getImageMemInfo()
         unitFlag=1;
         sizePerPixes.bitsPerPixes=16;
         offset[i]=12;
+        sizePerPixes.usedSize[i]=5;
         stride[i++]=imageSize.width()*sizePerPixes.bitsPerPixes;
         offset[i]=6;
+        sizePerPixes.usedSize[i]=6;
         stride[i++]=imageSize.width()*sizePerPixes.bitsPerPixes;
         offset[i]=0;
+        sizePerPixes.usedSize[i]=5;
         stride[i++]=imageSize.width()*sizePerPixes.bitsPerPixes;
         offset[i]=-1;
+        sizePerPixes.usedSize[i]=0;
         stride[i++]=-1;
         break;
     case IMAGE_FORMAT_RGB565:
@@ -154,12 +193,16 @@ void ImageData::getImageMemInfo()
         unitFlag=1;
         sizePerPixes.bitsPerPixes=16;
         offset[i]=0;
+        sizePerPixes.usedSize[i]=5;
         stride[i++]=imageSize.width()*sizePerPixes.bitsPerPixes;
         offset[i]=6;
+        sizePerPixes.usedSize[i]=6;
         stride[i++]=imageSize.width()*sizePerPixes.bitsPerPixes;
         offset[i]=12;
+        sizePerPixes.usedSize[i]=5;
         stride[i++]=imageSize.width()*sizePerPixes.bitsPerPixes;
         offset[i]=-1;
+        sizePerPixes.usedSize[i]=0;
         stride[i++]=-1;
         break;
     case IMAGE_FORMAT_YUY2:
@@ -167,12 +210,16 @@ void ImageData::getImageMemInfo()
         unitFlag=0;
         sizePerPixes.bytesPerPixes=2;
         offset[i]=0;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=1;
+        sizePerPixes.usedSize[i]=0.5;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=3;
+        sizePerPixes.usedSize[i]=0.5;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=-1;
+        sizePerPixes.usedSize[i]=0;
         stride[i++]=-1;
         break;
     case IMAGE_FORMAT_VYUY:
@@ -180,12 +227,16 @@ void ImageData::getImageMemInfo()
         unitFlag=0;
         sizePerPixes.bytesPerPixes=2;
         offset[i]=1;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=2;
+        sizePerPixes.usedSize[i]=0.5;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=0;
+        sizePerPixes.usedSize[i]=0.5;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=-1;
+        sizePerPixes.usedSize[i]=0;
         stride[i++]=-1;
         break;
     case IMAGE_FORMAT_YVYU:
@@ -193,12 +244,16 @@ void ImageData::getImageMemInfo()
         unitFlag=0;
         sizePerPixes.bytesPerPixes=2;
         offset[i]=0;
+        sizePerPixes.usedSize[i]=1;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=3;
+        sizePerPixes.usedSize[i]=0.5;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=1;
+        sizePerPixes.usedSize[i]=0.5;
         stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
         offset[i]=-1;
+        sizePerPixes.usedSize[i]=0;
         stride[i++]=-1;
         break;
     case IMAGE_FORMAT_Y410:
@@ -206,12 +261,16 @@ void ImageData::getImageMemInfo()
         unitFlag=1;
         sizePerPixes.bitsPerPixes=32;
         offset[i]=10;
+        sizePerPixes.usedSize[i]=10;
         stride[i++]=imageSize.width()*sizePerPixes.bitsPerPixes;
         offset[i]=0;
+        sizePerPixes.usedSize[i]=10;
         stride[i++]=imageSize.width()*sizePerPixes.bitsPerPixes;
         offset[i]=20;
+        sizePerPixes.usedSize[i]=10;
         stride[i++]=imageSize.width()*sizePerPixes.bitsPerPixes;
         offset[i]=30;
+        sizePerPixes.usedSize[i]=2;
         stride[i++]=imageSize.width()*sizePerPixes.bitsPerPixes;
         break;
     case IMAGE_FORMAT_Y416:
@@ -219,12 +278,16 @@ void ImageData::getImageMemInfo()
         unitFlag=1;
         sizePerPixes.bitsPerPixes=64;
         offset[i]=32;
+        sizePerPixes.usedSize[i]=16;
         stride[i++]=imageSize.width()*sizePerPixes.bitsPerPixes;
         offset[i]=48;
+        sizePerPixes.usedSize[i]=16;
         stride[i++]=imageSize.width()*sizePerPixes.bitsPerPixes;
         offset[i]=16;
+        sizePerPixes.usedSize[i]=16;
         stride[i++]=imageSize.width()*sizePerPixes.bitsPerPixes;
         offset[i]=0;
+        sizePerPixes.usedSize[i]=16;
         stride[i++]=imageSize.width()*sizePerPixes.bitsPerPixes;
         break;
     case IMAGE_FORMAT_Y210:
@@ -232,17 +295,69 @@ void ImageData::getImageMemInfo()
         unitFlag=1;
         sizePerPixes.bitsPerPixes=64;
         offset[i]=0;
+        sizePerPixes.usedSize[i]=16;
         stride[i++]=imageSize.width()*sizePerPixes.bitsPerPixes;
         offset[i]=16;
+        sizePerPixes.usedSize[i]=16;
         stride[i++]=imageSize.width()*sizePerPixes.bitsPerPixes;
         offset[i]=32;
+        sizePerPixes.usedSize[i]=16;
         stride[i++]=imageSize.width()*sizePerPixes.bitsPerPixes;
         offset[i]=48;
+        sizePerPixes.usedSize[i]=16;
         stride[i++]=imageSize.width()*sizePerPixes.bitsPerPixes;
         break;
     case IMAGE_FORMAT_Y216:
+        memFormat=MEM_FMT_PACKET;
+        unitFlag=0;
+        sizePerPixes.bytesPerPixes=8;
+        offset[i]=0;
+        sizePerPixes.usedSize[i]=2;
+        stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
+        offset[i]=2;
+        sizePerPixes.usedSize[i]=2;
+        stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
+        offset[i]=4;
+        sizePerPixes.usedSize[i]=1;
+        stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
+        offset[i]=-1;
+        sizePerPixes.usedSize[i]=1;
+        stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
+        break;
     case  IMAGE_FORMAT_Y16:
+        memFormat=MEM_FMT_PACKET;
+        unitFlag=1;
+        sizePerPixes.bytesPerPixes=16;
+        offset[i]=0;
+        sizePerPixes.usedSize[i]=16;
+        stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
+        offset[i]=-1;
+        sizePerPixes.usedSize[i]=0;
+        stride[i++]=-1;
+        offset[i]=-1;
+        sizePerPixes.usedSize[i]=0;
+        stride[i++]=-1;
+        offset[i]=-1;
+        sizePerPixes.usedSize[i]=1;
+        stride[i++]=-1;
+        break;
     case IMAGE_FORMAT_Y8:
+        memFormat=MEM_FMT_PACKET;
+        unitFlag=1;
+        sizePerPixes.bytesPerPixes=8;
+        offset[i]=0;
+        sizePerPixes.usedSize[i]=8;
+        stride[i++]=imageSize.width()*sizePerPixes.bytesPerPixes;
+        offset[i]=-1;
+        sizePerPixes.usedSize[i]=0;
+        stride[i++]=-1;
+        offset[i]=-1;
+        sizePerPixes.usedSize[i]=0;
+        stride[i++]=-1;
+        offset[i]=-1;
+        sizePerPixes.usedSize[i]=1;
+        stride[i++]=-1;
+        break;
     case IMAGE_FORMAT_Y800:
         memFormat=MEM_FMT_PACKET;
         break;
@@ -270,7 +385,7 @@ void ImageData::getImageMemInfo()
     case IMAGE_FORMAT_AR30:
     case IMAGE_FORMAT_AB30:
         memFormat=MEM_FMT_PLANE;
-    break;
+        break;
     default:
         break;
     }
@@ -326,7 +441,7 @@ void ImageData::getImageMemOffset()
     case IMAGE_FORMAT_AR30:
     case IMAGE_FORMAT_AB30:
         memFormat=MEM_FMT_PLANE;
-    break;
+        break;
     default:
         break;
     }
