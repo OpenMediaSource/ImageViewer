@@ -71,7 +71,15 @@ enum MemFormat
     MEM_FMT_PLANE,
     MEM_FMT_PACKET
 };
+enum PixFormat
+{
+    PIX_FMT_444,
+    PIX_FMT_422,
+    PIX_FMT_420,
+    PIX_FMT_411,
+    PIX_FMT_440,
 
+};
 #define COMPONENT_NUM 4
 class ImageData
 {
@@ -85,6 +93,7 @@ public:
     QSize imageSize;
     //image mem layout info
     MemFormat memFormat;
+    PixFormat pixFormat;
     //Y,U,V,A or R,G,B,A order in offset or stride array
     // and its units is bits or bytes accorfing to unitsFlag
     //0 for bytes and 1 for bits
@@ -93,10 +102,12 @@ public:
     int stride[COMPONENT_NUM];
     union
     {
-        int bytesPerPixes;
+        //mem bytes per pixes, maybe 3,2 or 1.5
+        float bytesPerPixes;
         int bitsPerPixes;
         //used real size for component Y,U,V or R,G,B
         float usedSize[COMPONENT_NUM];
+        float occupiedSize[COMPONENT_NUM];
     }sizePerPixes;
     //YUVA component data
     QByteArray componentData[COMPONENT_NUM];
