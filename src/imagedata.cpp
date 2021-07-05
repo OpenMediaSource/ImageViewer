@@ -468,7 +468,7 @@ void ImageData::getImageMemInfo()
         sizePerPixes.usedSize[i]=10;
         stride[i++]=imageSize.width()*2;
         offset[i]=imageSize.width()*imageSize.height()*2;
-        sizePerPixes.usedSize[i]=0.5;
+        sizePerPixes.usedSize[i]=;
         stride[i++]=imageSize.width();
         offset[i]=imageSize.width()*imageSize.height();
         sizePerPixes.usedSize[i]=0.5;
