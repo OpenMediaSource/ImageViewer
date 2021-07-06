@@ -93,7 +93,6 @@ public:
     QSize imageSize;
     //image mem layout info
     MemFormat memFormat;
-    PixFormat pixFormat;
     //Y,U,V,A or R,G,B,A order in offset or stride array
     // and its units is bits or bytes accorfing to unitsFlag
     //0 for bytes and 1 for bits
@@ -117,6 +116,65 @@ private:
     void getImageMemFormat();
     void getImageMemStride();
     void getImageMemOffset();
+
+    //read YUV444 data
+    void readDataFromYUV();
+    void readDataFromAYUV();
+    void readDataFrom444P();
+    void readDataFromYV24();
+    void readDataFromYV32();
+    void readDataFromY410();
+    void readDataFromY416();
+
+    //read YUV422 data
+    void readDataFromYUV2();
+    void readDataFromVYUY();
+    void readDataFromYVYU();
+    void readDataFromP208();
+    void readDataFrom422H();
+    void readDataFromY210();
+    void readDataFromY216();
+    void readDataFromYV16();
+    void readDataFromP010();
+    void readDataFromP016();
+
+    //read YUV420 data
+    void readDataFromNV12();
+    void readDataFromNV21();
+    void readDataFromYV12();
+    void readDataFromI410();
+    void readDataFromI010();
+
+    //read YUV440 data
+    void readDataFrom422V();
+
+    //read YUV440 data
+    void readDataFromNV11();
+    void readDataFrom411P();
+    void readDataFrom411R();
+
+    //read RGB data
+    void readDataFromRGBA();
+    void readDataFromBGRA();
+    void readDataFromARGB();
+    void readDataFromABGR();
+    void readDataFromRGBX();
+    void readDataFromBGRX();
+    void readDataFromXRGB();
+    void readDataFromRGBP();
+    void readDataFromBGRP();
+    void readDataFromRGB565();
+    void readDataFromBGR565();
+    void readDataFromARGB64();
+    void readDataFromABGR64();
+    void readDataFromAR30();
+    void readDataFromAB30();
+
+   //read GRAY data
+    void readDataFromY16();
+    void readDataFromY8();
+    void readDataFromY800();
+
 };
 class YUVData:public ImageData
 {

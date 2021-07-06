@@ -5,12 +5,13 @@ ImageData::ImageData(QString image,QImgFmt format,QSize size)
     file=image;
     imageSize=size;
     imageFormat=format;
+    memset(&sizePerPixes,0,sizeof(sizePerPixes));
     QFile file(image);
     file.open(QIODevice::ReadOnly);
     dataByte=file.readAll();
     file.close();
 }
-void ImageData::readComponentData()
+void ImageData::ImageData::readComponentData()
 {
 
 }
@@ -466,12 +467,15 @@ void ImageData::getImageMemInfo()
         sizePerPixes.bytesPerPixes=24;
         offset[i]=0;
         sizePerPixes.usedSize[i]=10;
+        sizePerPixes.occupiedSize[i]=16;
         stride[i++]=imageSize.width()*2;
         offset[i]=imageSize.width()*imageSize.height()*2;
-        sizePerPixes.usedSize[i]=;
+        sizePerPixes.usedSize[i]=2.5;
+        sizePerPixes.occupiedSize[i]=4;
         stride[i++]=imageSize.width();
         offset[i]=imageSize.width()*imageSize.height();
-        sizePerPixes.usedSize[i]=0.5;
+        sizePerPixes.usedSize[i]=2.5;
+        sizePerPixes.occupiedSize[i]=4;
         stride[i++]=imageSize.width()*0.5;
         offset[i]=-1;
         sizePerPixes.usedSize[i]=0;
@@ -499,59 +503,97 @@ void ImageData::getImageMemInfo()
         break;
     }
 }
-void ImageData::getImageMemOffset()
-{
-    switch (imageFormat) {
-    case IMAGE_FORMAT_YUV:
-        break;
-    case IMAGE_FORMAT_AYUV:
-    case IMAGE_FORMAT_RGBA:
-    case IMAGE_FORMAT_BGRA:
-    case IMAGE_FORMAT_ABGR:
-    case IMAGE_FORMAT_ARGB:
-    case IMAGE_FORMAT_RGBX:
-    case IMAGE_FORMAT_BGRX:
-    case IMAGE_FORMAT_XRGB:
-    case IMAGE_FORMAT_BGR565:
-    case IMAGE_FORMAT_RGB565:
-    case IMAGE_FORMAT_YUY2:
-    case IMAGE_FORMAT_VYUY:
-    case IMAGE_FORMAT_YVYU:
-    case IMAGE_FORMAT_Y410:
-    case IMAGE_FORMAT_Y416:
-    case IMAGE_FORMAT_Y210:
-    case IMAGE_FORMAT_Y216:
-    case  IMAGE_FORMAT_Y16:
-    case IMAGE_FORMAT_Y8:
-    case IMAGE_FORMAT_Y800:
-        memFormat=MEM_FMT_PACKET;
-        break;
-    case IMAGE_FORMAT_444P:
-    case IMAGE_FORMAT_YV24:
-    case IMAGE_FORMAT_YV32:
-    case IMAGE_FORMAT_P208:
-    case IMAGE_FORMAT_422H:
-    case IMAGE_FORMAT_YV16:
-    case IMAGE_FORMAT_P010:
-    case IMAGE_FORMAT_P016:
-    case IMAGE_FORMAT_NV12:
-    case IMAGE_FORMAT_NV21:
-    case IMAGE_FORMAT_YV12:
-    case IMAGE_FORMAT_I420:
-    case IMAGE_FORMAT_I010:
-    case IMAGE_FORMAT_422V:
-    case IMAGE_FORMAT_NV11:
-    case IMAGE_FORMAT_411P:
-    case IMAGE_FORMAT_411R:
-    case IMAGE_FORMAT_RGBP:
-    case IMAGE_FORMAT_BGRP:
-    case IMAGE_FORMAT_ARGB64:
-    case IMAGE_FORMAT_ABGR64:
-    case IMAGE_FORMAT_AR30:
-    case IMAGE_FORMAT_AB30:
-        memFormat=MEM_FMT_PLANE;
-        break;
-    default:
-        break;
-    }
+//read YUV444 data
+void ImageData::readDataFromYUV(){
+    int bytesPerPixes=3;
+    for(int i=0;i<imageSize.width();i++)
+        for(int j=0;j<imageSize.height();j++)
+        {
+            //extract Y data
+            componentData[0][i*imageSize.width()+j]=dataByte[i*imageSize.width()*bytesPerPixes*j];
+            //extract U data
+            componentData[1][i*imageSize.width()+j]=dataByte[i*imageSize.width()*bytesPerPixes*j+1];
+            //extract V data
+            componentData[2][i*imageSize.width()+j]=dataByte[i*imageSize.width()*bytesPerPixes*j+2];
+            //extract A data,default 0xff while no A component
+            componentData[0][i*imageSize.width()+j]=0xff;
+        }
 }
+void ImageData::readDataFromAYUV(){
+    int bytesPerPixes=4;
+    for(int i=0;i<imageSize.width();i++)
+        for(int j=0;j<imageSize.height();j++)
+        {
+            //extract Y data
+            componentData[0][i*imageSize.width()+j]=dataByte[i*imageSize.width()*bytesPerPixes*j+1];
+            //extract U data
+            componentData[1][i*imageSize.width()+j]=dataByte[i*imageSize.width()*bytesPerPixes*j+2];
+            //extract V data
+            componentData[2][i*imageSize.width()+j]=dataByte[i*imageSize.width()*bytesPerPixes*j+3];
+            //extract A data
+            componentData[2][i*imageSize.width()+j]=dataByte[i*imageSize.width()*bytesPerPixes*j];
+        }
+}
+void ImageData::readDataFrom444P(){
+    char* Ypointer=dataByte.data();
+    char* Upointer=Ypointer+imageSize.width()*imageSize.height();
+    char* Vpointer=Upointer+imageSize.width()*imageSize.height();
+    memcpy(componentData[0].data(),Ypointer,imageSize.width()*imageSize.height());
+    memcpy(componentData[1].data(),Upointer,imageSize.width()*imageSize.height());
+    memcpy(componentData[2].data(),Vpointer,imageSize.width()*imageSize.height());
+    memset(componentData[3].data(),0xff,imageSize.width()*imageSize.height());
+}
+void ImageData::readDataFromYV24(){}
+void ImageData::readDataFromYV32(){}
+void ImageData::readDataFromY410(){}
+void ImageData::readDataFromY416(){}
+
+//read YUV422 data
+void ImageData::readDataFromYUV2(){}
+void ImageData::readDataFromVYUY(){}
+void ImageData::readDataFromYVYU(){}
+void ImageData:: readDataFromP208(){}
+void ImageData::readDataFrom422H(){}
+void ImageData::readDataFromY210(){}
+void ImageData::readDataFromY216(){}
+void ImageData::readDataFromYV16(){}
+void ImageData::readDataFromP010(){}
+void ImageData::readDataFromP016(){}
+
+//read YUV420 data
+void ImageData::readDataFromNV12(){}
+void ImageData::readDataFromNV21(){}
+void ImageData::readDataFromYV12(){}
+void ImageData::readDataFromI410(){}
+void ImageData::readDataFromI010(){}
+
+//read YUV440 data
+void ImageData::readDataFrom422V(){}
+
+//read YUV440 data
+void ImageData::readDataFromNV11(){}
+void ImageData::readDataFrom411P(){}
+void ImageData::readDataFrom411R(){}
+
+//read RGB data
+void ImageData::readDataFromRGBA(){}
+void ImageData::readDataFromBGRA(){}
+void ImageData::readDataFromARGB(){}
+void ImageData::readDataFromABGR(){}
+void ImageData::readDataFromRGBX(){}
+void ImageData::readDataFromBGRX(){}
+void ImageData::readDataFromXRGB(){}
+void ImageData::readDataFromRGBP(){}
+void ImageData::readDataFromBGRP(){}
+void ImageData::readDataFromRGB565(){}
+void ImageData::readDataFromBGR565(){}
+void ImageData::readDataFromARGB64(){}
+void ImageData::readDataFromABGR64(){}
+void ImageData::readDataFromAR30(){}
+void ImageData::readDataFromAB30(){}
+
+//read GRAY data
+void ImageData::readDataFromY16(){}
+void ImageData::readDataFromY8(){}
+void ImageData::readDataFromY800(){}
+
