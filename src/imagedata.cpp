@@ -510,13 +510,13 @@ void ImageData::readDataFromYUV(){
         for(int j=0;j<imageSize.height();j++)
         {
             //extract Y data
-            componentData[0][i*imageSize.width()+j]=dataByte[i*imageSize.width()*bytesPerPixes*j];
+            componentData[0].append(dataByte[i*imageSize.width()*bytesPerPixes*j]);
             //extract U data
-            componentData[1][i*imageSize.width()+j]=dataByte[i*imageSize.width()*bytesPerPixes*j+1];
+            componentData[1].append(dataByte[i*imageSize.width()*bytesPerPixes*j+1]);
             //extract V data
-            componentData[2][i*imageSize.width()+j]=dataByte[i*imageSize.width()*bytesPerPixes*j+2];
+            componentData[2].append(dataByte[i*imageSize.width()*bytesPerPixes*j+2]);
             //extract A data,default 0xff while no A component
-            componentData[0][i*imageSize.width()+j]=0xff;
+            componentData[0].append(0xff);
         }
 }
 void ImageData::readDataFromAYUV(){
@@ -525,13 +525,13 @@ void ImageData::readDataFromAYUV(){
         for(int j=0;j<imageSize.height();j++)
         {
             //extract Y data
-            componentData[0][i*imageSize.width()+j]=dataByte[i*imageSize.width()*bytesPerPixes*j+1];
+            componentData[0].append(dataByte[i*imageSize.width()*bytesPerPixes*j+1]);
             //extract U data
-            componentData[1][i*imageSize.width()+j]=dataByte[i*imageSize.width()*bytesPerPixes*j+2];
+            componentData[1].append(dataByte[i*imageSize.width()*bytesPerPixes*j+2]);
             //extract V data
-            componentData[2][i*imageSize.width()+j]=dataByte[i*imageSize.width()*bytesPerPixes*j+3];
+            componentData[2].append(dataByte[i*imageSize.width()*bytesPerPixes*j+3]);
             //extract A data
-            componentData[2][i*imageSize.width()+j]=dataByte[i*imageSize.width()*bytesPerPixes*j];
+            componentData[2].append(dataByte[i*imageSize.width()*bytesPerPixes*j]);
         }
 }
 void ImageData::readDataFrom444P(){
@@ -543,27 +543,390 @@ void ImageData::readDataFrom444P(){
     memcpy(componentData[2].data(),Vpointer,imageSize.width()*imageSize.height());
     memset(componentData[3].data(),0xff,imageSize.width()*imageSize.height());
 }
-void ImageData::readDataFromYV24(){}
-void ImageData::readDataFromYV32(){}
-void ImageData::readDataFromY410(){}
-void ImageData::readDataFromY416(){}
+void ImageData::readDataFromYV24(){
+    char* Ypointer=dataByte.data();
+    char* Vpointer=Ypointer+imageSize.width()*imageSize.height();
+    char* Upointer=Vpointer+imageSize.width()*imageSize.height();
+    memcpy(componentData[0].data(),Ypointer,imageSize.width()*imageSize.height());
+    memcpy(componentData[1].data(),Upointer,imageSize.width()*imageSize.height());
+    memcpy(componentData[2].data(),Vpointer,imageSize.width()*imageSize.height());
+    memset(componentData[3].data(),0xff,imageSize.width()*imageSize.height());
+}
+void ImageData::readDataFromYV32(){
+    char* Ypointer=dataByte.data();
+    char* Vpointer=Ypointer+imageSize.width()*imageSize.height();
+    char* Upointer=Vpointer+imageSize.width()*imageSize.height();
+    char* Apointer=Vpointer+imageSize.width()*imageSize.height();
+
+    memcpy(componentData[0].data(),Ypointer,imageSize.width()*imageSize.height());
+    memcpy(componentData[1].data(),Upointer,imageSize.width()*imageSize.height());
+    memcpy(componentData[2].data(),Vpointer,imageSize.width()*imageSize.height());
+    memcpy(componentData[2].data(),Apointer,imageSize.width()*imageSize.height());
+}
+void ImageData::readDataFromY410(){
+    int bytesPerPixes=4;
+    for(int i=0;i<imageSize.width();i++)
+        for(int j=0;j<imageSize.height();j++)
+        {
+            unsigned int value=dataByte[i*imageSize.width()*bytesPerPixes*j];
+            value+=dataByte[i*imageSize.width()*bytesPerPixes*j+1]<<8;
+            value+=dataByte[i*imageSize.width()*bytesPerPixes*j+2]<<16;
+            value+=dataByte[i*imageSize.width()*bytesPerPixes*j+3]<<24;
+            //extract Y data
+            char Y=value & (0x3ff<<10);
+            componentData[0].append(Y);
+            //extract U data
+            char U=value & (0x3ff);
+            componentData[1].append(U);
+            //extract V data
+            char V=value & (0x3ff<<20);
+            componentData[2].append(V);
+            //extract A data
+            char A=value & (0x3<<30);
+            componentData[2].append(A);
+        }
+}
+void ImageData::readDataFromY416(){
+    int bytesPerPixes=8;
+    int shortValueMax=(qPow(2,16)-1);
+    for(int i=0;i<imageSize.width();i++)
+        for(int j=0;j<imageSize.height();j++)
+        {
+            char A =(dataByte[i*imageSize.width()*bytesPerPixes*j]+(dataByte[i*imageSize.width()*bytesPerPixes*j+1]<<8))/ shortValueMax* 255;
+            char V =(dataByte[i*imageSize.width()*bytesPerPixes*j+2]+(dataByte[i*imageSize.width()*bytesPerPixes*j+3]<<8))/shortValueMax * 255;
+            char Y =(dataByte[i*imageSize.width()*bytesPerPixes*j+4]+(dataByte[i*imageSize.width()*bytesPerPixes*j+5]<<8))/shortValueMax * 255;
+            char U =(dataByte[i*imageSize.width()*bytesPerPixes*j+6]+(dataByte[i*imageSize.width()*bytesPerPixes*j+7]<<8))/shortValueMax * 255;
+            //extract Y data
+            componentData[0].append(Y);
+            //extract U data
+            componentData[1].append(U);
+            //extract V data
+            componentData[2].append(V);
+            //extract A data
+            componentData[2].append(A);
+        }
+}
 
 //read YUV422 data
-void ImageData::readDataFromYUV2(){}
-void ImageData::readDataFromVYUY(){}
-void ImageData::readDataFromYVYU(){}
-void ImageData:: readDataFromP208(){}
-void ImageData::readDataFrom422H(){}
-void ImageData::readDataFromY210(){}
-void ImageData::readDataFromY216(){}
-void ImageData::readDataFromYV16(){}
-void ImageData::readDataFromP010(){}
-void ImageData::readDataFromP016(){}
+void ImageData::readDataFromYUV2(){
+    int bytesPerPixes=2;
+    for(int i=0;i<imageSize.width();i++)
+        for(int j=0;j<imageSize.height();j++)
+        {
+            int index=i*imageSize.width()*bytesPerPixes*j;
+            //extract Y data
+            componentData[0].append(dataByte[index]);
+            //extract U data
+            if((index/2)%2)
+            {
+               componentData[1].append(dataByte[index+1]);
+               componentData[1].append(dataByte[index+1]);
+            }
+            else
+            {
+               componentData[2].append(dataByte[index+1]);
+               componentData[2].append(dataByte[index+1]);
+            }
+            componentData[3].append(0xff);
+        }
+}
+void ImageData::readDataFromVYUY(){
+    int bytesPerPixes=2;
+    for(int i=0;i<imageSize.width();i++)
+        for(int j=0;j<imageSize.height();j++)
+        {
+            int index=i*imageSize.width()*bytesPerPixes*j;
+            //extract Y data
+            componentData[0].append(dataByte[index+1]);
+            //extract U data
+            if((index/2)%2)
+            {
+               componentData[1].append(dataByte[index]);
+               componentData[1].append(dataByte[index]);
+            }
+            else
+            {
+               componentData[2].append(dataByte[index]);
+               componentData[2].append(dataByte[index]);
+            }
+        }
+    memset(componentData[3].data(),0xff,imageSize.width()*imageSize.height());
+}
+void ImageData::readDataFromYVYU(){
+    int bytesPerPixes=2;
+    for(int i=0;i<imageSize.width();i++)
+        for(int j=0;j<imageSize.height();j++)
+        {
+            int index=i*imageSize.width()*bytesPerPixes*j;
+            //extract Y data
+            componentData[0].append(dataByte[index]);
+            //extract U data
+            if((index/2)%2)
+            {
+               componentData[2].append(dataByte[index+1]);
+               componentData[2].append(dataByte[index+1]);
+            }
+            else
+            {
+               componentData[1].append(dataByte[index+1]);
+               componentData[1].append(dataByte[index+1]);
+            }
+            componentData[3].append(0xff);
+        }
+}
+void ImageData:: readDataFromP208(){
+    char* Ypointer=dataByte.data();
+    //extract Y data
+    memcpy(componentData[0].data(),Ypointer,imageSize.width()*imageSize.height());
+    char* YUpointer=Ypointer+imageSize.width()*imageSize.height();
+    int bytesPerPixes=2;
+    for(int i=0;i<imageSize.width()/2;i++)
+        for(int j=0;j<imageSize.height()/2;j++)
+        {
+            int index=i*imageSize.width()*bytesPerPixes*j;
+            //extract U data
+            componentData[1].append(YUpointer[index]);
+            componentData[1].append(YUpointer[index]);
+            componentData[2].append(YUpointer[index+1]);
+            componentData[2].append(YUpointer[index+1]);
+        }
+}
+void ImageData::readDataFrom422H(){
+    char* Ypointer=dataByte.data();
+    //extract Y data
+    memcpy(componentData[0].data(),Ypointer,imageSize.width()*imageSize.height());
+    char* Upointer=Ypointer+imageSize.width()*imageSize.height();
+    memcpy(componentData[1].data(),Upointer,imageSize.width()*imageSize.height()/2);
+    char* Vpointer=Ypointer+imageSize.width()*imageSize.height()/2;
+    memcpy(componentData[2].data(),Vpointer,imageSize.width()*imageSize.height()/2);
+    memset(componentData[3].data(),0xff,imageSize.width()*imageSize.height());
+}
+void ImageData::readDataFromY210(){
+    int bytesPerPixes=4;
+    for(int i=0;i<imageSize.width();i++)
+        for(int j=0;j<imageSize.height();j++)
+        {
+            int index=i*imageSize.width()*bytesPerPixes*j;
+            //extract Y data
+            char Y=((dataByte[index]+(dataByte[index+1]<<8))&0x3ff)/(qPow(2,10)-1)*255;
+            char UV=((dataByte[index+2]+(dataByte[index+3]<<8))&0x3ff)/(qPow(2,10)-1)*255;
+            componentData[0].append(Y);
+            //extract U V data
+            if(((index/2)%2)==0)
+            {
+                componentData[1].append(UV);
+                componentData[1].append(UV);
+            }
+            else
+            {
+                componentData[2].append(UV);
+                componentData[2].append(UV);
+            }
+            componentData[3].append(0xff);
+        }
+}
+void ImageData::readDataFromY216(){
+    int bytesPerPixes=4;
+    for(int i=0;i<imageSize.width();i++)
+        for(int j=0;j<imageSize.height();j++)
+        {
+            int index=i*imageSize.width()*bytesPerPixes*j;
+            //extract Y data
+            char Y=(dataByte[index]+(dataByte[index+1]<<8))/(qPow(2,10)-1)*255;
+            char UV=(dataByte[index+2]+(dataByte[index+3]<<8))/(qPow(2,10)-1)*255;
+            componentData[0].append(Y);
+            //extract U V data
+            if(((index/2)%2)==0)
+            {
+                componentData[1].append(UV);
+                componentData[1].append(UV);
+            }
+            else
+            {
+                componentData[2].append(UV);
+                componentData[2].append(UV);
+            }
+            componentData[3].append(0xff);
+        }
+}
+void ImageData::readDataFromYV16(){
+    char* Ypointer=dataByte.data();
+    //extract Y data
+    memcpy(componentData[0].data(),Ypointer,imageSize.width()*imageSize.height());
+    char* Vpointer=Ypointer+imageSize.width()*imageSize.height();
+    memcpy(componentData[2].data(),Vpointer,imageSize.width()*imageSize.height()/2);
+    char* Upointer=Vpointer+imageSize.width()*imageSize.height()/2;
+    memcpy(componentData[1].data(),Upointer,imageSize.width()*imageSize.height()/2);
+    memset(componentData[3].data(),0xff,imageSize.width()*imageSize.height());
+}
+void ImageData::readDataFromP010(){
+    char* Ypointer=dataByte.data();
+    //extract Y data
+    int bytesPerPixes=2;
+    for(int i=0;i<imageSize.width();i++)
+        for(int j=0;j<imageSize.height();j++)
+        {
+            int index=i*imageSize.width()*bytesPerPixes*j;
+            char Y=((Ypointer[index]+(Ypointer[index+1]<<8))&0x3ff)/(qPow(2,10)-1)*255;
+            componentData[0].append(Y);
+        }
+    char* UVpointer=Ypointer+imageSize.width()*imageSize.height();
+    for(int i=0;i<imageSize.width()/2;i++)
+        for(int j=0;j<imageSize.height()/2;j++)
+        {
+            int index=i*imageSize.width()*bytesPerPixes*j;
+            char U=((UVpointer[index]+(UVpointer[index+1]<<8))&0x3ff)/(qPow(2,10)-1)*255;
+            char V=((UVpointer[index+2]+(UVpointer[index+3]<<8))&0x3ff)/(qPow(2,10)-1)*255;
+            //extract U data
+            componentData[1].append(U);
+            componentData[1].append(U);
+            componentData[1].append(U);
+            componentData[1].append(U);
+            //extract V data
+            componentData[2].append(V);
+            componentData[2].append(V);
+            componentData[2].append(V);
+            componentData[2].append(V);
+        }
+    memset(componentData[3].data(),0xff,imageSize.width()*imageSize.height());
+}
+void ImageData::readDataFromP016(){
+    char* Ypointer=dataByte.data();
+    //extract Y data
+    int YbytesPerPixes=2;
+    for(int i=0;i<imageSize.width();i++)
+        for(int j=0;j<imageSize.height();j++)
+        {
+            int index=i*imageSize.width()*YbytesPerPixes*j;
+            char Y=((Ypointer[index]+(Ypointer[index+1]<<8))&0x3ff)/(qPow(2,10)-1)*255;
+            componentData[0].append(Y);
+        }
+    char* UVpointer=Ypointer+imageSize.width()*imageSize.height();
+    int UVbytesPerPixes=4;
+    for(int i=0;i<imageSize.width()/2;i++)
+        for(int j=0;j<imageSize.height()/2;j++)
+        {
+            int index=i*imageSize.width()*UVbytesPerPixes*j;
+            char U=(UVpointer[index]+(UVpointer[index+1]<<8))/(qPow(2,16)-1)*255;
+            char V=(UVpointer[index+2]+(UVpointer[index+3]<<8))/(qPow(2,16)-1)*255;
+            //extract U data
+            componentData[1].append(U);
+            componentData[1].append(U);
+            componentData[1].append(U);
+            componentData[1].append(U);
+            //extract V data
+            componentData[2].append(V);
+            componentData[2].append(V);
+            componentData[2].append(V);
+            componentData[2].append(V);
+        }
+    memset(componentData[3].data(),0xff,imageSize.width()*imageSize.height());
+}
 
 //read YUV420 data
-void ImageData::readDataFromNV12(){}
-void ImageData::readDataFromNV21(){}
-void ImageData::readDataFromYV12(){}
+void ImageData::readDataFromNV12(){
+    char* Ypointer=dataByte.data();
+    //extract Y data
+    int YbytesPerPixes=1;
+    for(int i=0;i<imageSize.width();i++)
+        for(int j=0;j<imageSize.height();j++)
+        {
+            int index=i*imageSize.width()*YbytesPerPixes*j;
+            char Y=Ypointer[index];
+            componentData[0].append(Y);
+        }
+    char* UVpointer=Ypointer+imageSize.width()*imageSize.height();
+    int UVbytesPerPixes=2;
+    for(int i=0;i<imageSize.width()/2;i++)
+        for(int j=0;j<imageSize.height()/2;j++)
+        {
+            int index=i*imageSize.width()*UVbytesPerPixes*j;
+            char U=UVpointer[index];
+            char V=UVpointer[index+1];
+            //extract U data
+            componentData[1].append(U);
+            componentData[1].append(U);
+            componentData[1].append(U);
+            componentData[1].append(U);
+            //extract V data
+            componentData[2].append(V);
+            componentData[2].append(V);
+            componentData[2].append(V);
+            componentData[2].append(V);
+        }
+    memset(componentData[3].data(),0xff,imageSize.width()*imageSize.height());
+}
+void ImageData::readDataFromNV21(){
+    char* Ypointer=dataByte.data();
+    //extract Y data
+    int YbytesPerPixes=1;
+    for(int i=0;i<imageSize.width();i++)
+        for(int j=0;j<imageSize.height();j++)
+        {
+            int index=i*imageSize.width()*YbytesPerPixes*j;
+            char Y=Ypointer[index];
+            componentData[0].append(Y);
+        }
+    char* UVpointer=Ypointer+imageSize.width()*imageSize.height();
+    int UVbytesPerPixes=2;
+    for(int i=0;i<imageSize.width()/2;i++)
+        for(int j=0;j<imageSize.height()/2;j++)
+        {
+            int index=i*imageSize.width()*UVbytesPerPixes*j;
+            char V=UVpointer[index];
+            char U=UVpointer[index+1];
+            //extract U data
+            componentData[1].append(U);
+            componentData[1].append(U);
+            componentData[1].append(U);
+            componentData[1].append(U);
+            //extract V data
+            componentData[2].append(V);
+            componentData[2].append(V);
+            componentData[2].append(V);
+            componentData[2].append(V);
+        }
+    memset(componentData[3].data(),0xff,imageSize.width()*imageSize.height());
+}
+void ImageData::readDataFromYV12(){
+    char* Ypointer=dataByte.data();
+    //extract Y data
+    int YbytesPerPixes=1;
+    for(int i=0;i<imageSize.width();i++)
+        for(int j=0;j<imageSize.height();j++)
+        {
+            int index=i*imageSize.width()*YbytesPerPixes*j;
+            char Y=Ypointer[index];
+            componentData[0].append(Y);
+        }
+    char* Upointer=Ypointer+imageSize.width()*imageSize.height();
+    int UbytesPerPixes=1;
+    for(int i=0;i<imageSize.width()/2;i++)
+        for(int j=0;j<imageSize.height()/2;j++)
+        {
+            int index=i*imageSize.width()*UbytesPerPixes*j;
+            char U=Upointer[index];
+            //extract U data
+            componentData[1].append(U);
+            componentData[1].append(U);
+            componentData[1].append(U);
+            componentData[1].append(U);
+        }
+    char* Vpointer=Ypointer+imageSize.width()*imageSize.height()/4;
+    int VbytesPerPixes=1;
+    for(int i=0;i<imageSize.width()/2;i++)
+        for(int j=0;j<imageSize.height()/2;j++)
+        {
+            int index=i*imageSize.width()*VbytesPerPixes*j;
+            char V=Vpointer[index];
+            //extract V data
+            componentData[2].append(V);
+            componentData[2].append(V);
+            componentData[2].append(V);
+            componentData[2].append(V);
+        }
+    memset(componentData[3].data(),0xff,imageSize.width()*imageSize.height());
+}
 void ImageData::readDataFromI410(){}
 void ImageData::readDataFromI010(){}
 
