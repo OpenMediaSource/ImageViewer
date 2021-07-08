@@ -111,7 +111,9 @@ public:
         float occupiedSize[COMPONENT_NUM];
     }sizePerPixes;
     //YUVA component data
-    QByteArray componentData[COMPONENT_NUM];
+    QByteArray YUVAcomponentData[COMPONENT_NUM];
+    QByteArray RGBAcomponentData[COMPONENT_NUM];
+
 private:
     void readComponentData();
     void getImageMemInfo();
@@ -144,7 +146,7 @@ private:
     void readDataFromNV12();
     void readDataFromNV21();
     void readDataFromYV12();
-    void readDataFromI410();
+    void readDataFromI420();
     void readDataFromI010();
 
     //read YUV440 data
