@@ -447,6 +447,7 @@
     <addaction name="menu1080P"/>
     <addaction name="menu720P"/>
     <addaction name="menu480P"/>
+    <addaction name="actionothers"/>
    </widget>
    <widget class="QMenu" name="menuMode">
     <property name="title">
@@ -1198,6 +1199,11 @@
     <font>
      <pointsize>12</pointsize>
     </font>
+   </property>
+  </action>
+  <action name="actionothers">
+   <property name="text">
+    <string>others</string>
    </property>
   </action>
  </widget>

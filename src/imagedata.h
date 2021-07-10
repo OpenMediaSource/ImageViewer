@@ -8,7 +8,7 @@
 #include <QFileInfo>
 #include <qmath.h>
 
-
+#define readDataFunc(int format)
 enum QImgFmt{
     IMAGE_FORMAT_NONE=0,
     //normal format
@@ -115,11 +115,9 @@ public:
     QByteArray RGBAcomponentData[COMPONENT_NUM];
 
 private:
-    void readComponentData();
-    void getImageMemInfo();
-    void getImageMemFormat();
-    void getImageMemStride();
-    void getImageMemOffset();
+    void readYUVAcomponentData();
+    void readRGBAcomponentData();
+
 
     //read YUV444 data
     void readDataFromYUV();

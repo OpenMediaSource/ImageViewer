@@ -25,6 +25,10 @@ public slots:
     void formatChanged(QAction *action);
     void fileChanged(QAction *action);
     void modeChanged(QAction *action);
+    void getImageInfo();
     void showImage();
+    //ui fresh slots
+    void freshMenuSize();
+    void freshMenuFormat();
 };
 #endif // MAINWINDOW_H

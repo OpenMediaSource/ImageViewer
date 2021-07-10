@@ -11,6 +11,9 @@ MainWindow::MainWindow(QWidget *parent)
     connect(ui->menuFormat,SIGNAL(triggered(QAction *)),this,SLOT(formatChanged(QAction *)));
     connect(ui->menuMode,SIGNAL(triggered(QAction *)),this,SLOT(modeChanged(QAction *)));
     connect(ui->showButton, SIGNAL(clicked()), this, SLOT(showImage()));
+    connect(ui->lineEditWidth, SIGNAL(editingFinished()), this, SLOT(freshMenuSize()));
+    connect(ui->lineEditHeight, SIGNAL(editingFinished()), this, SLOT(freshMenuSize()));
+    connect(ui->lineEditFomat, SIGNAL(editingFinished()), this, SLOT(freshMenuFormat()));
 }
 
 MainWindow::~MainWindow()
@@ -88,13 +91,20 @@ void MainWindow::modeChanged(QAction * action)
     else if(action->text()==tr("muti-image"))
         ui->widget->setShowMode(1);
 }
-
-void MainWindow::showImage()
+void MainWindow::getImageInfo()
 {
     ui->widget->addImage(ui->lineEditPath->text());
     ui->widget->setImageWidth(ui->lineEditWidth->text().toInt());
     ui->widget->setImageHeight(ui->lineEditHeight->text().toInt());
     QMap<QString,QImgFmt>::iterator it = ImageWidget::formatStringMap.find(ui->lineEditFomat->text());
     ui->widget->setImageFormat(it.value());
+}
+void MainWindow::showImage()
+{
+    getImageInfo();
     ui->widget->update();
+}
+void MainWindow::freshMenuSize()
+{
+
 }

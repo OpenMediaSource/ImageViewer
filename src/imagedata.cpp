@@ -4,7 +4,6 @@ ImageData::ImageData(QString image,QImgFmt format,QSize size)
 {
     file=image;
     //make sure width and height is even not odd
-
     int width=size.width()%2?size.width()-1:size.width();
     int height=size.height()%2?size.height()-1:size.height();
     imageSize.setWidth(width);
@@ -16,117 +15,154 @@ ImageData::ImageData(QString image,QImgFmt format,QSize size)
     dataByte=file.readAll();
     file.close();
 }
-void ImageData::ImageData::readYUVAcomponentData()
-{
 
-}
-
-void ImageData::getImageMemInfo()
+void ImageData::ImageData::readRGBAcomponentData()
 {
-    int i=0;
     switch (imageFormat) {
-    case IMAGE_FORMAT_YUV:
-
-        break;
-    case IMAGE_FORMAT_AYUV:
-
-        break;
     case IMAGE_FORMAT_RGBA:
-
+        readDataFromRGBA();
         break;
     case IMAGE_FORMAT_BGRA:
-
+        readDataFromBGRA();
         break;
     case IMAGE_FORMAT_ABGR:
-
+        readDataFromABGR();
         break;
     case IMAGE_FORMAT_ARGB:
+        readDataFromARGB();
         break;
     case IMAGE_FORMAT_RGBX:
-
+        readDataFromRGBX();
         break;
     case IMAGE_FORMAT_BGRX:
-
+        readDataFromBGRX();
         break;
     case IMAGE_FORMAT_XRGB:
-
+        readDataFromXRGB();
         break;
     case IMAGE_FORMAT_BGR565:
-
+        readDataFromBGR565();
         break;
     case IMAGE_FORMAT_RGB565:
-
+        readDataFromRGB565();
         break;
-    case IMAGE_FORMAT_YUY2:
-
-        break;
-    case IMAGE_FORMAT_VYUY:
-
-        break;
-    case IMAGE_FORMAT_YVYU:
-
-        break;
-    case IMAGE_FORMAT_Y410:
-
-        break;
-    case IMAGE_FORMAT_Y416:
-
-        break;
-    case IMAGE_FORMAT_Y210:
-
-        break;
-    case IMAGE_FORMAT_Y216:
-
-        break;
-    case  IMAGE_FORMAT_Y16:
-
-        break;
-    case IMAGE_FORMAT_Y800:
-    case IMAGE_FORMAT_Y8:
-
-        break;
-    case IMAGE_FORMAT_444P:
-
-        break;
-    case IMAGE_FORMAT_YV24:
-
-    case IMAGE_FORMAT_YV32:
-
-        break;
-    case IMAGE_FORMAT_P208:
-
-        break;
-    case IMAGE_FORMAT_422H:
-
-        break;
-    case IMAGE_FORMAT_YV16:
-
-        break;
-    case IMAGE_FORMAT_P010:
-
-        break;
-    case IMAGE_FORMAT_P016:
-    case IMAGE_FORMAT_NV12:
-    case IMAGE_FORMAT_NV21:
-    case IMAGE_FORMAT_YV12:
-    case IMAGE_FORMAT_I420:
-    case IMAGE_FORMAT_I010:
-    case IMAGE_FORMAT_422V:
-    case IMAGE_FORMAT_NV11:
-    case IMAGE_FORMAT_411P:
-    case IMAGE_FORMAT_411R:
     case IMAGE_FORMAT_RGBP:
+        readDataFromRGBP();
+        break;
     case IMAGE_FORMAT_BGRP:
+        readDataFromBGRP();
+        break;
     case IMAGE_FORMAT_ARGB64:
+        readDataFromARGB64();
+        break;
     case IMAGE_FORMAT_ABGR64:
+        readDataFromABGR64();
+        break;
     case IMAGE_FORMAT_AR30:
+        readDataFromAR30();
+        break;
     case IMAGE_FORMAT_AB30:
-        memFormat=MEM_FMT_PLANE;
+        readDataFromAB30();
         break;
     default:
         break;
     }
 }
+void ImageData::ImageData::readYUVAcomponentData()
+{
+    switch (imageFormat) {
+    case IMAGE_FORMAT_YUV:
+        readDataFromYUV();
+        break;
+    case IMAGE_FORMAT_AYUV:
+        readDataFromAYUV();
+        break;
+    case IMAGE_FORMAT_YUY2:
+        readDataFromYUV2();
+        break;
+    case IMAGE_FORMAT_VYUY:
+        readDataFromVYUY();
+        break;
+    case IMAGE_FORMAT_YVYU:
+        readDataFromYVYU();
+        break;
+    case IMAGE_FORMAT_Y410:
+        readDataFromY410();
+        break;
+    case IMAGE_FORMAT_Y416:
+        readDataFromY416();
+        break;
+    case IMAGE_FORMAT_Y210:
+        readDataFromY210();
+        break;
+    case IMAGE_FORMAT_Y216:
+        readDataFromY216();
+        break;
+    case  IMAGE_FORMAT_Y16:
+        readDataFromY16();
+        break;
+    case IMAGE_FORMAT_Y800:
+        readDataFromY800();
+        break;
+    case IMAGE_FORMAT_Y8:
+        readDataFromY8();
+        break;
+    case IMAGE_FORMAT_444P:
+        readDataFrom444P();
+        break;
+    case IMAGE_FORMAT_YV24:
+        readDataFromYV24();
+        break;
+    case IMAGE_FORMAT_YV32:
+        readDataFromYV32();
+        break;
+    case IMAGE_FORMAT_P208:
+        readDataFromP208();
+        break;
+    case IMAGE_FORMAT_422H:
+        readDataFrom422H();
+        break;
+    case IMAGE_FORMAT_YV16:
+        readDataFromYV16();
+        break;
+    case IMAGE_FORMAT_P010:
+        readDataFromP010();
+        break;
+    case IMAGE_FORMAT_P016:
+        readDataFromP016();
+        break;
+    case IMAGE_FORMAT_NV12:
+        readDataFromNV12();
+        break;
+    case IMAGE_FORMAT_NV21:
+        readDataFromNV21();
+        break;
+    case IMAGE_FORMAT_YV12:
+        readDataFromYV12();
+        break;
+    case IMAGE_FORMAT_I420:
+        readDataFromI420();
+        break;
+    case IMAGE_FORMAT_I010:
+        readDataFromI010();
+        break;
+    case IMAGE_FORMAT_422V:
+        readDataFrom422V();
+        break;
+    case IMAGE_FORMAT_NV11:
+        readDataFromNV11();
+        break;
+    case IMAGE_FORMAT_411P:
+        readDataFrom411P();
+        break;
+    case IMAGE_FORMAT_411R:
+        readDataFrom411R();
+        break;
+    default:
+        break;
+    }
+}
+
 //read YUV444 data
 void ImageData::readDataFromYUV(){
     int bytesPerPixes=3;
@@ -304,7 +340,7 @@ void ImageData:: readDataFromP208(){
     memcpy(YUVAcomponentData[0].data(),Ypointer,imageSize.width()*imageSize.height());
     char* YUpointer=Ypointer+imageSize.width()*imageSize.height();
     int bytesPerPixes=2;
-    for(int i=0;i<imageSize.width()/2;i++)
+    for(int i=0;i<imageSize.width();i++)
         for(int j=0;j<imageSize.height()/2;j++)
         {
             int index=i*imageSize.width()*bytesPerPixes*j;
@@ -320,9 +356,25 @@ void ImageData::readDataFrom422H(){
     //extract Y data
     memcpy(YUVAcomponentData[0].data(),Ypointer,imageSize.width()*imageSize.height());
     char* Upointer=Ypointer+imageSize.width()*imageSize.height();
-    memcpy(YUVAcomponentData[1].data(),Upointer,imageSize.width()*imageSize.height()/2);
-    char* Vpointer=Ypointer+imageSize.width()*imageSize.height()/2;
-    memcpy(YUVAcomponentData[2].data(),Vpointer,imageSize.width()*imageSize.height()/2);
+    int UbytesPerPixes=1;
+    for(int i=0;i<imageSize.width();i++)
+        for(int j=0;j<imageSize.height()/2;j++)
+        {
+            int index=i*imageSize.width()*UbytesPerPixes*j;
+            //extract U data
+            YUVAcomponentData[1].append(Upointer[index]);
+            YUVAcomponentData[1].append(Upointer[index]);
+        }
+    char* Vpointer=Upointer+imageSize.width()*imageSize.height()/2;
+    int VbytesPerPixes=1;
+    for(int i=0;i<imageSize.width();i++)
+        for(int j=0;j<imageSize.height()/2;j++)
+        {
+            int index=i*imageSize.width()*VbytesPerPixes*j;
+            //extract U data
+            YUVAcomponentData[2].append(Vpointer[index]);
+            YUVAcomponentData[2].append(Vpointer[index]);
+        }
     memset(YUVAcomponentData[3].data(),0xff,imageSize.width()*imageSize.height());
 }
 void ImageData::readDataFromY210(){

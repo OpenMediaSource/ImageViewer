@@ -54,22 +54,39 @@ void ImageWidget::paintEvent(QPaintEvent* event)
     // 指定要绘制的图片（将图片路径替换为有效的图片路径）
     for(int i=0;i<imageFileVector.size();i++)
     {
-#if 0
         QFileInfo fileinfo = QFileInfo(imageFileVector[i]);
+#if 0
         //文件名
         QString file_name = fileinfo.fileName();
-        //文件后缀
-        QString file_suffix = fileinfo.suffix();
         //绝对路径
         QString file_path = fileinfo.absolutePath();
 #endif
-        QPixmap image(imageFileVector[i]);
-        QRect rect;
-        chooseBestRect(rect,image);
-        painter.drawPixmap(rect,image);
+        //文件后缀
+        QString file_suffix = fileinfo.suffix();
+        if(file_suffix.contains("png",Qt::CaseInsensitive) ||
+                file_suffix.contains("jpg",Qt::CaseInsensitive) ||
+                file_suffix.contains("jpeg",Qt::CaseInsensitive) ||
+                file_suffix.contains("gif",Qt::CaseInsensitive) ||
+                file_suffix.contains("bmp",Qt::CaseInsensitive)                )
+        {
+            QImage image(imageFileVector[i]);
+            QRect rect;
+            chooseBestRect(rect,image);
+            painter.drawImage(rect,image);
+        }
+        else
+        {
+            QSize iSize(imageWidth,imageHeight);
+            ImageData imagedata(imageFileVector[i],(QImgFmt)imageFormat,iSize);
+            QImage image((uchar*)imagedata.RGBAcomponentData->data(),imageWidth,imageHeight,QImage::Format_RGBA8888);
+            QRect rect;
+            chooseBestRect(rect,image);
+            painter.drawImage(rect,image);
+        }
+
     }
 }
-void ImageWidget::chooseBestRect(QRect& rect,QPixmap& image)
+void ImageWidget::chooseBestRect(QRect& rect,QImage& image)
 {
     float imageRatio=image.width()*1.0/image.height();
     float widgetRatio=width()*1.0/height();
@@ -79,7 +96,7 @@ void ImageWidget::chooseBestRect(QRect& rect,QPixmap& image)
         int h=height()*imageRatio;
         rect.setLeft(0);
         rect.setTop((height()-h)/2);
-        rect.setRight(width());
+        rect.setRight(w);
         rect.setBottom((height()+h)/2);
     }
     else
@@ -88,7 +105,7 @@ void ImageWidget::chooseBestRect(QRect& rect,QPixmap& image)
         int h=height();
         rect.setTop(0);
         rect.setLeft((width()-w)/2);
-        rect.setBottom(height());
+        rect.setBottom(h);
         rect.setRight((width()+w)/2);
     }
 }

@@ -3,6 +3,7 @@
 
 #include <QWidget>
 #include <QPainter>
+#include <QImage>
 #include <QFileInfo>
 #include <QPair>
 #include <QMap>
@@ -29,7 +30,7 @@ protected:
     void paintEvent(QPaintEvent *) override;
 
 private:
-    void chooseBestRect(QRect& rect,QPixmap& image);  //image file name vector
+    void chooseBestRect(QRect& rect,QImage& image);  //image file name vector
     QVector<QString> imageFileVector;
     //image resolution
     int imageWidth;
