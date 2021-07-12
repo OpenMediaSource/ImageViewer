@@ -3,17 +3,77 @@
 ImageData::ImageData(QString image,QImgFmt format,QSize size)
 {
     file=image;
-    //make sure width and height is even not odd
-    int width=size.width()%2?size.width()-1:size.width();
-    int height=size.height()%2?size.height()-1:size.height();
-    imageSize.setWidth(width);
-    imageSize.setHeight(height);
+    imageSize=size;
     imageFormat=format;
-    memset(&sizePerPixes,0,sizeof(sizePerPixes));
     QFile file(image);
     file.open(QIODevice::ReadOnly);
     dataByte=file.readAll();
     file.close();
+}
+int ImageData::width()
+{
+    return imageSize.width();
+}
+int ImageData::height()
+{
+    return imageSize.height();
+}
+
+char* ImageData::data()
+{
+    if(imageFormat>=IMAGE_FORMAT_YUV&&imageFormat<=IMAGE_FORMAT_411R)
+    {
+        for(int i=0;i<imageSize.width();i++)
+            for(int j=0;j<imageSize.height();j++)
+            {
+                int index=i*imageSize.width()+j;
+                char Y=YUVAcomponentData[0][index];
+                char U=YUVAcomponentData[1][index];
+                char V=YUVAcomponentData[2][index];
+                char A=YUVAcomponentData[3][index];
+                // YUVA to RGBA
+                char R = Y+1.4075 *(V-128);
+                char G = Y-0.3455 *(U-128)-0.7169*(V-128);
+                char B = Y+1.779 *(U-128);
+                RGBAData->append(R);
+                RGBAData->append(G);
+                RGBAData->append(B);
+                RGBAData->append(A);
+            }
+    }
+    else if(imageFormat>=IMAGE_FORMAT_RGBA&&imageFormat<=IMAGE_FORMAT_AB30)
+    {
+        for(int i=0;i<imageSize.width();i++)
+            for(int j=0;j<imageSize.height();j++)
+            {
+                int index=i*imageSize.width()+j;
+                RGBAData->append(RGBAcomponentData[0][index]);
+                RGBAData->append(RGBAcomponentData[1][index]);
+                RGBAData->append(RGBAcomponentData[2][index]);
+                RGBAData->append(RGBAcomponentData[3][index]);
+            }
+    }
+    else if(imageFormat>=IMAGE_FORMAT_Y16&&imageFormat<=IMAGE_FORMAT_Y800)
+    {
+        for(int i=0;i<imageSize.width();i++)
+            for(int j=0;j<imageSize.height();j++)
+            {
+                int index=i*imageSize.width()+j;
+                char Y=YUVAcomponentData[0][index];
+                char U=0;
+                char V=0;
+                char A=YUVAcomponentData[3][index];
+                // YUVA to RGBA
+                char R = Y;
+                char G = U;
+                char B = V;
+                RGBAData->append(R);
+                RGBAData->append(G);
+                RGBAData->append(B);
+                RGBAData->append(A);
+            }
+    }
+    return RGBAData->data();
 }
 
 void ImageData::ImageData::readRGBAcomponentData()

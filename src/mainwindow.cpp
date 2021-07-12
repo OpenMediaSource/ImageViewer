@@ -11,9 +11,9 @@ MainWindow::MainWindow(QWidget *parent)
     connect(ui->menuFormat,SIGNAL(triggered(QAction *)),this,SLOT(formatChanged(QAction *)));
     connect(ui->menuMode,SIGNAL(triggered(QAction *)),this,SLOT(modeChanged(QAction *)));
     connect(ui->showButton, SIGNAL(clicked()), this, SLOT(showImage()));
-    connect(ui->lineEditWidth, SIGNAL(editingFinished()), this, SLOT(freshMenuSize()));
-    connect(ui->lineEditHeight, SIGNAL(editingFinished()), this, SLOT(freshMenuSize()));
-    connect(ui->lineEditFomat, SIGNAL(editingFinished()), this, SLOT(freshMenuFormat()));
+    //connect(ui->lineEditWidth, SIGNAL(editingFinished()), this, SLOT(freshMenuSize()));
+    //connect(ui->lineEditHeight, SIGNAL(editingFinished()), this, SLOT(freshMenuSize()));
+    //connect(ui->lineEditFomat, SIGNAL(editingFinished()), this, SLOT(freshMenuFormat()));
 }
 
 MainWindow::~MainWindow()
@@ -28,6 +28,13 @@ MainWindow::~MainWindow()
 void MainWindow::sizeChanged(QAction *action)
 {
     qDebug("this is a sizeChanged test");
+    foreach(auto it,ui->menuSize->actions())
+    {
+        qDebug("this is a sizeChanged setchecked test");
+        if(it->isChecked())
+            it->setChecked(false);
+    }
+    action->setChecked(true);
     QString sizeString=action->text();
     QString width,height;
     if(sizeString.contains('X'))
@@ -86,6 +93,12 @@ void MainWindow::fileChanged(QAction * action)
 }
 void MainWindow::modeChanged(QAction * action)
 {
+    foreach(auto it,ui->menuMode->actions())
+    {
+        if(it->isChecked())
+            it->setChecked(false);
+    }
+    action->setChecked(true);
     if(action->text()==tr("single-image"))
         ui->widget->setShowMode(0);
     else if(action->text()==tr("muti-image"))
@@ -105,6 +118,10 @@ void MainWindow::showImage()
     ui->widget->update();
 }
 void MainWindow::freshMenuSize()
+{
+
+}
+void MainWindow::freshMenuFormat()
 {
 
 }

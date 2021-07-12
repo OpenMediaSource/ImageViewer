@@ -433,6 +433,12 @@
      <addaction name="action1920x1080"/>
     </widget>
     <widget class="QMenu" name="menu720P">
+     <property name="autoFillBackground">
+      <bool>false</bool>
+     </property>
+     <property name="inputMethodHints">
+      <set>Qt::ImhNone</set>
+     </property>
      <property name="title">
       <string>720P</string>
      </property>

@@ -78,7 +78,7 @@ void ImageWidget::paintEvent(QPaintEvent* event)
         {
             QSize iSize(imageWidth,imageHeight);
             ImageData imagedata(imageFileVector[i],(QImgFmt)imageFormat,iSize);
-            QImage image((uchar*)imagedata.RGBAcomponentData->data(),imageWidth,imageHeight,QImage::Format_RGBA8888);
+            QImage image((uchar*)imagedata.data(),imageWidth,imageHeight,QImage::Format_RGBA8888);
             QRect rect;
             chooseBestRect(rect,image);
             painter.drawImage(rect,image);
