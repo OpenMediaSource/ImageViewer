@@ -2,6 +2,9 @@
 
 ImageData::ImageData(QString image,QImgFmt format,QSize size)
 {
+    qDebug("yuv file path %s ",qUtf8Printable(image));
+    qDebug("yuv file size (%d,%d) ",size.width(),size.height());
+    qDebug("yuv file format %d ",format);
     file=image;
     imageSize=size;
     imageFormat=format;
@@ -23,6 +26,7 @@ char* ImageData::data()
 {
     if(imageFormat>=IMAGE_FORMAT_YUV&&imageFormat<=IMAGE_FORMAT_411R)
     {
+        readYUVAcomponentData();
         for(int i=0;i<imageSize.width();i++)
             for(int j=0;j<imageSize.height();j++)
             {
@@ -43,6 +47,7 @@ char* ImageData::data()
     }
     else if(imageFormat>=IMAGE_FORMAT_RGBA&&imageFormat<=IMAGE_FORMAT_AB30)
     {
+        readRGBAcomponentData();
         for(int i=0;i<imageSize.width();i++)
             for(int j=0;j<imageSize.height();j++)
             {
@@ -55,6 +60,7 @@ char* ImageData::data()
     }
     else if(imageFormat>=IMAGE_FORMAT_Y16&&imageFormat<=IMAGE_FORMAT_Y800)
     {
+        readYUVAcomponentData();
         for(int i=0;i<imageSize.width();i++)
             for(int j=0;j<imageSize.height();j++)
             {
@@ -561,22 +567,27 @@ void ImageData::readDataFromP016(){
 
 //read YUV420 data
 void ImageData::readDataFromNV12(){
+    qDebug("file data size %d",dataByte.size());
     char* Ypointer=dataByte.data();
+    Q_ASSERT(Ypointer!=Q_NULLPTR);
     //extract Y data
     int YbytesPerPixes=1;
     for(int i=0;i<imageSize.width();i++)
         for(int j=0;j<imageSize.height();j++)
         {
-            int index=i*imageSize.width()*YbytesPerPixes*j;
+            int index=i*imageSize.width()*YbytesPerPixes+j;
+            qDebug("data index %d",index);
             char Y=Ypointer[index];
             YUVAcomponentData[0].append(Y);
         }
+    qDebug()<<YUVAcomponentData[0];
     char* UVpointer=Ypointer+imageSize.width()*imageSize.height();
+    Q_ASSERT(UVpointer!=Q_NULLPTR);
     int UVbytesPerPixes=2;
     for(int i=0;i<imageSize.width()/2;i++)
-        for(int j=0;j<imageSize.height()/2;j++)
+        for(int j=0;j<imageSize.height();j++)
         {
-            int index=i*imageSize.width()*UVbytesPerPixes*j;
+            int index=(i*imageSize.width()+j)*UVbytesPerPixes;
             char U=UVpointer[index];
             char V=UVpointer[index+1];
             //extract U data
@@ -593,7 +604,9 @@ void ImageData::readDataFromNV12(){
     memset(YUVAcomponentData[3].data(),0xff,imageSize.width()*imageSize.height());
 }
 void ImageData::readDataFromNV21(){
+    qDebug("file data size %d",dataByte.size());
     char* Ypointer=dataByte.data();
+    Q_ASSERT(Ypointer!=Q_NULLPTR);
     //extract Y data
     int YbytesPerPixes=1;
     for(int i=0;i<imageSize.width();i++)
@@ -604,9 +617,10 @@ void ImageData::readDataFromNV21(){
             YUVAcomponentData[0].append(Y);
         }
     char* UVpointer=Ypointer+imageSize.width()*imageSize.height();
+    Q_ASSERT(UVpointer!=Q_NULLPTR);
     int UVbytesPerPixes=2;
     for(int i=0;i<imageSize.width()/2;i++)
-        for(int j=0;j<imageSize.height()/2;j++)
+        for(int j=0;j<imageSize.height();j++)
         {
             int index=i*imageSize.width()*UVbytesPerPixes*j;
             char V=UVpointer[index];

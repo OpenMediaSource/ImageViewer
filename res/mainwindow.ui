@@ -1208,6 +1208,9 @@
    </property>
   </action>
   <action name="actionothers">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
     <string>others</string>
    </property>

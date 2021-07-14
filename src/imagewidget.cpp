@@ -76,6 +76,7 @@ void ImageWidget::paintEvent(QPaintEvent* event)
         }
         else
         {
+            qDebug("start draw yuv file ");
             QSize iSize(imageWidth,imageHeight);
             ImageData imagedata(imageFileVector[i],(QImgFmt)imageFormat,iSize);
             QImage image((uchar*)imagedata.data(),imageWidth,imageHeight,QImage::Format_RGBA8888);

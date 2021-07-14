@@ -7,6 +7,7 @@
 #include <QDataStream>
 #include <QFileInfo>
 #include <qmath.h>
+#include <QDebug>
 
 enum QImgFmt{
     IMAGE_FORMAT_NONE=0,
