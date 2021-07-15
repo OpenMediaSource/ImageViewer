@@ -133,6 +133,11 @@ void ImageData::ImageData::readRGBAcomponentData()
     default:
         break;
     }
+    qDebug("read RGBA data finished");
+    qDebug("read R data size %d",RGBAcomponentData[0].size());
+    qDebug("read G data size %d",RGBAcomponentData[1].size());
+    qDebug("read B data size %d",RGBAcomponentData[2].size());
+    qDebug("read A data size %d",RGBAcomponentData[3].size());
 }
 void ImageData::ImageData::readYUVAcomponentData()
 {
@@ -227,6 +232,11 @@ void ImageData::ImageData::readYUVAcomponentData()
     default:
         break;
     }
+    qDebug("read YUVA data finished");
+    qDebug("read Y data size %d",YUVAcomponentData[0].size());
+    qDebug("read U data size %d",YUVAcomponentData[1].size());
+    qDebug("read V data size %d",YUVAcomponentData[2].size());
+    qDebug("read A data size %d",YUVAcomponentData[3].size());
 }
 
 //read YUV444 data
@@ -572,36 +582,42 @@ void ImageData::readDataFromNV12(){
     Q_ASSERT(Ypointer!=Q_NULLPTR);
     //extract Y data
     int YbytesPerPixes=1;
-    for(int i=0;i<imageSize.width();i++)
-        for(int j=0;j<imageSize.height();j++)
+    for(int i=0;i<imageSize.height();i++)
+        for(int j=0;j<imageSize.width();j++)
         {
             int index=i*imageSize.width()*YbytesPerPixes+j;
-            qDebug("data index %d",index);
+            //qDebug("Y data index %d",index);
             char Y=Ypointer[index];
             YUVAcomponentData[0].append(Y);
         }
-    qDebug()<<YUVAcomponentData[0];
     char* UVpointer=Ypointer+imageSize.width()*imageSize.height();
     Q_ASSERT(UVpointer!=Q_NULLPTR);
     int UVbytesPerPixes=2;
-    for(int i=0;i<imageSize.width()/2;i++)
-        for(int j=0;j<imageSize.height();j++)
+    for(int i=0;i<imageSize.height()/2;i++)
+    {
+        QByteArray bitCopy[2];
+        bitCopy->clear();
+        for(int j=0;j<imageSize.width()/2;j++)
         {
-            int index=(i*imageSize.width()+j)*UVbytesPerPixes;
+            int index=i*imageSize.width()+j*UVbytesPerPixes;
+            qDebug("UV data index %d",index);
             char U=UVpointer[index];
             char V=UVpointer[index+1];
             //extract U data
             YUVAcomponentData[1].append(U);
             YUVAcomponentData[1].append(U);
-            YUVAcomponentData[1].append(U);
-            YUVAcomponentData[1].append(U);
+            bitCopy[0].append(U);
+            bitCopy[0].append(U);
             //extract V data
             YUVAcomponentData[2].append(V);
             YUVAcomponentData[2].append(V);
-            YUVAcomponentData[2].append(V);
-            YUVAcomponentData[2].append(V);
+            bitCopy[1].append(V);
+            bitCopy[1].append(V);
         }
-    memset(YUVAcomponentData[3].data(),0xff,imageSize.width()*imageSize.height());
+        YUVAcomponentData[1].append(bitCopy[0]);
+        YUVAcomponentData[2].append(bitCopy[1]);
+    }
+    YUVAcomponentData[3].append(imageSize.width()*imageSize.height(),0xff);
 }
 void ImageData::readDataFromNV21(){
     qDebug("file data size %d",dataByte.size());
@@ -612,7 +628,8 @@ void ImageData::readDataFromNV21(){
     for(int i=0;i<imageSize.width();i++)
         for(int j=0;j<imageSize.height();j++)
         {
-            int index=i*imageSize.width()*YbytesPerPixes*j;
+            int index=i*imageSize.width()*YbytesPerPixes+j;
+            qDebug("data index %d",index);
             char Y=Ypointer[index];
             YUVAcomponentData[0].append(Y);
         }
@@ -622,21 +639,17 @@ void ImageData::readDataFromNV21(){
     for(int i=0;i<imageSize.width()/2;i++)
         for(int j=0;j<imageSize.height();j++)
         {
-            int index=i*imageSize.width()*UVbytesPerPixes*j;
+            int index=(i*imageSize.width()+j)*UVbytesPerPixes;
             char V=UVpointer[index];
             char U=UVpointer[index+1];
             //extract U data
             YUVAcomponentData[1].append(U);
             YUVAcomponentData[1].append(U);
-            YUVAcomponentData[1].append(U);
-            YUVAcomponentData[1].append(U);
             //extract V data
             YUVAcomponentData[2].append(V);
             YUVAcomponentData[2].append(V);
-            YUVAcomponentData[2].append(V);
-            YUVAcomponentData[2].append(V);
         }
-    memset(YUVAcomponentData[3].data(),0xff,imageSize.width()*imageSize.height());
+    YUVAcomponentData[3].append(imageSize.width()*imageSize.height(),0xff);
 }
 void ImageData::readDataFromYV12(){
     char* Ypointer=dataByte.data();
@@ -675,7 +688,7 @@ void ImageData::readDataFromYV12(){
             YUVAcomponentData[2].append(V);
             YUVAcomponentData[2].append(V);
         }
-    memset(YUVAcomponentData[3].data(),0xff,imageSize.width()*imageSize.height());
+    YUVAcomponentData[3].append(imageSize.width()*imageSize.height(),0xff);
 }
 void ImageData::readDataFromI420(){
     char* Ypointer=dataByte.data();
@@ -714,7 +727,7 @@ void ImageData::readDataFromI420(){
             YUVAcomponentData[2].append(U);
             YUVAcomponentData[2].append(U);
         }
-    memset(YUVAcomponentData[3].data(),0xff,imageSize.width()*imageSize.height());
+    YUVAcomponentData[3].append(imageSize.width()*imageSize.height(),0xff);
 }
 void ImageData::readDataFromI010(){
     char* Ypointer=dataByte.data();
@@ -753,19 +766,22 @@ void ImageData::readDataFromI010(){
             YUVAcomponentData[2].append(U);
             YUVAcomponentData[2].append(U);
         }
-    memset(YUVAcomponentData[3].data(),0xff,imageSize.width()*imageSize.height());
+    YUVAcomponentData[3].append(imageSize.width()*imageSize.height(),0xff);
 }
 
 //read YUV440 data
 void ImageData::readDataFrom422V(){
     char* Ypointer=dataByte.data();
     //extract Y data
+    YUVAcomponentData[0].resize(imageSize.width()*imageSize.height()/2);
     memcpy(YUVAcomponentData[0].data(),Ypointer,imageSize.width()*imageSize.height());
     char* Vpointer=Ypointer+imageSize.width()*imageSize.height();
+    YUVAcomponentData[2].resize(imageSize.width()*imageSize.height()/2);
     memcpy(YUVAcomponentData[2].data(),Vpointer,imageSize.width()*imageSize.height()/2);
     char* Upointer=Vpointer+imageSize.width()*imageSize.height()/2;
+    YUVAcomponentData[1].resize(imageSize.width()*imageSize.height()/2);
     memcpy(YUVAcomponentData[1].data(),Upointer,imageSize.width()*imageSize.height()/2);
-    memset(YUVAcomponentData[3].data(),0xff,imageSize.width()*imageSize.height());
+    YUVAcomponentData[3].append(imageSize.width()*imageSize.height(),0xff);
 }
 
 //read YUV440 data
@@ -799,7 +815,7 @@ void ImageData::readDataFromNV11(){
             YUVAcomponentData[2].append(V);
             YUVAcomponentData[2].append(V);
         }
-    memset(YUVAcomponentData[3].data(),0xff,imageSize.width()*imageSize.height());
+    YUVAcomponentData[3].append(imageSize.width()*imageSize.height(),0xff);
 }
 void ImageData::readDataFrom411P(){
     char* Ypointer=dataByte.data();
@@ -809,7 +825,7 @@ void ImageData::readDataFrom411P(){
     memcpy(YUVAcomponentData[2].data(),Vpointer,imageSize.width()*imageSize.height()/4);
     char* Upointer=Vpointer+imageSize.width()*imageSize.height()/4;
     memcpy(YUVAcomponentData[1].data(),Upointer,imageSize.width()*imageSize.height()/4);
-    memset(YUVAcomponentData[3].data(),0xff,imageSize.width()*imageSize.height());
+    YUVAcomponentData[3].append(imageSize.width()*imageSize.height(),0xff);
 }
 void ImageData::readDataFrom411R(){
     qDebug("format 411R is deplicated");
@@ -869,7 +885,7 @@ void ImageData::readDataFromABGR(){
     for(int i=0;i<imageSize.width();i++)
         for(int j=0;j<imageSize.height();j++)
         {
-            int index=i*imageSize.width()*bytesPerPixes*j;
+            int index=(i*imageSize.width()+j)*bytesPerPixes;
             //extract A data
             RGBAcomponentData[3].append(dataByte[index]);
             //extract B data
@@ -885,7 +901,7 @@ void ImageData::readDataFromRGBX(){
     for(int i=0;i<imageSize.width();i++)
         for(int j=0;j<imageSize.height();j++)
         {
-            int index=i*imageSize.width()*bytesPerPixes*j;
+            int index=(i*imageSize.width()+j)*bytesPerPixes;
             //extract R data
             RGBAcomponentData[0].append(dataByte[index]);
             //extract G data
@@ -901,7 +917,7 @@ void ImageData::readDataFromBGRX(){
     for(int i=0;i<imageSize.width();i++)
         for(int j=0;j<imageSize.height();j++)
         {
-            int index=i*imageSize.width()*bytesPerPixes*j;
+            int index=(i*imageSize.width()+j)*bytesPerPixes;
             //extract B data
             RGBAcomponentData[2].append(dataByte[index]);
             //extract G data
@@ -917,7 +933,7 @@ void ImageData::readDataFromXRGB(){
     for(int i=0;i<imageSize.width();i++)
         for(int j=0;j<imageSize.height();j++)
         {
-            int index=i*imageSize.width()*bytesPerPixes*j;
+            int index=(i*imageSize.width()+j)*bytesPerPixes;
             //extract A data ,default 0xff while no A component
             RGBAcomponentData[3].append(0xff);
             //extract R data
@@ -932,9 +948,13 @@ void ImageData::readDataFromRGBP(){
     char* Rpointer=dataByte.data();
     char* Gpointer=Rpointer+imageSize.width()*imageSize.height();
     char* Bpointer=Gpointer+imageSize.width()*imageSize.height();
+    RGBAcomponentData[0].resize(imageSize.height());
     memcpy(RGBAcomponentData[0].data(),Rpointer,imageSize.width()*imageSize.height());
+    RGBAcomponentData[1].resize(imageSize.height());
     memcpy(RGBAcomponentData[1].data(),Gpointer,imageSize.width()*imageSize.height());
+    RGBAcomponentData[2].resize(imageSize.height());
     memcpy(RGBAcomponentData[2].data(),Bpointer,imageSize.width()*imageSize.height());
+    RGBAcomponentData[3].resize(imageSize.height());
     memset(RGBAcomponentData[3].data(),0xff,imageSize.width()*imageSize.height());
 }
 void ImageData::readDataFromBGRP(){
@@ -951,7 +971,7 @@ void ImageData::readDataFromRGB565(){
     for(int i=0;i<imageSize.width();i++)
         for(int j=0;j<imageSize.height();j++)
         {
-            int index=i*imageSize.width()*bytesPerPixes*j;
+            int index=(i*imageSize.width()+j)*bytesPerPixes;
             int value=dataByte[index]+(dataByte[index+1]<<8);
             char R=value&0x1f;
             char G=value&0x7d0;
@@ -971,7 +991,7 @@ void ImageData::readDataFromBGR565(){
     for(int i=0;i<imageSize.width();i++)
         for(int j=0;j<imageSize.height();j++)
         {
-            int index=i*imageSize.width()*bytesPerPixes*j;
+            int index=(i*imageSize.width()+j)*bytesPerPixes;
             int value=dataByte[index]+(dataByte[index+1]<<8);
             char B=value&0x1f;
             char G=value&0x7d0;
@@ -991,10 +1011,11 @@ void ImageData::readDataFromARGB64(){
     char* Rpointer=Apointer+imageSize.width()*imageSize.height();
     char* Gpointer=Rpointer+imageSize.width()*imageSize.height();
     char* Bpointer=Gpointer+imageSize.width()*imageSize.height();
+    int bytesPerPixes=2;
     for(int i=0;i<imageSize.width();i++)
         for(int j=0;j<imageSize.height();j++)
         {
-            int index=i*imageSize.width()*j;
+            int index=(i*imageSize.width()+j)*bytesPerPixes;
             int A=(Apointer[index]+(Apointer[index+1]<<8))/(qPow(2,16)-1)*255;
             int R=(Rpointer[index]+(Rpointer[index+1]<<8))/(qPow(2,16)-1)*255;
             int G=(Gpointer[index]+(Gpointer[index+1]<<8))/(qPow(2,16)-1)*255;
@@ -1014,10 +1035,11 @@ void ImageData::readDataFromABGR64(){
     char* Bpointer=Apointer+imageSize.width()*imageSize.height();
     char* Gpointer=Bpointer+imageSize.width()*imageSize.height();
     char* Rpointer=Gpointer+imageSize.width()*imageSize.height();
+    int bytesPerPixes=2;
     for(int i=0;i<imageSize.width();i++)
         for(int j=0;j<imageSize.height();j++)
         {
-            int index=i*imageSize.width()*j;
+            int index=(i*imageSize.width()+j)*bytesPerPixes;
             int A=(Apointer[index]+(Apointer[index+1]<<8))/(qPow(2,16)-1)*255;
             int R=(Rpointer[index]+(Rpointer[index+1]<<8))/(qPow(2,16)-1)*255;
             int G=(Gpointer[index]+(Gpointer[index+1]<<8))/(qPow(2,16)-1)*255;
@@ -1038,7 +1060,7 @@ void ImageData::readDataFromAR30(){
     for(int i=0;i<imageSize.width();i++)
         for(int j=0;j<imageSize.height();j++)
         {
-            int index=i*imageSize.width()*bytesPerPixes*j;
+            int index=(i*imageSize.width()+j)*bytesPerPixes;
             int value=dataPointer[index]+(dataPointer[index+1]<<8)+(dataPointer[index+1]<<16)+(dataPointer[index+1]<<24);
             int A=(value&0xc)/(qPow(2,2)-1)*255;
             int R=(value&0x3ff)/(qPow(2,10)-1)*255;
@@ -1060,7 +1082,7 @@ void ImageData::readDataFromAB30(){
     for(int i=0;i<imageSize.width();i++)
         for(int j=0;j<imageSize.height();j++)
         {
-            int index=i*imageSize.width()*bytesPerPixes*j;
+            int index=(i*imageSize.width()+j)*bytesPerPixes;
             int value=dataPointer[index]+(dataPointer[index+1]<<8)+(dataPointer[index+1]<<16)+(dataPointer[index+1]<<24);
             char A=(value&0xc)/(qPow(2,2)-1)*255;
             char B=(value&0x3ff)/(qPow(2,10)-1)*255;
@@ -1084,7 +1106,7 @@ void ImageData::readDataFromY16(){
     for(int i=0;i<imageSize.width();i++)
         for(int j=0;j<imageSize.height();j++)
         {
-            int index=i*imageSize.width()*bytesPerPixes*j;
+            int index=(i*imageSize.width()+j)*bytesPerPixes;
             int value=dataPointer[index]+(dataPointer[index+1]<<8);
             char Y=value/(qPow(2,16)-1)*255;
             RGBAcomponentData[0].append(Y);
@@ -1102,7 +1124,7 @@ void ImageData::readDataFromY8(){
     for(int i=0;i<imageSize.width();i++)
         for(int j=0;j<imageSize.height();j++)
         {
-            int index=i*imageSize.width()*bytesPerPixes*j;
+            int index=(i*imageSize.width()+j)*bytesPerPixes;
             char Y=dataPointer[index];
             RGBAcomponentData[0].append(Y);
             //extract G data

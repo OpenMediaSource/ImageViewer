@@ -165,7 +165,7 @@
                  </font>
                 </property>
                 <property name="text">
-                 <string>1920</string>
+                 <string>720</string>
                 </property>
                </widget>
               </item>
@@ -193,7 +193,7 @@
                  </font>
                 </property>
                 <property name="text">
-                 <string>1080</string>
+                 <string>480</string>
                 </property>
                </widget>
               </item>
@@ -226,7 +226,7 @@
                  </font>
                 </property>
                 <property name="text">
-                 <string>PNG</string>
+                 <string>NV12</string>
                 </property>
                </widget>
               </item>

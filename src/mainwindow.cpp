@@ -65,7 +65,7 @@ void MainWindow::fileChanged(QAction * action)
         //打开图片操作
         QString fileName = QFileDialog::getOpenFileName(
                     this, tr("open image file"),
-                    "./", tr("Image files(*.bmp *.jpg *.pbm *.pgm *.png *.ppm *.xbm *.xpm);;All files (*.*)"));
+                    "./", tr("All files (*.*);;Image files(*.bmp *.jpg *.pbm *.pgm *.png *.ppm *.xbm *.xpm);;YUV files (*.YUV *.yuv *.YUVA *.yuva);;RGB files (*.rgb *.RGB *.RGBA *.rgba)"));
 
         if(fileName.isEmpty())
         {
