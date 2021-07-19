@@ -36,9 +36,12 @@ char* ImageData::data()
                 char V=YUVAcomponentData[2][index];
                 char A=YUVAcomponentData[3][index];
                 // YUVA to RGBA
+#if 1
                 char R = Y+1.4075 *(V-128);
                 char G = Y-0.3455 *(U-128)-0.7169*(V-128);
                 char B = Y+1.779 *(U-128);
+#endif
+
                 RGBAData->append(R);
                 RGBAData->append(G);
                 RGBAData->append(B);
@@ -349,7 +352,7 @@ void ImageData::readDataFromYUV2(){
     for(int i=0;i<imageSize.width();i++)
         for(int j=0;j<imageSize.height();j++)
         {
-            int index=i*imageSize.width()*bytesPerPixes*j;
+            int index=(i*imageSize.width()+j)*bytesPerPixes;
             //extract Y data
             YUVAcomponentData[0].append(dataByte[index]);
             //extract U data
@@ -371,7 +374,7 @@ void ImageData::readDataFromVYUY(){
     for(int i=0;i<imageSize.width();i++)
         for(int j=0;j<imageSize.height();j++)
         {
-            int index=i*imageSize.width()*bytesPerPixes*j;
+            int index=(i*imageSize.width()+j)*bytesPerPixes;
             //extract Y data
             YUVAcomponentData[0].append(dataByte[index+1]);
             //extract U data
