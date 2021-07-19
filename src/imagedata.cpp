@@ -277,9 +277,13 @@ void ImageData::readDataFrom444P(){
     char* Ypointer=dataByte.data();
     char* Upointer=Ypointer+imageSize.width()*imageSize.height();
     char* Vpointer=Upointer+imageSize.width()*imageSize.height();
+    YUVAcomponentData[0].reserve(imageSize.width()*imageSize.height());
     memcpy(YUVAcomponentData[0].data(),Ypointer,imageSize.width()*imageSize.height());
+    YUVAcomponentData[1].reserve(imageSize.width()*imageSize.height());
     memcpy(YUVAcomponentData[1].data(),Upointer,imageSize.width()*imageSize.height());
+    YUVAcomponentData[2].reserve(imageSize.width()*imageSize.height());
     memcpy(YUVAcomponentData[2].data(),Vpointer,imageSize.width()*imageSize.height());
+    YUVAcomponentData[3].reserve(imageSize.width()*imageSize.height());
     memset(YUVAcomponentData[3].data(),0xff,imageSize.width()*imageSize.height());
 }
 void ImageData::readDataFromYV24(){
