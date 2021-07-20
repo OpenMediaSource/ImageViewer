@@ -152,7 +152,7 @@ void ImageData::ImageData::readYUVAcomponentData()
         readDataFromAYUV();
         break;
     case IMAGE_FORMAT_YUY2:
-        readDataFromYUV2();
+        readDataFromYUY2();
         break;
     case IMAGE_FORMAT_VYUY:
         readDataFromVYUY();
@@ -351,7 +351,7 @@ void ImageData::readDataFromY416(){
 }
 
 //read YUV422 data
-void ImageData::readDataFromYUV2(){
+void ImageData::readDataFromYUY2(){
     int bytesPerPixes=2;
     for(int i=0;i<imageSize.width();i++)
         for(int j=0;j<imageSize.height();j++)
@@ -844,7 +844,7 @@ void ImageData::readDataFromRGBA(){
     for(int i=0;i<imageSize.width();i++)
         for(int j=0;j<imageSize.height();j++)
         {
-            int index=i*imageSize.width()*bytesPerPixes*j;
+            int index=(i*imageSize.width()+j)*bytesPerPixes;
             //extract R data
             RGBAcomponentData[0].append(dataByte[index]);
             //extract G data

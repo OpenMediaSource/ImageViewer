@@ -105,7 +105,7 @@ private:
     void readDataFromY416();
 
     //read YUV422 data
-    void readDataFromYUV2();
+    void readDataFromYUY2();
     void readDataFromVYUY();
     void readDataFromYVYU();
     void readDataFromP208();
