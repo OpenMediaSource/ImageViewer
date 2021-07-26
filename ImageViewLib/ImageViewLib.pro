@@ -7,9 +7,11 @@ CONFIG -= debug_and_release
 CONFIG += object_parallel_to_source
 
 SOURCES += $$files(src/*.cpp, true) \
+    src/YUVProcess.cpp \
     src/imagehander.cpp
 HEADERS += $$files(src/*.h, true) \
-    src/imagehander.h
+    src/imagehander.h \
+    src/imageprocess.h
 
 INCLUDEPATH += src/
 
