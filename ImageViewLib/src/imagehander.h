@@ -15,23 +15,33 @@ typedef enum
     IMAGE_PROCESS_MAX
 }ImageProcessFlag;
 
+//for ProcessParamsBuffer some member is
+//useful but some members is of no use accoding
+//to the relative operation
 typedef struct
 {
     ImageProcessFlag flag;
-    TransferParamsBuffer transferBuffer;
-    ScaleParamsBuffer scalerBuffer;
-    DenoiseParamsBuffer denoiseBuffer;
-    SharpenParamsBuffer sharpenBuffer;
+    unsigned char* srcData;
+    unsigned int srcWidth;
+    unsigned int srcHeight;
+    ImgFormat srcFormat;
+    unsigned char* dstData;
+    unsigned int dstWidth;
+    unsigned int dstHeight;
+    ImgFormat dstFormat;
+    unsigned int rotation;
+    float denoiseFactor;
+    float sharpenFactor;
 }ProcessParamsBuffer;
 
 class ImageHander
 {
 public:
-    ImageHander();
+    ImageHander(ImgFormat format);
     ~ImageHander();
     void ProcessImage(ProcessParamsBuffer ppBuffer);
 private:
-    std::shared_ptr<ImageHander> imageHander;
+    std::shared_ptr<ImageOperations> imageOps;
 };
 
 #endif // IMAGEHANDER_H

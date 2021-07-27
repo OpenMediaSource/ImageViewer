@@ -64,7 +64,7 @@ typedef enum {
 
 typedef struct
 {
-    unsigned char* data;
+    unsigned char* srcdata;
     unsigned int width;
     unsigned int height;
     ImgFormat srcFormat;
@@ -85,18 +85,18 @@ typedef struct
 
 typedef struct
 {
-    unsigned char* data;
+    unsigned char* srcData;
     unsigned int width;
     unsigned int height;
     ImgFormat format;
-    //[1,4] for [90,270]
     unsigned char* dstData;
-    int rotation;
+    //[1,4] for [90,270]
+    unsigned int rotation;
 }RotateParamsBuffer;
 
 typedef struct
 {
-    unsigned char* data;
+    unsigned char* srcData;
     unsigned int width;
     unsigned int height;
     ImgFormat format;
