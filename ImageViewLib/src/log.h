@@ -93,5 +93,4 @@ class Log;
 }
 #endif
 
-#endif
 #endif // LOG_H
