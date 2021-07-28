@@ -1,73 +1,51 @@
 #include "log.h"
-using namespace std;
+#include <stdlib.h>
+#include <stdio.h>
 
 class Log
 {
 public:
     Log()
     {
-        char* levelStr= getenv("LOG_LEVEL");
-        if(levelStr)
-            loglevel=(Loglevel)atoi(levelStr);
+        char * level=getenv("LOG_LEVEL");
+        if(level)
+            logLevel=(LOG_LEVEL)atoi(level);
         else
-            loglevel=LOG_LEVEL_WARNING;
-        char* levelFlag= getenv("LOG_FLAG");
-        if(levelStr)
-            logFlag=(unsigned int)atoi(levelFlag);
+            logLevel=LOG_LEVEL_INFO;
+        char * flag=getenv("LOG_FLAG");
+        if(level)
+            logFlag=(unsigned int)atoi(flag);
         else
             logFlag=0;
     }
-    //set log level to cout info for user
-    //flag : 0 for cout info less than log level
-    //       1 for cout info equalling to log level
-    void debug(initializer_list<string> list,Loglevel level=LOG_LEVEL_DEBUG_A)
+    void setLogLevel(LOG_LEVEL level)
     {
-        if(logFlag==0 && level<=loglevel)
-            logout(list);
-        else if(logFlag && level==loglevel)
-            logout(list);
+        logLevel=level;
     }
-    void error(initializer_list<string> list,Loglevel level=LOG_LEVEL_ERROR)
+    LOG_LEVEL getLogLevel()
     {
-        if(logFlag==0 && level<=loglevel)
-            logout(list);
-        else if(logFlag && level==loglevel)
-            logout(list);
+        return logLevel;
     }
-    void warning(initializer_list<string> list,Loglevel level=LOG_LEVEL_WARNING)
+    void log(LOG_LEVEL level,const char* tag, const char* msg, ...)
     {
-        if(logFlag==0 && level<=loglevel)
-            logout(list);
-        else if(logFlag && level==loglevel)
-            logout(list);
+        if(logFlag==0&&level>=logLevel)
+            slog(tag,msg);
     }
-    void info(initializer_list<string> list,Loglevel level=LOG_LEVEL_INFO)
-    {
-        if(logFlag==0 && level<=loglevel)
-            logout(list);
-        else if(logFlag && level==loglevel)
-            logout(list);
-    }
-    void test(initializer_list<string> list,Loglevel level=LOG_LEVEL_TEST)
-    {
-        if(logFlag==0 && level<=loglevel)
-            logout(list);
-        else if(logFlag && level==loglevel)
-            logout(list);
-    }
-private:
-    Loglevel loglevel;
-    unsigned int logFlag;
-    void logout(initializer_list<string> list)
-    {
-        for(auto & s :list)
-            cout<<s<<" ";
-        cout<<"\n";
-    }
-    //single instance
-    Log* getInstance()
+    static Log* getInstance()
     {
         static Log log;
         return &log;
     }
+private:
+    void slog(const char* tag, const char* msg, ...)
+    {
+        va_list args;
+        va_start(args, msg);
+        fprintf(stdout, "[%s] ", tag);
+        vfprintf(stdout, msg, args);
+        va_end(args);
+    };
+    LOG_LEVEL logLevel;
+    unsigned int logFlag;
 };
+
