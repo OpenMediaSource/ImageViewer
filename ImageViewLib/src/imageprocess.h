@@ -1,6 +1,9 @@
 #ifndef IMAGEPROCESS_H
 #define IMAGEPROCESS_H
 
+#include <memory>
+#include "imageutils.h"
+
 typedef enum {
     IMAGE_FORMAT_NONE=0,
     //normal format
@@ -59,6 +62,8 @@ typedef enum {
     IMAGE_FORMAT_Y16,
     IMAGE_FORMAT_Y8,
     IMAGE_FORMAT_Y800,
+    //other series
+    IMAGE_FORMAT_AI44,
     IMAGE_FORMAT_MAX
 }ImgFormat;
 
@@ -133,6 +138,8 @@ public:
     void rotateImage(RotateParamsBuffer data)override;
     void denoiseImage(DenoiseParamsBuffer data)override;
     void sharpenImage(SharpenParamsBuffer data)override;
+private:
+    std::shared_ptr<ImageUtils> imageUtils;
 };
 class YUVProcess:public ImageOperations
 {
@@ -143,6 +150,8 @@ public:
     void rotateImage(RotateParamsBuffer data)override;
     void denoiseImage(DenoiseParamsBuffer data)override;
     void sharpenImage(SharpenParamsBuffer data)override;
+private:
+    std::shared_ptr<ImageUtils> imageUtils;
 };
 class RGBProcess:public ImageOperations
 {
@@ -153,5 +162,7 @@ public:
     void rotateImage(RotateParamsBuffer data)override;
     void denoiseImage(DenoiseParamsBuffer data)override;
     void sharpenImage(SharpenParamsBuffer data)override;
+private:
+    std::shared_ptr<ImageUtils> imageUtils;
 };
 #endif // IMAGEPROCESS_H

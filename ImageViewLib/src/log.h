@@ -1,32 +1,18 @@
 #ifndef LOG_H
 #define LOG_H
 
-#include <stdio.h>
-#include <string.h>
-#include <stdarg.h>
+#include <iostream>
+#include <string>
+#include <vector>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
+#include <sys/time.h>
 
-//default open log
-#ifndef LOG_NDEBUG
-#define LOG_NOEBUG 0
-#endif
-
-//default tag
-#ifndef LOG_TAG
-#define LOG_TAG "LOG"
-#endif
-
-//default loglevel
-#ifndef LOG_LEVEL
-#define LOG_LEVEL DEBUG
-#endif
+using namespace  std;
 
 typedef enum
 {
     LOG_LEVEL_NONE,
+    LOG_LEVEL_CRASH,
     LOG_LEVEL_PANIC,
     LOG_LEVEL_FATAL,
     LOG_LEVEL_ERROR,
@@ -47,50 +33,45 @@ typedef enum
     LOG_LEVEL_MAX,
 }LOG_LEVEL;
 
-class Log;
+LOG_LEVEL globalLogLevel=LOG_LEVEL_INFO;
+unsigned int globalLogFlag=0;
+vector<string> globalLogClass;
 
-#define _MIN_LEVEL(l)   (LOG_##l)
-#define MIN_LEVEL(l)    _MIN_LEVEL(l)
+class Log
+{
+public:
+    Log(string classStr);
+    Log();
+    void setLogLevel(LOG_LEVEL level);
+    LOG_LEVEL getLogLevel();
 
-#define SLOG(level, msg, ...)    do{Log::getInstance()->log(level, "[%s:]" msg " [%s@L%d]\n",#level,##__VA_ARGS__, __FUNCTION__, __LINE__);}while(0)
+    void log(LOG_LEVEL logLevel,const char* msg,...);
 
-#define LOG(level, ...)        do{if(MIN_LEVEL(LOG_LEVEL)getLogLevel() <= level)SLOG(level, __VA_ARGS__);}while(0)
+    template<typename T, typename... Args>
+    ostream& print(ostream& os, const T& t)
+    {
+        return os << t ;
+    }
 
-#define SET_LOG_LEVEL(level)   do{Log::getInstance()->setLogLevel(level);}while(0)
+    template<typename... Args>
+    void print(ostream& os, const Args&... rest)
+    {
+        print(os, rest...);
+    }
+    void error(const char* msg,...);
+    void debug(const char* msg,...);
+    void info(const char* msg,...);
+    void warning(const char* msg,...);
+    void panic(const char* msg,...);
+    void crash(const char* msg,...);
 
+private:
+    void slog(LOG_LEVEL logLevel,const char* msg,...);
+    bool checkLogLevel(LOG_LEVEL logLevel,unsigned int flag);
+    string LogToString(LOG_LEVEL level);
+    LOG_LEVEL logLevel;
+    string className;
+};
 
-#ifndef LOGV
-#define LOGV(...)   LOG(LOG_VERBOSE, __VA_ARGS__)
-#endif
-
-#ifndef LOGI
-#define LOGI(...)   LOG(LOG_LEVEL_INFO, __VA_ARGS__)
-#endif
-
-#ifndef LOGD
-#define LOGD(...)   LOG(LOG_LEVEL_DEBUG, __VA_ARGS__)
-#endif
-
-#ifndef LOGW
-#define LOGW(...)   LOG(LOG_LEVEL_WARNING, __VA_ARGS__)
-#endif
-
-#ifndef LOGE
-#define LOGE(...)   LOG(LOG_LEVEL_ERROR, __VA_ARGS__)
-#endif
-
-
-#define LOG_CHECK_COND_RETURN(cond, err, ...)       if(cond) { LOGE(__VA_ARGS__); return err;}
-
-#define LOG_CHECK_COND_BREAK(cond, ...)             if(cond) { LOGE(__VA_ARGS__); break;}
-
-#define LOG_CHECK_COND_GOTO(cond, tag, ...)         if(cond) { LOGE(__VA_ARGS__); goto tag; }
-
-#define LOG_CHECK_COND(cond, ...)                   if(cond) { LOGE(__VA_ARGS__);}
-
-
-#ifdef __cplusplus
-}
-#endif
 
 #endif // LOG_H

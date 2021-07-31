@@ -2,7 +2,7 @@
 
 YUVProcess::YUVProcess()
 {
-
+    imageUtils=std::make_shared<ImageUtils>(new ImageUtils);
 }
 void YUVProcess::transferImage(TransferParamsBuffer data)
 {

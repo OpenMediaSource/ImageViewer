@@ -1,6 +1,7 @@
 #include "imageprocess.h"
 GrayProcess::GrayProcess()
 {
+    imageUtils=std::make_shared<ImageUtils>(new ImageUtils);
 }
 void GrayProcess::transferImage(TransferParamsBuffer data)
 {
