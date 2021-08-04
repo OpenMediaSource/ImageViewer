@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <stdint.h>
-#include <memory>
+#include <memory.h>
 
 using namespace std;
 

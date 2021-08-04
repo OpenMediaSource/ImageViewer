@@ -5,12 +5,7 @@ static int RGB2YUV_UR[256], RGB2YUV_UG[256], RGB2YUV_UBVR[256];
 static int                  RGB2YUV_VG[256], RGB2YUV_VB[256];
 
 
-RGB2YUV::RGB2YUV()
-{
-    init_lookup_table();
-}
-
-void RGB2YUV::init_lookup_table()
+void init_lookup_table()
 {
     int i;
 
@@ -42,7 +37,7 @@ void RGB2YUV::init_lookup_table()
  *
  *
  ************************************************************************/
-int RGB2YUV::rgb24_to_yuv420 (int x_dim, int y_dim,
+int rgb24_to_yuv420 (int x_dim, int y_dim,
              unsigned char *bmp,
              unsigned char *yuv, int flip)
 {
@@ -129,7 +124,7 @@ int RGB2YUV::rgb24_to_yuv420 (int x_dim, int y_dim,
 #define ONE_HALF             (1 << (SCALEBITS - 1))
 #define FIX(x)               ((int) ((x) * (1L<<SCALEBITS) + 0.5))
 
-void RGB2YUV::rgb24_to_yuv420p(uint8_t *lum, uint8_t *cb, uint8_t *cr, uint8_t *src, int width, int height)
+void rgb24_to_yuv420p(uint8_t *lum, uint8_t *cb, uint8_t *cr, uint8_t *src, int width, int height)
 {
     int wrap, wrap3, x, y;
     int r, g, b, r1, g1, b1;
@@ -184,4 +179,46 @@ void RGB2YUV::rgb24_to_yuv420p(uint8_t *lum, uint8_t *cb, uint8_t *cr, uint8_t *
         p += wrap3;
         lum += wrap;
     }
+}
+
+unsigned char clip_value(unsigned char x,unsigned char min_val,unsigned char  max_val){
+    if(x>max_val){
+        return max_val;
+    }else if(x<min_val){
+        return min_val;
+    }else{
+        return x;
+    }
+}
+//RGB to YUV420
+bool rgb24_to_yuv420(unsigned char *rgbBuf,unsigned char *yuvBuf,int w,int h)
+{
+    unsigned char*ptrY, *ptrU, *ptrV, *ptrRGB;
+    memset(yuvBuf,0,w*h*3/2);
+    ptrY = yuvBuf;
+    ptrU = yuvBuf + w*h;
+    ptrV = ptrU + (w*h*1/4);
+    unsigned char y, u, v, r, g, b;
+    for (int j = 0; j<h;j++){
+        ptrRGB = rgbBuf + w*j*3 ;
+        for (int i = 0;i<w;i++){
+
+            r = *(ptrRGB++);
+            g = *(ptrRGB++);
+            b = *(ptrRGB++);
+            y = (unsigned char)( ( 66 * r + 129 * g +  25 * b + 128) >> 8) + 16  ;
+            u = (unsigned char)( ( -38 * r -  74 * g + 112 * b + 128) >> 8) + 128 ;
+            v = (unsigned char)( ( 112 * r -  94 * g -  18 * b + 128) >> 8) + 128 ;
+            *(ptrY++) = clip_value(y,0,255);
+            if (j%2==0&&i%2 ==0){
+                *(ptrU++) =clip_value(u,0,255);
+            }
+            else{
+                if (i%2==0){
+                *(ptrV++) =clip_value(v,0,255);
+                }
+            }
+        }
+    }
+    return true;
 }
