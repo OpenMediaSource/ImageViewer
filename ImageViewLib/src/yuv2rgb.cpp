@@ -29,11 +29,12 @@ void init_yuv444p_table()
         Y2[i] = 19837 * i - 311710;
     }
 }
-int yuv_to_rgb24(YUV_TYPE type, unsigned char* yuvbuffer,unsigned char* rgbbuffer, int width, int height)
+int yuv_to_rgb24(unsigned char* yuv,unsigned char* rgb, int width, int height)
 {
 
     return 0;
 }
+
 void init_yuv422p_table()
 {
     int i;
@@ -69,7 +70,7 @@ memory layout:
             +----------+
                 w/2
 */
-int yv16_to_rgb24(unsigned char* yuv422p, unsigned char* rgb, int width, int height)
+int yv16_to_rgb24(unsigned char* yv16, unsigned char* rgb, int width, int height)
 {
     int y, cb, cr;
     int r, g, b;
@@ -80,7 +81,7 @@ int yv16_to_rgb24(unsigned char* yuv422p, unsigned char* rgb, int width, int hei
     unsigned char* p_rgb;
     static int init_yuv422p = 0;    // just do it once
 
-    p_y = yuv422p;
+    p_y = yv16;
     p_u = p_y + width * height;
     p_v = p_u + width * height / 2;
     p_rgb = rgb;
@@ -142,7 +143,7 @@ int yv16_to_rgb24(unsigned char* yuv422p, unsigned char* rgb, int width, int hei
             +--------------------+
                 w/2
 */
-int p208_to_rgb24(unsigned char* yuv422sp, unsigned char* rgb, int width, int height)
+int p208_to_rgb24(unsigned char* p208, unsigned char* rgb, int width, int height)
 {
     int y, cb, cr;
     int r, g, b;
@@ -152,7 +153,7 @@ int p208_to_rgb24(unsigned char* yuv422sp, unsigned char* rgb, int width, int he
     unsigned char* p_rgb;
     static int init_yuv422sp = 0;    // just do it once
 
-    p_y = yuv422sp;
+    p_y = p208;
     p_uv = p_y + width * height;    // uv分量在Y后面
     p_rgb = rgb;
 
@@ -195,60 +196,11 @@ int p208_to_rgb24(unsigned char* yuv422sp, unsigned char* rgb, int width, int he
     }
     return 0;
 }
-int yuyv_to_rgb(unsigned char *yuv_buffer,unsigned char *rgb_buffer,int iWidth,int iHeight)
+int yuyv_to_rgb(unsigned char *yuyv,unsigned char *rgb,int iWidth,int iHeight)
 {
 
     return 0;
 }
-/*
-//转换时从缓冲区最后向前转换，RGB排序为B、G、R，
-//转换得到的图像是倒立的，直接将转换后缓冲区写入BMP文件即可正常查看
-void yuv422p_to_rgb24(unsigned char *yuvbuffer, unsigned char *rgbbuffer, int width, int height)
-{
-    unsigned char *pY, *pU, *pV, *pUbase, *pVbase;
-    unsigned char *pR, *pG, *pB;
-    int i = 0;
-    int j = 0;
-    long RGB_SIZE = 0;
-
-    RGB_SIZE = width * height * 3;
-
-    pY = yuvbuffer;
-    pU = pUbase = yuvbuffer + width * height;
-    pV = pVbase = pUbase + width * height / 2;
-
-    for (i = 0; i < height; i++)
-    {
-        pB = rgbbuffer + RGB_SIZE - 3*width*(i+1);
-        pG = rgbbuffer + RGB_SIZE - 3*width*(i+1) + 1;
-        pR = rgbbuffer + RGB_SIZE - 3*width*(i+1) + 2;
-
-        for (j=0; j < width; j += 2)
-        {
-            *pR = MAX (0, MIN (255, (V[*pV] + Y1[*pY])/10000));   //R value
-            *pB = MAX (0, MIN (255, (U[*pU] + Y1[*pY])/10000));   //B value
-            *pG = MAX (0, MIN (255, (Y2[*pY] - 5094*(*pR) - 1942*(*pB))/10000)); //G value
-
-            pR += 3;
-            pB += 3;
-            pG += 3;
-            pY++;
-
-            *pR = MAX (0, MIN (255, (V[*pV] + Y1[*pY])/10000) );  //R value
-            *pB = MAX (0, MIN (255, (U[*pU] + Y1[*pY])/10000) );  //B value
-            *pG = MAX (0, MIN (255, (Y2[*pY] - 5094*(*pR) - 1942*(*pB))/10000) ); //G value
-
-            pR += 3;
-            pB += 3;
-            pG += 3;
-
-            pY++;
-            pU++;
-            pV++;
-        }
-    }
-}
-*/
 
 static long int crv_tab[256];
 static long int cbu_tab[256];
@@ -284,28 +236,7 @@ void init_yuv420p_table()
         clp[ind++] = 255;
 }
 
-/**
-内存分布
-                    w
-            +--------------------+
-            |Y0Y1Y2Y3...         |
-            |...                 |   h
-            |...                 |
-            |                    |
-            +--------------------+
-            |U0U1      |
-            |...       |   h/2
-            |...       |
-            |          |
-            +----------+
-            |V0V1      |
-            |...       |  h/2
-            |...       |
-            |          |
-            +----------+
-                w/2
- */
-int i420_to_rgb24(unsigned char* yuvbuffer,unsigned char* rgbbuffer, int width,int height)
+int i420_to_rgb24(unsigned char* i420,unsigned char* rgb, int width,int height)
 {
     int y1, y2, u, v;
     unsigned char *py1, *py2;
@@ -314,12 +245,12 @@ int i420_to_rgb24(unsigned char* yuvbuffer,unsigned char* rgbbuffer, int width,i
     unsigned char *src_u, *src_v;
     static int init_yuv420p = 0;
 
-    src_u = yuvbuffer + width * height;   // u
+    src_u = i420 + width * height;   // u
     src_v = src_u + width * height / 4;  // v
 
-    py1 = yuvbuffer;// y
+    py1 = i420;// y
     py2 = py1 + width;
-    d1 = rgbbuffer;
+    d1 = rgb;
     d2 = d1 + 3 * width;
 
     if (init_yuv420p == 0)
@@ -371,12 +302,22 @@ int i420_to_rgb24(unsigned char* yuvbuffer,unsigned char* rgbbuffer, int width,i
     }
     return 0;
 }
-void nv21_to_rgb24(unsigned char *yuyv, unsigned char *rgb, int width, int height)
+int nv12_to_rgb24(unsigned char *nv12, unsigned char *rgb, int width, int height)
+{
+
+}
+int nv21_to_rgb24(unsigned char *nv21, unsigned char *rgb, int width, int height)
 {
 
 }
 
-int p208_to_yv16(unsigned char* yuv422sp, unsigned char* yuv422p, int width, int height)
+
+///
+///
+/// \brief YUV internal transfer func
+///
+///
+int p208_to_yv16(unsigned char* p208, unsigned char* yv16, int width, int height)
 {
     int i, j;
     int y_size;
@@ -390,11 +331,11 @@ int p208_to_yv16(unsigned char* yuv422sp, unsigned char* yuv422p, int width, int
 
     y_size = uv_size = width * height;
 
-    p_y1 = yuv422sp;
-    p_uv = yuv422sp + y_size;
+    p_y1 = p208;
+    p_uv = p208 + y_size;
 
-    p_y2 = yuv422p;
-    p_u  = yuv422p + y_size;
+    p_y2 = yv16;
+    p_u  = yv16 + y_size;
     p_v  = p_u + width * height / 2;
 
     memcpy(p_y2, p_y1, y_size);
@@ -407,17 +348,17 @@ int p208_to_yv16(unsigned char* yuv422sp, unsigned char* yuv422p, int width, int
     return 0;
 }
 
-int nv12_to_i420(unsigned char* yuv420sp, unsigned char* yuv420p, int width, int height)
+int nv12_to_i420(unsigned char* nv12, unsigned char* i420, int width, int height)
 {
     int i, j;
     int y_size = width * height;
 
-    unsigned char* y = yuv420sp;
-    unsigned char* uv = yuv420sp + y_size;
+    unsigned char* y = nv12;
+    unsigned char* uv = nv12 + y_size;
 
-    unsigned char* y_tmp = yuv420p;
-    unsigned char* u_tmp = yuv420p + y_size;
-    unsigned char* v_tmp = yuv420p + y_size * 5 / 4;
+    unsigned char* y_tmp = i420;
+    unsigned char* u_tmp = i420 + y_size;
+    unsigned char* v_tmp = i420 + y_size * 5 / 4;
 
     // y
     memcpy(y_tmp, y, y_size);
@@ -430,12 +371,12 @@ int nv12_to_i420(unsigned char* yuv420sp, unsigned char* yuv420p, int width, int
     }
     return 0;
 }
-// image_src是源图像，image_dst是转换后的图像
-int nv21_to_i420(const unsigned char* image_src, unsigned char* image_dst,int image_width, int image_height)
+
+int nv21_to_i420(const unsigned char* nv12, unsigned char* i420,int image_width, int image_height)
 {
-    unsigned char* p = image_dst;
-    memcpy(p, image_src, image_width * image_height * 3 / 2);
-    const unsigned char *pNV = image_src + image_width * image_height;
+    unsigned char* p = i420;
+    memcpy(p, nv12, image_width * image_height * 3 / 2);
+    const unsigned char *pNV = nv12 + image_width * image_height;
     unsigned char *pU = p + image_width * image_height;
     unsigned char *pV = p + image_width * image_height + ((image_width * image_height)>>2);
     for (int i=0; i<(image_width * image_height)/2; i++)
@@ -447,11 +388,11 @@ int nv21_to_i420(const unsigned char* image_src, unsigned char* image_dst,int im
     }
 }
 
-int yuyv_to_i420(const unsigned char *in, unsigned char *out, unsigned int width, unsigned int height)
+int yuyv_to_i420(const unsigned char *yuyv, unsigned char *i420, unsigned int width, unsigned int height)
 {
-    unsigned char *y = out;
-    unsigned char *u = out + width*height;
-    unsigned char *v = out + width*height + width*height/4;
+    unsigned char *y = i420;
+    unsigned char *u = i420 + width*height;
+    unsigned char *v = i420 + width*height + width*height/4;
 
     unsigned int i,j;
     unsigned int base_h;
@@ -464,7 +405,7 @@ int yuyv_to_i420(const unsigned char *in, unsigned char *out, unsigned int width
     //丢弃偶数行 u v
     for(i=0; i<yuv422_length; i+=2)
     {
-        *(y+y_index) = *(in+i);
+        *(y+y_index) = *(yuyv+i);
         y_index++;
     }
     for(i=0; i<height; i+=2)
@@ -477,7 +418,7 @@ int yuyv_to_i420(const unsigned char *in, unsigned char *out, unsigned int width
             if(is_u)
             {
 
-            *(u+u_index) = *(in+j);
+            *(u+u_index) = *(yuyv+j);
 
             u_index++;
 
@@ -486,7 +427,7 @@ int yuyv_to_i420(const unsigned char *in, unsigned char *out, unsigned int width
             }
             else
             {
-                *(v+v_index) = *(in+j);
+                *(v+v_index) = *(yuyv+j);
                 v_index++;
                 is_u = 1;
             }
