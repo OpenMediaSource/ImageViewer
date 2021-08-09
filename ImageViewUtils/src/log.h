@@ -32,7 +32,17 @@ typedef enum
     LOG_LEVEL_TEST,
     LOG_LEVEL_MAX,
 }LOG_LEVEL;
-
+typedef enum
+{
+    LOG_FLAG_NONE,
+    //print info while less than LOG_LEVEL_XXX
+    LOG_FLAG_LESS,
+    //print info while equal to LOG_LEVEL_XXX
+    LOG_FLAG_EQUAL,
+    //print info while equal to class XXX
+    LOG_FLAG_CLASS,
+    LOG_FLAG_MAX,
+}LOG_FLAG;
 LOG_LEVEL globalLogLevel=LOG_LEVEL_INFO;
 unsigned int globalLogFlag=0;
 vector<string> globalLogClass;
