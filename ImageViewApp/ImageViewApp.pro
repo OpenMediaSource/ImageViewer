@@ -19,21 +19,11 @@ DEFINES += QT_DEPRECATED_WARNINGS
 
 
 INCLUDEPATH += $$top_srcdir/ImageViewLib/src
-LIBS += -L$$top_builddir/ImageViewLib -lImageViewLib
+LIBS += -L$$top_srcdir/ImageViewLib/lib -lImageView
 
-INCLUDEPATH += \
-    src/ \
+SOURCES += $$files(src/*.cpp, true)
 
-SOURCES += \
-    src/imagedata.cpp \
-    src/imagewidget.cpp \
-    src/main.cpp \
-    src/mainwindow.cpp
-
-HEADERS += \
-    src/imagedata.h \
-    src/imagewidget.h \
-    src/mainwindow.h
+HEADERS += $$files(src/*.h, true)
 
 FORMS += \
     res/mainwindow.ui

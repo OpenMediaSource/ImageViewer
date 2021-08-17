@@ -1,25 +1,29 @@
 TEMPLATE = lib
-CONFIG += staticlib
+CONFIG += dll
 CONFIG += c++11
-CONFIG -= debug_and_release
 CONFIG += object_parallel_to_source
 
 TARGET = libImageView
+DESTDIR = lib
 
-SOURCES += $$files(src/*.cpp, true) \
-    src/YUVProcess.cpp \
-    src/imagehander.cpp \
-    src/log.cpp \
-    src/rgb2yuv.cpp \
-    src/yuv2rgb.cpp \
-    src/yuv2rgb.cpp
+UTILS_INCLUDE=$$top_srcdir/ImageViewUtils/src
+UTILS_LIB=$$top_srcdir/ImageViewUtils/lib
+
+message($$top_srcdir)
+
+message($$PWD)
+
+message($$DESTDIR)
+
+message($$TARGET)
+
+SOURCES += $$files(src/*.cpp, true)
 
 HEADERS += $$files(src/*.h, true) \
-    src/imagehander.h \
-    src/imageprocess.h \
-    src/log.h \
-    src/rgb2yuv.h \
-    src/yuv2rgb.h
+    src/grayprocess.h \
+    src/imagestruct.h \
+    src/rgbprocess.h \
+    src/yuvprocess.h
 
-INCLUDEPATH += src/
-
+INCLUDEPATH += $$UTILS_INCLUDE
+LIBS += -L$$UTILS_LIB -lImageUtils

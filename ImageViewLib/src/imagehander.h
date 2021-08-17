@@ -1,8 +1,12 @@
 #ifndef IMAGEHANDER_H
 #define IMAGEHANDER_H
-#include "imageprocess.h"
 #include <memory>
 #include <iostream>
+#include "imageprocess.h"
+#include "rgbprocess.h"
+#include "yuvprocess.h"
+#include "grayprocess.h"
+
 
 typedef enum
 {
@@ -18,8 +22,9 @@ typedef enum
 //for ProcessParamsBuffer some member is
 //useful but some members is of no use accoding
 //to the relative operation
-typedef struct
+class ProcessParamsBuffer
 {
+public:
     ImageProcessFlag flag;
     unsigned char* srcData;
     unsigned int srcWidth;
@@ -32,7 +37,7 @@ typedef struct
     unsigned int rotation;
     float denoiseFactor;
     float sharpenFactor;
-}ProcessParamsBuffer;
+};
 
 class ImageHander
 {

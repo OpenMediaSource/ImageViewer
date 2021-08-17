@@ -1,6 +1,6 @@
 #include "yuv2rgb.h"
 
-static long U[256], V[256], Y1[256], Y2[256];
+static long YUV444_Y[256], YUV444_U1[256], YUV444_U2[256], YUV444_V1[256], YUV444_V2[256];
 /*
  * original formula :
  * R = 1.164*Y + 1.596 * V - 222.9
@@ -11,35 +11,76 @@ static long U[256], V[256], Y1[256], Y2[256];
  * B = 1.164*Y + 2.017 * U - 276.8
  * G = (R+B)/2 - 1.621 * V - 1.4005 * U + 385.45
 */
-void init_yuv444_table()
+void init_yuv444p_table()
 {
-    int i;
     //     R = 1.164*Y + 1.596 * V - 222.9
     //     G = 1.164*Y - 0.392 * U - 0.823 * V+ 135.6
     //     B = 1.164*Y + 2.017 * U- 276.8
     // it can almostly equal to:
-    //     R = (11640*Y + 15960 * V - 2229000)/10000
-    //     G = (11640*Y - 3920 * U - 8230 * V+ 1356000)/10000
-    //     B = (11640*Y + 20170 * U- 2768000)/10000
+    //     R = (9535*Y + 13074 * V - 1825997)/8192
+    //     G = (9535*Y - 3211 * U - 6742 * V+ 1110835)/8192
+    //     B = (9535*Y + 16523 * U- 2267545)/8192
     // Initialize table
-    for (i = 0; i < 256; i++)
+    for (int i = 0; i < 256; i++)
     {
-        V[i]  = 15938 * i - 2221300;
-        U[i]  = 20238 * i - 2771300;
-        Y1[i] = 11644 * i;
-        Y2[i] = 19837 * i - 311710;
+        YUV444_Y[i]  = 9535 * i;
+        YUV444_U1[i]  = 3211 * i;
+        YUV444_U2[i]  = 20238 * i-2267545;
+        YUV444_V1[i] = 16523 * i- 1825997;
+        YUV444_V2[i] = 6742 * i - 1110835;
     }
 }
 int yuv_to_rgb24(unsigned char* yuv,unsigned char* rgb, int width, int height)
 {
+    int y, cb, cr;
+    int r, g, b;
+    int i = 0;
+    unsigned char* p_y;
+    unsigned char* p_u;
+    unsigned char* p_v;
+    unsigned char* p_rgb;
+    static int init_yuv444p = 0;    // just do it once
 
+    p_y = yuv;
+    p_u = p_y + 1;
+    p_v = p_u + 2;
+    p_rgb = rgb;
+
+    if (init_yuv444p == 0)
+    {
+        init_yuv444p_table();
+        init_yuv444p = 1;
+    }
+
+    for (i = 0; i < width * height; i++)
+    {
+        y  = p_y[0];
+        cb = p_u[0];
+        cr = p_v[0];
+
+        r = MAX (0, MIN (255, (YUV444_Y[y]+YUV444_V1[cr])>>13));   //R value
+        b = MAX (0, MIN (255, (YUV444_Y[y]-YUV444_U1[cr]-YUV444_V2[cb])>>13));   //B value
+        g = MAX (0, MIN (255, (YUV444_Y[y]+YUV444_U2[cr])>>13)); //G value
+
+        // 此处可调整RGB排序，BMP图片排序为BGR
+        // 默认排序为：RGB
+        p_rgb[0] = r;
+        p_rgb[1] = g;
+        p_rgb[2] = b;
+
+        p_y += 1;
+        p_u += 1;
+        p_v += 1;
+        p_rgb += 3;
+    }
     return 0;
 }
+
+static long Y1[256], Y2[256], U[256], V[256];
 
 void init_yuv422p_table()
 {
     int i;
-
     // Initialize table
     for (i = 0; i < 256; i++)
     {
@@ -50,27 +91,6 @@ void init_yuv422p_table()
     }
 }
 
-/*
-memory layout:
-                    w
-            +--------------------+
-            |Y0Y1Y2Y3...         |
-            |...                 |   h
-            |...                 |
-            |                    |
-            +--------------------+
-            |U0U1      |
-            |...       |   h
-            |...       |
-            |          |
-            +----------+
-            |V0V1      |
-            |...       |  h
-            |...       |
-            |          |
-            +----------+
-                w/2
-*/
 int yv16_to_rgb24(unsigned char* yv16, unsigned char* rgb, int width, int height)
 {
     int y, cb, cr;
@@ -305,11 +325,12 @@ int i420_to_rgb24(unsigned char* i420,unsigned char* rgb, int width,int height)
 }
 int nv12_to_rgb24(unsigned char *nv12, unsigned char *rgb, int width, int height)
 {
-
+    return 0;
 }
 int nv21_to_rgb24(unsigned char *nv21, unsigned char *rgb, int width, int height)
 {
 
+    return 0;
 }
 
 
