@@ -2,7 +2,6 @@
 #define IMAGEHANDER_H
 #include <memory>
 #include <iostream>
-#include "imageprocess.h"
 #include "rgbprocess.h"
 #include "yuvprocess.h"
 #include "grayprocess.h"

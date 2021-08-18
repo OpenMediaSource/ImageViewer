@@ -4,11 +4,11 @@
 ImageHander::ImageHander(ImgFormat format)
 {
     if(format>=IMAGE_FORMAT_YUV && format<=IMAGE_FORMAT_411R)
-        imageOps=std::make_shared<YUVProcess>();
+        imageOps=std::make_shared<ImageOperations>(new YUVProcess);
     else if(format>=IMAGE_FORMAT_RGBA && format<=IMAGE_FORMAT_AB30)
-        imageOps=std::make_shared<RGBProcess>();
+        imageOps=std::make_shared<ImageOperations>(new RGBProcess);
     else if(format>=IMAGE_FORMAT_Y16 && format<=IMAGE_FORMAT_Y800)
-        imageOps=std::make_shared<GrayProcess>();
+        imageOps=std::make_shared<ImageOperations>(new GrayProcess);
     else
         std::cout<<"format not supported"<<std::endl;
 }

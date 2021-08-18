@@ -17,13 +17,9 @@ message($$DESTDIR)
 
 message($$TARGET)
 
-SOURCES += $$files(src/*.cpp, true)
+SOURCES += $$files(src/*.cpp, true) \
 
 HEADERS += $$files(src/*.h, true) \
-    src/grayprocess.h \
-    src/imagestruct.h \
-    src/rgbprocess.h \
-    src/yuvprocess.h
 
 INCLUDEPATH += $$UTILS_INCLUDE
 LIBS += -L$$UTILS_LIB -lImageUtils
