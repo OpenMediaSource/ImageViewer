@@ -1,6 +1,6 @@
 #include "imagewidget.h"
 
-QMap<QString,QImgFmt> ImageWidget::formatStringMap={
+QMap<QString,ImgFormat> formatStringMap={
     {"PNG",IMAGE_FORMAT_PNG},
     {"JPEG",IMAGE_FORMAT_JPEG},
     {"BMP",IMAGE_FORMAT_BMP},
@@ -52,7 +52,6 @@ QMap<QString,QImgFmt> ImageWidget::formatStringMap={
     {"Y8",IMAGE_FORMAT_Y8},
     {"Y800",IMAGE_FORMAT_Y800}
 };
-
 ImageWidget::ImageWidget(QWidget *parent) : QWidget(parent)
 {
     imageFileVector.clear();
@@ -101,12 +100,27 @@ void ImageWidget::paintEvent(QPaintEvent* event)
         {
             qDebug("start draw yuv file ");
             QSize iSize(imageWidth,imageHeight);
-            ImageData imagedata(imageFileVector[i],(QImgFmt)imageFormat,iSize);
-            QImage image((uchar*)imagedata.data(),imageWidth,imageHeight,QImage::Format_RGBA8888);
+            QFile file(imageFileVector[i]);
+            file.open(QIODevice::ReadOnly);
+            QByteArray srcByte=file.readAll();
+            file.close();
+            int size=imageWidth*imageHeight*3;
+            uchar* dstByte=(uchar*)new char[size];
+            ImageHander ihander((ImgFormat)imageFormat);
+            ProcessParamsBuffer pparms;
+            memset(&pparms,0,sizeof(ProcessParamsBuffer));
+            pparms.flag=IMAGE_PROCESS_TRANFER;
+            pparms.srcData=(uchar*)srcByte.data();
+            pparms.srcFormat=(ImgFormat)imageFormat;
+            pparms.dstData=(uchar*)dstByte;
+            pparms.dstFormat=IMAGE_FORMAT_RGBA;
+            ihander.ProcessImage(pparms);
+            QImage image(dstByte,imageWidth,imageHeight,QImage::Format_RGB888);
             QRect rect;
             chooseBestRect(rect,image);
             qDebug("draw rect (%d,%d,%d,%d)",rect.left(),rect.top(),rect.right(),rect.bottom());
             painter.drawImage(rect,image);
+            delete [] dstByte;
         }
     }
 }

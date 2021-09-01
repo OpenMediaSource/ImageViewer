@@ -21,6 +21,7 @@ using namespace std;
  *
  */
 
+//YUV444 data to rgb24
 /**
  * note：
             每个Y、U、V、R、G、B均占用1个字节
@@ -53,8 +54,14 @@ using namespace std;
      *
      */
 int yuv_to_rgb24(unsigned char* yuv,unsigned char* rgb, int width, int height);
+int ayuv_to_rgb24(unsigned char *ayuv, unsigned char *rgb, int width, int height);
+int yv24_to_rgb24(unsigned char *yv24, unsigned char *rgb, int width, int height);
+int yv32_to_rgb24(unsigned char *yv32, unsigned char *rgb, int width, int height);
+int y410_to_rgb24(unsigned char *y410, unsigned char *rgb, int width, int height);
+int y416_to_rgb24(unsigned char *y416, unsigned char *rgb, int width, int height);
 
 
+//YUV422 data to rgb24
 /**
     * note：
     *       每个Y、U、V、R、G、B均占用1个字节
@@ -86,7 +93,6 @@ int yuv_to_rgb24(unsigned char* yuv,unsigned char* rgb, int width, int height);
      */
 
 int yuyv_to_rgb(unsigned char *yuyv,unsigned char *rgb,int iWidth,int iHeight);
-
 
 /**
     * note：
@@ -167,7 +173,12 @@ int yv16_to_rgb24(unsigned char* yv16, unsigned char* rgb, int width, int height
      *
      */
 int p208_to_rgb24(unsigned char* p208, unsigned char* rgb, int width, int height);
-
+int yuy2_to_rgb24(unsigned char *yuy2, unsigned char *rgb, int width, int height);
+int vyuy_to_rgb24(unsigned char *vyuy, unsigned char *rgb, int width, int height);
+int y210_to_rgb24(unsigned char *y210, unsigned char *rgb, int width, int height);
+int y216_to_rgb24(unsigned char *y216, unsigned char *rgb, int width, int height);
+int p010_to_rgb24(unsigned char *p010, unsigned char *rgb, int width, int height);
+int p016_to_rgb24(unsigned char *p016, unsigned char *rgb, int width, int height);
 
 /**
     * note：
@@ -278,6 +289,17 @@ int nv12_to_rgb24(unsigned char *nv12, unsigned char *rgb, int width, int height
      */
 
 int nv21_to_rgb24(unsigned char *nv21, unsigned char *rgb, int width, int height);
+int yv12_to_rgb24(unsigned char *yv12, unsigned char *rgb, int width, int height);
+int i010_to_rgb24(unsigned char *i010, unsigned char *rgb, int width, int height);
+
+//read YUV440 data
+int nv11_to_rgb24(unsigned char *nv21, unsigned char *rgb, int width, int height);
+
+
+//read GRAY data
+int y16_to_rgb24(unsigned char *nv21, unsigned char *rgb, int width, int height);
+int Y8_to_rgb24(unsigned char *nv21, unsigned char *rgb, int width, int height);
+int Y800_to_rgb24(unsigned char *nv21, unsigned char *rgb, int width, int height);
 
 /**************************************YUV内部格式转换****************************************/
 int p208_to_yv16(unsigned char* P208, unsigned char* yv16, int width, int height);

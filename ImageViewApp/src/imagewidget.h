@@ -7,8 +7,11 @@
 #include <QFileInfo>
 #include <QPair>
 #include <QMap>
+#include <QWidget>
+
 #include "imagedata.h"
 
+extern QMap<QString,ImgFormat> formatStringMap;
 
 class ImageWidget : public QWidget
 {
@@ -22,9 +25,6 @@ public:
     void setImageWidth(int width);
     void setImageHeight(int height);
     void setImageFormat(int height);
-
-    //string and image format map array
-    static QMap<QString,QImgFmt> formatStringMap;
 
 protected:
     void paintEvent(QPaintEvent *) override;

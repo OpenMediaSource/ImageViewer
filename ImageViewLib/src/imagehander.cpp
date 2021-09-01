@@ -12,6 +12,10 @@ ImageHander::ImageHander(ImgFormat format)
     else
         std::cout<<"format not supported"<<std::endl;
 }
+ImageHander::~ImageHander()
+{
+
+}
 void ImageHander::ProcessImage(ProcessParamsBuffer ppBuffer)
 {
 

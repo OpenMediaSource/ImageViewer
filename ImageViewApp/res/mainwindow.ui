@@ -1220,7 +1220,7 @@
   <customwidget>
    <class>ImageWidget</class>
    <extends>QWidget</extends>
-   <header>src/imagewidget.h</header>
+   <header>imagewidget.h</header>
    <container>1</container>
   </customwidget>
  </customwidgets>
