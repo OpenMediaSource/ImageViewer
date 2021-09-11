@@ -238,7 +238,7 @@ int set_rgb_value_by_format(unsigned char* src,int width,int height,pix_value& p
         unsigned char* pix_ptr_f=pix_ptr;
         unsigned char* pix_ptr_s=pix_ptr+1;
         *pix_ptr_f=((tr&0x1f)<<3)+((tg&0x38)>>3);
-        *pix_ptr_s=((tg&0x07)<<5)+tb&0x1f;
+        *pix_ptr_s=((tg&0x07)<<5)+(tb&0x1f);
     }
     else if(rgb_format== IMAGE_FORMAT_BGR565)
     {
@@ -252,7 +252,7 @@ int set_rgb_value_by_format(unsigned char* src,int width,int height,pix_value& p
         unsigned char* pix_ptr_f=pix_ptr;
         unsigned char* pix_ptr_s=pix_ptr+1;
         *pix_ptr_f=((tb&0x1f)<<3)+((tg&0x38)>>3);
-        *pix_ptr_s=((tg&0x07)<<5)+tr&0x1f;
+        *pix_ptr_s=((tg&0x07)<<5)+(tr&0x1f);
     }
     else
     {

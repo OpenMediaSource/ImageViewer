@@ -74,3 +74,18 @@ void ImageHander::ProcessImage(ProcessParamsBuffer ppBuffer)
         imageOps->sharpenImage(buffer);
     }
 }
+
+
+__attribute__((constructor)) void init(void) {
+    printf("export LOG_LEVEL=X to confirm log level\n");
+    char* env=getenv("LOG_LEVEL");
+    if(env)
+    {
+     int level=atoi(env);
+     if(level>0)
+         set_log_level((LOG_LEVEL)level);
+    }
+}
+
+__attribute__((destructor)) void fini(void) {
+}

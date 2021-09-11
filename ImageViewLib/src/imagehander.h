@@ -5,6 +5,8 @@
 #include "rgbprocess.h"
 #include "yuvprocess.h"
 #include "grayprocess.h"
+#include "log.h"
+
 
 
 typedef enum
