@@ -1,10 +1,10 @@
 TEMPLATE = lib
-CONFIG += staticlib
+CONFIG += app
 CONFIG += c++11
 CONFIG += object_parallel_to_source
 
 TARGET = ImageUtils
-DESTDIR = lib
+DESTDIR = bin
 
 SOURCES += $$files(src/*.cpp, true) \
 
