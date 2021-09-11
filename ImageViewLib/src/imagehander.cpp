@@ -22,7 +22,7 @@ void ImageHander::ProcessImage(ProcessParamsBuffer ppBuffer)
     if(ppBuffer.flag & IMAGE_PROCESS_TRANFER )
     {
         TransferParamsBuffer buffer;
-        buffer.srcdata=ppBuffer.srcData;
+        buffer.srcData=ppBuffer.srcData;
         buffer.srcFormat=ppBuffer.srcFormat;
         buffer.dstData=ppBuffer.dstData;
         buffer.dstFormat=ppBuffer.dstFormat;

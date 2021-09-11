@@ -4,6 +4,7 @@
 #include "log.h"
 #include <memory>
 
-unsigned int CaculateImageSize(unsigned int width,unsigned int height,ImgFormat format);
+unsigned int caculateImageSize(unsigned int width,unsigned int height,int format);
+unsigned int getImageBitsPerPix(int format);
 
 #endif // IMAGEUTILS_H

@@ -5,21 +5,18 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <memory.h>
-
-
-#ifndef MAX
-#define MAX(a, b) ((a) > (b) ? (a) : (b))
-#endif
-#ifndef MIN
-#define MIN(a, b) ((a) < (b) ? (a) : (b))
-#endif
+#include <math.h>
+#include "imageutils.h"
+#include "imagestruct.h"
 
 /**
  * @file   yuv2rgb.h
  *
  */
 
-/***************YUV444 data to rgb24************************/
+/***************YUV444 data format************************/
+
+/***********************YUV******************************/
 /**
  * note：
             每个A、Y、U、V均占用1个字节
@@ -41,17 +38,20 @@
             第四个像素：Y3 U1 V1
 
 
-     * @brief YUV转RGB24(查表法)
+     * @brief YUV转RGB(查表法)
      *
      * @param yuv  YUV格式缓冲区
-     * @param rgb  RGB24格式缓冲区
+     * @param rgb  RGB格式缓冲区
      * @param width      图像宽
      * @param height     图像高
+     * @param  rgb_format[IN]   RGB的格式
      *
      * @return 0: OK others: failed
      *
      */
-int yuv_to_rgb24(unsigned char* yuv,unsigned char* rgb, int width, int height);
+/***********************YUV******************************/
+
+/***********************AYUV******************************/
 /**
  * note：
             每个A、Y、U、V均占用1个字节
@@ -79,11 +79,16 @@ int yuv_to_rgb24(unsigned char* yuv,unsigned char* rgb, int width, int height);
      * @param rgb  RGB24格式缓冲区
      * @param width      图像宽
      * @param height     图像高
+     * @param  rgb_format[IN]   RGB的格式
      *
      * @return 0: OK others: failed
      *
      */
-int ayuv_to_rgb24(unsigned char *ayuv, unsigned char *rgb, int width, int height);
+
+/***********************AYUV******************************/
+
+/***********************YV24******************************/
+
 /**
  * note：
             每个Y、U、V均占用1个字节
@@ -123,11 +128,16 @@ int ayuv_to_rgb24(unsigned char *ayuv, unsigned char *rgb, int width, int height
      * @param rgb  RGB24格式缓冲区
      * @param width      图像宽
      * @param height     图像高
+     * @param  rgb_format[IN]   RGB的格式
      *
      * @return 0: OK others: failed
      *
      */
-int yv24_to_rgb24(unsigned char *yv24, unsigned char *rgb, int width, int height);
+
+/***********************YV24******************************/
+
+/***********************YV32******************************/
+
 /**
  * note：
             每个A、Y、U、V均占用1个字节
@@ -173,11 +183,16 @@ int yv24_to_rgb24(unsigned char *yv24, unsigned char *rgb, int width, int height
      * @param rgb  RGB24格式缓冲区
      * @param width      图像宽
      * @param height     图像高
+     * @param  rgb_format[IN]   RGB的格式
      *
      * @return 0: OK others: failed
      *
      */
-int yv32_to_rgb24(unsigned char *yv32, unsigned char *rgb, int width, int height);
+
+/***********************YV32******************************/
+
+/***********************Y410******************************/
+
 /**
  * note：
             每个A、Y、U、V均占用1个字节
@@ -203,11 +218,16 @@ int yv32_to_rgb24(unsigned char *yv32, unsigned char *rgb, int width, int height
      * @param rgb  RGB24格式缓冲区
      * @param width      图像宽
      * @param height     图像高
+     * @param  rgb_format[IN]   RGB的格式
      *
      * @return 0: OK others: failed
      *
      */
-int y410_to_rgb24(unsigned char *y410, unsigned char *rgb, int width, int height);
+
+/***********************Y410******************************/
+
+/***********************Y416******************************/
+
 /**
  * note：
             每个A、Y、U、V均占用1个字节
@@ -233,14 +253,17 @@ int y410_to_rgb24(unsigned char *y410, unsigned char *rgb, int width, int height
      * @param rgb  RGB24格式缓冲区
      * @param width      图像宽
      * @param height     图像高
+     * @param rgb_format[IN]   RGB的格式
      *
      * @return 0: OK others: failed
      *
      */
-int y416_to_rgb24(unsigned char *y416, unsigned char *rgb, int width, int height);
+/***********************Y416******************************/
 
 
-/***************YUV422 data to rgb24************************/
+/***************YUV422 data format************************/
+
+/***********************YUYV******************************/
 
 /**
     * note：
@@ -267,12 +290,15 @@ int y416_to_rgb24(unsigned char *y416, unsigned char *rgb, int width, int height
      * @param  rgb[OUT]   RGB缓冲区
      * @param  width[IN]        图像宽
      * @param  height[IN]       图像高
+     * @param  rgb_format[IN]   RGB的格式
      *
      * @return int
      *
      */
 
-int yuyv_to_rgb(unsigned char *yuyv,unsigned char *rgb,int iWidth,int iHeight);
+/***********************YUYV******************************/
+
+/***********************YV16******************************/
 
 /**
     * note：
@@ -311,11 +337,15 @@ int yuyv_to_rgb(unsigned char *yuyv,unsigned char *rgb,int iWidth,int iHeight);
      * @param  rgb[OUT]   RGB缓冲区
      * @param  width[IN]        图像宽
      * @param  height[IN]       图像高
+     * @param  rgb_format[IN]   RGB的格式
      *
      * @return no
      *
      */
-int yv16_to_rgb24(unsigned char* yv16, unsigned char* rgb, int width, int height);
+
+/***********************YV16******************************/
+
+/***********************P208******************************/
 
 /**
     * note：
@@ -348,11 +378,16 @@ int yv16_to_rgb24(unsigned char* yv16, unsigned char* rgb, int width, int height
      * @param  rgb[OUT]   RGB缓冲区
      * @param  width[IN]        图像宽
      * @param  height[IN]       图像高
+     * @param  rgb_format[IN]   RGB的格式
      *
      * @return int
      *
      */
-int p208_to_rgb24(unsigned char* p208, unsigned char* rgb, int width, int height);
+
+/***********************P208******************************/
+
+/***********************VYUY******************************/
+
 /**
     * note：
     *       每个Y、U、V均占用1个字节
@@ -378,12 +413,16 @@ int p208_to_rgb24(unsigned char* p208, unsigned char* rgb, int width, int height
      * @param  rgb[OUT]   RGB缓冲区
      * @param  width[IN]        图像宽
      * @param  height[IN]       图像高
+     * @param  rgb_format[IN]   RGB的格式
      *
      * @return int
      *
      */
 
-int vyuy_to_rgb24(unsigned char *vyuy, unsigned char *rgb, int width, int height);
+/***********************VYUY******************************/
+
+/***********************Y210******************************/
+
 /**
     * note：
     *       每个Y、U、V均占用2个字节
@@ -409,12 +448,16 @@ int vyuy_to_rgb24(unsigned char *vyuy, unsigned char *rgb, int width, int height
      * @param  rgb[OUT]    RGB缓冲区
      * @param  width[IN]        图像宽
      * @param  height[IN]       图像高
+     * @param  rgb_format[IN]   RGB的格式
      *
      * @return int
      *
      */
 
-int y210_to_rgb24(unsigned char *y210, unsigned char *rgb, int width, int height);
+/***********************Y210******************************/
+
+/***********************Y216******************************/
+
 /**
     * note：
     *       每个Y、U、V均占用2个字节
@@ -440,12 +483,15 @@ int y210_to_rgb24(unsigned char *y210, unsigned char *rgb, int width, int height
      * @param  rgb[OUT]   RGB缓冲区
      * @param  width[IN]        图像宽
      * @param  height[IN]       图像高
+     * @param  rgb_format[IN]   RGB的格式
      *
      * @return int
      *
      */
+/***********************Y216******************************/
 
-int y216_to_rgb24(unsigned char *y216, unsigned char *rgb, int width, int height);
+/***********************P010******************************/
+
 /**
     * note：
     *       每个Y、U、V均占用2个字节
@@ -476,15 +522,20 @@ int y216_to_rgb24(unsigned char *y216, unsigned char *rgb, int width, int height
      * @param  rgb[OUT]   RGB缓冲区
      * @param  width[IN]        图像宽
      * @param  height[IN]       图像高
+     * @param  rgb_format[IN]   RGB的格式
      *
      * @return int
      *
      */
-int p010_to_rgb24(unsigned char *p010, unsigned char *rgb, int width, int height);
+
+/***********************P010******************************/
+
+/***********************P016******************************/
+
 /**
     * note：
     *       每个Y、U、V均占用2个字节
-    *       P010格式
+    *       P016格式
     *       Y、U、V分开存储，Y占w*h，U、V分别占w*h/2。每两行Y有w个，U、V各w/2个,但每个分量占16位。
     *       两个Y共用一个U和V，两个像素有Y分量2个，U、V分量各一个，共8字节，因此一个像素占4字节。
 
@@ -511,14 +562,16 @@ int p010_to_rgb24(unsigned char *p010, unsigned char *rgb, int width, int height
      * @param  rgb[OUT]   RGB缓冲区
      * @param  width[IN]        图像宽
      * @param  height[IN]       图像高
+     * @param  rgb_format[IN]   RGB的格式
      *
      * @return int
      *
      */
-int p016_to_rgb24(unsigned char *p016, unsigned char *rgb, int width, int height);
+/***********************P016******************************/
 
+/***************YUV420 data foramt************************/
 
-/***************YUV420 data to rgb24************************/
+/***********************I420******************************/
 /**
     * note：
     *       每个Y、U、V、R、G、B均占用1个字节
@@ -554,11 +607,13 @@ int p016_to_rgb24(unsigned char *p016, unsigned char *rgb, int width, int height
      * @param  rgb[OUT]   RGB缓冲区
      * @param  width[IN]        图像宽
      * @param  height[IN]       图像高
+     * @param  rgb_format[IN]   RGB的格式
      *
      * @return int
      *
      */
-int i420_to_rgb24(unsigned char* i420,unsigned char* rgb, int width,int height);
+/***********************I420******************************/
+/***********************NV12******************************/
 /**
     * note：
     *       每个Y、U、V、R、G、B均占用1个字节
@@ -590,11 +645,13 @@ int i420_to_rgb24(unsigned char* i420,unsigned char* rgb, int width,int height);
      * @param  rgb[OUT]   RGB缓冲区
      * @param  width[IN]        图像宽
      * @param  height[IN]       图像高
+     * @param  rgb_format[IN]   RGB的格式
      *
      * @return int
      *
      */
-int nv12_to_rgb24(unsigned char *nv12, unsigned char *rgb, int width, int height);
+/***********************NV12******************************/
+/***********************NV21******************************/
 /**
     * note：
     *       每个Y、U、V、R、G、B均占用1个字节
@@ -625,16 +682,18 @@ int nv12_to_rgb24(unsigned char *nv12, unsigned char *rgb, int width, int height
      * @param  rgb[OUT]   RGB缓冲区
      * @param  width[IN]        图像宽
      * @param  height[IN]       图像高
+     * @param  rgb_format[IN]   RGB的格式
      *
      * @return int
      *
      */
+/***********************NV21******************************/
 
-int nv21_to_rgb24(unsigned char *nv21, unsigned char *rgb, int width, int height);
+/***********************YV12******************************/
 /**
     * note：
     *       每个Y、U、V均占用1个字节
-    *       I420格式
+    *       YV12格式
     *       Y、U、V分开存储，Y占w*h，U、V分别占w*h/4。每行Y有w个，U、V各w/4个。
     *       四个Y共用一个U和V，四个像素有Y分量4个，U、V分量各一个，共6字节，因此一个像素占1.5字节。
 
@@ -666,11 +725,13 @@ int nv21_to_rgb24(unsigned char *nv21, unsigned char *rgb, int width, int height
      * @param  rgb[OUT]   RGB缓冲区
      * @param  width[IN]        图像宽
      * @param  height[IN]       图像高
+     * @param  rgb_format[IN]   RGB的格式
      *
      * @return int
      *
      */
-int yv12_to_rgb24(unsigned char *yv12, unsigned char *rgb, int width, int height);
+/***********************YV12******************************/
+/***********************I010******************************/
 /**
     * note：
     *       每个Y、U、V均占用1个字节
@@ -706,20 +767,62 @@ int yv12_to_rgb24(unsigned char *yv12, unsigned char *rgb, int width, int height
      * @param  rgb[OUT]   RGB缓冲区
      * @param  width[IN]        图像宽
      * @param  height[IN]       图像高
+     * @param  rgb_format[IN]   RGB的格式
      *
      * @return int
      *
      */
-int i010_to_rgb24(unsigned char *i010, unsigned char *rgb, int width, int height);
+/***********************I010******************************/
 
-//read YUV440 data
-int nv11_to_rgb24(unsigned char *nv21, unsigned char *rgb, int width, int height);
+/***************YUV411 data format************************/
 
+/***********************NV11******************************/
+/**
+    * note：
+    *       每个Y、U、V、R、G、B均占用1个字节
+    *       NV11格式
+    *       Y、U、V分开存储，Y占w*h，U、V分别占w*h/4。每行Y有w个，U、V各w/4个。
+    *       四个Y共用一个U和V，四个像素有Y分量4个，U、V分量各一个，共6字节，因此一个像素占1.5字节。
+
+            内存分布如下：
+                    w
+            +--------------------+
+            |Y0Y1Y2Y3...         |
+            |YwYw+1...           |   h
+            |...                 |
+            |                    |
+            +--------------------+
+            +-----------+
+            |U0V0U1V1...|
+            |...        |   h/2
+            +-----------+
+                w/2
+
+            第一个像素：Y0 U0 V0
+            第二个像素：Y1 U0 V0
+            第三个像素：Y2 U0 V0
+            第四个像素：Y3 U0 V0
+     * @brief  NV11转换为RGB24(查表法)
+     *
+     * @param  nv11[IN]    YUV平面格式缓冲区
+     * @param  rgb[OUT]   RGB缓冲区
+     * @param  width[IN]        图像宽
+     * @param  height[IN]       图像高
+     * @param  rgb_format[IN]   RGB的格式
+     *
+     * @return int
+     *
+     */
+/***********************NV11******************************/
 
 //read GRAY data
 int y16_to_rgb24(unsigned char *nv21, unsigned char *rgb, int width, int height);
 int Y8_to_rgb24(unsigned char *nv21, unsigned char *rgb, int width, int height);
 int Y800_to_rgb24(unsigned char *nv21, unsigned char *rgb, int width, int height);
+
+
+//the realization function
+int yuv_to_rgb(unsigned char* yuv,int yuv_foramt,unsigned char* rgb,int rgb_foramt, int width, int height);
 
 /**************************************YUV内部格式转换****************************************/
 int p208_to_yv16(unsigned char* P208, unsigned char* yv16, int width, int height);

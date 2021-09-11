@@ -67,7 +67,7 @@ typedef enum {
 class TransferParamsBuffer
 {
 public:
-    unsigned char* srcdata;
+    unsigned char* srcData;
     unsigned int width;
     unsigned int height;
     ImgFormat srcFormat;
@@ -120,4 +120,23 @@ public:
     unsigned char* dstData;
     float sharpenFactor;
 };
+
+typedef struct{
+    unsigned char x;
+    unsigned char y;
+    unsigned char z;
+    unsigned char a;
+}pix_value;
+typedef struct{
+    int x;
+    int y;
+}pix_pos;
+
+#ifndef MAX
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+#endif
+#ifndef MIN
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
+#endif
+
 #endif // IMAGESTRUCT_H

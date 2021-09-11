@@ -1,224 +1,297 @@
 #include "rgb2yuv.h"
 
-static int RGB2YUV_YR[256], RGB2YUV_YG[256], RGB2YUV_YB[256];
-static int RGB2YUV_UR[256], RGB2YUV_UG[256], RGB2YUV_UBVR[256];
-static int                  RGB2YUV_VG[256], RGB2YUV_VB[256];
+static int rgb_yr[256], rgb_yg[256], rgb_yb[256];
+static int rgb_ur[256], rgb_ug[256], rgb_ub[256];
+static int rgb_vr[256], rgb_vg[256], rgb_vb[256];
 
 
-void init_lookup_table()
+static int init_rgb_to_yuv_table_flag=0;
+void init_rgb_to_yuv_table()
 {
+    // Y = 16  + 0.257 * R + 0.504 * g + 0.098 * b
+    // Cb = 128 - 0.148 * R - 0.291 * g + 0.439 * b
+    // Cr = 128 + 0.439 * R - 0.368 * g - 0.071 * b
+    // it can almostly equal to:
+    // Y = (6144  + 263 * R + 516 * g + 100 * b)/1024
+    // Cb = (131072 - 152 * R - 298 * g + 450 * b)/1024
+    // Cr = (131072 + 450 * R - 377 * g - 72 * b)/1024
     int i;
 
-    for (i = 0; i < 256; i++) RGB2YUV_YR[i] = 65.481 * (i<<8);
-    for (i = 0; i < 256; i++) RGB2YUV_YG[i] = 128.553 * (i<<8);
-    for (i = 0; i < 256; i++) RGB2YUV_YB[i] = 24.966 * (i<<8);
-    for (i = 0; i < 256; i++) RGB2YUV_UR[i] = 37.797 * (i<<8);
-    for (i = 0; i < 256; i++) RGB2YUV_UG[i] = 74.203 * (i<<8);
-    for (i = 0; i < 256; i++) RGB2YUV_VG[i] = 93.786 * (i<<8);
-    for (i = 0; i < 256; i++) RGB2YUV_VB[i] = 8.214 * (i<<8);
-    for (i = 0; i < 256; i++) RGB2YUV_UBVR[i] = 112 * (i<<8);
+    for (i = 0; i < 256; i++)
+    {
+
+        rgb_yr[i] = (263*i+6144)>>10;
+        rgb_ur[i] = (131072-152*i)>>10;
+        rgb_vr[i] = (131072+450*i)>>10;
+        rgb_yg[i] = (516*i)>>10;
+        rgb_ug[i] =  (298*i)>>10;
+        rgb_vg[i] =  (377*i)>>10;
+        rgb_yb[i] = (100*i)>>10;
+        rgb_ub[i] = (450*i)>>10;
+        rgb_vb[i] = (72*i)>>10;
+    }
 }
 
-/************************************************************************
- *
- *  int RGB2YUV420 (int x_dim, int y_dim,
- *              unsigned char *bmp,
- *              unsigned char *yuv, int flip)
- *
- *  Purpose :   It takes a 24-bit RGB bitmap and convert it into
- *              YUV (4:2:0) format
- *
- *  Input :     x_dim   the x dimension of the bitmap
- *              y_dim   the y dimension of the bitmap
- *              bmp     pointer to the buffer of the bitmap
- *              yuv     pointer to the YUV structure
- *              flip    0: RGB order in bmp; 1: BGR order in bmp
- *
- *
- *
- ************************************************************************/
-int rgb24_to_yuv420 (int x_dim, int y_dim,
-             unsigned char *bmp,
-             unsigned char *yuv, int flip)
+int set_yuv_value_by_format(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int yuv_format)
 {
-    int i, j;
-    unsigned char *r, *g, *b;
-    unsigned char *y, *u, *v;
-    unsigned char *uu, *vv;
-    unsigned char *pu1, *pu2,*pu3,*pu4;
-    unsigned char *pv1, *pv2,*pv3,*pv4;
-
-    if(flip==0){
-        r=bmp;
-        g=bmp+1;
-        b=bmp+2;
+    if(yuv_format==IMAGE_FORMAT_YUV)
+    {
+        int pix_stride=3;
+        *(src+(p_pos.x*width+p_pos.y)*pix_stride)=p_value.x;
+        *(src+(p_pos.x*width+p_pos.y)*pix_stride+1)=p_value.y;
+        *(src+(p_pos.x*width+p_pos.y)*pix_stride+2)=p_value.z;
     }
-    else{
-        b=bmp;
-        g=bmp+1;
-        r=bmp+2;
+    else if(yuv_format==IMAGE_FORMAT_AYUV)
+    {
+        int pix_stride=4;
+        *(src+(p_pos.x*width+p_pos.y)*pix_stride)=p_value.x;
+        *(src+(p_pos.x*width+p_pos.y)*pix_stride+1)=p_value.y;
+        *(src+(p_pos.x*width+p_pos.y)*pix_stride+2)=p_value.z;
+        *(src+(p_pos.x*width+p_pos.y)*pix_stride+3)=p_value.a;
     }
-
-    y=yuv;
-    //uu=new unsigned char[x_dim*y_dim];
-    //vv=new unsigned char[x_dim*y_dim];
-    uu = (unsigned char *)malloc(sizeof(char) * x_dim * y_dim);
-    vv = (unsigned char *)malloc(sizeof(char) * x_dim * y_dim);
-    u=uu;
-    v=vv;
-    for (i=0;i<y_dim;i++){
-        for (j=0;j<x_dim;j++){
-            *y++=( RGB2YUV_YR[*r]  +RGB2YUV_YG[*g]+RGB2YUV_YB[*b]+1048576)>>16;
-            *u++=(-RGB2YUV_UR[*r]  -RGB2YUV_UG[*g]+RGB2YUV_UBVR[*b]+8388608)>>16;
-            *v++=( RGB2YUV_UBVR[*r]-RGB2YUV_VG[*g]-RGB2YUV_VB[*b]+8388608)>>16;
-
-            r+=3;
-            g+=3;
-            b+=3;
+    else if(yuv_format==IMAGE_FORMAT_YUY2)
+    {
+        int pix_stride=2;
+        if(p_pos.y%2)
+        {
+            *(src+(p_pos.x*width+p_pos.y)*pix_stride)=p_value.x;
+            *(src+(p_pos.x*width+p_pos.y)*pix_stride+1)=p_value.y;
+        }
+        else
+        {
+            *(src+(p_pos.x*width+p_pos.y)*pix_stride)=p_value.x;
+            *(src+(p_pos.x*width+p_pos.y)*pix_stride+1)=p_value.z;
         }
     }
-
-    //dimension reduction for U and V components
-    u=yuv+x_dim*y_dim;
-    v=u+x_dim*y_dim/4;
-
-    pu1=uu;
-    pu2=pu1+1;
-    pu3=pu1+x_dim;
-    pu4=pu3+1;
-
-    pv1=vv;
-    pv2=pv1+1;
-    pv3=pv1+x_dim;
-    pv4=pv3+1;
-    for(i=0;i<y_dim;i+=2){
-        for(j=0;j<x_dim;j+=2){
-            *u++=(*pu1+*pu2+*pu3+*pu4)>>2;
-            *v++=(*pv1+*pv2+*pv3+*pv4)>>2;
-            pu1+=2;
-            pu2+=2;
-            pu3+=2;
-            pu4+=2;
-            pv1+=2;
-            pv2+=2;
-            pv3+=2;
-            pv4+=2;
-        }
-        pu1+=x_dim;
-        pu2+=x_dim;
-        pu3+=x_dim;
-        pu4+=x_dim;
-        pv1+=x_dim;
-        pv2+=x_dim;
-        pv3+=x_dim;
-        pv4+=x_dim;
+    else if(yuv_format==IMAGE_FORMAT_444P)
+    {
+        *(src+p_pos.x*width+p_pos.y)=p_value.x;
+        *(src+width*height+p_pos.x*width+p_pos.y)=p_value.y;
+        *(src+width*height*2+p_pos.x*width+p_pos.y)=p_value.z;
     }
-    free(uu);
-    free(vv);
-    //delete []uu;
-    //delete []vv;
+    else if(yuv_format==IMAGE_FORMAT_YV24)
+    {
+        *(src+p_pos.x*width+p_pos.y)=p_value.x;
+        *(src+width*height+p_pos.x*width+p_pos.y)=p_value.z;
+        *(src+width*height*2+p_pos.x*width+p_pos.y)=p_value.y;
+    }
+    else if(yuv_format==IMAGE_FORMAT_YV32)
+    {
+        *(src+p_pos.x*width+p_pos.y)=p_value.x;
+        *(src+width*height+p_pos.x*width+p_pos.y)=p_value.z;
+        *(src+width*height*2+p_pos.x*width+p_pos.y)=p_value.y;
+        *(src+width*height*3+p_pos.x*width+p_pos.y)=p_value.a;
+    }
+    else if(yuv_format==IMAGE_FORMAT_Y410)
+    {
+        int pix_stride=4;
+        float factor=(pow(2,8)-1)/(pow(2,10)-1);
+        float factor_a=(pow(2,8)-1)/(pow(2,2)-1);
+        unsigned short sa=p_value.a/factor_a;
+        unsigned short sz=p_value.z/factor;
+        unsigned short sx=p_value.x/factor;
+        unsigned short sy=p_value.y/factor;
+
+        unsigned char a=(sa<<6)+((sz&0x3f0)>>4);
+        unsigned char z=((sz&0x0f)<<4)+((sx&0x3c)>>6);
+        unsigned char x=((sx&0x3f)<<2)+((sy&0x300)>>8);
+        unsigned char y=sy&0xff;
+
+        *(src+(p_pos.x*width+p_pos.y)*pix_stride)=a;
+        *(src+(p_pos.x*width+p_pos.y)*pix_stride+1)=z;
+        *(src+(p_pos.x*width+p_pos.y)*pix_stride+2)=x;
+        *(src+(p_pos.x*width+p_pos.y)*pix_stride+3)=y;
+    }
+    else if(yuv_format==IMAGE_FORMAT_Y416)
+    {
+        int pix_stride=8;
+        float factor=(pow(2,8)-1)/(pow(2,16)-1);
+        unsigned short a=p_value.a/factor;
+        unsigned short z=p_value.z/factor;
+        unsigned short x=p_value.x/factor;
+        unsigned short y=p_value.y/factor;
+        *(src+(p_pos.x*width+p_pos.y)*pix_stride)=a&0xff00;
+        *(src+(p_pos.x*width+p_pos.y)*pix_stride+1)=a&0xff;
+        *(src+(p_pos.x*width+p_pos.y)*pix_stride+2)=z&0xff00;
+        *(src+(p_pos.x*width+p_pos.y)*pix_stride+3)=z&0xff;
+        *(src+(p_pos.x*width+p_pos.y)*pix_stride+4)=x&0xff00;
+        *(src+(p_pos.x*width+p_pos.y)*pix_stride+5)=x&0xff;
+        *(src+(p_pos.x*width+p_pos.y)*pix_stride+6)=y&0xff00;
+        *(src+(p_pos.x*width+p_pos.y)*pix_stride+7)=y&0xff;
+    }
+    else
+    {
+        printf("not supported yuv format \n");
+        return -1;
+    }
     return 0;
 }
-
-#define SCALEBITS            8
-#define ONE_HALF             (1 << (SCALEBITS - 1))
-#define FIX(x)               ((int) ((x) * (1L<<SCALEBITS) + 0.5))
-
-void rgb24_to_yuv420p(uint8_t *lum, uint8_t *cb, uint8_t *cr, uint8_t *src, int width, int height)
+int get_rgb_value_by_format(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int rgb_format)
 {
-    int wrap, wrap3, x, y;
-    int r, g, b, r1, g1, b1;
-    uint8_t *p;
-    wrap = width;
-    wrap3 = width * 3;
-    p = src;
-    for (y = 0; y < height; y += 2)
+    if( rgb_format==IMAGE_FORMAT_RGBA || rgb_format== IMAGE_FORMAT_RGBX)
     {
-        for (x = 0; x < width; x += 2)
-        {
-            r = p[0];
-            g = p[1];
-            b = p[2];
-            r1 = r;
-            g1 = g;
-            b1 = b;
-            lum[0] = (FIX(0.29900) * r + FIX(0.58700) * g +FIX(0.11400) * b + ONE_HALF) >> SCALEBITS;
-            r = p[3];
-            g = p[4];
-            b = p[5];
-            r1 += r;
-            g1 += g;
-            b1 += b;
-            lum[1] = (FIX(0.29900) * r + FIX(0.58700) * g +FIX(0.11400) * b + ONE_HALF) >> SCALEBITS;
-            p += wrap3;
-            lum += wrap;
-            r = p[0];
-            g = p[1];
-            b = p[2];
-            r1 += r;
-            g1 += g;
-            b1 += b;
-            lum[0] = (FIX(0.29900) * r + FIX(0.58700) * g +FIX(0.11400) * b + ONE_HALF) >> SCALEBITS;
-            r = p[3];
-            g = p[4];
-            b = p[5];
-            r1 += r;
-            g1 += g;
-            b1 += b;
-            lum[1] = (FIX(0.29900) * r + FIX(0.58700) * g +FIX(0.11400) * b + ONE_HALF) >> SCALEBITS;
-
-            cb[0] = (((- FIX(0.16874) * r1 - FIX(0.33126) * g1 +
-                FIX(0.50000) * b1 + 4 * ONE_HALF - 1) >> (SCALEBITS + 2)) + 128);
-            cr[0] = (((FIX(0.50000) * r1 - FIX(0.41869) * g1 -
-                FIX(0.08131) * b1 + 4 * ONE_HALF - 1) >> (SCALEBITS + 2)) + 128);
-            cb++;
-            cr++;
-            p += -wrap3+2 * 3;
-            lum += -wrap + 2;
-        }
-        p += wrap3;
-        lum += wrap;
+        int pix_stride=4;
+        unsigned char* pix_ptr=src+(p_pos.x*width+p_pos.y)*pix_stride;
+        p_value.x=*(pix_ptr);
+        p_value.y=*(pix_ptr+1);
+        p_value.z=*(pix_ptr+2);
+        p_value.a=*(pix_ptr+3);
     }
-}
-
-unsigned char clip_value(unsigned char x,unsigned char min_val,unsigned char  max_val){
-    if(x>max_val){
-        return max_val;
-    }else if(x<min_val){
-        return min_val;
-    }else{
-        return x;
+    else if(rgb_format== IMAGE_FORMAT_BGRA ||rgb_format== IMAGE_FORMAT_BGRX)
+    {
+        int pix_stride=4;
+        unsigned char* pix_ptr=src+(p_pos.x*width+p_pos.y)*pix_stride;
+        p_value.x=*(pix_ptr+2);
+        p_value.y=*(pix_ptr+1);
+        p_value.z=*(pix_ptr);
+        p_value.a=*(pix_ptr+3);
     }
+    else  if(rgb_format== IMAGE_FORMAT_ABGR ||rgb_format== IMAGE_FORMAT_XBGR)
+    {
+        int pix_stride=4;
+        unsigned char* pix_ptr=src+(p_pos.x*width+p_pos.y)*pix_stride;
+        p_value.x=*(pix_ptr+3);
+        p_value.y=*(pix_ptr+2);
+        p_value.z=*(pix_ptr+1);
+        p_value.a=*(pix_ptr);
+    }
+    else if( rgb_format== IMAGE_FORMAT_ARGB ||rgb_format== IMAGE_FORMAT_XRGB)
+    {
+        int pix_stride=4;
+        unsigned char* pix_ptr=src+(p_pos.x*width+p_pos.y)*pix_stride;
+        p_value.x=*(pix_ptr+1);
+        p_value.y=*(pix_ptr+2);
+        p_value.z=*(pix_ptr+3);
+        p_value.a=*(pix_ptr);
+    }
+    else if(rgb_format== IMAGE_FORMAT_RGBP)
+    {
+        unsigned char* pix_ptr_r=src+p_pos.x*width+p_pos.y;
+        unsigned char* pix_ptr_g=pix_ptr_r+width*height+p_pos.x*width+p_pos.y;
+        unsigned char* pix_ptr_b=pix_ptr_g+width*height*2+p_pos.x*width+p_pos.y;
+        p_value.x=*pix_ptr_r;
+        p_value.y=*pix_ptr_g;
+        p_value.z=*pix_ptr_b;
+    }
+    else if(rgb_format== IMAGE_FORMAT_BGRP)
+    {
+        unsigned char* pix_ptr_b=src+p_pos.x*width+p_pos.y;
+        unsigned char* pix_ptr_g=pix_ptr_b+width*height+p_pos.x*width+p_pos.y;
+        unsigned char* pix_ptr_r=pix_ptr_g+width*height*2+p_pos.x*width+p_pos.y;
+        p_value.x=*pix_ptr_r;
+        p_value.y=*pix_ptr_g;
+        p_value.z=*pix_ptr_b;
+    }
+    else if(rgb_format== IMAGE_FORMAT_AR30)
+    {
+        float factor_xyz=(pow(2,8)-1)/(pow(2,10)-1);
+        float factor_a=(pow(2,8)-1)/(pow(2,2)-1);
+        int pix_stride=4;
+        unsigned char* pix_ptr=src+(p_pos.x*width+p_pos.y)*pix_stride;
+        unsigned char sa=*pix_ptr;
+        unsigned char sr=*(pix_ptr+1);
+        unsigned char sg=*(pix_ptr+2);
+        unsigned char sb=*(pix_ptr+3);
+        unsigned short a=sa,r=sr,g=sg,b=sb;
+        unsigned short ta=(a&0xc0)>>6;
+        unsigned short tr=((a&0x3f)<<4)+((r&0xf0)>>4);
+        unsigned short tg=((r&0x0f)<<6)+((g&0xfc)>>2);
+        unsigned short tb=((g&0x03)<<8)+b;
+        p_value.x=tr/factor_xyz;
+        p_value.y=tg/factor_xyz;
+        p_value.z=tb/factor_xyz;
+        p_value.a=ta/factor_a;
+    }
+    else if(rgb_format== IMAGE_FORMAT_AB30)
+    {
+        float factor_xyz=(pow(2,8)-1)/(pow(2,10)-1);
+        float factor_a=(pow(2,8)-1)/(pow(2,2)-1);
+        int pix_stride=4;
+        unsigned char* pix_ptr=src+(p_pos.x*width+p_pos.y)*pix_stride;
+        unsigned char sa=*pix_ptr;
+        unsigned char sb=*(pix_ptr+1);
+        unsigned char sg=*(pix_ptr+2);
+        unsigned char sr=*(pix_ptr+3);
+        unsigned short a=sa,r=sr,g=sg,b=sb;
+        unsigned short ta=(a&0xc0)>>6;
+        unsigned short tb=((a&0x3f)<<4)+((b&0xf0)>>4);
+        unsigned short tg=((b&0x0f)<<6)+((g&0xfc)>>2);
+        unsigned short tr=((g&0x03)<<8)+r;
+        p_value.x=tr/factor_xyz;
+        p_value.y=tg/factor_xyz;
+        p_value.z=tb/factor_xyz;
+        p_value.a=ta/factor_a;
+    }
+    else if(rgb_format== IMAGE_FORMAT_RGB565)
+    {
+        float factor_f=(pow(2,8)-1)/(pow(2,5)-1);
+        float factor_s=(pow(2,8)-1)/(pow(2,6)-1);
+        int pix_stride=2;
+        unsigned char* pix_ptr=src+(p_pos.x*width+p_pos.y)*pix_stride;
+        unsigned char pix_ptr_f=*pix_ptr;
+        unsigned char pix_ptr_s=*(pix_ptr+1);
+        unsigned short f=pix_ptr_f,s=pix_ptr_s;
+        unsigned short tr=((f&0xf8)>>3);
+        unsigned short tg=((f&0x07)<<3)+((s&0xd0)>>5);
+        unsigned short tb=s&0x1f;
+        p_value.x=tr/factor_f;
+        p_value.y=tg/factor_s;
+        p_value.z=tb/factor_f;
+        p_value.a=0xff;
+    }
+    else if(rgb_format== IMAGE_FORMAT_BGR565)
+    {
+        float factor_f=(pow(2,8)-1)/(pow(2,5)-1);
+        float factor_s=(pow(2,8)-1)/(pow(2,6)-1);
+        int pix_stride=2;
+        unsigned char* pix_ptr=src+(p_pos.x*width+p_pos.y)*pix_stride;
+        unsigned char pix_ptr_f=*pix_ptr;
+        unsigned char pix_ptr_s=*(pix_ptr+1);
+        unsigned short f=pix_ptr_f,s=pix_ptr_s;
+        unsigned short tb=((f&0xf8)>>3);
+        unsigned short tg=((f&0x07)<<3)+((s&0xd0)>>5);
+        unsigned short tr=s&0x1f;
+        p_value.x=tr/factor_f;
+        p_value.y=tg/factor_s;
+        p_value.z=tb/factor_f;
+        p_value.a=0xff;
+    }
+    else
+    {
+        printf("not supported rgb format \n");
+        return -1;
+    }
+    return 0;
 }
-//RGB to YUV420
-bool rgb24_to_yuv420(unsigned char *rgbBuf,unsigned char *yuvBuf,int w,int h)
+int rgb_to_yuv(unsigned char* rgb,int rgb_format,unsigned char* yuv,int yuv_format,int width, int height)
 {
-    unsigned char*ptrY, *ptrU, *ptrV, *ptrRGB;
-    memset(yuvBuf,0,w*h*3/2);
-    ptrY = yuvBuf;
-    ptrU = yuvBuf + w*h;
-    ptrV = ptrU + (w*h*1/4);
-    unsigned char y, u, v, r, g, b;
-    for (int j = 0; j<h;j++){
-        ptrRGB = rgbBuf + w*j*3 ;
-        for (int i = 0;i<w;i++){
+    unsigned char y, u, v, a;
 
-            r = *(ptrRGB++);
-            g = *(ptrRGB++);
-            b = *(ptrRGB++);
-            y = (unsigned char)( ( 66 * r + 129 * g +  25 * b + 128) >> 8) + 16  ;
-            u = (unsigned char)( ( -38 * r -  74 * g + 112 * b + 128) >> 8) + 128 ;
-            v = (unsigned char)( ( 112 * r -  94 * g -  18 * b + 128) >> 8) + 128 ;
-            *(ptrY++) = clip_value(y,0,255);
-            if (j%2==0&&i%2 ==0){
-                *(ptrU++) =clip_value(u,0,255);
-            }
-            else{
-                if (i%2==0){
-                *(ptrV++) =clip_value(v,0,255);
-                }
-            }
+    if (init_rgb_to_yuv_table_flag == 0)
+    {
+        init_rgb_to_yuv_table();
+        init_rgb_to_yuv_table_flag = 1;
+    }
+    for (int i = 0; i < width; i++)
+        for (int j = 0; j < height; j++)
+    {
+        pix_pos p_pos={i,j};
+        pix_value p_get_value;
+        if(get_rgb_value_by_format(yuv,width,height,p_get_value,p_pos,yuv_format))
+        {
+           printf("get yuv value by format failed \n");
+           return -1;
+        }
+        y = MAX (0, MIN (255, (rgb_yr[p_get_value.x]+rgb_yg[p_get_value.y]+rgb_yb[p_get_value.z])));   //R value
+        u = MAX (0, MIN (255, (rgb_ur[p_get_value.x]-rgb_ug[p_get_value.y]+rgb_ub[p_get_value.z])));   //B value
+        v = MAX (0, MIN (255, (rgb_vr[p_get_value.x]-rgb_vg[p_get_value.y]-rgb_vb[p_get_value.z]))); //G value
+        a = p_get_value.a;
+        pix_value p_set_value={y,u,v,a};
+        if(set_yuv_value_by_format(rgb,width,height,p_set_value,p_pos,rgb_format))
+        {
+           printf("set rgb value by format failed \n");
+           return -1;
         }
     }
-    return true;
+    return 0;
 }
