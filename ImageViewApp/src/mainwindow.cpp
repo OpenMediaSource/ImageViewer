@@ -94,28 +94,28 @@ void MainWindow::fileChanged(QAction * action)
 }
 void MainWindow::modeChanged(QAction * action)
 {
-//    foreach(auto it,ui->menuMode->actions())
-//    {
-//        if(it->isChecked())
-//            it->setChecked(false);
-//    }
-//    action->setChecked(true);
-//    if(action->text()==tr("single-image"))
-//        ui->widget->setShowMode(0);
-//    else if(action->text()==tr("muti-image"))
-//        ui->widget->setShowMode(1);
+    foreach(auto it,ui->menuMode->actions())
+    {
+        if(it->isChecked())
+            it->setChecked(false);
+    }
+    action->setChecked(true);
+    if(action->text()==tr("single-image"))
+        ui->widget->setShowMode(0);
+    else if(action->text()==tr("muti-image"))
+        ui->widget->setShowMode(1);
 }
 void MainWindow::getImageInfo()
 {
-//    ui->widget->addImage(ui->lineEditPath->text());
-//    ui->widget->setImageWidth(ui->lineEditWidth->text().toInt());
-//    ui->widget->setImageHeight(ui->lineEditHeight->text().toInt());
-//    if(formatStringMap.contains(ui->lineEditFomat->text()))
-//            ui->widget->setImageFormat(formatStringMap.value(ui->lineEditFomat->text()));
-//    else {
-//        ui->widget->setImageFormat(IMAGE_FORMAT_YUV);
-//        ui->lineEditFomat->setText("YUV");
-//    }
+    ui->widget->addImage(ui->lineEditPath->text());
+    ui->widget->setImageWidth(ui->lineEditWidth->text().toInt());
+    ui->widget->setImageHeight(ui->lineEditHeight->text().toInt());
+    if(formatStringMap.contains(ui->lineEditFomat->text()))
+            ui->widget->setImageFormat(formatStringMap.value(ui->lineEditFomat->text()));
+    else {
+        ui->widget->setImageFormat(IMAGE_FORMAT_YUV);
+        ui->lineEditFomat->setText("YUV");
+    }
 }
 void MainWindow::showImage()
 {
