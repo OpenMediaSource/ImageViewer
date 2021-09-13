@@ -16,17 +16,12 @@ DEFINES += QT_DEPRECATED_WARNINGS
 #DEFINES += QT_DISABLE_DEPRECATED_BEFORE=0x060000    # disables all the APIs deprecated before Qt 6.0.0
 
 INCLUDEPATH += $$top_srcdir/ImageViewLib/src
-INCLUDEPATH += $$top_srcdir/ImageViewUtils/src
 INCLUDEPATH += $$top_srcdir/ImageViewApp/src
 
 LIBS += -L$$top_srcdir/ImageViewLib/lib -lImageView
-LIBS += -L$$top_srcdir/ImageViewUtils/lib -lImageUtils
-
 
 SOURCES += $$files(src/*.cpp, true)
-HEADERS += $$files(src/*.h, true) \
-    src/imagewidget.h
-
+HEADERS += $$files(src/*.h, true)
 
 FORMS += \
     res/mainwindow.ui

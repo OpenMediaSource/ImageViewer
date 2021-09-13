@@ -1,13 +1,12 @@
 TEMPLATE = subdirs
-SUBDIRS =ImageViewUtils ImageViewLib ImageViewApp
+SUBDIRS =ImageViewUtils ImageViewLib ImageViewTest ImageViewApp
 
-ImageViewApp.subdir = ImageViewApp
 ImageViewLib.subdir = ImageViewLib
+ImageViewUtils.subdir = ImageViewUtils
+ImageViewTest.subdir = ImageViewTest
+ImageViewApp.subdir = ImageViewApp
 
-ImageViewApp.depends = ImageViewLib ImageViewUtils
 
-UNITTESTS {
-  SUBDIRS += ImageViewTest
-  ImageViewTest.subdir = ImageViewTest
-  ImageViewTest.depends = ImageViewLib
-}
+ImageViewApp.depends = ImageViewLib
+ImageViewTest.depends = ImageViewLib
+ImageViewUtils.depends = ImageViewLib

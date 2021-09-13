@@ -1,54 +1,9 @@
 #include <unistd.h>
 #include "cmdline.h"
 #include "imagehander.h"
+#include "imageutils.h"
 
-int readFileToMem(const char* filename,int size,unsigned char *image)
-{
-    if(image==nullptr)
-    {
-        printf("image ptr is null \n");
-        return -1;
-    }
 
-    if(access(filename,F_OK))
-    {
-        printf("file %s not exsist\n", filename);
-    }
-    FILE *fd = fopen(filename, "rb");
-    if (fd == NULL)
-    {
-        perror("open failed!");
-        exit(1);
-    }
-    size_t read_size=fread(image, size, 1, fd);
-    if ( read_size< 0)
-    {
-        printf("read file %s failed\n", filename);
-        return -2;
-    }
-    return 0;
-}
-int readMemToFile(const char* filename,int size,unsigned char *image)
-{
-    if(image==nullptr)
-    {
-        printf("image ptr is null \n");
-        return -1;
-    }
-    FILE *fd = fopen(filename, "rb");
-    if (fd == NULL)
-    {
-        perror("open failed!");
-        exit(1);
-    }
-    size_t write_size=fwrite(image, size, 1, fd);
-    if ( write_size< 0)
-    {
-        printf("write file %s failed\n", filename);
-        return -2;
-    }
-    return 0;
-}
 int main(int argc, char **argv)
 {
     ProcessParamsBuffer p_buffer;
@@ -61,6 +16,9 @@ int main(int argc, char **argv)
     int dstHeight = 480;
     int dstFormat = IMAGE_FORMAT_YUV;
     int processFlag=IMAGE_PROCESS_TRANFER;
+    float denoiseFactor=0.0;
+    float sharpenFactor=0.0;
+
     std::string infilename,outfilename;
 
     parser.add<std::string>("input", 'i', "specify input file", false, infilename);
@@ -72,6 +30,10 @@ int main(int argc, char **argv)
     parser.add<int>("dheight", 'j', "specify input file src heigth",false , dstHeight);
     parser.add<int>("dformat", 'g', "specify input file src foramt",false , dstFormat);
     parser.add<int>("process", 'p', "specify file process type",false , processFlag);
+    parser.add<float>("denoise", 'd', "specify denoise factor",false , denoiseFactor);
+    parser.add<float>("sharpen", 's', "specify denoise factor",false , sharpenFactor);
+
+
 
     parser.parse_check(argc, argv);
 
@@ -82,6 +44,9 @@ int main(int argc, char **argv)
     dstHeight = parser.get<int>("dheight");
     dstFormat = parser.get<int>("dformat");
     processFlag=parser.get<int>("process");
+    denoiseFactor=parser.get<int>("denoise");
+    sharpenFactor=parser.get<int>("sharpen");
+
 
     p_buffer.srcWidth = srcWidth;
     p_buffer.srcHeight = srcHeight;
@@ -89,6 +54,8 @@ int main(int argc, char **argv)
     p_buffer.dstWidth = dstWidth;
     p_buffer.dstHeight = dstHeight;
     p_buffer.dstFormat = (ImgFormat)dstFormat;
+    p_buffer.sharpenFactor=sharpenFactor;
+    p_buffer.denoiseFactor=denoiseFactor;
     p_buffer.flag=(ImageProcessFlag)processFlag;
 
     int srcSize=caculateImageSize(srcWidth,srcHeight,srcFormat);
@@ -103,5 +70,7 @@ int main(int argc, char **argv)
     ihander.ProcessImage(p_buffer);
     readMemToFile(outfilename.c_str(),dstSize,dstImage);
 
+    free(srcImage);
+    free(dstImage);
     return 0;
 }

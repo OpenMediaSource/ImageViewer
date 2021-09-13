@@ -1,23 +1,12 @@
-cmake_minimum_required(VERSION 3.4.1)
 
 project(ImageViewLib)
-
-
-#add_library(ImageView STATIC util.cpp) # 生成静态库
-
 
 aux_source_directory(${CMAKE_CURRENT_SOURCE_DIR}/src SRC_FILE)
 
 include_directories(
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
     )
 
-target_link_libraries( # 目标库
-                       demo
+#add_library(ImageView STATIC ${SRC_FILE})
 
-                       # 目标库需要链接的库
-                       # log-lib 是上面 find_library 指定的变量名
-                       ${log-lib} )
-
-add_library(ImageView SHARED ${SRC_FILE}) # 生成动态库或共享库
+add_library(ImageView SHARED ${SRC_FILE})

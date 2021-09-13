@@ -1,9 +1,8 @@
 TEMPLATE = lib
 CONFIG += app
 CONFIG += c++11
-CONFIG += object_parallel_to_source
 
-TARGET = ImageUtils
+TARGET = ImageViewer
 DESTDIR = bin
 
 SOURCES += $$files(src/*.cpp, true)

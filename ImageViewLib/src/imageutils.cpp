@@ -101,4 +101,50 @@ unsigned int caculateImageSize(unsigned int width,unsigned int height,int format
     }
     return size/8;
 }
+int readFileToMem(const char* filename,int size,unsigned char *image)
+{
+    if(image==nullptr)
+    {
+        printf("image ptr is null \n");
+        return -1;
+    }
 
+    if(access(filename,F_OK))
+    {
+        printf("file %s not exsist\n", filename);
+    }
+    FILE *fd = fopen(filename, "rb");
+    if (fd == NULL)
+    {
+        perror("open failed!");
+        exit(1);
+    }
+    size_t read_size=fread(image, size, 1, fd);
+    if ( read_size< 0)
+    {
+        printf("read file %s failed\n", filename);
+        return -2;
+    }
+    return 0;
+}
+int readMemToFile(const char* filename,int size,unsigned char *image)
+{
+    if(image==nullptr)
+    {
+        printf("image ptr is null \n");
+        return -1;
+    }
+    FILE *fd = fopen(filename, "rb");
+    if (fd == NULL)
+    {
+        perror("open failed!");
+        exit(1);
+    }
+    size_t write_size=fwrite(image, size, 1, fd);
+    if ( write_size< 0)
+    {
+        printf("write file %s failed\n", filename);
+        return -2;
+    }
+    return 0;
+}
