@@ -19,7 +19,7 @@ ImageHander::~ImageHander()
 void ImageHander::ProcessImage(ProcessParamsBuffer ppBuffer)
 {
 
-    if(ppBuffer.flag & IMAGE_PROCESS_TRANFER )
+    if(ppBuffer.flag & IMAGE_PROCESS_TRANFER)
     {
         TransferParamsBuffer buffer;
         buffer.srcData=ppBuffer.srcData;
@@ -77,7 +77,7 @@ void ImageHander::ProcessImage(ProcessParamsBuffer ppBuffer)
 
 
 __attribute__((constructor)) void init(void) {
-    printf("export LOG_LEVEL=X to confirm log level\n");
+    LOGI("export LOG_LEVEL=X to confirm log level");
     char* env=getenv("LOG_LEVEL");
     if(env)
     {

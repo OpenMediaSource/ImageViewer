@@ -1,4 +1,5 @@
 #include "imageutils.h"
+
 unsigned int getImageBitsPerPix(int format)
 {
     unsigned int bitsPerPix=0;

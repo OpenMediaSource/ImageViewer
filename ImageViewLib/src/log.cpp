@@ -1,5 +1,7 @@
 #include "log.h"
 
+LOG_LEVEL defaultLevel=LOG_LEVEL_INFO;
+
 void slog(const char* tag, const char* msg, ...) {
     va_list args;
     va_start(args, msg);

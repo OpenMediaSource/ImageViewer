@@ -43,11 +43,12 @@ typedef enum {
     LOG_LEVEL_MAX,
 } LOG_LEVEL;
 
-LOG_LEVEL defaultLevel=LOG_LEVEL_INFO;
+extern LOG_LEVEL defaultLevel;
 
 extern void slog(const char* tag, const char* msg, ...);
 
 extern void set_log_level(LOG_LEVEL level);
+
 
 #define SLOG(tag, msg, ...)     slog(tag, msg" [%s@L%d]\n", ##__VA_ARGS__, __FUNCTION__, __LINE__)
 
@@ -58,7 +59,7 @@ extern void set_log_level(LOG_LEVEL level);
 #endif
 
 #ifndef LOGI
-#define LOGI  LOG(LOG_LEVEL_INFO, __VA_ARGS__)
+#define LOGI(...)  LOG(LOG_LEVEL_INFO, __VA_ARGS__)
 #endif
 
 #ifndef LOGD

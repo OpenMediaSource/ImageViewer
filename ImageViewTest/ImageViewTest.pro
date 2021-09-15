@@ -1,17 +1,9 @@
-TEMPLATE = app
+TEMPLATE = subdirs
 
-CONFIG += c++1z
-CONFIG -= debug_and_release
-CONFIG -= app_bundled
+SUBDIRS = UnitTest GTest
 
-TARGET = ImageViewTest
+UnitTest.subdir = UnitTest
 
-QT -= gui
+GTest.subdir = gtest
 
-INCLUDEPATH += $$top_srcdir/ImageViewLib/src
-LIBS += -L$$top_builddir/ImageViewLib -lImageViewLib
-
-SOURCES += $$files(src/*.cpp, true)
-SOURCES += $$files(gtest/src/*.cc, true)
-HEADERS += $$files(src/*.h, true)
-HEADERS += $$files(gtest/include/*.h, true)
+UnitTest.depends = gtest
