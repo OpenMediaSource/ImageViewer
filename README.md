@@ -7,8 +7,14 @@
 
 #### 软件架构
 
-软件架构说明
-   主要是基于QT 5.9 开发的一款带有UI界面的图片查看器，数据流主要是UI界面 -> 控件响应 -> 图片加载类加载图片 -> UI控件显示图片。
+项目架构说明
+    ImageViewer是使用libImageView的基于QT5.9编写的一个图片查看器。
+    ImageViewerLib是提供图片操作的一系列的实现库。
+    ImageViewerUtils使用libImageView的基于命令行的编写的一个图片查看器。
+    ImageViewerTest是基于谷歌测试框架gtest的一个单元测试项目
+
+ImageViewer说明
+    主要是基于QT 5.9 开发的一款带有UI界面的图片查看器，数据流主要是UI界面 -> 控件响应 -> 图片加载类加载图片 -> UI控件显示图片。
 
 
 #### 安装教程
