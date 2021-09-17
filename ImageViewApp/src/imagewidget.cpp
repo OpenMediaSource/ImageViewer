@@ -1,57 +1,6 @@
 #include "imagewidget.h"
 
-QMap<QString,ImgFormat> formatStringMap={
-    {"PNG",IMAGE_FORMAT_PNG},
-    {"JPEG",IMAGE_FORMAT_JPEG},
-    {"BMP",IMAGE_FORMAT_BMP},
 
-    //YUV series
-    {"YUV",IMAGE_FORMAT_YUV},
-    {"AYUV",IMAGE_FORMAT_AYUV},
-    {"444P",IMAGE_FORMAT_444P},
-    {"YV24",IMAGE_FORMAT_YV32},
-    {"Y410",IMAGE_FORMAT_Y410},
-    {"Y416",IMAGE_FORMAT_Y416},
-    {"YUY2(YUYV)",IMAGE_FORMAT_YUY2},
-    {"VYUY",IMAGE_FORMAT_VYUY},
-    {"YVYU",IMAGE_FORMAT_YVYU},
-    {"P208",IMAGE_FORMAT_P208},
-    {"422H",IMAGE_FORMAT_422H},
-    {"Y210",IMAGE_FORMAT_Y210},
-    {"YV16",IMAGE_FORMAT_YV16},
-    {"P010",IMAGE_FORMAT_P010},
-    {"P016",IMAGE_FORMAT_P016},
-    {"NV12",IMAGE_FORMAT_NV12},
-    {"NV21",IMAGE_FORMAT_NV21},
-    {"YV12(IMC3)",IMAGE_FORMAT_YV12},
-    {"I420(IYUV)",IMAGE_FORMAT_I420},
-    {"I010",IMAGE_FORMAT_I010},
-    {"422V",IMAGE_FORMAT_422V},
-    {"NV11",IMAGE_FORMAT_NV11},
-    {"411P",IMAGE_FORMAT_411P},
-    {"411R",IMAGE_FORMAT_411R},
-
-    // RGB series
-    {"RGBA",IMAGE_FORMAT_RGBA},
-    {"BGRA",IMAGE_FORMAT_BGRA},
-    {"ARGB",IMAGE_FORMAT_ARGB},
-    {"ABGR",IMAGE_FORMAT_ABGR},
-    {"RGBX",IMAGE_FORMAT_RGBX},
-    {"BGRX",IMAGE_FORMAT_BGRX},
-    {"XRGB",IMAGE_FORMAT_XRGB},
-    {"RGBP",IMAGE_FORMAT_RGBP},
-    {"BGRP",IMAGE_FORMAT_BGRP},
-    {"BGR565",IMAGE_FORMAT_BGR565},
-    {"RGB565",IMAGE_FORMAT_RGB565},
-    {"ARGB64",IMAGE_FORMAT_ARGB64},
-    {"ABGR64",IMAGE_FORMAT_ABGR64},
-    {"AR30",IMAGE_FORMAT_AR30},
-    {"AB30",IMAGE_FORMAT_AB30},
-    //gray series
-    {"Y16",IMAGE_FORMAT_Y16},
-    {"Y8",IMAGE_FORMAT_Y8},
-    {"Y800",IMAGE_FORMAT_Y800}
-};
 ImageWidget::ImageWidget(QWidget *parent) : QWidget(parent)
 {
     imageFileVector.clear();
@@ -104,7 +53,7 @@ void ImageWidget::paintEvent(QPaintEvent* event)
             file.open(QIODevice::ReadOnly);
             QByteArray srcByte=file.readAll();
             file.close();
-            int size=imageWidth*imageHeight*3;
+            int size=caculateImageSize(imageWidth,imageHeight,imageFormat);
             uchar* dstByte=(uchar*)new char[size];
             ImageHander ihander((ImgFormat)imageFormat);
             ProcessParamsBuffer pparms;
@@ -115,7 +64,7 @@ void ImageWidget::paintEvent(QPaintEvent* event)
             pparms.dstData=(uchar*)dstByte;
             pparms.dstFormat=IMAGE_FORMAT_RGBA;
             ihander.ProcessImage(pparms);
-            QImage image(dstByte,imageWidth,imageHeight,QImage::Format_RGB888);
+            QImage image(dstByte,imageWidth,imageHeight,QImage::Format_RGBA8888);
             QRect rect;
             chooseBestRect(rect,image);
             qDebug("draw rect (%d,%d,%d,%d)",rect.left(),rect.top(),rect.right(),rect.bottom());

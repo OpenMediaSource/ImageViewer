@@ -1,6 +1,7 @@
 #ifndef IMAGESTRUCT_H
 #define IMAGESTRUCT_H
 
+
 typedef enum {
     IMAGE_FORMAT_NONE=0,
     //normal format

@@ -1,5 +1,81 @@
 #include "imageutils.h"
 
+std::map<std::string,ImgFormat> formatStringMap={
+    {"PNG",IMAGE_FORMAT_PNG},
+    {"JPEG",IMAGE_FORMAT_JPEG},
+    {"BMP",IMAGE_FORMAT_BMP},
+
+    //YUV series
+    {"YUV",IMAGE_FORMAT_YUV},
+    {"AYUV",IMAGE_FORMAT_AYUV},
+    {"444P",IMAGE_FORMAT_444P},
+    {"YV24",IMAGE_FORMAT_YV32},
+    {"Y410",IMAGE_FORMAT_Y410},
+    {"Y416",IMAGE_FORMAT_Y416},
+    {"YUY2(YUYV)",IMAGE_FORMAT_YUY2},
+    {"VYUY",IMAGE_FORMAT_VYUY},
+    {"YVYU",IMAGE_FORMAT_YVYU},
+    {"P208",IMAGE_FORMAT_P208},
+    {"422H",IMAGE_FORMAT_422H},
+    {"Y210",IMAGE_FORMAT_Y210},
+    {"YV16",IMAGE_FORMAT_YV16},
+    {"P010",IMAGE_FORMAT_P010},
+    {"P016",IMAGE_FORMAT_P016},
+    {"NV12",IMAGE_FORMAT_NV12},
+    {"NV21",IMAGE_FORMAT_NV21},
+    {"YV12(IMC3)",IMAGE_FORMAT_YV12},
+    {"I420(IYUV)",IMAGE_FORMAT_I420},
+    {"I010",IMAGE_FORMAT_I010},
+    {"422V",IMAGE_FORMAT_422V},
+    {"NV11",IMAGE_FORMAT_NV11},
+    {"411P",IMAGE_FORMAT_411P},
+    {"411R",IMAGE_FORMAT_411R},
+
+    // RGB series
+    {"RGBA",IMAGE_FORMAT_RGBA},
+    {"BGRA",IMAGE_FORMAT_BGRA},
+    {"ARGB",IMAGE_FORMAT_ARGB},
+    {"ABGR",IMAGE_FORMAT_ABGR},
+    {"RGBX",IMAGE_FORMAT_RGBX},
+    {"BGRX",IMAGE_FORMAT_BGRX},
+    {"XRGB",IMAGE_FORMAT_XRGB},
+    {"RGBP",IMAGE_FORMAT_RGBP},
+    {"BGRP",IMAGE_FORMAT_BGRP},
+    {"BGR565",IMAGE_FORMAT_BGR565},
+    {"RGB565",IMAGE_FORMAT_RGB565},
+    {"ARGB64",IMAGE_FORMAT_ARGB64},
+    {"ABGR64",IMAGE_FORMAT_ABGR64},
+    {"AR30",IMAGE_FORMAT_AR30},
+    {"AB30",IMAGE_FORMAT_AB30},
+    //gray series
+    {"Y16",IMAGE_FORMAT_Y16},
+    {"Y8",IMAGE_FORMAT_Y8},
+    {"Y800",IMAGE_FORMAT_Y800}
+};
+int mapStringToFormat(string value)
+{
+    std::map<std::string,ImgFormat>::iterator it;
+    for(it=formatStringMap.begin();it!=formatStringMap.end();it++)
+    {
+        if(!strcasecmp(it->first.c_str(),value.c_str()))
+        {
+            return it->second;
+        }
+    }
+    return -1;
+}
+string mapFormatToString(int value)
+{
+    std::map<std::string,ImgFormat>::iterator it;
+    for(it=formatStringMap.begin();it!=formatStringMap.end();it++)
+    {
+        if(it->second==(ImgFormat)value)
+        {
+            return it->first;
+        }
+    }
+    return "";
+}
 unsigned int getImageBitsPerPix(int format)
 {
     unsigned int bitsPerPix=0;
@@ -85,7 +161,7 @@ unsigned int getImageBitsPerPix(int format)
         bitsPerPix=8;
         break;
     default:
-        printf("unkown format \n");
+        LOGI("unkown format \n");
         break;
     }
     return bitsPerPix;
@@ -97,7 +173,7 @@ unsigned int caculateImageSize(unsigned int width,unsigned int height,int format
     size=width*height*bitsPerPix;
     if(size%8)
     {
-        printf(" unsupport image size");
+        LOGI(" unsupport image size");
         return -1;
     }
     return size/8;
@@ -106,24 +182,24 @@ int readFileToMem(const char* filename,int size,unsigned char *image)
 {
     if(image==nullptr)
     {
-        printf("image ptr is null \n");
+        LOGI("image ptr is null \n");
         return -1;
     }
 
     if(access(filename,F_OK))
     {
-        printf("file %s not exsist\n", filename);
+        LOGI("file %s not exsist\n", filename);
     }
     FILE *fd = fopen(filename, "rb");
     if (fd == NULL)
     {
-        perror("open failed!");
+        LOGE("open failed!");
         exit(1);
     }
     size_t read_size=fread(image, size, 1, fd);
     if ( read_size< 0)
     {
-        printf("read file %s failed\n", filename);
+        LOGI("read file %s failed\n", filename);
         return -2;
     }
     return 0;
@@ -132,19 +208,19 @@ int readMemToFile(const char* filename,int size,unsigned char *image)
 {
     if(image==nullptr)
     {
-        printf("image ptr is null \n");
+        LOGI("image ptr is null \n");
         return -1;
     }
     FILE *fd = fopen(filename, "rb");
     if (fd == NULL)
     {
-        perror("open failed!");
+        LOGE("open failed!");
         exit(1);
     }
     size_t write_size=fwrite(image, size, 1, fd);
     if ( write_size< 0)
     {
-        printf("write file %s failed\n", filename);
+        LOGI("write file %s failed\n", filename);
         return -2;
     }
     return 0;
