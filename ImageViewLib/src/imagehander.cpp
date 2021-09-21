@@ -24,6 +24,8 @@ void ImageHander::ProcessImage(ProcessParamsBuffer ppBuffer)
         TransferParamsBuffer buffer;
         buffer.srcData=ppBuffer.srcData;
         buffer.srcFormat=ppBuffer.srcFormat;
+        buffer.width=ppBuffer.srcWidth;
+        buffer.height=ppBuffer.srcHeight;
         buffer.dstData=ppBuffer.dstData;
         buffer.dstFormat=ppBuffer.dstFormat;
         imageOps->transferImage(buffer);

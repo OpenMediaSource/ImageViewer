@@ -188,7 +188,8 @@ int readFileToMem(const char* filename,int size,unsigned char *image)
 
     if(access(filename,F_OK))
     {
-        LOGI("file %s not exsist\n", filename);
+        LOGE("file %s not exsist\n", filename);
+        return -1;
     }
     FILE *fd = fopen(filename, "rb");
     if (fd == NULL)
@@ -208,10 +209,10 @@ int readMemToFile(const char* filename,int size,unsigned char *image)
 {
     if(image==nullptr)
     {
-        LOGI("image ptr is null \n");
+        LOGE("image ptr is null \n");
         return -1;
     }
-    FILE *fd = fopen(filename, "rb");
+    FILE *fd = fopen(filename, "wb");
     if (fd == NULL)
     {
         LOGE("open failed!");
@@ -220,8 +221,15 @@ int readMemToFile(const char* filename,int size,unsigned char *image)
     size_t write_size=fwrite(image, size, 1, fd);
     if ( write_size< 0)
     {
-        LOGI("write file %s failed\n", filename);
+        LOGE("write file %s failed\n", filename);
         return -2;
     }
     return 0;
+}
+
+unsigned long getCurrentTime()
+{
+    struct timeval tv;
+    gettimeofday(&tv,NULL);
+    return tv.tv_sec*1000000+tv.tv_usec;
 }

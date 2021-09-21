@@ -1,8 +1,8 @@
 #include "rgb2yuv.h"
 
-static int rgb_yr[256], rgb_yg[256], rgb_yb[256];
-static int rgb_ur[256], rgb_ug[256], rgb_ub[256];
-static int rgb_vr[256], rgb_vg[256], rgb_vb[256];
+static char rgb_yr[256], rgb_yg[256], rgb_yb[256];
+static char rgb_ur[256], rgb_ug[256], rgb_ub[256];
+static char rgb_vr[256], rgb_vg[256], rgb_vb[256];
 
 
 static int init_rgb_to_yuv_table_flag=0;

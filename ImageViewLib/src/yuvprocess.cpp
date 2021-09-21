@@ -2,33 +2,38 @@
 
 YUVProcess::YUVProcess()
 {
-
+    LOGD("YUV process constructor");
 }
 void YUVProcess::transferImage(TransferParamsBuffer& data)
 {
     if(data.srcData==nullptr)
     {
-        printf("srcdata is null \n");
+        LOGE("srcdata is null");
         return;
     }
     if(data.dstData==nullptr)
     {
-        printf("dstdata is null \n");
+        LOGE("dstdata is null");
         return;
     }
-    if(data.srcFormat<=0 || data.srcFormat >=IMAGE_FORMAT_MAX)
+    if(data.srcFormat<=0 || data.srcFormat >=IMAGE_FORMAT_411R)
     {
-        printf("dstFormat is null \n");
+        LOGE("srcFormat is null");
         return;
     }
     if(data.dstFormat<=0 || data.dstFormat >=IMAGE_FORMAT_MAX)
     {
-        printf("dstFormat is null \n");
+        LOGE("dstFormat is null");
+        return;
+    }
+    if((!data.width) || (!data.height))
+    {
+        LOGE("width or height is invalid");
         return;
     }
     if(yuv_to_rgb(data.srcData,data.srcFormat,data.dstData,data.dstFormat,data.width,data.height))
     {
-        printf("yuv to rgn transfer failed \n");
+        LOGE("yuv to rgn transfer failed");
         return;
     }
 

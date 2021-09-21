@@ -65,6 +65,12 @@ typedef enum {
     IMAGE_FORMAT_MAX
 }ImgFormat;
 
+typedef struct
+{
+    ImgFormat format;
+    int bytes_per_pix;
+}ImgInfo;
+
 class TransferParamsBuffer
 {
 public:

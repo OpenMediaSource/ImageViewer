@@ -1,6 +1,6 @@
 #include "yuv2rgb.h"
 
-static long yuv_y[256], yuv_u1[256], yuv_u2[256], yuv_v1[256], yuv_v2[256];
+static char yuv_y[256], yuv_u1[256], yuv_u2[256], yuv_v1[256], yuv_v2[256];
 /*
  * original formula :
  * R = 1.164*Y + 1.596 * V - 222.9
@@ -34,6 +34,7 @@ void init_yuv_to_rgb_table()
 
 int get_yuv_value_by_format(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int yuv_format)
 {
+    LOG_CHECK_COND_RETURN(src==nullptr,-1,"src is nullptr");
     if(yuv_format==IMAGE_FORMAT_YUV)
     {
         int pix_stride=3;
@@ -74,6 +75,10 @@ int get_yuv_value_by_format(unsigned char* src,int width,int height,pix_value& p
         p_value.y=*(src+width*height+p_pos.x*width+p_pos.y);
         p_value.z=*(src+width*height*2+p_pos.x*width+p_pos.y);
         p_value.a=0xff;
+//        p_value.x=0xff;
+//        p_value.y=0xff;
+//        p_value.z=0xff;
+//        p_value.a=0xff;
     }
     else if(yuv_format==IMAGE_FORMAT_YV24)
     {
@@ -256,7 +261,7 @@ int set_rgb_value_by_format(unsigned char* src,int width,int height,pix_value& p
     }
     else
     {
-        printf("not supported rgb format \n");
+        LOGE("not supported rgb format \n");
         return -1;
     }
     return 0;
@@ -264,20 +269,22 @@ int set_rgb_value_by_format(unsigned char* src,int width,int height,pix_value& p
 int yuv_to_rgb(unsigned char* yuv,int yuv_format,unsigned char* rgb,int rgb_format,int width, int height)
 {
     unsigned char r, g, b, a;
-
+    unsigned long start_time,stop_time;
     if (init_yuv_to_rgb_table_flag == 0)
     {
         init_yuv_to_rgb_table();
         init_yuv_to_rgb_table_flag = 1;
     }
-    for (int i = 0; i < width; i++)
-        for (int j = 0; j < height; j++)
+    start_time=getCurrentTime();
+    LOGD("start yuv to rgb process at %lu",start_time);
+    for (int i = 0; i < height; i++)
+        for (int j = 0; j < width; j++)
     {
         pix_pos p_pos={i,j};
         pix_value p_get_value;
         if(get_yuv_value_by_format(yuv,width,height,p_get_value,p_pos,yuv_format))
         {
-           printf("get yuv value by format failed \n");
+           LOGE("get yuv value by format failed");
            return -1;
         }
         r = MAX (0, MIN (255, (yuv_y[p_get_value.x]+yuv_v1[p_get_value.z])));   //R value
@@ -287,10 +294,13 @@ int yuv_to_rgb(unsigned char* yuv,int yuv_format,unsigned char* rgb,int rgb_form
         pix_value p_set_value={r,g,b,a};
         if(set_rgb_value_by_format(rgb,width,height,p_set_value,p_pos,rgb_format))
         {
-           printf("set rgb value by format failed \n");
+           LOGE("set rgb value by format failed");
            return -1;
         }
     }
+    stop_time=getCurrentTime();
+    LOGD("finish yuv to rgb process at %lu",stop_time);
+    LOGD("yuv to rgb process cost %lu us",stop_time-start_time);
     return 0;
 }
 ///

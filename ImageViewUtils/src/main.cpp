@@ -5,7 +5,6 @@
 #include "imageutils.h"
 #include "inireader.h"
 
-
 int main(int argc, char **argv)
 {
     ProcessParamsBuffer p_buffer;
@@ -89,11 +88,18 @@ int main(int argc, char **argv)
     p_buffer.denoiseFactor=denoiseFactor;
     p_buffer.flag=(ImageProcessFlag)processFlag;
 
-    int srcSize=caculateImageSize(srcWidth,srcHeight,srcFormat);
+
+    LOGD("src info : widht %d height %d format %d",srcWidth,srcHeight,srcFormat);
+    LOGD("dst info : widht %d height %d format %d",dstWidth,dstHeight,dstFormat);
+    LOGD("process denoise : %f",denoiseFactor);
+    LOGD("process sharpen : %f",sharpenFactor);
+    LOGD("process flag : %d",processFlag);
+
+    unsigned int srcSize=caculateImageSize(srcWidth,srcHeight,srcFormat);
     unsigned char* srcImage=(unsigned char*)malloc(srcSize);
     readFileToMem(infilename.c_str(),srcSize,srcImage);
     p_buffer.srcData=srcImage;
-    int dstSize=caculateImageSize(dstWidth,dstHeight,dstFormat);
+    unsigned int dstSize=caculateImageSize(dstWidth,dstHeight,dstFormat);
     unsigned char* dstImage=(unsigned char*)malloc(dstSize);
     p_buffer.dstData=dstImage;
 

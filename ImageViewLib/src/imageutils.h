@@ -14,4 +14,5 @@ int readMemToFile(const char* filename,int size,unsigned char *image);
 int readFileToMem(const char* filename,int size,unsigned char *image);
 int mapStringToFormat(string value);
 string mapFormatToString(int value);
+unsigned long getCurrentTime();
 #endif // IMAGEUTILS_H
