@@ -38,38 +38,67 @@ void ImageWidget::paintEvent(QPaintEvent* event)
                 file_suffix.contains("jpg",Qt::CaseInsensitive) ||
                 file_suffix.contains("jpeg",Qt::CaseInsensitive) ||
                 file_suffix.contains("gif",Qt::CaseInsensitive) ||
-                file_suffix.contains("bmp",Qt::CaseInsensitive)                )
+                file_suffix.contains("bmp",Qt::CaseInsensitive))
         {
             QImage image(imageFileVector[i]);
             QRect rect;
             chooseBestRect(rect,image);
             painter.drawImage(rect,image);
         }
-        else
+        else if(file_suffix.contains("rgba",Qt::CaseInsensitive)||
+                file_suffix.contains("rgb",Qt::CaseInsensitive))
         {
-            qDebug("start draw yuv file ");
             QSize iSize(imageWidth,imageHeight);
             QFile file(imageFileVector[i]);
             file.open(QIODevice::ReadOnly);
             QByteArray srcByte=file.readAll();
             file.close();
-            int size=caculateImageSize(imageWidth,imageHeight,imageFormat);
-            uchar* dstByte=(uchar*)new char[size];
-            ImageHander ihander((ImgFormat)imageFormat);
-            ProcessParamsBuffer pparms;
-            memset(&pparms,0,sizeof(ProcessParamsBuffer));
-            pparms.flag=IMAGE_PROCESS_TRANFER;
-            pparms.srcData=(uchar*)srcByte.data();
-            pparms.srcFormat=(ImgFormat)imageFormat;
-            pparms.dstData=(uchar*)dstByte;
-            pparms.dstFormat=IMAGE_FORMAT_RGBA;
-            ihander.ProcessImage(pparms);
-            QImage image(dstByte,imageWidth,imageHeight,QImage::Format_RGBA8888);
+            QImage image;
+            if(imageFormat==IMAGE_FORMAT_RGBA)
+                image=QImage((uchar*)srcByte.data(),imageWidth,imageHeight,QImage::Format_RGBA8888);
+            else if(imageFormat==IMAGE_FORMAT_ARGB)
+                image=QImage((uchar*)srcByte.data(),imageWidth,imageHeight,QImage::Format_ARGB32);
+            else if(imageFormat==IMAGE_FORMAT_ARGB)
+                image=QImage((uchar*)srcByte.data(),imageWidth,imageHeight,QImage::Format_ARGB32);
+            else if(imageFormat==IMAGE_FORMAT_RGBX)
+                image=QImage((uchar*)srcByte.data(),imageWidth,imageHeight,QImage::Format_RGB32);
+            else if(imageFormat==IMAGE_FORMAT_AR30)
+                image=QImage((uchar*)srcByte.data(),imageWidth,imageHeight,QImage::Format_A2RGB30_Premultiplied);
+            else if(imageFormat==IMAGE_FORMAT_AB30)
+                image=QImage((uchar*)srcByte.data(),imageWidth,imageHeight,QImage::Format_A2BGR30_Premultiplied);
+            else if(imageFormat==IMAGE_FORMAT_RGB24)
+                image=QImage((uchar*)srcByte.data(),imageWidth,imageHeight,QImage::Format_RGB888);
             QRect rect;
             chooseBestRect(rect,image);
             qDebug("draw rect (%d,%d,%d,%d)",rect.left(),rect.top(),rect.right(),rect.bottom());
             painter.drawImage(rect,image);
-            delete [] dstByte;
+        }
+        else
+        {
+            qDebug("start draw yuv file ");
+            ImageHander ihander((ImgFormat)imageFormat);
+            ProcessParamsBuffer pparms;
+            memset(&pparms,0,sizeof(ProcessParamsBuffer));
+            pparms.flag=IMAGE_PROCESS_TRANFER;
+            pparms.srcFormat=(ImgFormat)imageFormat;
+            pparms.srcWidth=imageWidth;
+            pparms.srcHeight=imageHeight;
+            pparms.dstFormat=IMAGE_FORMAT_RGBA;
+            unsigned int srcSize=caculateImageSize(imageWidth,imageHeight,imageFormat);
+            unsigned char* srcImage=(unsigned char*)malloc(srcSize);
+            readFileToMem(imageFileVector[i].toStdString().c_str(),srcSize,srcImage);
+            pparms.srcData=srcImage;
+            unsigned int dstSize=caculateImageSize(imageWidth,imageHeight,IMAGE_FORMAT_RGBA);
+            unsigned char* dstImage=(unsigned char*)malloc(dstSize);
+            pparms.dstData=dstImage;
+            ihander.ProcessImage(pparms);
+            QImage image(dstImage,imageWidth,imageHeight,QImage::Format_RGBA8888);
+            QRect rect;
+            chooseBestRect(rect,image);
+            qDebug("draw rect (%d,%d,%d,%d)",rect.left(),rect.top(),rect.right(),rect.bottom());
+            painter.drawImage(rect,image);
+            free(srcImage);
+            free(dstImage);
         }
     }
 }

@@ -110,12 +110,7 @@ void MainWindow::getImageInfo()
     ui->widget->addImage(ui->lineEditPath->text());
     ui->widget->setImageWidth(ui->lineEditWidth->text().toInt());
     ui->widget->setImageHeight(ui->lineEditHeight->text().toInt());
-    if(formatStringMap.contains(ui->lineEditFomat->text()))
-            ui->widget->setImageFormat(formatStringMap.value(ui->lineEditFomat->text()));
-    else {
-        ui->widget->setImageFormat(IMAGE_FORMAT_YUV);
-        ui->lineEditFomat->setText("YUV");
-    }
+    ui->widget->setImageFormat(mapStringToFormat(ui->lineEditFomat->text().toStdString()));
 }
 void MainWindow::showImage()
 {

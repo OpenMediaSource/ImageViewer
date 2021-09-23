@@ -79,7 +79,7 @@ void ImageHander::ProcessImage(ProcessParamsBuffer ppBuffer)
 
 
 __attribute__((constructor)) void init(void) {
-    LOGI("export LOG_LEVEL=X to confirm log level");
+    LOGI("export or set LOG_LEVEL=X to confirm log level");
     char* env=getenv("LOG_LEVEL");
     if(env)
     {

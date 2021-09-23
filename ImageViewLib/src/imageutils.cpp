@@ -12,7 +12,7 @@ std::map<std::string,ImgFormat> formatStringMap={
     {"YV24",IMAGE_FORMAT_YV32},
     {"Y410",IMAGE_FORMAT_Y410},
     {"Y416",IMAGE_FORMAT_Y416},
-    {"YUY2(YUYV)",IMAGE_FORMAT_YUY2},
+    {"YUY2",IMAGE_FORMAT_YUY2},
     {"VYUY",IMAGE_FORMAT_VYUY},
     {"YVYU",IMAGE_FORMAT_YVYU},
     {"P208",IMAGE_FORMAT_P208},
@@ -23,8 +23,8 @@ std::map<std::string,ImgFormat> formatStringMap={
     {"P016",IMAGE_FORMAT_P016},
     {"NV12",IMAGE_FORMAT_NV12},
     {"NV21",IMAGE_FORMAT_NV21},
-    {"YV12(IMC3)",IMAGE_FORMAT_YV12},
-    {"I420(IYUV)",IMAGE_FORMAT_I420},
+    {"YV12",IMAGE_FORMAT_YV12},
+    {"I420",IMAGE_FORMAT_I420},
     {"I010",IMAGE_FORMAT_I010},
     {"422V",IMAGE_FORMAT_422V},
     {"NV11",IMAGE_FORMAT_NV11},
@@ -32,6 +32,7 @@ std::map<std::string,ImgFormat> formatStringMap={
     {"411R",IMAGE_FORMAT_411R},
 
     // RGB series
+    {"RGB24",IMAGE_FORMAT_RGB24},
     {"RGBA",IMAGE_FORMAT_RGBA},
     {"BGRA",IMAGE_FORMAT_BGRA},
     {"ARGB",IMAGE_FORMAT_ARGB},
@@ -51,6 +52,60 @@ std::map<std::string,ImgFormat> formatStringMap={
     {"Y16",IMAGE_FORMAT_Y16},
     {"Y8",IMAGE_FORMAT_Y8},
     {"Y800",IMAGE_FORMAT_Y800}
+};
+static ImgInfo formatDesc[]={
+    {"PNG",IMAGE_FORMAT_PNG,-1},
+    {"JPEG",IMAGE_FORMAT_JPEG,-1},
+    {"BMP",IMAGE_FORMAT_BMP,-1},
+
+    //YUV series
+    {"YUV",IMAGE_FORMAT_YUV,3},
+    {"AYUV",IMAGE_FORMAT_AYUV,4},
+    {"444P",IMAGE_FORMAT_444P,3},
+    {"YV24",IMAGE_FORMAT_YV32,4},
+    {"Y410",IMAGE_FORMAT_Y410,4},
+    {"Y416",IMAGE_FORMAT_Y416,8},
+    {"YUY2",IMAGE_FORMAT_YUY2,2},
+    {"YUYV",IMAGE_FORMAT_YUY2,2},
+    {"VYUY",IMAGE_FORMAT_VYUY,2},
+    {"YVYU",IMAGE_FORMAT_YVYU,2},
+    {"P208",IMAGE_FORMAT_P208,2},
+    {"422H",IMAGE_FORMAT_422H,2},
+    {"Y210",IMAGE_FORMAT_Y210,4},
+    {"YV16",IMAGE_FORMAT_YV16,4},
+    {"P010",IMAGE_FORMAT_P010,4},
+    {"P016",IMAGE_FORMAT_P016,4},
+    {"NV12",IMAGE_FORMAT_NV12,1.5},
+    {"NV21",IMAGE_FORMAT_NV21,1.5},
+    {"YV12(IMC3)",IMAGE_FORMAT_YV12,1.5},
+    {"I420(IYUV)",IMAGE_FORMAT_I420,1.5},
+    {"I010",IMAGE_FORMAT_I010,3},
+    {"422V",IMAGE_FORMAT_422V,2},
+    {"NV11",IMAGE_FORMAT_NV11,1.5},
+    {"411P",IMAGE_FORMAT_411P,1.5},
+    {"411R",IMAGE_FORMAT_411R,1.5},
+
+    // RGB series
+    {"RGB24",IMAGE_FORMAT_RGB24,3},
+    {"RGBA",IMAGE_FORMAT_RGBA,4},
+    {"BGRA",IMAGE_FORMAT_BGRA,4},
+    {"ARGB",IMAGE_FORMAT_ARGB,4},
+    {"ABGR",IMAGE_FORMAT_ABGR,4},
+    {"RGBX",IMAGE_FORMAT_RGBX,4},
+    {"BGRX",IMAGE_FORMAT_BGRX,4},
+    {"XRGB",IMAGE_FORMAT_XRGB,4},
+    {"RGBP",IMAGE_FORMAT_RGBP,3},
+    {"BGRP",IMAGE_FORMAT_BGRP,3},
+    {"BGR565",IMAGE_FORMAT_BGR565,2},
+    {"RGB565",IMAGE_FORMAT_RGB565,2},
+    {"ARGB64",IMAGE_FORMAT_ARGB64,8},
+    {"ABGR64",IMAGE_FORMAT_ABGR64,8},
+    {"AR30",IMAGE_FORMAT_AR30,4},
+    {"AB30",IMAGE_FORMAT_AB30,4},
+    //gray series
+    {"Y16",IMAGE_FORMAT_Y16,2},
+    {"Y8",IMAGE_FORMAT_Y8,1},
+    {"Y800",IMAGE_FORMAT_Y800,1}
 };
 int mapStringToFormat(string value)
 {
@@ -203,6 +258,7 @@ int readFileToMem(const char* filename,int size,unsigned char *image)
         LOGI("read file %s failed\n", filename);
         return -2;
     }
+    fclose(fd);
     return 0;
 }
 int readMemToFile(const char* filename,int size,unsigned char *image)
@@ -224,6 +280,7 @@ int readMemToFile(const char* filename,int size,unsigned char *image)
         LOGE("write file %s failed\n", filename);
         return -2;
     }
+    fclose(fd);
     return 0;
 }
 

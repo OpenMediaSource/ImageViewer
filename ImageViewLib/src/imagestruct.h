@@ -1,6 +1,6 @@
 #ifndef IMAGESTRUCT_H
 #define IMAGESTRUCT_H
-
+#include <string>
 
 typedef enum {
     IMAGE_FORMAT_NONE=0,
@@ -40,6 +40,7 @@ typedef enum {
     IMAGE_FORMAT_411P,
     IMAGE_FORMAT_411R,
     // RGB series
+    IMAGE_FORMAT_RGB24,
     IMAGE_FORMAT_RGBA,
     IMAGE_FORMAT_BGRA,
     IMAGE_FORMAT_ARGB,
@@ -67,8 +68,9 @@ typedef enum {
 
 typedef struct
 {
+    char name[256];
     ImgFormat format;
-    int bytes_per_pix;
+    float bytes_per_pix;
 }ImgInfo;
 
 class TransferParamsBuffer

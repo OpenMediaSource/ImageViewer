@@ -165,7 +165,7 @@
                  </font>
                 </property>
                 <property name="text">
-                 <string>720</string>
+                 <string>640</string>
                 </property>
                </widget>
               </item>
@@ -364,6 +364,7 @@
      <addaction name="actionABGR64"/>
      <addaction name="actionAR30"/>
      <addaction name="actionAB30"/>
+     <addaction name="actionRGB24"/>
     </widget>
     <widget class="QMenu" name="menuGRAY">
      <property name="title">
@@ -586,7 +587,7 @@
     <bool>true</bool>
    </property>
    <property name="text">
-    <string>YUY2(YUYV)</string>
+    <string>YUY2</string>
    </property>
    <property name="font">
     <font>
@@ -742,7 +743,7 @@
     <bool>true</bool>
    </property>
    <property name="text">
-    <string>YV12(IMC3)</string>
+    <string>YV12</string>
    </property>
    <property name="font">
     <font>
@@ -755,7 +756,7 @@
     <bool>true</bool>
    </property>
    <property name="text">
-    <string>I420(IYUV)</string>
+    <string>I420</string>
    </property>
    <property name="font">
     <font>
@@ -1213,6 +1214,16 @@
    </property>
    <property name="text">
     <string>others</string>
+   </property>
+  </action>
+  <action name="actionRGB24">
+   <property name="text">
+    <string>RGB24</string>
+   </property>
+   <property name="font">
+    <font>
+     <pointsize>12</pointsize>
+    </font>
    </property>
   </action>
  </widget>
