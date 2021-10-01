@@ -346,19 +346,86 @@ int get_yuv_value_by_format(unsigned char* src,int width,int height,pix_value& p
     }
     else if(yuv_format==IMAGE_FORMAT_NV12)
     {
-        int index=p_pos.y/2;
-        p_value.x=*(src+p_pos.x*width+p_pos.y);
-        p_value.z=*(src+width*height+p_pos.x*width+index);
-        p_value.y=*(src+width*height+p_pos.x*width+index+1);
+        const int nv_step = width * height;
+        int nv_index = (p_pos.y / 2) * width + (p_pos.x/2)*2;
+        p_value.x = *(src+p_pos.x*width+p_pos.y);
+        p_value.y = *(src +nv_step+ nv_index);
+        p_value.z = *(src +nv_step+ nv_index+1);
         p_value.a=0xff;
 
     }
     else if(yuv_format==IMAGE_FORMAT_NV21)
     {
-        int index=p_pos.y/2;
+        const int nv_step = width * height;
+        int nv_index = (p_pos.y / 2) * width + (p_pos.x/2)*2;
+        p_value.x = *(src+p_pos.x*width+p_pos.y);
+        p_value.z = *(src +nv_step+ nv_index);
+        p_value.y = *(src +nv_step+ nv_index+1);
+        p_value.a=0xff;
+    }
+    else if(yuv_format==IMAGE_FORMAT_YV12)
+    {
+        int nv_index = (p_pos.y / 2) * width/2 + (p_pos.x/2)*2;
+        p_value.x = *(src+p_pos.x*width+p_pos.y);
+        p_value.z = *(src +width * height+ nv_index);
+        p_value.y = *(src +width * height+width * height/4+ nv_index);
+        p_value.a=0xff;
+    }
+    else if(yuv_format==IMAGE_FORMAT_I420)
+    {
+        int nv_index = (p_pos.y / 2) * width/2 + (p_pos.x/2)*2;
+        p_value.x = *(src+p_pos.x*width+p_pos.y);
+        p_value.y = *(src +width * height+ nv_index);
+        p_value.z = *(src +width * height+width * height/4+ nv_index);
+        p_value.a=0xff;
+    }
+    else if(yuv_format==IMAGE_FORMAT_I010)
+    {
+        int nv_index = (p_pos.y / 2) * width/2 + (p_pos.x/2)*2;
+        unsigned char tfy0 = *(src+p_pos.x*width+p_pos.y);
+        unsigned char tfy1 = *(src+p_pos.x*width+p_pos.y+1);
+
+        unsigned char tfu0 = *(src +width * height+ nv_index);
+        unsigned char tfu1 = *(src +width * height+ nv_index+1);
+
+        unsigned char tfv0 = *(src +width * height+width * height/4+ nv_index);
+        unsigned char tfv1 = *(src +width * height+width * height/4+ nv_index+1);
+        unsigned short fy0=tfy0,fy1=tfy1,fu0=tfu0,fu1=tfu1,fv0=tfv0,fv1=tfv1;
+        unsigned short y0=(fy0<<8)+fy1;
+        unsigned short u0=(fu0<<8)+fu1;
+        unsigned short v0=(fv0<<8)+fv1;
+        float factor=(pow(2,10)-1)/(pow(2,8)-1);
+        p_value.x=y0/factor;
+        p_value.y=u0/factor;
+        p_value.z=v0/factor;
+        p_value.a=0xff;
+    }
+    else if(yuv_format==IMAGE_FORMAT_422V)
+    {
+        int index=p_pos.x/2;
         p_value.x=*(src+p_pos.x*width+p_pos.y);
-        p_value.z=*(src+width*height+p_pos.x*width+index);
-        p_value.y=*(src+width*height+width*height/2+p_pos.x*width+index);
+        p_value.z=*(src+width*height+index*width+p_pos.y);
+        p_value.y=*(src+width*height+width*height/2+index*width+p_pos.y);
+        p_value.a=0xff;
+
+    }
+    else if(yuv_format==IMAGE_FORMAT_NV11)
+    {
+        const int nv_step = width * height;
+        int nv_index = p_pos.y * width/2 + (p_pos.x/4)*2;
+        p_value.x = *(src+p_pos.x*width+p_pos.y);
+        p_value.y = *(src +nv_step+ nv_index);
+        p_value.z = *(src +nv_step+ nv_index+1);
+        p_value.a=0xff;
+
+    }
+    else if(yuv_format==IMAGE_FORMAT_411P)
+    {
+        const int nv_step = width * height;
+        int nv_index = p_pos.y * width/4 + (p_pos.x/4);
+        p_value.x = *(src+p_pos.x*width+p_pos.y);
+        p_value.y = *(src +nv_step+ nv_index);
+        p_value.z = *(src +nv_step+nv_step/4+nv_index);
         p_value.a=0xff;
 
     }
