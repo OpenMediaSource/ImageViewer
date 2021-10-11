@@ -7,6 +7,7 @@
 #include <memory.h>
 #include<algorithm>
 #include "imagestruct.h"
+#include "imageutils.h"
 
 int rgb_to_yuv(unsigned char* rgb,int rgb_format,unsigned char* yuv,int yuv_format,int width, int height);
 

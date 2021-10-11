@@ -7,9 +7,9 @@ CONFIG += object_parallel_to_source
 TARGET = ImageView
 DESTDIR = lib
 
-SOURCES += $$files(src/*.cpp, true) \
+SOURCES += $$files(src/*.cpp, true)
 
-HEADERS += $$files(src/*.h, true) \
+HEADERS += $$files(src/*.h, true)
 
 INCLUDEPATH +=
 
