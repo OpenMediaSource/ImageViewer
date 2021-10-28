@@ -45,7 +45,7 @@ int rgb_to_yuv(unsigned char* rgb,int rgb_format,unsigned char* yuv,int yuv_form
     {
         pix_pos p_pos={i,j};
         pix_value p_get_value;
-        if(get_pix_value_by_format(yuv,width,height,p_get_value,p_pos,yuv_format))
+        if(getPixValueByFormat(yuv,width,height,p_get_value,p_pos,yuv_format))
         {
            printf("get yuv value by format failed \n");
            return -1;
@@ -55,7 +55,7 @@ int rgb_to_yuv(unsigned char* rgb,int rgb_format,unsigned char* yuv,int yuv_form
         v = MAX (0, MIN (255, (rgb_vr[p_get_value.x]-rgb_vg[p_get_value.y]-rgb_vb[p_get_value.z]))); //G value
         a = p_get_value.a;
         pix_value p_set_value={y,u,v,a};
-        if(set_pix_value_by_format(rgb,width,height,p_set_value,p_pos,rgb_format))
+        if(setPixValueByFormat(rgb,width,height,p_set_value,p_pos,rgb_format))
         {
            printf("set rgb value by format failed \n");
            return -1;

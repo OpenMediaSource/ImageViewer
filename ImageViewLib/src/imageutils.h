@@ -18,7 +18,7 @@ unsigned long getCurrentTime();
 bool isRGBFormat(ImgFormat format);
 bool isYUVFormat(ImgFormat format);
 bool isGRAYFormat(ImgFormat format);
-int get_pix_value_by_format(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int format);
-int set_pix_value_by_format(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int format);
+int getPixValueByFormat(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int format);
+int setPixValueByFormat(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int format);
 
 #endif // IMAGEUTILS_H

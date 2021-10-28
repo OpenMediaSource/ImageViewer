@@ -48,15 +48,14 @@ int image_scale(unsigned char* src,int srcwidth,int srcheight,unsigned char* dst
             for (int s = 0; s <= 3; s++){
                 for (int t = 0; t <= 3; t++){
                     pix_pos p_pos={int(x) + s - 1, int(y) + t - 1};
-                    get_pix_value_by_format(src,srcwidth,srcheight,src_value,p_pos,format);
+                    getPixValueByFormat(src,srcwidth,srcheight,src_value,p_pos,format);
                     dst_value.x+=src_value.x*w_x[s] * w_y[t];
                     dst_value.y+=src_value.y*w_x[s] * w_y[t];
                     dst_value.z+=src_value.z*w_x[s] * w_y[t];
                 }
             }
-            set_pix_value_by_format(dst,dstwidth,dstheight,dst_value,p_pos,format);
+            setPixValueByFormat(dst,dstwidth,dstheight,dst_value,p_pos,format);
         }
     }
-
     return 0;
 }

@@ -6,6 +6,8 @@
 #include "yuvprocess.h"
 #include "grayprocess.h"
 #include "log.h"
+#include "imagetrace.h"
+
 
 
 

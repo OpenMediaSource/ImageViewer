@@ -295,7 +295,6 @@ int readMemToFile(const char* filename,int size,unsigned char *image)
     fclose(fd);
     return 0;
 }
-
 unsigned long getCurrentTime()
 {
     struct timeval tv;
@@ -304,7 +303,7 @@ unsigned long getCurrentTime()
 }
 
 
-int set_yuv_value_by_format(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int yuv_format)
+int setYUVValueByFormat(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int yuv_format)
 {
     if(yuv_format==IMAGE_FORMAT_YUV)
     {
@@ -716,7 +715,7 @@ int set_yuv_value_by_format(unsigned char* src,int width,int height,pix_value& p
     }
     return 0;
 }
-int get_rgb_value_by_format(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int rgb_format)
+int getRGBValueByFormat(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int rgb_format)
 {
     if( rgb_format==IMAGE_FORMAT_RGBA || rgb_format== IMAGE_FORMAT_RGBX)
     {
@@ -854,7 +853,7 @@ int get_rgb_value_by_format(unsigned char* src,int width,int height,pix_value& p
     return 0;
 }
 
-int get_yuv_value_by_format(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int yuv_format)
+int getYUVValueByFormat(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int yuv_format)
 {
     LOG_CHECK_COND_RETURN(src==nullptr,-1,"src is nullptr");
     if(yuv_format==IMAGE_FORMAT_YUV)
@@ -1257,7 +1256,7 @@ int get_yuv_value_by_format(unsigned char* src,int width,int height,pix_value& p
     }
     return 0;
 }
-int set_rgb_value_by_format(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int rgb_format)
+int setRGBValueByFormat(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int rgb_format)
 {
     if( rgb_format==IMAGE_FORMAT_RGBA || rgb_format== IMAGE_FORMAT_RGBX)
     {
@@ -1387,15 +1386,15 @@ int set_rgb_value_by_format(unsigned char* src,int width,int height,pix_value& p
     return 0;
 }
 
-int get_pix_value_by_format(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int format)
+int getPixValueByFormat(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int format)
 {
     if(isRGBFormat((ImgFormat)format))
     {
-        get_rgb_value_by_format(src,width,height,p_value,p_pos,format);
+        getRGBValueByFormat(src,width,height,p_value,p_pos,format);
     }
     else if(isYUVFormat((ImgFormat)format))
     {
-        get_yuv_value_by_format(src,width,height,p_value,p_pos,format);
+        getYUVValueByFormat(src,width,height,p_value,p_pos,format);
     }
     else if(isGRAYFormat((ImgFormat)format))
     {
@@ -1408,15 +1407,15 @@ int get_pix_value_by_format(unsigned char* src,int width,int height,pix_value& p
 
     return 0;
 }
-int set_pix_value_by_format(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int format)
+int setPixValueByFormat(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int format)
 {
     if(isRGBFormat((ImgFormat)format))
     {
-        set_rgb_value_by_format(src,width,height,p_value,p_pos,format);
+        setRGBValueByFormat(src,width,height,p_value,p_pos,format);
     }
     else if(isYUVFormat((ImgFormat)format))
     {
-        set_yuv_value_by_format(src,width,height,p_value,p_pos,format);
+        setYUVValueByFormat(src,width,height,p_value,p_pos,format);
     }
     else if(isGRAYFormat((ImgFormat)format))
     {

@@ -87,6 +87,7 @@ __attribute__((constructor)) void init(void) {
      if(level>0)
          set_log_level((LOG_LEVEL)level);
     }
+    imageTraceInit();
 }
 
 __attribute__((destructor)) void fini(void) {
