@@ -50,7 +50,7 @@ extern void slog(const char* tag, const char* msg, ...);
 extern void set_log_level(LOG_LEVEL level);
 
 
-#define SLOG(tag, msg, ...)     slog(tag, msg" [%s@L%d]\n", ##__VA_ARGS__, __FUNCTION__, __LINE__)
+#define SLOG(tag, msg, ...)     slog(tag, msg" [%s:%s@L%d]\n", ##__VA_ARGS__, __FILE__,__FUNCTION__, __LINE__)
 
 #define LOG(level, ...)         do{if(!LOG_NODEBUG && defaultLevel >= level)SLOG(LOG_TAG, __VA_ARGS__);}while(0)
 

@@ -23,6 +23,7 @@ public:
     TraceContext()
     {
          logFile="trace.log";
+         paramsFile="params.log";
          imageFile="image.bin";
          bufFile="buffer.log";
          refCount=0;
@@ -30,10 +31,10 @@ public:
     string logFile;
     string imageFile;
     string bufFile;
+    string paramsFile;
     int refCount;
 };
 
-TraceContext traceContext;
 
 #define IMAGE_TRACE_FLAG_LOG             0x1
 #define IAMGE_TRACE_FLAG_PARAMS         0x2
