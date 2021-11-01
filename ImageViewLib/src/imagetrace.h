@@ -29,7 +29,6 @@ public:
          imageFile="image.bin";
          bufFile="buffer.log";
          perfFile="performance.log";
-         logFileFd=imageFileFd=bufFileFd=paramsFileFd=perfFileFd=0;
          refCount=0;
     }
     ~TraceContext()
