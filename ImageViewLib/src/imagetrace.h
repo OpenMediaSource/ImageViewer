@@ -2,6 +2,8 @@
 #define IMAGETRACE_H
 #include <memory>
 #include <iostream>
+#include <fstream>
+#include <stdio.h>
 #include "log.h"
 #include "imagestruct.h"
 #include "imagehander.h"
@@ -26,20 +28,38 @@ public:
          paramsFile="params.log";
          imageFile="image.bin";
          bufFile="buffer.log";
+         perfFile="performance.log";
+         logFileFd=imageFileFd=bufFileFd=paramsFileFd=perfFileFd=0;
          refCount=0;
+    }
+    ~TraceContext()
+    {
+         if(logFileFd.is_open())logFileFd.close();
+         if(imageFileFd.is_open())imageFileFd.close();
+         if(bufFileFd.is_open())bufFileFd.close();
+         if(paramsFileFd.is_open())paramsFileFd.close();
+         if(perfFileFd.is_open())perfFileFd.close();
     }
     string logFile;
     string imageFile;
     string bufFile;
     string paramsFile;
-    int refCount;
+    string perfFile;
+    ofstream logFileFd;
+    ofstream  imageFileFd;
+    ofstream  bufFileFd;
+    ofstream  paramsFileFd;
+    ofstream  perfFileFd;
+    int  refCount;
 };
 
 
 #define IMAGE_TRACE_FLAG_LOG             0x1
-#define IAMGE_TRACE_FLAG_PARAMS         0x2
-#define IAMGE_TRACE_FLAG_BUFDATA        0x4
-#define IAMGE_TRACE_FLAG_IMGDATA        0x8
+#define IAMGE_TRACE_FLAG_PARAMS         (0x1<<1)
+#define IAMGE_TRACE_FLAG_BUFDATA        (0x1<<2)
+#define IAMGE_TRACE_FLAG_IMGDATA        (0x1<<3)
+#define IAMGE_TRACE_FLAG_PERFORMANCE    (0x1<<4)
+
 
 
 
