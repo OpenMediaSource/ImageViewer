@@ -9,6 +9,10 @@
 #include "imageutils.h"
 #include "imagestruct.h"
 
-int image_rotate(unsigned char* src,int srcwidth,int srcheight,unsigned char* dst,int dstwidth,int dstheight,int format,int angle);
-
+int image_rotate(unsigned char* src,int srcwidth,int srcheight,
+                 unsigned char* dst,int dstwidth,int dstheight,
+                 int format,int angle);
+int image_rotate(unsigned char* src,int srcwidth,int srcheight,
+                 unsigned char* dst,int dstwidth,int dstheight,
+                 int format,double degree);
 #endif // IMAGEROTATE_H

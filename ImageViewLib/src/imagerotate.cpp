@@ -28,8 +28,10 @@ void getW_y(float w_y[4], float y){
     w_y[3] = a*abs(stemp_y[3] * stemp_y[3] * stemp_y[3]) - 5 * a*stemp_y[3] * stemp_y[3] + 8 * a*abs(stemp_y[3]) - 4 * a;
 }
 
-
-int image_rotate(unsigned char* src,int srcwidth,int srcheight,unsigned char* dst,int dstwidth,int dstheight,int format,int angle);
+//trilinear interpolation
+int image_rotate(unsigned char* src,int srcwidth,int srcheight,
+                 unsigned char* dst,int dstwidth,int dstheight,
+                 int format,int angle)
 {
     LOG_CHECK_COND_RETURN((dstwidth%2),-1,"dst data width is odd");
     LOG_CHECK_COND_RETURN((dstheight%2),-1,"dst data height is odd");
@@ -58,4 +60,95 @@ int image_rotate(unsigned char* src,int srcwidth,int srcheight,unsigned char* ds
         }
     }
     return 0;
+}
+
+//bilinear interpolation
+void image_rotate(unsigned char* src,int srcwidth,int srcheight,
+                 unsigned char* dst,int dstwidth,int dstheight,
+                 int format,double degree)
+{
+    double angle = degree  * 3.1415926 / 180.;	//旋转角度
+    double co=cos(angle);	//余弦
+    double si=sin(angle);	//正弦
+    int rotateW,rotateH;	//旋转后图像的高宽
+    int x,y;
+    int xMin,xMax,yMin,yMax;
+    int xOff,yOff;	//偏移
+    double xSrc=0.;
+    double ySrc=0.;	//变换后图像的坐标在原图中的坐标
+    //计算旋转后的坐标范围
+    rotateH=srcwidth*fabs(si)+srcheight*fabs(co);
+    rotateW=srcwidth*fabs(co)+srcheight*fabs(si);
+
+    //计算偏移
+    xOff=dstwidth/2;
+    yOff=dstheight/2;
+
+    yMin=(dstheight-rotateH)/2.;
+    yMax=yMin+rotateH+1;	//加1
+    xMin=(dstwidth-rotateW)/2.;
+    xMax=xMin+rotateW+1;
+    for (y=yMin;y<=yMax;y++)
+    {
+        for (x=xMin;x<=xMax;x++)
+        {
+            pix_value dst_value={0,0,0,0};
+            pix_pos p_pos={x,y};
+            //求取在原图中的坐标
+            ySrc=si*double(x-xOff)+co*double(y-yOff)+double(int(srcheight/2));
+            xSrc=co*double(x-xOff)-si*double(y-yOff)+double(int(srcwidth/2));
+            //如果在原图范围内
+            if (ySrc>=0. && ySrc<srcwidth-0.5 && xSrc>=0. && xSrc<srcwidth-0.5)
+            {
+                //插值
+                int xSmall=floor(xSrc);
+                int xBig=ceil(xSrc);
+                int ySmall=floor(ySrc);
+                int yBig=ceil(ySrc);
+
+                pix_value temp_value[4];
+                if(xSmall>=0 && ySmall>=0)
+                {
+                    pix_pos p_pos={xSmall,ySmall};
+                    getPixValueByFormat(src,srcwidth,srcheight,temp_value[0],p_pos,format);
+                }
+                else {
+                    temp_value[0]={0,0,0,0};
+                };
+                if(xBig<srcwidth && ySmall>=0)
+                {
+                    pix_pos p_pos={xBig,ySmall};
+                    getPixValueByFormat(src,srcwidth,srcheight,temp_value[1],p_pos,format);
+                }
+                else {
+                    temp_value[1]={0,0,0,0};
+                };
+                if(xSmall>=0 && yBig<srcwidth)
+                {
+                    pix_pos p_pos={xSmall,yBig};
+                    getPixValueByFormat(src,srcwidth,srcheight,temp_value[2],p_pos,format);
+                }
+                else {
+                    temp_value[2]={0,0,0,0};
+                };
+                if(xBig<srcwidth && yBig<srcheight)
+                {
+                    pix_pos p_pos={xBig,yBig};
+                    getPixValueByFormat(src,srcwidth,srcheight,temp_value[3],p_pos,format);
+                }
+                else {
+                    temp_value[3]={0,0,0,0};
+                };
+                double ux=xSrc-xSmall;
+                double uy=ySrc-ySmall;
+                //双线性插值
+                dst_value.x=(1-ux)*(1-uy)*temp_value[0].x+(1-ux)*uy*temp_value[2].x+(1-uy)*ux*temp_value[1].x+ux*uy*temp_value[3].x;
+                dst_value.y=(1-ux)*(1-uy)*temp_value[0].y+(1-ux)*uy*temp_value[2].y+(1-uy)*ux*temp_value[1].y+ux*uy*temp_value[3].y;
+                dst_value.z=(1-ux)*(1-uy)*temp_value[0].z+(1-ux)*uy*temp_value[2].z+(1-uy)*ux*temp_value[1].z+ux*uy*temp_value[3].z;
+                dst_value.a=(1-ux)*(1-uy)*temp_value[0].a+(1-ux)*uy*temp_value[2].a+(1-uy)*ux*temp_value[1].a+ux*uy*temp_value[3].a;
+
+            }
+            setPixValueByFormat(dst,dstwidth,dstheight,dst_value,p_pos,format);
+        }
+    }
 }
