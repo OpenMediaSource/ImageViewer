@@ -2,14 +2,8 @@
 #define IMAGEHANDER_H
 #include <memory>
 #include <iostream>
-#include "rgbprocess.h"
-#include "yuvprocess.h"
-#include "grayprocess.h"
-#include "log.h"
-#include "imagetrace.h"
-
-
-
+#include "imagestruct.h"
+#include "imageprocess.h"
 
 typedef enum
 {
@@ -20,27 +14,22 @@ typedef enum
     IMAGE_PROCESS_DENOISE=8,
     IMAGE_PROCESS_SHARPEN=16,
     IMAGE_PROCESS_MAX
-}ImageProcessFlag;
+}ImageProcessType;
 
 //for ProcessParamsBuffer some member is
 //useful but some members is of no use accoding
 //to the relative operation
-class ProcessParamsBuffer
+class  __ProcessParamsBuffer
 {
 public:
-    ImageProcessFlag flag;
-    unsigned char* srcData;
-    unsigned int srcWidth;
-    unsigned int srcHeight;
-    ImgFormat srcFormat;
-    unsigned char* dstData;
-    unsigned int dstWidth;
-    unsigned int dstHeight;
-    ImgFormat dstFormat;
-    unsigned int rotation;
-    float denoiseFactor;
-    float sharpenFactor;
+    ImageProcessType processType;
+    TransferParamsBuffer transBuffer;
+    ScaleParamsBuffer scaleBuffer;
+    RotateParamsBuffer rotateBuffer;
+    DenoiseParamsBuffer denoiseBuffer;
+    SharpenParamsBuffer sharpenBuffer;
 };
+using ProcessParamsBuffer = class __ProcessParamsBuffer;
 
 class ImageHander
 {

@@ -1,4 +1,5 @@
 #include "yuv2rgb.h"
+#include "log.h"
 
 static long yuv_y[256], yuv_u1[256], yuv_u2[256], yuv_v1[256], yuv_v2[256];
 #define BITS_TRANSFER 13
@@ -43,8 +44,8 @@ int yuv_to_rgb(unsigned char* yuv,int yuv_format,unsigned char* rgb,int rgb_form
     for (int i = 0; i < height; i++)
         for (int j = 0; j < width; j++)
     {
-        pix_pos p_pos={i,j};
-        pix_value p_get_value;
+        PixPos p_pos={i,j};
+        PixValue p_get_value;
         if(getPixValueByFormat(yuv,width,height,p_get_value,p_pos,yuv_format))
         {
            LOGE("get yuv value by format failed");
@@ -54,7 +55,7 @@ int yuv_to_rgb(unsigned char* yuv,int yuv_format,unsigned char* rgb,int rgb_form
         b = MAX (0, MIN (255, (yuv_y[p_get_value.x]-yuv_u1[p_get_value.y]-yuv_v2[p_get_value.z])>>BITS_TRANSFER));   //B value
         g = MAX (0, MIN (255, (yuv_y[p_get_value.x]+yuv_u2[p_get_value.y])>>BITS_TRANSFER)); //G value
         a = p_get_value.a;
-        pix_value p_set_value={r,g,b,a};
+        PixValue p_set_value={r,g,b,a};
         if(setPixValueByFormat(rgb,width,height,p_set_value,p_pos,rgb_format))
         {
            LOGE("set rgb value by format failed");

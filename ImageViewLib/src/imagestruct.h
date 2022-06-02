@@ -1,6 +1,5 @@
 #ifndef IMAGESTRUCT_H
 #define IMAGESTRUCT_H
-#include <string>
 
 typedef enum {
     IMAGE_FORMAT_NONE=0,
@@ -71,9 +70,21 @@ typedef struct
     char name[256];
     ImgFormat format;
     float bytes_per_pix;
-}ImgInfo;
+}ImageDesc;
 
-class TransferParamsBuffer
+typedef struct __PixValue{
+    unsigned char x;
+    unsigned char y;
+    unsigned char z;
+    unsigned char a;
+}PixValue;
+
+typedef struct __PixPos{
+    int x;
+    int y;
+}PixPos;
+
+class __TransferParamsBuffer
 {
 public:
     unsigned char* srcData;
@@ -83,8 +94,8 @@ public:
     unsigned char* dstData;
     ImgFormat dstFormat;
 };
-
-class ScaleParamsBuffer
+using TransferParamsBuffer = class __TransferParamsBuffer;
+class __ScaleParamsBuffer
 {
 public:
     unsigned char* srcData;
@@ -95,8 +106,9 @@ public:
     unsigned int dstHeight;
     ImgFormat format;
 };
+using ScaleParamsBuffer = class __ScaleParamsBuffer;
 
-class RotateParamsBuffer
+class __RotateParamsBuffer
 {
 public:
     unsigned char* srcData;
@@ -107,8 +119,9 @@ public:
     //[1,4] for [90,270]
     unsigned int rotation;
 };
+using RotateParamsBuffer = class __RotateParamsBuffer;
 
-class DenoiseParamsBuffer
+class __DenoiseParamsBuffer
 {
 public:
     unsigned char* srcData;
@@ -118,8 +131,9 @@ public:
     unsigned char* dstData;
     float denoiseFactor;
 };
+using DenoiseParamsBuffer = class __DenoiseParamsBuffer;
 
-class SharpenParamsBuffer
+class __SharpenParamsBuffer
 {
 public:
     unsigned char* srcData;
@@ -129,17 +143,9 @@ public:
     unsigned char* dstData;
     float sharpenFactor;
 };
+using SharpenParamsBuffer = class __SharpenParamsBuffer;
 
-typedef struct{
-    unsigned char x;
-    unsigned char y;
-    unsigned char z;
-    unsigned char a;
-}pix_value;
-typedef struct{
-    int x;
-    int y;
-}pix_pos;
+
 
 #ifndef MAX
 #define MAX(a, b) ((a) > (b) ? (a) : (b))

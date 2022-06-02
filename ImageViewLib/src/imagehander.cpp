@@ -1,5 +1,9 @@
 #include "imagehander.h"
 #include "imageprocess.h"
+#include "imagetrace.h"
+#include "rgbprocess.h"
+#include "yuvprocess.h"
+#include "grayprocess.h"
 
 ImageHander::ImageHander(ImgFormat format)
 {
@@ -19,61 +23,25 @@ ImageHander::~ImageHander()
 void ImageHander::ProcessImage(ProcessParamsBuffer ppBuffer)
 {
 
-    if(ppBuffer.flag & IMAGE_PROCESS_TRANFER)
+    if(ppBuffer.processType & IMAGE_PROCESS_TRANFER)
     {
-        TransferParamsBuffer buffer;
-        buffer.srcData=ppBuffer.srcData;
-        buffer.srcFormat=ppBuffer.srcFormat;
-        buffer.width=ppBuffer.srcWidth;
-        buffer.height=ppBuffer.srcHeight;
-        buffer.dstData=ppBuffer.dstData;
-        buffer.dstFormat=ppBuffer.dstFormat;
-        imageOps->transferImage(buffer);
+        imageOps->transferImage(ppBuffer.transBuffer);
     }
-    if(ppBuffer.flag & IMAGE_PROCESS_SCALE )
+    if(ppBuffer.processType & IMAGE_PROCESS_SCALE )
     {
-        ScaleParamsBuffer buffer;
-        buffer.srcData=ppBuffer.srcData;
-        buffer.srcWidth=ppBuffer.srcWidth;
-        buffer.srcHeight=ppBuffer.srcHeight;
-        buffer.format=ppBuffer.srcFormat;
-        buffer.dstData=ppBuffer.dstData;
-        buffer.dstWidth=ppBuffer.dstWidth;
-        buffer.dstHeight=ppBuffer.dstHeight;
-        imageOps->scaleImage(buffer);
+        imageOps->scaleImage(ppBuffer.scaleBuffer);
     }
-    if(ppBuffer.flag & IMAGE_PROCESS_ROTATE )
+    if(ppBuffer.processType & IMAGE_PROCESS_ROTATE )
     {
-        RotateParamsBuffer buffer;
-        buffer.srcData=ppBuffer.srcData;
-        buffer.width=ppBuffer.srcWidth;
-        buffer.height=ppBuffer.srcHeight;
-        buffer.format=ppBuffer.srcFormat;
-        buffer.dstData=ppBuffer.dstData;
-        buffer.rotation=ppBuffer.rotation;
-        imageOps->rotateImage(buffer);
+        imageOps->rotateImage(ppBuffer.rotateBuffer);
     }
-    if(ppBuffer.flag & IMAGE_PROCESS_DENOISE)
+    if(ppBuffer.processType & IMAGE_PROCESS_DENOISE)
     {
-        DenoiseParamsBuffer buffer;
-        buffer.srcData=ppBuffer.srcData;
-        buffer.width=ppBuffer.srcWidth;
-        buffer.height=ppBuffer.srcHeight;
-        buffer.format=ppBuffer.srcFormat;
-        buffer.dstData=ppBuffer.dstData;
-        buffer.denoiseFactor=ppBuffer.denoiseFactor;
-        imageOps->denoiseImage(buffer);
+        imageOps->denoiseImage(ppBuffer.denoiseBuffer);
     }
-    if(ppBuffer.flag & IMAGE_PROCESS_SHARPEN)
+    if(ppBuffer.processType & IMAGE_PROCESS_SHARPEN)
     {
-        SharpenParamsBuffer buffer;
-        buffer.srcData=ppBuffer.srcData;
-        buffer.width=ppBuffer.srcWidth;
-        buffer.height=ppBuffer.srcHeight;
-        buffer.format=ppBuffer.srcFormat;
-        buffer.dstData=ppBuffer.dstData;
-        buffer.sharpenFactor=ppBuffer.sharpenFactor;
-        imageOps->sharpenImage(buffer);
+        imageOps->sharpenImage(ppBuffer.sharpenBuffer);
     }
 }
 

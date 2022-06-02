@@ -1,4 +1,7 @@
+#include <map>
+#include "log.h"
 #include "imageutils.h"
+#include <math.h>
 
 std::map<std::string,ImgFormat> formatStringMap={
     {"PNG",IMAGE_FORMAT_PNG},
@@ -53,7 +56,7 @@ std::map<std::string,ImgFormat> formatStringMap={
     {"Y8",IMAGE_FORMAT_Y8},
     {"Y800",IMAGE_FORMAT_Y800}
 };
-static ImgInfo formatDesc[]={
+static ImageDesc formatDesc[]={
     {"PNG",IMAGE_FORMAT_PNG,-1},
     {"JPEG",IMAGE_FORMAT_JPEG,-1},
     {"BMP",IMAGE_FORMAT_BMP,-1},
@@ -303,7 +306,7 @@ unsigned long getCurrentTime()
 }
 
 
-int setYUVValueByFormat(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int yuv_format)
+int setYUVValueByFormat(unsigned char* src,int width,int height,PixValue& p_value,PixPos& p_pos,int yuv_format)
 {
     if(yuv_format==IMAGE_FORMAT_YUV)
     {
@@ -715,7 +718,7 @@ int setYUVValueByFormat(unsigned char* src,int width,int height,pix_value& p_val
     }
     return 0;
 }
-int getRGBValueByFormat(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int rgb_format)
+int getRGBValueByFormat(unsigned char* src,int width,int height,PixValue& p_value,PixPos& p_pos,int rgb_format)
 {
     if( rgb_format==IMAGE_FORMAT_RGBA || rgb_format== IMAGE_FORMAT_RGBX)
     {
@@ -853,7 +856,7 @@ int getRGBValueByFormat(unsigned char* src,int width,int height,pix_value& p_val
     return 0;
 }
 
-int getYUVValueByFormat(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int yuv_format)
+int getYUVValueByFormat(unsigned char* src,int width,int height,PixValue& p_value,PixPos& p_pos,int yuv_format)
 {
     LOG_CHECK_COND_RETURN(src==nullptr,-1,"src is nullptr");
     if(yuv_format==IMAGE_FORMAT_YUV)
@@ -1256,7 +1259,7 @@ int getYUVValueByFormat(unsigned char* src,int width,int height,pix_value& p_val
     }
     return 0;
 }
-int setRGBValueByFormat(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int rgb_format)
+int setRGBValueByFormat(unsigned char* src,int width,int height,PixValue& p_value,PixPos& p_pos,int rgb_format)
 {
     if( rgb_format==IMAGE_FORMAT_RGBA || rgb_format== IMAGE_FORMAT_RGBX)
     {
@@ -1386,7 +1389,7 @@ int setRGBValueByFormat(unsigned char* src,int width,int height,pix_value& p_val
     return 0;
 }
 
-int getPixValueByFormat(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int format)
+int getPixValueByFormat(unsigned char* src,int width,int height,PixValue& p_value,PixPos& p_pos,int format)
 {
     if(isRGBFormat((ImgFormat)format))
     {
@@ -1407,7 +1410,7 @@ int getPixValueByFormat(unsigned char* src,int width,int height,pix_value& p_val
 
     return 0;
 }
-int setPixValueByFormat(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int format)
+int setPixValueByFormat(unsigned char* src,int width,int height,PixValue& p_value,PixPos& p_pos,int format)
 {
     if(isRGBFormat((ImgFormat)format))
     {

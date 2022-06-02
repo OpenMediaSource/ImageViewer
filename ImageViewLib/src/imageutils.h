@@ -1,11 +1,13 @@
 #ifndef IMAGEUTILS_H
 #define IMAGEUTILS_H
-#include "imagehander.h"
-#include "log.h"
+
+#include <iostream>
 #include <memory>
-#include <map>
-#include <string>
+#include <stdlib.h>
+#include <strings.h>
 #include <unistd.h>
+#include "imagestruct.h"
+
 using namespace std;
 
 unsigned int caculateImageSize(unsigned int width,unsigned int height,int format);
@@ -18,7 +20,7 @@ unsigned long getCurrentTime();
 bool isRGBFormat(ImgFormat format);
 bool isYUVFormat(ImgFormat format);
 bool isGRAYFormat(ImgFormat format);
-int getPixValueByFormat(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int format);
-int setPixValueByFormat(unsigned char* src,int width,int height,pix_value& p_value,pix_pos& p_pos,int format);
+int getPixValueByFormat(unsigned char* src,int width,int height,PixValue& p_value,PixPos& p_pos,int format);
+int setPixValueByFormat(unsigned char* src,int width,int height,PixValue& p_value,PixPos& p_pos,int format);
 
 #endif // IMAGEUTILS_H

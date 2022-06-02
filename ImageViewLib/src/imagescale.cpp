@@ -9,10 +9,10 @@ void getW_x(float w_x[4],float x){
     stemp_x[2] = 1 - (x - X);
     stemp_x[3] = 2 - (x - X);
 
-    w_x[0] = a*abs(stemp_x[0] * stemp_x[0] * stemp_x[0]) - 5 * a*stemp_x[0] * stemp_x[0] + 8 * a*abs(stemp_x[0]) - 4 * a;
-    w_x[1] = (a + 2)*abs(stemp_x[1] * stemp_x[1] * stemp_x[1]) - (a + 3)*stemp_x[1] * stemp_x[1] + 1;
-    w_x[2] = (a + 2)*abs(stemp_x[2] * stemp_x[2] * stemp_x[2]) - (a + 3)*stemp_x[2] * stemp_x[2] + 1;
-    w_x[3] = a*abs(stemp_x[3] * stemp_x[3] * stemp_x[3]) - 5 * a*stemp_x[3] * stemp_x[3] + 8 * a*abs(stemp_x[3]) - 4 * a;
+    w_x[0] = a*fabs(stemp_x[0] * stemp_x[0] * stemp_x[0]) - 5 * a*stemp_x[0] * stemp_x[0] + 8 * a*fabs(stemp_x[0]) - 4 * a;
+    w_x[1] = (a + 2)*fabs(stemp_x[1] * stemp_x[1] * stemp_x[1]) - (a + 3)*stemp_x[1] * stemp_x[1] + 1;
+    w_x[2] = (a + 2)*fabs(stemp_x[2] * stemp_x[2] * stemp_x[2]) - (a + 3)*stemp_x[2] * stemp_x[2] + 1;
+    w_x[3] = a*fabs(stemp_x[3] * stemp_x[3] * stemp_x[3]) - 5 * a*stemp_x[3] * stemp_x[3] + 8 * a*fabs(stemp_x[3]) - 4 * a;
 }
 void getW_y(float w_y[4], float y){
     int Y = (int)y;
@@ -22,10 +22,10 @@ void getW_y(float w_y[4], float y){
     stemp_y[2] = 1 - (y - Y);
     stemp_y[3] = 2 - (y - Y);
 
-    w_y[0] = a*abs(stemp_y[0] * stemp_y[0] * stemp_y[0]) - 5 * a*stemp_y[0] * stemp_y[0] + 8 * a*abs(stemp_y[0]) - 4 * a;
-    w_y[1] = (a + 2)*abs(stemp_y[1] * stemp_y[1] * stemp_y[1]) - (a + 3)*stemp_y[1] * stemp_y[1] + 1;
-    w_y[2] = (a + 2)*abs(stemp_y[2] * stemp_y[2] * stemp_y[2]) - (a + 3)*stemp_y[2] * stemp_y[2] + 1;
-    w_y[3] = a*abs(stemp_y[3] * stemp_y[3] * stemp_y[3]) - 5 * a*stemp_y[3] * stemp_y[3] + 8 * a*abs(stemp_y[3]) - 4 * a;
+    w_y[0] = a*fabs(stemp_y[0] * stemp_y[0] * stemp_y[0]) - 5 * a*stemp_y[0] * stemp_y[0] + 8 * a*fabs(stemp_y[0]) - 4 * a;
+    w_y[1] = (a + 2)*fabs(stemp_y[1] * stemp_y[1] * stemp_y[1]) - (a + 3)*stemp_y[1] * stemp_y[1] + 1;
+    w_y[2] = (a + 2)*fabs(stemp_y[2] * stemp_y[2] * stemp_y[2]) - (a + 3)*stemp_y[2] * stemp_y[2] + 1;
+    w_y[3] = a*fabs(stemp_y[3] * stemp_y[3] * stemp_y[3]) - 5 * a*stemp_y[3] * stemp_y[3] + 8 * a*fabs(stemp_y[3]) - 4 * a;
 }
 
 
@@ -43,11 +43,11 @@ int image_scale(unsigned char* src,int srcwidth,int srcheight,unsigned char* dst
             float w_x[4], w_y[4];//行列方向的加权系数
             getW_x(w_x, x);
             getW_y(w_y, y);
-            pix_value src_value,dst_value;
-            pix_pos p_pos={i,j};
+            PixValue src_value,dst_value;
+            PixPos p_pos={i,j};
             for (int s = 0; s <= 3; s++){
                 for (int t = 0; t <= 3; t++){
-                    pix_pos p_pos={int(x) + s - 1, int(y) + t - 1};
+                    PixPos p_pos={int(x) + s - 1, int(y) + t - 1};
                     getPixValueByFormat(src,srcwidth,srcheight,src_value,p_pos,format);
                     dst_value.x+=src_value.x*w_x[s] * w_y[t];
                     dst_value.y+=src_value.y*w_x[s] * w_y[t];

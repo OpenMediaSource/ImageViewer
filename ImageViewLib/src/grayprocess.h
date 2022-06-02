@@ -1,6 +1,5 @@
 #ifndef GRAYPROCESS_H
 #define GRAYPROCESS_H
-#include <memory>
 #include "imageprocess.h"
 #include "imagestruct.h"
 

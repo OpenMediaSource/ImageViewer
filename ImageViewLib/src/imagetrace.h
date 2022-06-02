@@ -3,15 +3,10 @@
 #include <memory>
 #include <iostream>
 #include <fstream>
-#include <stdio.h>
 #include "log.h"
 #include "imagestruct.h"
 #include "imagehander.h"
 
-
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 #ifdef LOG_TAG
 #undef LOG_TAG
@@ -20,6 +15,17 @@ extern "C" {
 
 
 extern int imageTraceFlag;
+
+typedef enum{
+    IMAGE_PROCESS_FUNC,
+    IMAGE_TRANSFER_FUNC,
+    IMAGE_SCALE_FUNC,
+    IMAGE_ROTATION_FUNC,
+    IMAGE_DENOISE_FUNC,
+    IMAGE_SHARPEN_FUNC,
+    IMAGE_FUNC_MAX
+}ImgFunction;
+
 class TraceContext {
 public:
     TraceContext()
@@ -39,17 +45,26 @@ public:
          if(paramsFileFd.is_open())paramsFileFd.close();
          if(perfFileFd.is_open())perfFileFd.close();
     }
-    string logFile;
-    string imageFile;
-    string bufFile;
-    string paramsFile;
-    string perfFile;
-    ofstream logFileFd;
-    ofstream  imageFileFd;
-    ofstream  bufFileFd;
-    ofstream  paramsFileFd;
-    ofstream  perfFileFd;
+    std::string logFile;
+    std::string imageFile;
+    std::string bufFile;
+    std::string paramsFile;
+    std::string perfFile;
+    std::ofstream logFileFd;
+    std::ofstream  imageFileFd;
+    std::ofstream  bufFileFd;
+    std::ofstream  paramsFileFd;
+    std::ofstream  perfFileFd;
     int  refCount;
+};
+
+class FuncPerformance
+{
+public:
+    FuncPerformance(){}
+    ~FuncPerformance(){}
+    unsigned long startTime,stopTime;
+    int count;
 };
 
 
@@ -60,32 +75,46 @@ public:
 #define IAMGE_TRACE_FLAG_PERFORMANCE    (0x1<<4)
 
 
-
-
 #define IMAGE_TRACE_LOG(traceFunc,...)            \
+    do{                                             \
     if (imageTraceFlag &IMAGE_TRACE_FLAG_LOG){    \
         traceFunc(__VA_ARGS__);                \
-    }
+      }                                           \
+    }while(0);
 
 #define IMAGE_TRACE_PARAMS(traceFunc,...)            \
+    do{                                             \
     if (imageTraceFlag &IMAGE_TRACE_FLAG_PARAMS){    \
         traceFunc(__VA_ARGS__);                \
-    }
+      }                                           \
+    }while(0);
 
 #define IMAGE_TRACE_BUFFER(traceFunc,...)            \
+    do{                                             \
     if (imageTraceFlag &IAMGE_TRACE_FLAG_BUFDATA){    \
-        traceFunc(__VA_ARGS__);                \
-    }
+    traceFunc(__VA_ARGS__);                \
+      }                                           \
+    }while(0);
 
 #define IMAGE_TRACE_IMAGE(traceFunc,...)            \
-    if (imageTraceFlag &IAMGE_TRACE_FLAG_IMGDATA){    \
-        traceFunc(__VA_ARGS__);                \
-    }
+    do{                                             \
+    if (imageTraceFlag &IAMGE_TRACE_FLAG_IMGDATA){  \
+        traceFunc(__VA_ARGS__);                         \
+     }                                                \
+    }while(0);
 
-#define IMAGE_TRACE_ALL(traceFunc,...)            \
-    if (imageTraceFlag) {                        \
+
+//trace performance is different from other trace func
+#define IMAGE_TRACE_PERFORMANCE(traceFunc,type,...)        \
+    do{                                             \
+    if (imageTraceFlag &IAMGE_TRACE_FLAG_PERFORMANCE) {     \
+        uint64_t start,stop;        \
+        start=getCurrentTime();\
         traceFunc(__VA_ARGS__);                \
-    }
+        stop=getCurrentTime();\
+      }                                           \
+    }while(0);
+
 
 
 
@@ -97,13 +126,9 @@ int imageTraceScaleImage(ScaleParamsBuffer buffer);
 int imageTraceRotateImage(RotateParamsBuffer buffer);
 int imageTraceDenoiseImage(DenoiseParamsBuffer buffer);
 int imageTraceSharpenImage(SharpenParamsBuffer buffer);
+int imageTraceFuncPerformance(FuncPerformance buffer);
 
 
-
-
-#ifdef __cplusplus
-}
-#endif
 
 #endif // IMAGETRACE_H
 

@@ -2,7 +2,7 @@
 
 int imageTraceFlag;
 TraceContext traceContext;
-
+FuncPerformance funcPerformance;
 int imageTraceInit()
 {
     imageTraceFlag=0;
@@ -43,6 +43,23 @@ int imageTraceInit()
     }
     return 0;
 }
+
+#define TOSTR(enumCase) case enumCase: return #enumCase
+
+const char *imageFuncStr(ImgFunction func)
+{
+    switch (func) {
+    TOSTR(IMAGE_PROCESS_FUNC);
+    TOSTR(IMAGE_TRANSFER_FUNC);
+    TOSTR(IMAGE_SCALE_FUNC);
+    TOSTR(IMAGE_ROTATION_FUNC);
+    TOSTR(IMAGE_DENOISE_FUNC);
+    TOSTR(IMAGE_SHARPEN_FUNC);
+    default: break;
+    }
+    return "<unknown func>";
+}
+
 int imageTraceProcessImage(ProcessParamsBuffer buffer){
     if(imageTraceFlag |IMAGE_TRACE_FLAG_LOG)
     {
@@ -67,17 +84,21 @@ int imageTraceProcessImage(ProcessParamsBuffer buffer){
 }
 int imageTraceTransferImage(TransferParamsBuffer buffer){
 
+    return 0;
 }
 int imageTraceScaleImage(ScaleParamsBuffer buffer){
+    return 0;
 
 }
 int imageTraceRotateImage(RotateParamsBuffer buffer){
+    return 0;
 
 }
 int imageTraceDenoiseImage(DenoiseParamsBuffer buffer){
+    return 0;
 
 }
 int imageTraceSharpenImage(SharpenParamsBuffer buffer){
-
+    return 0;
 }
 

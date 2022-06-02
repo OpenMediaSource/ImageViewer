@@ -1,4 +1,5 @@
 #include "yuvprocess.h"
+#include "log.h"
 
 YUVProcess::YUVProcess()
 {
