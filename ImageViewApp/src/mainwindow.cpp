@@ -10,8 +10,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(ui->menuFile,SIGNAL(triggered(QAction *)),this,SLOT(fileChanged(QAction *)));
     connect(ui->menuSize,SIGNAL(triggered(QAction *)),this,SLOT(sizeChanged(QAction *)));
     connect(ui->menuFormat,SIGNAL(triggered(QAction *)),this,SLOT(formatChanged(QAction *)));
-    connect(ui->menuMode,SIGNAL(triggered(QAction *)),this,SLOT(modeChanged(QAction *)));
-    connect(ui->showButton, SIGNAL(clicked()), this, SLOT(showImage()));
+//    connect(ui->menuMode,SIGNAL(triggered(QAction *)),this,SLOT(modeChanged(QAction *)));
     //connect(ui->lineEditWidth, SIGNAL(editingFinished()), this, SLOT(freshMenuSize()));
     //connect(ui->lineEditHeight, SIGNAL(editingFinished()), this, SLOT(freshMenuSize()));
     //connect(ui->lineEditFomat, SIGNAL(editingFinished()), this, SLOT(freshMenuFormat()));
@@ -22,7 +21,6 @@ MainWindow::~MainWindow()
     disconnect(ui->menuFile,0,0,0);
     disconnect(ui->menuSize,0,0,0);
     disconnect(ui->menuFormat,0,0,0);
-    disconnect(ui->showButton,0,0,0);
     delete ui;
 }
 
@@ -50,13 +48,10 @@ void MainWindow::sizeChanged(QAction *action)
        width=list[0];
        height=list[1];
     }
-    ui->lineEditWidth->setText(width);
-    ui->lineEditHeight->setText(height);
 }
 void MainWindow::formatChanged(QAction *action)
 {
     qDebug("this is a formatChanged test");
-    ui->lineEditFomat->setText(action->text());
 }
 
 void MainWindow::fileChanged(QAction * action)
@@ -76,7 +71,6 @@ void MainWindow::fileChanged(QAction * action)
         }
         else
         {
-            ui->lineEditPath->setText(fileName);
         }
     }
     else if(action->text()==tr("Close"))
@@ -90,38 +84,5 @@ void MainWindow::fileChanged(QAction * action)
                    qApp->exit(0);
              }
     }
-
-}
-void MainWindow::modeChanged(QAction * action)
-{
-    foreach(auto it,ui->menuMode->actions())
-    {
-        if(it->isChecked())
-            it->setChecked(false);
-    }
-    action->setChecked(true);
-    if(action->text()==tr("single-image"))
-        ui->widget->setShowMode(0);
-    else if(action->text()==tr("muti-image"))
-        ui->widget->setShowMode(1);
-}
-void MainWindow::getImageInfo()
-{
-    ui->widget->addImage(ui->lineEditPath->text());
-    ui->widget->setImageWidth(ui->lineEditWidth->text().toInt());
-    ui->widget->setImageHeight(ui->lineEditHeight->text().toInt());
-    ui->widget->setImageFormat(mapStringToFormat(ui->lineEditFomat->text().toStdString()));
-}
-void MainWindow::showImage()
-{
-    getImageInfo();
-    ui->widget->update();
-}
-void MainWindow::freshMenuSize()
-{
-
-}
-void MainWindow::freshMenuFormat()
-{
 
 }

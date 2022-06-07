@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>1200</width>
-    <height>900</height>
+    <width>1920</width>
+    <height>1080</height>
    </rect>
   </property>
   <property name="font">
@@ -28,231 +28,509 @@
    <bool>false</bool>
   </property>
   <widget class="QWidget" name="centralwidget">
-   <layout class="QGridLayout" name="gridLayout" columnstretch="0">
-    <item row="0" column="0">
-     <layout class="QVBoxLayout" name="verticalLayout" stretch="1,5">
+   <layout class="QGridLayout" name="gridLayout" rowstretch="0" columnstretch="0,0,0,0,1,3,1">
+    <item row="0" column="4">
+     <layout class="QVBoxLayout" name="verticalLayout_1" stretch="1,1">
       <property name="spacing">
-       <number>0</number>
-      </property>
-      <property name="sizeConstraint">
-       <enum>QLayout::SetDefaultConstraint</enum>
-      </property>
-      <property name="leftMargin">
-       <number>5</number>
-      </property>
-      <property name="topMargin">
-       <number>5</number>
-      </property>
-      <property name="rightMargin">
-       <number>5</number>
-      </property>
-      <property name="bottomMargin">
-       <number>5</number>
+       <number>3</number>
       </property>
       <item>
-       <layout class="QVBoxLayout" name="verticalLayout_2">
-        <item>
-         <layout class="QHBoxLayout" name="horizontalLayout" stretch="5,1">
-          <property name="leftMargin">
-           <number>5</number>
-          </property>
-          <property name="topMargin">
-           <number>5</number>
-          </property>
-          <property name="rightMargin">
-           <number>5</number>
-          </property>
-          <property name="bottomMargin">
-           <number>5</number>
-          </property>
-          <item>
-           <layout class="QVBoxLayout" name="verticalLayout_3" stretch="1,1">
-            <property name="spacing">
-             <number>5</number>
-            </property>
-            <item>
-             <layout class="QHBoxLayout" name="horizontalLayout_2" stretch="1,9">
-              <property name="spacing">
-               <number>5</number>
-              </property>
-              <property name="leftMargin">
-               <number>5</number>
-              </property>
-              <property name="topMargin">
-               <number>5</number>
-              </property>
-              <property name="rightMargin">
-               <number>5</number>
-              </property>
-              <property name="bottomMargin">
-               <number>5</number>
-              </property>
-              <item>
-               <widget class="QLabel" name="labelPath">
-                <property name="font">
-                 <font>
-                  <pointsize>12</pointsize>
-                 </font>
-                </property>
-                <property name="text">
-                 <string>FilePath</string>
-                </property>
-                <property name="alignment">
-                 <set>Qt::AlignCenter</set>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <widget class="QLineEdit" name="lineEditPath">
-                <property name="sizePolicy">
-                 <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
-                  <horstretch>0</horstretch>
-                  <verstretch>0</verstretch>
-                 </sizepolicy>
-                </property>
-                <property name="font">
-                 <font>
-                  <pointsize>16</pointsize>
-                 </font>
-                </property>
-               </widget>
-              </item>
-             </layout>
-            </item>
-            <item>
-             <layout class="QHBoxLayout" name="horizontalLayout_3" stretch="1,2,1,2,1,3">
-              <property name="spacing">
-               <number>5</number>
-              </property>
-              <property name="leftMargin">
-               <number>5</number>
-              </property>
-              <property name="topMargin">
-               <number>5</number>
-              </property>
-              <property name="rightMargin">
-               <number>5</number>
-              </property>
-              <property name="bottomMargin">
-               <number>5</number>
-              </property>
-              <item>
-               <widget class="QLabel" name="labelWidth">
-                <property name="font">
-                 <font>
-                  <pointsize>12</pointsize>
-                 </font>
-                </property>
-                <property name="text">
-                 <string>Width</string>
-                </property>
-                <property name="alignment">
-                 <set>Qt::AlignCenter</set>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <widget class="QLineEdit" name="lineEditWidth">
-                <property name="sizePolicy">
-                 <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
-                  <horstretch>0</horstretch>
-                  <verstretch>0</verstretch>
-                 </sizepolicy>
-                </property>
-                <property name="font">
-                 <font>
-                  <pointsize>16</pointsize>
-                 </font>
-                </property>
-                <property name="text">
-                 <string>640</string>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <widget class="QLabel" name="labelHeight">
-                <property name="text">
-                 <string>Height</string>
-                </property>
-                <property name="alignment">
-                 <set>Qt::AlignCenter</set>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <widget class="QLineEdit" name="lineEditHeight">
-                <property name="sizePolicy">
-                 <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-                  <horstretch>0</horstretch>
-                  <verstretch>0</verstretch>
-                 </sizepolicy>
-                </property>
-                <property name="font">
-                 <font>
-                  <pointsize>16</pointsize>
-                 </font>
-                </property>
-                <property name="text">
-                 <string>480</string>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <widget class="QLabel" name="labelFormat">
-                <property name="font">
-                 <font>
-                  <pointsize>12</pointsize>
-                 </font>
-                </property>
-                <property name="text">
-                 <string>Format</string>
-                </property>
-                <property name="alignment">
-                 <set>Qt::AlignCenter</set>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <widget class="QLineEdit" name="lineEditFomat">
-                <property name="sizePolicy">
-                 <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
-                  <horstretch>0</horstretch>
-                  <verstretch>0</verstretch>
-                 </sizepolicy>
-                </property>
-                <property name="font">
-                 <font>
-                  <pointsize>16</pointsize>
-                 </font>
-                </property>
-                <property name="text">
-                 <string>NV12</string>
-                </property>
-               </widget>
-              </item>
-             </layout>
-            </item>
-           </layout>
-          </item>
-          <item>
-           <widget class="QPushButton" name="showButton">
-            <property name="sizePolicy">
-             <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
-              <horstretch>0</horstretch>
-              <verstretch>0</verstretch>
-             </sizepolicy>
-            </property>
-            <property name="text">
-             <string>Show</string>
-            </property>
-           </widget>
-          </item>
-         </layout>
-        </item>
-       </layout>
+       <widget class="QGroupBox" name="groupBox">
+        <property name="title">
+         <string>PlayList</string>
+        </property>
+        <widget class="QListWidget" name="listWidget">
+         <property name="geometry">
+          <rect>
+           <x>10</x>
+           <y>30</y>
+           <width>361</width>
+           <height>461</height>
+          </rect>
+         </property>
+        </widget>
+       </widget>
       </item>
       <item>
-       <widget class="ImageWidget" name="widget" native="true"/>
+       <widget class="QGroupBox" name="groupBox_2">
+        <property name="title">
+         <string>File Info</string>
+        </property>
+        <widget class="QToolBox" name="toolBox">
+         <property name="geometry">
+          <rect>
+           <x>10</x>
+           <y>40</y>
+           <width>451</width>
+           <height>143</height>
+          </rect>
+         </property>
+         <property name="currentIndex">
+          <number>0</number>
+         </property>
+         <widget class="QWidget" name="page">
+          <property name="geometry">
+           <rect>
+            <x>0</x>
+            <y>0</y>
+            <width>451</width>
+            <height>75</height>
+           </rect>
+          </property>
+          <attribute name="label">
+           <string>Page 1</string>
+          </attribute>
+         </widget>
+         <widget class="QWidget" name="page_2">
+          <property name="geometry">
+           <rect>
+            <x>0</x>
+            <y>0</y>
+            <width>451</width>
+            <height>75</height>
+           </rect>
+          </property>
+          <attribute name="label">
+           <string>Page 2</string>
+          </attribute>
+         </widget>
+        </widget>
+       </widget>
+      </item>
+     </layout>
+    </item>
+    <item row="0" column="5">
+     <layout class="QVBoxLayout" name="verticalLayout_2">
+      <item>
+       <widget class="QTabWidget" name="tabWidget">
+        <property name="currentIndex">
+         <number>0</number>
+        </property>
+        <widget class="QWidget" name="Tab_1">
+         <attribute name="title">
+          <string>show</string>
+         </attribute>
+         <widget class="ImageCanvas" name="widget" native="true">
+          <property name="geometry">
+           <rect>
+            <x>9</x>
+            <y>-1</y>
+            <width>1111</width>
+            <height>991</height>
+           </rect>
+          </property>
+         </widget>
+        </widget>
+        <widget class="QWidget" name="Tab_2">
+         <attribute name="title">
+          <string>Show1</string>
+         </attribute>
+        </widget>
+       </widget>
+      </item>
+     </layout>
+    </item>
+    <item row="0" column="6">
+     <layout class="QVBoxLayout" name="verticalLayout_3" stretch="0">
+      <item>
+       <widget class="QGroupBox" name="groupBox_3">
+        <property name="title">
+         <string>Show Properties</string>
+        </property>
+        <widget class="QGroupBox" name="groupBox_4">
+         <property name="geometry">
+          <rect>
+           <x>0</x>
+           <y>170</y>
+           <width>371</width>
+           <height>111</height>
+          </rect>
+         </property>
+         <property name="title">
+          <string>format</string>
+         </property>
+         <property name="alignment">
+          <set>Qt::AlignCenter</set>
+         </property>
+         <widget class="QWidget" name="gridLayoutWidget_2">
+          <property name="geometry">
+           <rect>
+            <x>0</x>
+            <y>20</y>
+            <width>371</width>
+            <height>81</height>
+           </rect>
+          </property>
+          <layout class="QGridLayout" name="gridLayout_3" rowstretch="0,0" columnstretch="1,3">
+           <item row="0" column="1">
+            <widget class="QComboBox" name="comboBox">
+             <item>
+              <property name="text">
+               <string>RGB</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>YUV</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Gray</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Normal</string>
+              </property>
+             </item>
+            </widget>
+           </item>
+           <item row="0" column="0">
+            <widget class="QLabel" name="label_3">
+             <property name="text">
+              <string>color space</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QComboBox" name="comboBox_2">
+             <item>
+              <property name="text">
+               <string>PNG</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>JPEG</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>BMP</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>YUV</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>AYUV</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>444P</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>YV24</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Y410</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Y416</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>YUY2</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>VYUY</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>YVYU</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>P208</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>422H</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Y210</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>YV16</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>P010</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>P016</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>NV12</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>NV21</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>YV12</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>I420</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>I010</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>422V</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>NV11</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>411P</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>411R</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>RGB24</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>RGBA</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>BGRA</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>ARGB</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>ABGR</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>RGBX</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>BGRX</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>RGBP</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>BGR565</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>RGB565</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>ARGB64</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>ABGR64</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>AR30</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>AB30</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Y16</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Y8</string>
+              </property>
+             </item>
+            </widget>
+           </item>
+           <item row="1" column="0">
+            <widget class="QLabel" name="label_4">
+             <property name="text">
+              <string>color format</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </widget>
+        <widget class="QGroupBox" name="groupBox_5">
+         <property name="geometry">
+          <rect>
+           <x>0</x>
+           <y>30</y>
+           <width>371</width>
+           <height>131</height>
+          </rect>
+         </property>
+         <property name="title">
+          <string>size</string>
+         </property>
+         <property name="alignment">
+          <set>Qt::AlignCenter</set>
+         </property>
+         <widget class="QWidget" name="gridLayoutWidget">
+          <property name="geometry">
+           <rect>
+            <x>0</x>
+            <y>80</y>
+            <width>371</width>
+            <height>41</height>
+           </rect>
+          </property>
+          <layout class="QGridLayout" name="gridLayout_2" rowstretch="0" columnstretch="1,1,1,1">
+           <item row="0" column="1">
+            <widget class="QPlainTextEdit" name="plainTextEdit"/>
+           </item>
+           <item row="0" column="3">
+            <widget class="QPlainTextEdit" name="plainTextEdit_2"/>
+           </item>
+           <item row="0" column="2">
+            <widget class="QLabel" name="label_2">
+             <property name="layoutDirection">
+              <enum>Qt::LeftToRight</enum>
+             </property>
+             <property name="text">
+              <string>height</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="0">
+            <widget class="QLabel" name="label">
+             <property name="text">
+              <string>width</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="horizontalLayoutWidget">
+          <property name="geometry">
+           <rect>
+            <x>0</x>
+            <y>30</y>
+            <width>371</width>
+            <height>41</height>
+           </rect>
+          </property>
+          <layout class="QHBoxLayout" name="horizontalLayout" stretch="1,3">
+           <item>
+            <widget class="QLabel" name="label_5">
+             <property name="text">
+              <string>normal</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QComboBox" name="comboBox_3">
+             <item>
+              <property name="text">
+               <string>3840x2160</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>1920x1080</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>1280x720</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>720x480</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>others</string>
+              </property>
+             </item>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </widget>
+       </widget>
       </item>
      </layout>
     </item>
@@ -263,7 +541,7 @@
     <rect>
      <x>0</x>
      <y>0</y>
-     <width>1200</width>
+     <width>1920</width>
      <height>32</height>
     </rect>
    </property>
@@ -284,113 +562,6 @@
     <addaction name="actionOpen"/>
     <addaction name="actionClose"/>
     <addaction name="actionExit"/>
-   </widget>
-   <widget class="QMenu" name="menuFormat">
-    <property name="font">
-     <font>
-      <pointsize>12</pointsize>
-     </font>
-    </property>
-    <property name="title">
-     <string>格式</string>
-    </property>
-    <widget class="QMenu" name="menuYUV444">
-     <property name="title">
-      <string>YUV444 Series</string>
-     </property>
-     <addaction name="actionYUV"/>
-     <addaction name="actionAYUV"/>
-     <addaction name="action444P"/>
-     <addaction name="actionYV24"/>
-     <addaction name="actionYV32"/>
-     <addaction name="actionY410"/>
-     <addaction name="actionY416"/>
-    </widget>
-    <widget class="QMenu" name="menuYUV422">
-     <property name="title">
-      <string>YUV422 Series</string>
-     </property>
-     <addaction name="actionYUY2"/>
-     <addaction name="actionVYUY"/>
-     <addaction name="actionYVYU"/>
-     <addaction name="actionP208"/>
-     <addaction name="action422H"/>
-     <addaction name="actionY210"/>
-     <addaction name="actionY216"/>
-     <addaction name="actionYV16"/>
-     <addaction name="actionP010"/>
-     <addaction name="actionP016"/>
-    </widget>
-    <widget class="QMenu" name="menuYUV440">
-     <property name="title">
-      <string>YUV440 Series</string>
-     </property>
-     <addaction name="action422V"/>
-    </widget>
-    <widget class="QMenu" name="menuYUV420">
-     <property name="title">
-      <string>YUV420 Series</string>
-     </property>
-     <addaction name="actionNV12"/>
-     <addaction name="actionNV21"/>
-     <addaction name="actionYV12"/>
-     <addaction name="actionI420"/>
-     <addaction name="actionI010"/>
-    </widget>
-    <widget class="QMenu" name="menuYUV411">
-     <property name="title">
-      <string>YUV411 Series</string>
-     </property>
-     <addaction name="actionNV11"/>
-     <addaction name="action411P"/>
-     <addaction name="action411R"/>
-    </widget>
-    <widget class="QMenu" name="menuRGB">
-     <property name="title">
-      <string>RGB Series</string>
-     </property>
-     <addaction name="actionRGBA"/>
-     <addaction name="actionBGRA"/>
-     <addaction name="actionARGB"/>
-     <addaction name="actionABGR"/>
-     <addaction name="actionRGBX"/>
-     <addaction name="actionGBRX"/>
-     <addaction name="actionXRGB"/>
-     <addaction name="actionRGBP"/>
-     <addaction name="actionBGRP"/>
-     <addaction name="actionBGR565"/>
-     <addaction name="actionRGB565"/>
-     <addaction name="actionARGB64"/>
-     <addaction name="actionABGR64"/>
-     <addaction name="actionAR30"/>
-     <addaction name="actionAB30"/>
-     <addaction name="actionRGB24"/>
-    </widget>
-    <widget class="QMenu" name="menuGRAY">
-     <property name="title">
-      <string>GRAY Series</string>
-     </property>
-     <addaction name="actionY800"/>
-     <addaction name="actionAI44"/>
-     <addaction name="actionY8"/>
-     <addaction name="actionY16"/>
-    </widget>
-    <widget class="QMenu" name="menuNormal">
-     <property name="title">
-      <string>Normal Format</string>
-     </property>
-     <addaction name="actionPNG"/>
-     <addaction name="actionJPEG"/>
-     <addaction name="actionBMP"/>
-    </widget>
-    <addaction name="menuNormal"/>
-    <addaction name="menuYUV444"/>
-    <addaction name="menuYUV422"/>
-    <addaction name="menuYUV420"/>
-    <addaction name="menuYUV440"/>
-    <addaction name="menuYUV411"/>
-    <addaction name="menuRGB"/>
-    <addaction name="menuGRAY"/>
    </widget>
    <widget class="QMenu" name="menuTrans">
     <property name="font">
@@ -413,64 +584,10 @@
      <string>帮助</string>
     </property>
    </widget>
-   <widget class="QMenu" name="menuSize">
-    <property name="font">
-     <font>
-      <pointsize>12</pointsize>
-     </font>
-    </property>
-    <property name="title">
-     <string>尺寸</string>
-    </property>
-    <widget class="QMenu" name="menu1080P">
-     <property name="font">
-      <font>
-       <pointsize>12</pointsize>
-      </font>
-     </property>
-     <property name="title">
-      <string>1080P</string>
-     </property>
-     <addaction name="action1920x1080"/>
-    </widget>
-    <widget class="QMenu" name="menu720P">
-     <property name="autoFillBackground">
-      <bool>false</bool>
-     </property>
-     <property name="inputMethodHints">
-      <set>Qt::ImhNone</set>
-     </property>
-     <property name="title">
-      <string>720P</string>
-     </property>
-     <addaction name="action1280x720"/>
-    </widget>
-    <widget class="QMenu" name="menu480P">
-     <property name="title">
-      <string>480P</string>
-     </property>
-     <addaction name="action720x480"/>
-    </widget>
-    <addaction name="menu1080P"/>
-    <addaction name="menu720P"/>
-    <addaction name="menu480P"/>
-    <addaction name="actionothers"/>
-   </widget>
-   <widget class="QMenu" name="menuMode">
-    <property name="title">
-     <string>模式</string>
-    </property>
-    <addaction name="actionsingle"/>
-    <addaction name="actionmuti"/>
-   </widget>
    <addaction name="menuFile"/>
-   <addaction name="menuFormat"/>
-   <addaction name="menuSize"/>
-   <addaction name="menuMode"/>
    <addaction name="menuTrans"/>
    <addaction name="menuHelp"/>
   </widget>
-  <widget class="QStatusBar" name="statusbar"/>
   <action name="actionOpen">
    <property name="text">
     <string>Open</string>
@@ -1229,9 +1346,9 @@
  </widget>
  <customwidgets>
   <customwidget>
-   <class>ImageWidget</class>
+   <class>ImageCanvas</class>
    <extends>QWidget</extends>
-   <header>imagewidget.h</header>
+   <header>imagecanvas.h</header>
    <container>1</container>
   </customwidget>
  </customwidgets>

@@ -1,5 +1,5 @@
-#ifndef IMAGEWIDGET_H
-#define IMAGEWIDGET_H
+#ifndef IMAGECANVAS_H
+#define IMAGECANVAS_H
 
 #include <QWidget>
 #include <QPainter>
@@ -8,18 +8,25 @@
 #include <QPair>
 #include <QMap>
 #include <QWidget>
+#include <QSharedPointer>
+#include <QByteArray>
+#include <QFile>
+#include <QSize>
+#include <QDataStream>
+#include <QFileInfo>
+#include <qmath.h>
+#include <QDebug>
+#include "imagehander.h"
+#include "imageutils.h"
 
-#include "imagedata.h"
 
-extern QMap<QString,ImgFormat> formatStringMap;
-
-class ImageWidget : public QWidget
+class ImageCanvas : public QWidget
 {
     Q_OBJECT
 
 public:
-    explicit ImageWidget(QWidget *parent = nullptr);
-    ~ImageWidget();
+    explicit ImageCanvas(QWidget *parent = nullptr);
+    ~ImageCanvas();
     void addImage(const QString imagePath);
     void setShowMode(int mode);
     void setImageWidth(int width);
@@ -41,4 +48,4 @@ private:
     int showMode;
 };
 
-#endif // IMAGEWIDGET_H
+#endif // IMAGECANVAS_H

@@ -1,17 +1,18 @@
-#include "imagewidget.h"
+#include "imagecanvas.h"
 
+extern QMap<QString,ImgFormat> formatStringMap;
 
-ImageWidget::ImageWidget(QWidget *parent) : QWidget(parent)
+ImageCanvas::ImageCanvas(QWidget *parent) : QWidget(parent)
 {
     imageFileVector.clear();
     showMode=0;
 }
-ImageWidget::~ImageWidget()
+ImageCanvas::~ImageCanvas()
 {
 
 }
 
-void ImageWidget::paintEvent(QPaintEvent* event)
+void ImageCanvas::paintEvent(QPaintEvent* event)
 {
     // 指定“绘图设备“为本窗口
     QPainter painter(this);
@@ -79,18 +80,18 @@ void ImageWidget::paintEvent(QPaintEvent* event)
             ImageHander ihander((ImgFormat)imageFormat);
             ProcessParamsBuffer pparms;
             memset(&pparms,0,sizeof(ProcessParamsBuffer));
-            pparms.flag=IMAGE_PROCESS_TRANFER;
-            pparms.srcFormat=(ImgFormat)imageFormat;
-            pparms.srcWidth=imageWidth;
-            pparms.srcHeight=imageHeight;
-            pparms.dstFormat=IMAGE_FORMAT_RGBA;
+            pparms.processType=IMAGE_PROCESS_TRANFER;
+            pparms.transBuffer.srcFormat=(ImgFormat)imageFormat;
+            pparms.transBuffer.width=imageWidth;
+            pparms.transBuffer.height=imageHeight;
+            pparms.transBuffer.dstFormat=IMAGE_FORMAT_RGBA;
             unsigned int srcSize=caculateImageSize(imageWidth,imageHeight,imageFormat);
             unsigned char* srcImage=(unsigned char*)malloc(srcSize);
             readFileToMem(imageFileVector[i].toStdString().c_str(),srcSize,srcImage);
-            pparms.srcData=srcImage;
+            pparms.transBuffer.srcData=srcImage;
             unsigned int dstSize=caculateImageSize(imageWidth,imageHeight,IMAGE_FORMAT_RGBA);
             unsigned char* dstImage=(unsigned char*)malloc(dstSize);
-            pparms.dstData=dstImage;
+            pparms.transBuffer.dstData=dstImage;
             ihander.ProcessImage(pparms);
             QImage image(dstImage,imageWidth,imageHeight,QImage::Format_RGBA8888);
             QRect rect;
@@ -102,7 +103,7 @@ void ImageWidget::paintEvent(QPaintEvent* event)
         }
     }
 }
-void ImageWidget::chooseBestRect(QRect& rect,QImage& image)
+void ImageCanvas::chooseBestRect(QRect& rect,QImage& image)
 {
     int wWidth=width();
     int wheight=height();
@@ -134,30 +135,4 @@ void ImageWidget::chooseBestRect(QRect& rect,QImage& image)
         rect.setBottom(bottom);
         rect.setRight(right);
     }
-}
-
-void ImageWidget::addImage(const QString imagePath)
-{
-    if(showMode==0)
-    {
-        imageFileVector.clear();
-    }
-    imageFileVector.push_back(imagePath);
-}
-
-void ImageWidget::setShowMode(int mode)
-{
-    showMode=mode;
-}
-void ImageWidget::setImageWidth(int width)
-{
-    imageWidth=width;
-}
-void ImageWidget::setImageHeight(int height)
-{
-    imageHeight=height;
-}
-void ImageWidget::setImageFormat(int format)
-{
-    imageFormat=format;
 }
