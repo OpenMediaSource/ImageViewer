@@ -8,12 +8,9 @@ MainWindow::MainWindow(QWidget *parent)
 {
     ui->setupUi(this);
     connect(ui->menuFile,SIGNAL(triggered(QAction *)),this,SLOT(fileChanged(QAction *)));
-//    connect(ui->menuSize,SIGNAL(triggered(QAction *)),this,SLOT(sizeChanged(QAction *)));
-//    connect(ui->menuFormat,SIGNAL(triggered(QAction *)),this,SLOT(formatChanged(QAction *)));
-//    connect(ui->menuMode,SIGNAL(triggered(QAction *)),this,SLOT(modeChanged(QAction *)));
-    //connect(ui->lineEditWidth, SIGNAL(editingFinished()), this, SLOT(freshMenuSize()));
-    //connect(ui->lineEditHeight, SIGNAL(editingFinished()), this, SLOT(freshMenuSize()));
-    //connect(ui->lineEditFomat, SIGNAL(editingFinished()), this, SLOT(freshMenuFormat()));
+    connect(ui->comboBoxSize,SIGNAL(currentIndexChanged(QString)),this,SLOT(sizeChanged(QString)));
+    connect(ui->comboBoxCSpace,SIGNAL(currentIndexChanged(QString)),this,SLOT(colorSpaceChanged(QString)));
+    connect(ui->comboBoxCFormat,SIGNAL(currentIndexChanged(QString)),this,SLOT(colorFormatChanged(QString)));
 }
 
 MainWindow::~MainWindow()
@@ -23,32 +20,31 @@ MainWindow::~MainWindow()
     delete ui;
 }
 
-void MainWindow::sizeChanged(QAction *action)
+void MainWindow::sizeChanged(QString sizeString)
 {
-//    qDebug("this is a sizeChanged test");
-//    foreach(auto it,ui->menuSize->actions())
-//    {
-//        qDebug("this is a sizeChanged setchecked test");
-//        if(it->isChecked())
-//            it->setChecked(false);
-//    }
-//    action->setChecked(true);
-//    QString sizeString=action->text();
-//    QString width,height;
-//    if(sizeString.contains('X'))
-//    {
-//       QStringList list=sizeString.split("X");
-//       width=list[0];
-//       height=list[1];
-//    }
-//    else if(sizeString.contains('x'))
-//    {
-//       QStringList list=sizeString.split("x");
-//       width=list[0];
-//       height=list[1];
-//    }
+    qDebug("this is a sizeChanged test");
+    QString width,height;
+    if(sizeString.contains('X'))
+    {
+       QStringList list=sizeString.split("X");
+       width=list[0];
+       height=list[1];
+    }
+    else if(sizeString.contains('x'))
+    {
+       QStringList list=sizeString.split("x");
+       width=list[0];
+       height=list[1];
+    }
+    ui->textEditH->setText(height);
+    ui->textEditW->setText(width);
+    ui->widget->update();
 }
-void MainWindow::formatChanged(QAction *action)
+void MainWindow::colorSpaceChanged(QString str)
+{
+    qDebug("this is a formatChanged test");
+}
+void MainWindow::colorFormatChanged(QString str)
 {
     qDebug("this is a formatChanged test");
 }
@@ -71,10 +67,13 @@ void MainWindow::fileChanged(QAction * action)
         else
         {
         }
+        ui->listWidget->addItem(fileName);
     }
     else if(action->text()==tr("Close"))
     {
-
+        int index=ui->listWidget->currentRow();
+        QListWidgetItem* item=ui->listWidget->item(index);
+        ui->listWidget->removeItemWidget(item);
     }
     else if(action->text()==tr("Exit"))
     {
