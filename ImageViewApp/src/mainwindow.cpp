@@ -8,8 +8,8 @@ MainWindow::MainWindow(QWidget *parent)
 {
     ui->setupUi(this);
     connect(ui->menuFile,SIGNAL(triggered(QAction *)),this,SLOT(fileChanged(QAction *)));
-    connect(ui->menuSize,SIGNAL(triggered(QAction *)),this,SLOT(sizeChanged(QAction *)));
-    connect(ui->menuFormat,SIGNAL(triggered(QAction *)),this,SLOT(formatChanged(QAction *)));
+//    connect(ui->menuSize,SIGNAL(triggered(QAction *)),this,SLOT(sizeChanged(QAction *)));
+//    connect(ui->menuFormat,SIGNAL(triggered(QAction *)),this,SLOT(formatChanged(QAction *)));
 //    connect(ui->menuMode,SIGNAL(triggered(QAction *)),this,SLOT(modeChanged(QAction *)));
     //connect(ui->lineEditWidth, SIGNAL(editingFinished()), this, SLOT(freshMenuSize()));
     //connect(ui->lineEditHeight, SIGNAL(editingFinished()), this, SLOT(freshMenuSize()));
@@ -19,35 +19,34 @@ MainWindow::MainWindow(QWidget *parent)
 MainWindow::~MainWindow()
 {
     disconnect(ui->menuFile,0,0,0);
-    disconnect(ui->menuSize,0,0,0);
-    disconnect(ui->menuFormat,0,0,0);
+
     delete ui;
 }
 
 void MainWindow::sizeChanged(QAction *action)
 {
-    qDebug("this is a sizeChanged test");
-    foreach(auto it,ui->menuSize->actions())
-    {
-        qDebug("this is a sizeChanged setchecked test");
-        if(it->isChecked())
-            it->setChecked(false);
-    }
-    action->setChecked(true);
-    QString sizeString=action->text();
-    QString width,height;
-    if(sizeString.contains('X'))
-    {
-       QStringList list=sizeString.split("X");
-       width=list[0];
-       height=list[1];
-    }
-    else if(sizeString.contains('x'))
-    {
-       QStringList list=sizeString.split("x");
-       width=list[0];
-       height=list[1];
-    }
+//    qDebug("this is a sizeChanged test");
+//    foreach(auto it,ui->menuSize->actions())
+//    {
+//        qDebug("this is a sizeChanged setchecked test");
+//        if(it->isChecked())
+//            it->setChecked(false);
+//    }
+//    action->setChecked(true);
+//    QString sizeString=action->text();
+//    QString width,height;
+//    if(sizeString.contains('X'))
+//    {
+//       QStringList list=sizeString.split("X");
+//       width=list[0];
+//       height=list[1];
+//    }
+//    else if(sizeString.contains('x'))
+//    {
+//       QStringList list=sizeString.split("x");
+//       width=list[0];
+//       height=list[1];
+//    }
 }
 void MainWindow::formatChanged(QAction *action)
 {
