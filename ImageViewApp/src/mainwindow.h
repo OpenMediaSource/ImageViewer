@@ -22,8 +22,16 @@ private:
 
 public slots:
     void sizeChanged(QString sizeString);
+    void sizeChanged();
     void fileChanged(QAction * action);
-    void colorFormatChanged(QString str);
-    void colorSpaceChanged(QString str);
+    void colorFormatChanged(int index);
+    void colorSpaceChanged(int index);
+
+signals:
+    void updateCanvasPath(QString path);
+    void clearCanvasPath(QString path);
+    void updateCanvasWidth(int width);
+    void updateCanvasHeight(int height);
+    void updateCanvasFormat(int format);
 };
 #endif // MAINWINDOW_H

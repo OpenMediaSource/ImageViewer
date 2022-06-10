@@ -14,6 +14,7 @@
 #include <QSize>
 #include <QDataStream>
 #include <QFileInfo>
+#include <QMessageBox>
 #include <qmath.h>
 #include <QDebug>
 #include "imagehander.h"
@@ -27,25 +28,31 @@ class ImageCanvas : public QWidget
 public:
     explicit ImageCanvas(QWidget *parent = nullptr);
     ~ImageCanvas();
-    void addImage(const QString imagePath);
-    void setShowMode(int mode);
-    void setImageWidth(int width);
-    void setImageHeight(int height);
-    void setImageFormat(int height);
 
+public slots:
+    void updateImagePath(const QString imagePath);
+    void clearImagePath(QString path);
+    void updateImageWidth(int width);
+    void updateImageHeight(int height);
+    void updateImageFormat(int format);
 protected:
     void paintEvent(QPaintEvent *) override;
 
 private:
-    void chooseBestRect(QRect& rect,QImage& image);  //image file name vector
-    QVector<QString> imageFileVector;
+    void drawCanvas();
+    void clearCanvas();
+    void drawRGBCanvas(QPainter& painter,QRect& rect);
+    void drawYUVCanvas(QPainter& painter,QRect& rect);
+    void drawNormalCanvas(QPainter& painter);
+
+    QRect chooseBestRect();
+    int checkImageSize();
+    QString imagefile;
     //image resolution
     int imageWidth;
     int imageHeight;
     //image format
     int imageFormat;
-    //show image mode : 0 for single show,i for mutiple image show
-    int showMode;
 };
 
 #endif // IMAGECANVAS_H

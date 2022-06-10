@@ -7,23 +7,34 @@ MainWindow::MainWindow(QWidget *parent)
     , ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+
     connect(ui->menuFile,SIGNAL(triggered(QAction *)),this,SLOT(fileChanged(QAction *)));
     connect(ui->comboBoxSize,SIGNAL(currentIndexChanged(QString)),this,SLOT(sizeChanged(QString)));
-    connect(ui->comboBoxCSpace,SIGNAL(currentIndexChanged(QString)),this,SLOT(colorSpaceChanged(QString)));
-    connect(ui->comboBoxCFormat,SIGNAL(currentIndexChanged(QString)),this,SLOT(colorFormatChanged(QString)));
+    connect(ui->lineEditH,SIGNAL(textChanged()),this,SLOT(sizeChanged()));
+    connect(ui->lineEditW,SIGNAL(textChanged()),this,SLOT(sizeChanged()));
+
+    connect(ui->comboBoxCSpace,SIGNAL(currentIndexChanged(int)),this,SLOT(colorSpaceChanged(int)));
+    connect(ui->comboBoxCFormat,SIGNAL(currentIndexChanged(int)),this,SLOT(colorFormatChanged(int)));
+    connect(this,SIGNAL(updateCanvasPath(QString)),ui->widget,SLOT(updateImagePath(QString)));
+    connect(this,SIGNAL(clearCanvasPath(QString)),ui->widget,SLOT(clearImagePath(QString)));
+    connect(this,SIGNAL(updateCanvasWidth(int)),ui->widget,SLOT(updateImageWidth(int)));
+    connect(this,SIGNAL(updateCanvasHeight(int)),ui->widget,SLOT(updateImageHeight(int)));
+    connect(this,SIGNAL(updateCanvasFormat(int)),ui->widget,SLOT(updateImageFormat(int)));
 }
 
 MainWindow::~MainWindow()
 {
     disconnect(ui->menuFile,0,0,0);
-
+    disconnect(ui->comboBoxSize,0,0,0);
+    disconnect(ui->comboBoxCSpace,0,0,0);
+    disconnect(ui->comboBoxCFormat,0,0,0);
     delete ui;
 }
 
 void MainWindow::sizeChanged(QString sizeString)
 {
     qDebug("this is a sizeChanged test");
-    QString width,height;
+    QString width="0",height="0";
     if(sizeString.contains('X'))
     {
        QStringList list=sizeString.split("X");
@@ -36,17 +47,36 @@ void MainWindow::sizeChanged(QString sizeString)
        width=list[0];
        height=list[1];
     }
-    ui->textEditH->setText(height);
-    ui->textEditW->setText(width);
-    ui->widget->update();
+    ui->lineEditH->setText(height);
+    ui->lineEditW->setText(width);
+    emit updateCanvasWidth(width.toInt());
+    emit updateCanvasHeight(height.toInt());
 }
-void MainWindow::colorSpaceChanged(QString str)
+void MainWindow::sizeChanged()
+{
+    qDebug("this is a sizeChanged test");
+    QString height=ui->lineEditH->text();
+    QString width=ui->lineEditW->text();
+    emit updateCanvasWidth(width.toInt());
+    emit updateCanvasHeight(height.toInt());
+}
+void MainWindow::colorSpaceChanged(int index)
 {
     qDebug("this is a formatChanged test");
+    int formatindex=0;
+    switch (index) {
+    case 0:formatindex=0;break;
+    case 1:formatindex=3;break;
+    case 2:formatindex=26;break;
+    case 3:formatindex=40;break;
+    default:break;
+    }
+    ui->comboBoxCFormat->setCurrentIndex(formatindex);
 }
-void MainWindow::colorFormatChanged(QString str)
+void MainWindow::colorFormatChanged(int index)
 {
     qDebug("this is a formatChanged test");
+    emit updateCanvasFormat(index);
 }
 
 void MainWindow::fileChanged(QAction * action)
@@ -64,16 +94,15 @@ void MainWindow::fileChanged(QAction * action)
             mesg.warning(this,tr("warning"),tr("open image file failed !"));
             return;
         }
-        else
-        {
-        }
         ui->listWidget->addItem(fileName);
+        emit updateCanvasPath(fileName);
     }
     else if(action->text()==tr("Close"))
     {
         int index=ui->listWidget->currentRow();
         QListWidgetItem* item=ui->listWidget->item(index);
         ui->listWidget->removeItemWidget(item);
+        emit clearCanvasPath(item->text());
     }
     else if(action->text()==tr("Exit"))
     {
