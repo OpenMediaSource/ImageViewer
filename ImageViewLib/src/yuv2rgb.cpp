@@ -114,10 +114,8 @@ int nv12_to_i420(unsigned char* nv12, unsigned char* i420, int width, int height
     unsigned char* y_tmp = i420;
     unsigned char* u_tmp = i420 + y_size;
     unsigned char* v_tmp = i420 + y_size * 5 / 4;
-
     // y
     memcpy(y_tmp, y, y_size);
-
     // u
     for (j = 0, i = 0; j < y_size/2; j+=2, i++)
     {
@@ -154,9 +152,7 @@ int yuyv_to_i420(const unsigned char *yuyv, unsigned char *i420, unsigned int wi
     unsigned int base_h;
     unsigned int  is_u = 1;
     unsigned int y_index = 0, u_index = 0, v_index = 0;
-
     unsigned long yuv422_length = 2 * width * height;
-
     //序列为YU YV YU YV，一个yuv422帧的长度 width * height * 2 个字节
     //丢弃偶数行 u v
     for(i=0; i<yuv422_length; i+=2)
@@ -168,18 +164,12 @@ int yuyv_to_i420(const unsigned char *yuyv, unsigned char *i420, unsigned int wi
     {
         base_h = i*width*2;
         for(j=base_h+1; j<base_h+width*2; j+=2)
-
         {
-
             if(is_u)
             {
-
             *(u+u_index) = *(yuyv+j);
-
             u_index++;
-
             is_u = 0;
-
             }
             else
             {
@@ -192,3 +182,29 @@ int yuyv_to_i420(const unsigned char *yuyv, unsigned char *i420, unsigned int wi
     return 0;
 }
 
+int yuv_to_yuv(unsigned char* src,int src_format,unsigned char* dst,int dst_format,int width, int height)
+{
+    unsigned char y, u, v, a;
+    for (int i = 0; i < width; i++)
+        for (int j = 0; j < height; j++)
+        {
+            PixPos p_pos={i,j};
+            PixValue p_get_value;
+            if(getPixValueByFormat(src,width,height,p_get_value,p_pos,src_format))
+            {
+               printf("get yuv value by format failed \n");
+               return -1;
+            }
+            y=p_get_value.x;
+            u=p_get_value.y;
+            v=p_get_value.z;
+            a=p_get_value.a;
+            PixValue p_set_value={y,u,v,a};
+            if(setPixValueByFormat(dst,width,height,p_set_value,p_pos,dst_format))
+            {
+               printf("set rgb value by format failed \n");
+               return -1;
+            }
+        }
+    return 0;
+}

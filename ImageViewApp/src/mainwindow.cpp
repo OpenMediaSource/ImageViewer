@@ -10,16 +10,20 @@ MainWindow::MainWindow(QWidget *parent)
 
     connect(ui->menuFile,SIGNAL(triggered(QAction *)),this,SLOT(fileChanged(QAction *)));
     connect(ui->comboBoxSize,SIGNAL(currentIndexChanged(QString)),this,SLOT(sizeChanged(QString)));
-    connect(ui->lineEditH,SIGNAL(textChanged()),this,SLOT(sizeChanged()));
-    connect(ui->lineEditW,SIGNAL(textChanged()),this,SLOT(sizeChanged()));
+    connect(ui->lineEditW,SIGNAL(editingFinished()),this,SLOT(textSizeChanged()));
+    connect(ui->lineEditW,SIGNAL(returnPressed()),this,SLOT(textSizeChanged()));
+    connect(ui->lineEditH,SIGNAL(editingFinished()),this,SLOT(textSizeChanged()));
+    connect(ui->lineEditH,SIGNAL(returnPressed()),this,SLOT(textSizeChanged()));
 
     connect(ui->comboBoxCSpace,SIGNAL(currentIndexChanged(int)),this,SLOT(colorSpaceChanged(int)));
-    connect(ui->comboBoxCFormat,SIGNAL(currentIndexChanged(int)),this,SLOT(colorFormatChanged(int)));
-    connect(this,SIGNAL(updateCanvasPath(QString)),ui->widget,SLOT(updateImagePath(QString)));
-    connect(this,SIGNAL(clearCanvasPath(QString)),ui->widget,SLOT(clearImagePath(QString)));
-    connect(this,SIGNAL(updateCanvasWidth(int)),ui->widget,SLOT(updateImageWidth(int)));
-    connect(this,SIGNAL(updateCanvasHeight(int)),ui->widget,SLOT(updateImageHeight(int)));
-    connect(this,SIGNAL(updateCanvasFormat(int)),ui->widget,SLOT(updateImageFormat(int)));
+    connect(ui->comboBoxCFormat,SIGNAL(currentIndexChanged(QString)),this,SLOT(colorFormatChanged(QString)));
+    connect(ui->canvasWidget,SIGNAL(updateCanvasNotice(QString)),this,SLOT(noticeQString(QString)));
+
+    connect(this,SIGNAL(updateCanvasPath(QString)),ui->canvasWidget,SLOT(updateImagePath(QString)));
+    connect(this,SIGNAL(clearCanvasPath(QString)),ui->canvasWidget,SLOT(clearImagePath(QString)));
+    connect(this,SIGNAL(updateCanvasWidth(int)),ui->canvasWidget,SLOT(updateImageWidth(int)));
+    connect(this,SIGNAL(updateCanvasHeight(int)),ui->canvasWidget,SLOT(updateImageHeight(int)));
+    connect(this,SIGNAL(updateCanvasFormat(int)),ui->canvasWidget,SLOT(updateImageFormat(int)));
 }
 
 MainWindow::~MainWindow()
@@ -29,6 +33,11 @@ MainWindow::~MainWindow()
     disconnect(ui->comboBoxCSpace,0,0,0);
     disconnect(ui->comboBoxCFormat,0,0,0);
     delete ui;
+}
+void MainWindow::noticeQString(QString text)
+{
+//    ui->textEditNotice->setText(text);
+     ui->textEditNotice->append(text);
 }
 
 void MainWindow::sizeChanged(QString sizeString)
@@ -52,13 +61,13 @@ void MainWindow::sizeChanged(QString sizeString)
     emit updateCanvasWidth(width.toInt());
     emit updateCanvasHeight(height.toInt());
 }
-void MainWindow::sizeChanged()
+void MainWindow::textSizeChanged()
 {
     qDebug("this is a sizeChanged test");
     QString height=ui->lineEditH->text();
+    emit updateCanvasHeight(height.toInt());
     QString width=ui->lineEditW->text();
     emit updateCanvasWidth(width.toInt());
-    emit updateCanvasHeight(height.toInt());
 }
 void MainWindow::colorSpaceChanged(int index)
 {
@@ -73,9 +82,10 @@ void MainWindow::colorSpaceChanged(int index)
     }
     ui->comboBoxCFormat->setCurrentIndex(formatindex);
 }
-void MainWindow::colorFormatChanged(int index)
+void MainWindow::colorFormatChanged(QString format)
 {
     qDebug("this is a formatChanged test");
+    int index=mapStringToFormat(format.toStdString());
     emit updateCanvasFormat(index);
 }
 

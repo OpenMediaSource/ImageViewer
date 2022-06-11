@@ -12,7 +12,8 @@ std::map<std::string,ImgFormat> formatStringMap={
     {"YUV",IMAGE_FORMAT_YUV},
     {"AYUV",IMAGE_FORMAT_AYUV},
     {"444P",IMAGE_FORMAT_444P},
-    {"YV24",IMAGE_FORMAT_YV32},
+    {"YV24",IMAGE_FORMAT_YV24},
+    {"YV32",IMAGE_FORMAT_YV32},
     {"Y410",IMAGE_FORMAT_Y410},
     {"Y416",IMAGE_FORMAT_Y416},
     {"YUY2",IMAGE_FORMAT_YUY2},
@@ -21,6 +22,7 @@ std::map<std::string,ImgFormat> formatStringMap={
     {"P208",IMAGE_FORMAT_P208},
     {"422H",IMAGE_FORMAT_422H},
     {"Y210",IMAGE_FORMAT_Y210},
+    {"Y216",IMAGE_FORMAT_Y216},
     {"YV16",IMAGE_FORMAT_YV16},
     {"P010",IMAGE_FORMAT_P010},
     {"P016",IMAGE_FORMAT_P016},
@@ -43,6 +45,7 @@ std::map<std::string,ImgFormat> formatStringMap={
     {"RGBX",IMAGE_FORMAT_RGBX},
     {"BGRX",IMAGE_FORMAT_BGRX},
     {"XRGB",IMAGE_FORMAT_XRGB},
+    {"XBGR",IMAGE_FORMAT_XBGR},
     {"RGBP",IMAGE_FORMAT_RGBP},
     {"BGRP",IMAGE_FORMAT_BGRP},
     {"BGR565",IMAGE_FORMAT_BGR565},
@@ -57,15 +60,16 @@ std::map<std::string,ImgFormat> formatStringMap={
     {"Y800",IMAGE_FORMAT_Y800}
 };
 static ImageDesc formatDesc[]={
-    {"PNG",IMAGE_FORMAT_PNG,-1},
-    {"JPEG",IMAGE_FORMAT_JPEG,-1},
-    {"BMP",IMAGE_FORMAT_BMP,-1},
+    {"PNG",IMAGE_FORMAT_PNG,0},
+    {"JPEG",IMAGE_FORMAT_JPEG,0},
+    {"BMP",IMAGE_FORMAT_BMP,0},
 
     //YUV series
     {"YUV",IMAGE_FORMAT_YUV,3},
     {"AYUV",IMAGE_FORMAT_AYUV,4},
     {"444P",IMAGE_FORMAT_444P,3},
-    {"YV24",IMAGE_FORMAT_YV32,4},
+    {"YV24",IMAGE_FORMAT_YV24,3},
+    {"YV32",IMAGE_FORMAT_YV32,4},
     {"Y410",IMAGE_FORMAT_Y410,4},
     {"Y416",IMAGE_FORMAT_Y416,8},
     {"YUY2",IMAGE_FORMAT_YUY2,2},
@@ -75,6 +79,7 @@ static ImageDesc formatDesc[]={
     {"P208",IMAGE_FORMAT_P208,2},
     {"422H",IMAGE_FORMAT_422H,2},
     {"Y210",IMAGE_FORMAT_Y210,4},
+    {"Y216",IMAGE_FORMAT_Y216,4},
     {"YV16",IMAGE_FORMAT_YV16,4},
     {"P010",IMAGE_FORMAT_P010,4},
     {"P016",IMAGE_FORMAT_P016,4},
@@ -97,6 +102,7 @@ static ImageDesc formatDesc[]={
     {"RGBX",IMAGE_FORMAT_RGBX,4},
     {"BGRX",IMAGE_FORMAT_BGRX,4},
     {"XRGB",IMAGE_FORMAT_XRGB,4},
+    {"XBGR",IMAGE_FORMAT_XBGR,4},
     {"RGBP",IMAGE_FORMAT_RGBP,3},
     {"BGRP",IMAGE_FORMAT_BGRP,3},
     {"BGR565",IMAGE_FORMAT_BGR565,2},
@@ -210,6 +216,7 @@ unsigned int getImageBitsPerPix(int format)
         break;
     case IMAGE_FORMAT_RGBP:
     case IMAGE_FORMAT_BGRP:
+    case IMAGE_FORMAT_RGB24:
         bitsPerPix=24;
         break;
     case IMAGE_FORMAT_BGR565:

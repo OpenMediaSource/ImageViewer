@@ -22,10 +22,12 @@ private:
 
 public slots:
     void sizeChanged(QString sizeString);
-    void sizeChanged();
+    void textSizeChanged();
     void fileChanged(QAction * action);
-    void colorFormatChanged(int index);
+    void colorFormatChanged(QString format);
     void colorSpaceChanged(int index);
+    void noticeQString(QString text);
+
 
 signals:
     void updateCanvasPath(QString path);

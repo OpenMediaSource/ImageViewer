@@ -35,6 +35,8 @@ public slots:
     void updateImageWidth(int width);
     void updateImageHeight(int height);
     void updateImageFormat(int format);
+signals:
+    void updateCanvasNotice(QString notice);
 protected:
     void paintEvent(QPaintEvent *) override;
 

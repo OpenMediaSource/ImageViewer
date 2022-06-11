@@ -4,8 +4,9 @@ extern QMap<QString,ImgFormat> formatStringMap;
 
 ImageCanvas::ImageCanvas(QWidget *parent) : QWidget(parent)
 {
-    imageWidth=1920;
-    imageHeight=1280;
+    imagefile="";
+    imageWidth=640;
+    imageHeight=480;
     imageFormat=IMAGE_FORMAT_PNG;
 }
 ImageCanvas::~ImageCanvas()
@@ -15,22 +16,8 @@ ImageCanvas::~ImageCanvas()
 
 void ImageCanvas::paintEvent(QPaintEvent* event)
 {
-    QFile file(imagefile);
-    if(file.exists()==false)
-        return;
-    ImgFormat format=(ImgFormat)imageFormat;
-    if(isRGBFormat(format)||isYUVFormat(format)||isGRAYFormat(format))
-    {
-        int size=checkImageSize();
-        if(size!=file.size())
-        {
-            qDebug("image size %lld not match caculate size %d in bytes",file.size(),size);
-    //        QString warningStr=QString("image size (%1,%2) is not match !").arg(imageWidth,imageHeight);
-    //        QMessageBox::warning(this,tr("warning"),tr(warningStr.toStdString().c_str()));
-            return;
-        }
-    }
-    drawCanvas();
+    if(checkImageSize()==0)
+        drawCanvas();
 }
 QRect ImageCanvas::chooseBestRect()
 {
@@ -133,17 +120,17 @@ void ImageCanvas::drawRGBCanvas(QPainter& painter,QRect& rect)
         image=QImage((uchar*)srcByte.data(),imageWidth,imageHeight,QImage::Format_RGBA8888);
     else if(imageFormat==IMAGE_FORMAT_ARGB)
         image=QImage((uchar*)srcByte.data(),imageWidth,imageHeight,QImage::Format_ARGB32);
-    else if(imageFormat==IMAGE_FORMAT_ARGB)
-        image=QImage((uchar*)srcByte.data(),imageWidth,imageHeight,QImage::Format_ARGB32);
     else if(imageFormat==IMAGE_FORMAT_RGBX)
-        image=QImage((uchar*)srcByte.data(),imageWidth,imageHeight,QImage::Format_RGB32);
+        image=QImage((uchar*)srcByte.data(),imageWidth,imageHeight,QImage::Format_RGBX8888);
     else if(imageFormat==IMAGE_FORMAT_AR30)
         image=QImage((uchar*)srcByte.data(),imageWidth,imageHeight,QImage::Format_A2RGB30_Premultiplied);
     else if(imageFormat==IMAGE_FORMAT_AB30)
         image=QImage((uchar*)srcByte.data(),imageWidth,imageHeight,QImage::Format_A2BGR30_Premultiplied);
     else if(imageFormat==IMAGE_FORMAT_RGB24)
         image=QImage((uchar*)srcByte.data(),imageWidth,imageHeight,QImage::Format_RGB888);
-    qDebug("draw rect (%d,%d,%d,%d)",rect.left(),rect.top(),rect.right(),rect.bottom());
+    else
+        printf("unsuported format");
+    qDebug("draw rgb rect (%d,%d,%d,%d)",rect.left(),rect.top(),rect.right(),rect.bottom());
     painter.drawImage(rect,image);
 }
 void ImageCanvas::drawYUVCanvas(QPainter& painter,QRect& rect)
@@ -166,7 +153,7 @@ void ImageCanvas::drawYUVCanvas(QPainter& painter,QRect& rect)
     pparms.transBuffer.dstData=dstImage;
     ihander.ProcessImage(pparms);
     QImage image(dstImage,imageWidth,imageHeight,QImage::Format_RGBA8888);
-    qDebug("draw rect (%d,%d,%d,%d)",rect.left(),rect.top(),rect.right(),rect.bottom());
+    qDebug("draw yuv rect (%d,%d,%d,%d)",rect.left(),rect.top(),rect.right(),rect.bottom());
     painter.drawImage(rect,image);
     free(srcImage);
     free(dstImage);
@@ -182,7 +169,18 @@ void ImageCanvas::drawNormalCanvas(QPainter& painter)
 }
 int ImageCanvas::checkImageSize()
 {
-   return caculateImageSize(imageWidth,imageHeight,imageFormat);
+   int size=caculateImageSize(imageWidth,imageHeight,imageFormat);
+   QFile file(imagefile);
+   if(file.exists()==false)
+       return  -1;
+   if(size!=file.size())
+   {
+       qDebug("image size %lld not match caculate size %d in bytes",file.size(),size);
+//        QString warningStr=QString("image size (%1,%2) is not match !").arg(imageWidth,imageHeight);
+//        QMessageBox::warning(this,tr("warning"),tr(warningStr.toStdString().c_str()));
+       return -1;
+   }
+   return 0;
 }
 void ImageCanvas::updateImagePath(QString path)
 {
@@ -219,6 +217,9 @@ void ImageCanvas::updateImageWidth(int width)
         update();
         staticWidth=imageWidth;
     }
+    QString notice;
+    notice.sprintf("current image witdh , heigh and format is (%d,%d,%d)",imageWidth,imageHeight,imageFormat);
+    emit updateCanvasNotice(tr(notice.toStdString().c_str()));
 }
 void ImageCanvas::updateImageHeight(int height)
 {
@@ -231,6 +232,9 @@ void ImageCanvas::updateImageHeight(int height)
         update();
         staticHeight=imageHeight;
     }
+    QString notice;
+    notice.sprintf("current image witdh , heigh and format is (%d,%d,%d)",imageWidth,imageHeight,imageFormat);
+    emit updateCanvasNotice(tr(notice.toStdString().c_str()));
 }
 void ImageCanvas::updateImageFormat(int format)
 {
@@ -241,4 +245,7 @@ void ImageCanvas::updateImageFormat(int format)
         update();
         staticFormat=imageFormat;
     }
+    QString notice;
+    notice.sprintf("current image witdh , heigh and format is (%d,%d,%d)",imageWidth,imageHeight,imageFormat);
+    emit updateCanvasNotice(tr(notice.toStdString().c_str()));
 }

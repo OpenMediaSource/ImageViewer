@@ -63,3 +63,30 @@ int rgb_to_yuv(unsigned char* rgb,int rgb_format,unsigned char* yuv,int yuv_form
     }
     return 0;
 }
+
+int rgb_to_rgb(unsigned char* src,int src_format,unsigned char* dst,int dst_format,int width, int height)
+{
+    unsigned char r, g, b, a;
+    for (int i = 0; i < width; i++)
+        for (int j = 0; j < height; j++)
+        {
+            PixPos p_pos={i,j};
+            PixValue p_get_value;
+            if(getPixValueByFormat(src,width,height,p_get_value,p_pos,src_format))
+            {
+               printf("get yuv value by format failed \n");
+               return -1;
+            }
+            r=p_get_value.x;
+            g=p_get_value.y;
+            b=p_get_value.z;
+            a=p_get_value.a;
+            PixValue p_set_value={r,g,b,a};
+            if(setPixValueByFormat(dst,width,height,p_set_value,p_pos,dst_format))
+            {
+               printf("set rgb value by format failed \n");
+               return -1;
+            }
+        }
+    return 0;
+}
