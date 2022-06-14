@@ -21,8 +21,7 @@ INCLUDEPATH += $$top_srcdir/ImageViewApp/src
 LIBS += -L$$top_srcdir/ImageViewLib/lib -lImageView
 
 SOURCES += $$files(src/*.cpp, true)
-HEADERS += $$files(src/*.h, true) \
-    src/imagecarvas.h
+HEADERS += $$files(src/*.h, true)
 
 FORMS += \
     res/mainwindow.ui

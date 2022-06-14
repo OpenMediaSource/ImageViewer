@@ -116,11 +116,11 @@ static ImageDesc formatDesc[]={
     {"Y8",IMAGE_FORMAT_Y8,1},
     {"Y800",IMAGE_FORMAT_Y800,1}
 };
-bool isRGBFormat(ImgFormat format)
+bool isYUVFormat(ImgFormat format)
 {
     return (format>=IMAGE_FORMAT_YUV)&&(format<=IMAGE_FORMAT_411R);
 }
-bool isYUVFormat(ImgFormat format)
+bool isRGBFormat(ImgFormat format)
 {
     return (format>=IMAGE_FORMAT_RGB24)&&(format<=IMAGE_FORMAT_AB30);
 }
@@ -315,6 +315,11 @@ unsigned long getCurrentTime()
 
 int setYUVValueByFormat(unsigned char* src,int width,int height,PixValue& p_value,PixPos& p_pos,int yuv_format)
 {
+    if(isYUVFormat((ImgFormat)yuv_format)==false)
+    {
+        printf("only support YUV formats to set\n");
+        return -1;
+    }
     if(yuv_format==IMAGE_FORMAT_YUV)
     {
         int pix_stride=3;
@@ -720,13 +725,18 @@ int setYUVValueByFormat(unsigned char* src,int width,int height,PixValue& p_valu
     }
     else
     {
-        printf("not supported yuv format \n");
+        printf("not supported yuv format %d,%s \n",yuv_format,mapFormatToString(yuv_format).c_str());
         return -1;
     }
     return 0;
 }
 int getRGBValueByFormat(unsigned char* src,int width,int height,PixValue& p_value,PixPos& p_pos,int rgb_format)
 {
+    if(isRGBFormat((ImgFormat)rgb_format)==false)
+    {
+        printf("only support RGB formats to get\n");
+        return -1;
+    }
     if( rgb_format==IMAGE_FORMAT_RGBA || rgb_format== IMAGE_FORMAT_RGBX)
     {
         int pix_stride=4;
@@ -857,7 +867,7 @@ int getRGBValueByFormat(unsigned char* src,int width,int height,PixValue& p_valu
     }
     else
     {
-        printf("not supported rgb format \n");
+        printf("not supported rgb format %d,%s \n",rgb_format,mapFormatToString(rgb_format).c_str());
         return -1;
     }
     return 0;
@@ -866,6 +876,11 @@ int getRGBValueByFormat(unsigned char* src,int width,int height,PixValue& p_valu
 int getYUVValueByFormat(unsigned char* src,int width,int height,PixValue& p_value,PixPos& p_pos,int yuv_format)
 {
     LOG_CHECK_COND_RETURN(src==nullptr,-1,"src is nullptr");
+    if(isYUVFormat((ImgFormat)yuv_format)==false)
+    {
+        printf("only support YUV formats to get\n");
+        return -1;
+    }
     if(yuv_format==IMAGE_FORMAT_YUV)
     {
         int pix_stride=3;
@@ -1261,13 +1276,18 @@ int getYUVValueByFormat(unsigned char* src,int width,int height,PixValue& p_valu
     }
     else
     {
-        printf("not supported yuv format \n");
+        printf("not supported yuv format %d,%s \n",yuv_format,mapFormatToString(yuv_format).c_str());
         return -1;
     }
     return 0;
 }
 int setRGBValueByFormat(unsigned char* src,int width,int height,PixValue& p_value,PixPos& p_pos,int rgb_format)
 {
+    if(isRGBFormat((ImgFormat)rgb_format)==false)
+    {
+        printf("only support RGB formats to set\n");
+        return -1;
+    }
     if( rgb_format==IMAGE_FORMAT_RGBA || rgb_format== IMAGE_FORMAT_RGBX)
     {
         int pix_stride=4;
@@ -1390,7 +1410,7 @@ int setRGBValueByFormat(unsigned char* src,int width,int height,PixValue& p_valu
     }
     else
     {
-        LOGE("not supported rgb format \n");
+        printf("not supported rgb format %d,%s \n",rgb_format,mapFormatToString(rgb_format).c_str());
         return -1;
     }
     return 0;

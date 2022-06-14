@@ -116,22 +116,34 @@ void ImageCanvas::drawRGBCanvas(QPainter& painter,QRect& rect)
     QByteArray srcByte=file.readAll();
     file.close();
     QImage image;
+    unsigned char* imagePtr=NULL;
     if(imageFormat==IMAGE_FORMAT_RGBA)
         image=QImage((uchar*)srcByte.data(),imageWidth,imageHeight,QImage::Format_RGBA8888);
-    else if(imageFormat==IMAGE_FORMAT_ARGB)
-        image=QImage((uchar*)srcByte.data(),imageWidth,imageHeight,QImage::Format_ARGB32);
     else if(imageFormat==IMAGE_FORMAT_RGBX)
         image=QImage((uchar*)srcByte.data(),imageWidth,imageHeight,QImage::Format_RGBX8888);
-    else if(imageFormat==IMAGE_FORMAT_AR30)
-        image=QImage((uchar*)srcByte.data(),imageWidth,imageHeight,QImage::Format_A2RGB30_Premultiplied);
-    else if(imageFormat==IMAGE_FORMAT_AB30)
-        image=QImage((uchar*)srcByte.data(),imageWidth,imageHeight,QImage::Format_A2BGR30_Premultiplied);
     else if(imageFormat==IMAGE_FORMAT_RGB24)
         image=QImage((uchar*)srcByte.data(),imageWidth,imageHeight,QImage::Format_RGB888);
     else
-        printf("unsuported format");
+    {
+        ImageHander ihander((ImgFormat)imageFormat);
+        ProcessParamsBuffer pparms;
+        memset(&pparms,0,sizeof(ProcessParamsBuffer));
+        pparms.processType=IMAGE_PROCESS_TRANFER;
+        pparms.transBuffer.srcFormat=(ImgFormat)imageFormat;
+        pparms.transBuffer.width=imageWidth;
+        pparms.transBuffer.height=imageHeight;
+        pparms.transBuffer.dstFormat=IMAGE_FORMAT_RGBA;
+        pparms.transBuffer.srcData=(uchar*)srcByte.data();
+        unsigned int dstSize=caculateImageSize(imageWidth,imageHeight,IMAGE_FORMAT_RGBA);
+        unsigned char* imagePtr=(unsigned char*)malloc(dstSize);
+        pparms.transBuffer.dstData=imagePtr;
+        ihander.ProcessImage(pparms);
+        image=QImage(imagePtr,imageWidth,imageHeight,QImage::Format_RGBA8888);
+    }
     qDebug("draw rgb rect (%d,%d,%d,%d)",rect.left(),rect.top(),rect.right(),rect.bottom());
     painter.drawImage(rect,image);
+    if(imagePtr)
+        free(imagePtr);
 }
 void ImageCanvas::drawYUVCanvas(QPainter& painter,QRect& rect)
 {
