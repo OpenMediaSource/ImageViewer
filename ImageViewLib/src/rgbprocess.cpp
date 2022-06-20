@@ -26,6 +26,7 @@ void RGBProcess::transferImage(TransferParamsBuffer& data)
         printf("dstFormat is null \n");
         return;
     }
+    dumpTransferParamsBuffer(data);
     if(isRGBFormat(data.srcFormat)&&isYUVFormat(data.dstFormat))
     {
         if(rgb_to_yuv(data.srcData,data.srcFormat,data.dstData,data.dstFormat,data.width,data.height))

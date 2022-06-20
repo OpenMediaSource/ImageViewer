@@ -13,12 +13,6 @@ public:
     void rotateImage(RotateParamsBuffer& data)override;
     void denoiseImage(DenoiseParamsBuffer& data)override;
     void sharpenImage(SharpenParamsBuffer& data)override;
-private:
-    void dumpTransferParamsBuffer(TransferParamsBuffer& data);
-    void dumpScaleParamsBuffer(ScaleParamsBuffer& data);
-    void dumpRotateParamsBuffer(RotateParamsBuffer& data);
-    void dumpDenoiseParamsBuffer(DenoiseParamsBuffer& data);
-    void dumpSharpenParamsBuffer(SharpenParamsBuffer& data);
 };
 
 #endif // YUVPROCESS_H
