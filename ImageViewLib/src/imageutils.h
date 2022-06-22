@@ -20,7 +20,7 @@ unsigned long getCurrentTime();
 bool isRGBFormat(ImgFormat format);
 bool isYUVFormat(ImgFormat format);
 bool isGRAYFormat(ImgFormat format);
-int getPixValueByFormat(unsigned char* src,int width,int height,PixValue& p_value,PixPos& p_pos,int format);
-int setPixValueByFormat(unsigned char* src,int width,int height,PixValue& p_value,PixPos& p_pos,int format);
+int getPixValueByFormat(unsigned char* src,unsigned int width,unsigned int height,PixValue& p_value,PixPos& p_pos,int format);
+int setPixValueByFormat(unsigned char* src,unsigned int width,unsigned int height,PixValue& p_value,PixPos& p_pos,int format);
 
 #endif // IMAGEUTILS_H

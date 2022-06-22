@@ -870,8 +870,8 @@ int Y800_to_rgb24(unsigned char *nv21, unsigned char *rgb, int width, int height
 
 
 //the realization function
-int yuv_to_rgb(unsigned char* yuv,int yuv_foramt,unsigned char* rgb,int rgb_foramt, int width, int height);
-int yuv_to_yuv(unsigned char* src,int src_format,unsigned char* dst,int dst_format,int width, int height);
+int yuv_to_rgb(unsigned char* yuv,int yuv_foramt,unsigned char* rgb,int rgb_foramt,unsigned int width,unsigned int height);
+int yuv_to_yuv(unsigned char* src,int src_format,unsigned char* dst,int dst_format,unsigned int width,unsigned int height);
 
 /**************************************YUV内部格式转换****************************************/
 int p208_to_yv16(unsigned char* P208, unsigned char* yv16, int width, int height);

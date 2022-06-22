@@ -7,7 +7,8 @@
 
 
 
-int image_rotate(unsigned char* src,int srcwidth,int srcheight,
-                 unsigned char* dst,int dstwidth,int dstheight,
+int image_rotate(unsigned char* src,unsigned int srcwidth,unsigned int srcheight,
+                 unsigned char* dst,unsigned int dstwidth,unsigned int dstheight,
                  int format,int angle);
+
 #endif // IMAGEROTATE_H

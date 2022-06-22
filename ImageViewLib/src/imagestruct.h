@@ -80,8 +80,8 @@ typedef struct __PixValue{
 }PixValue;
 
 typedef struct __PixPos{
-    int x;
-    int y;
+    unsigned int x;
+    unsigned int y;
 }PixPos;
 
 class __TransferParamsBuffer

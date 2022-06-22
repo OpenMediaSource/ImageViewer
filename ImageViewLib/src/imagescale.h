@@ -5,6 +5,6 @@
 #include "log.h"
 #include <math.h>
 using namespace std;
-int image_scale(unsigned char* src,int srcwidth,int srcheight,unsigned char* dst,int dstwidth,int dstheight,int format);
+int image_scale(unsigned char* src,unsigned int srcwidth,unsigned int srcheight,unsigned char* dst,unsigned int dstwidth,unsigned int dstheight,int format);
 
 #endif // IMAGESCALE_H

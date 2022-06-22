@@ -31,7 +31,7 @@ void init_rgb_to_yuv_table()
         rgb_vb[i] = (72*i)>>10;
     }
 }
-int rgb_to_yuv(unsigned char* rgb,int rgb_format,unsigned char* yuv,int yuv_format,int width, int height)
+int rgb_to_yuv(unsigned char* rgb,int rgb_format,unsigned char* yuv,int yuv_format,unsigned int width,unsigned int height)
 {
     unsigned char y, u, v, a;
     if (init_rgb_to_yuv_table_flag == 0)
@@ -39,8 +39,8 @@ int rgb_to_yuv(unsigned char* rgb,int rgb_format,unsigned char* yuv,int yuv_form
         init_rgb_to_yuv_table();
         init_rgb_to_yuv_table_flag = 1;
     }
-    for (int i = 0; i < width; i++)
-        for (int j = 0; j < height; j++)
+    for (unsigned int i = 0; i < width; i++)
+        for (unsigned int j = 0; j < height; j++)
     {
         PixPos p_pos={i,j};
         PixValue p_get_value;
@@ -63,11 +63,11 @@ int rgb_to_yuv(unsigned char* rgb,int rgb_format,unsigned char* yuv,int yuv_form
     return 0;
 }
 
-int rgb_to_rgb(unsigned char* src,int src_format,unsigned char* dst,int dst_format,int width, int height)
+int rgb_to_rgb(unsigned char* src,int src_format,unsigned char* dst,int dst_format,unsigned int width,unsigned int height)
 {
     unsigned char r, g, b, a;
-    for (int i = 0; i < width; i++)
-        for (int j = 0; j < height; j++)
+    for (unsigned int i = 0; i < width; i++)
+        for (unsigned int j = 0; j < height; j++)
         {
             PixPos p_pos={i,j};
             PixValue p_get_value;

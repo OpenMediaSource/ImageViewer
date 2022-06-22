@@ -30,7 +30,7 @@ void init_yuv_to_rgb_table()
     }
 }
 
-int yuv_to_rgb(unsigned char* yuv,int yuv_format,unsigned char* rgb,int rgb_format,int width, int height)
+int yuv_to_rgb(unsigned char* yuv,int yuv_format,unsigned char* rgb,int rgb_format, unsigned int width,unsigned int height)
 {
     unsigned char r, g, b, a;
     unsigned long start_time,stop_time;
@@ -41,27 +41,27 @@ int yuv_to_rgb(unsigned char* yuv,int yuv_format,unsigned char* rgb,int rgb_form
     }
     start_time=getCurrentTime();
     LOGD("start yuv to rgb process at %lu",start_time);
-    for (int i = 0; i < height; i++)
-        for (int j = 0; j < width; j++)
-    {
-        PixPos p_pos={i,j};
-        PixValue p_get_value;
-        if(getPixValueByFormat(yuv,width,height,p_get_value,p_pos,yuv_format))
+    for (unsigned int i = 0; i <width ; i++)
+        for (unsigned int j = 0; j < height; j++)
         {
-           LOGE("get yuv value by format failed");
-           return -1;
+            PixPos p_pos={i,j};
+            PixValue p_get_value;
+            if(getPixValueByFormat(yuv,width,height,p_get_value,p_pos,yuv_format))
+            {
+                LOGE("get yuv value by format failed");
+                return -1;
+            }
+            r = MAX (0, MIN (255, (yuv_y[p_get_value.x]+yuv_v1[p_get_value.z])>>BITS_TRANSFER));   //R value
+            b = MAX (0, MIN (255, (yuv_y[p_get_value.x]-yuv_u1[p_get_value.y]-yuv_v2[p_get_value.z])>>BITS_TRANSFER));   //B value
+            g = MAX (0, MIN (255, (yuv_y[p_get_value.x]+yuv_u2[p_get_value.y])>>BITS_TRANSFER)); //G value
+            a = p_get_value.a;
+            PixValue p_set_value={r,g,b,a};
+            if(setPixValueByFormat(rgb,width,height,p_set_value,p_pos,rgb_format))
+            {
+                LOGE("set rgb value by format failed");
+                return -1;
+            }
         }
-        r = MAX (0, MIN (255, (yuv_y[p_get_value.x]+yuv_v1[p_get_value.z])>>BITS_TRANSFER));   //R value
-        b = MAX (0, MIN (255, (yuv_y[p_get_value.x]-yuv_u1[p_get_value.y]-yuv_v2[p_get_value.z])>>BITS_TRANSFER));   //B value
-        g = MAX (0, MIN (255, (yuv_y[p_get_value.x]+yuv_u2[p_get_value.y])>>BITS_TRANSFER)); //G value
-        a = p_get_value.a;
-        PixValue p_set_value={r,g,b,a};
-        if(setPixValueByFormat(rgb,width,height,p_set_value,p_pos,rgb_format))
-        {
-           LOGE("set rgb value by format failed");
-           return -1;
-        }
-    }
     stop_time=getCurrentTime();
     LOGD("finish yuv to rgb process at %lu",stop_time);
     LOGD("yuv to rgb process cost %lu us",stop_time-start_time);
@@ -135,9 +135,9 @@ int nv21_to_i420(const unsigned char* nv12, unsigned char* i420,int image_width,
     for (int i=0; i<(image_width * image_height)/2; i++)
     {
         if((i%2)==0)
-           *pV++=*(pNV+i);
+            *pV++=*(pNV+i);
         else
-           *pU++=*(pNV+i);
+            *pU++=*(pNV+i);
     }
     return 0;
 }
@@ -167,9 +167,9 @@ int yuyv_to_i420(const unsigned char *yuyv, unsigned char *i420, unsigned int wi
         {
             if(is_u)
             {
-            *(u+u_index) = *(yuyv+j);
-            u_index++;
-            is_u = 0;
+                *(u+u_index) = *(yuyv+j);
+                u_index++;
+                is_u = 0;
             }
             else
             {
@@ -182,18 +182,18 @@ int yuyv_to_i420(const unsigned char *yuyv, unsigned char *i420, unsigned int wi
     return 0;
 }
 
-int yuv_to_yuv(unsigned char* src,int src_format,unsigned char* dst,int dst_format,int width, int height)
+int yuv_to_yuv(unsigned char* src,int src_format,unsigned char* dst,int dst_format,unsigned int width, unsigned int height)
 {
     unsigned char y, u, v, a;
-    for (int i = 0; i < width; i++)
-        for (int j = 0; j < height; j++)
+    for (unsigned int i = 0; i <width  ; i++)
+        for (unsigned int j = 0; j <height ; j++)
         {
             PixPos p_pos={i,j};
             PixValue p_get_value;
             if(getPixValueByFormat(src,width,height,p_get_value,p_pos,src_format))
             {
-               printf("get yuv value by format failed \n");
-               return -1;
+                printf("get yuv value by format failed \n");
+                return -1;
             }
             y=p_get_value.x;
             u=p_get_value.y;
@@ -202,8 +202,8 @@ int yuv_to_yuv(unsigned char* src,int src_format,unsigned char* dst,int dst_form
             PixValue p_set_value={y,u,v,a};
             if(setPixValueByFormat(dst,width,height,p_set_value,p_pos,dst_format))
             {
-               printf("set rgb value by format failed \n");
-               return -1;
+                printf("set rgb value by format failed \n");
+                return -1;
             }
         }
     return 0;

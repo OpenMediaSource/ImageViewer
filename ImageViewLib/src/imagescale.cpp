@@ -1,6 +1,6 @@
 #include "imagescale.h"
 
-float a = -0.5;//BiCubic基函数
+static float a = -0.5;//BiCubic基函数
 void getW_x(float w_x[4],float x){
     int X = (int)x;
     float stemp_x[4];
@@ -29,14 +29,14 @@ void getW_y(float w_y[4], float y){
 }
 
 
-int image_scale(unsigned char* src,int srcwidth,int srcheight,unsigned char* dst,int dstwidth,int dstheight,int format)
+int image_scale(unsigned char* src,unsigned int srcwidth,unsigned int srcheight,unsigned char* dst,unsigned int dstwidth,unsigned int dstheight,int format)
 {
     LOG_CHECK_COND_RETURN((dstwidth%2),-1,"dst data width is odd");
     LOG_CHECK_COND_RETURN((dstheight%2),-1,"dst data height is odd");
     LOG_CHECK_COND_RETURN((srcwidth%2),-1,"src data width is odd");
     LOG_CHECK_COND_RETURN((srcheight%2),-1,"src data height is odd");
-    for (int i = 2; i < dstwidth-4; i++){
-        for (int j = 2; j < dstheight-4; j++){
+    for (unsigned int i = 2; i < dstwidth-4; i++){
+        for (unsigned int j = 2; j < dstheight-4; j++){
             //放大后的图像的像素位置相对于源图像的位置
             float x = i*(srcwidth/ dstwidth);
             float y = j*(srcheight / dstheight);
@@ -47,7 +47,7 @@ int image_scale(unsigned char* src,int srcwidth,int srcheight,unsigned char* dst
             PixPos p_pos={i,j};
             for (int s = 0; s <= 3; s++){
                 for (int t = 0; t <= 3; t++){
-                    PixPos p_pos={int(x) + s - 1, int(y) + t - 1};
+                    PixPos p_pos={(unsigned int)(x) + s - 1, (unsigned int)(y) + t - 1};
                     getPixValueByFormat(src,srcwidth,srcheight,src_value,p_pos,format);
                     dst_value.x+=src_value.x*w_x[s] * w_y[t];
                     dst_value.y+=src_value.y*w_x[s] * w_y[t];

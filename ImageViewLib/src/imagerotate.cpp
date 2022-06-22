@@ -1,6 +1,6 @@
 #include "imagerotate.h"
 
-float a = -0.5;//BiCubic基函数
+static float a = -0.5;//BiCubic基函数
 void getW_x(double w_x[4],double x){
     int X = (int)x;
     double stemp_x[4];
@@ -29,16 +29,16 @@ void getW_y(double w_y[4], double y){
 }
 
 //trilinear interpolation
-int image_rotate(unsigned char* src,int srcwidth,int srcheight,
-                 unsigned char* dst,int dstwidth,int dstheight,
+int image_rotate(unsigned char* src,unsigned int srcwidth,unsigned int srcheight,
+                 unsigned char* dst,unsigned  dstwidth,unsigned int dstheight,
                  int format,int angle)
 {
     LOG_CHECK_COND_RETURN((dstwidth%2),-1,"dst data width is odd");
     LOG_CHECK_COND_RETURN((dstheight%2),-1,"dst data height is odd");
     LOG_CHECK_COND_RETURN((srcwidth%2),-1,"src data width is odd");
     LOG_CHECK_COND_RETURN((srcheight%2),-1,"src data height is odd");
-    for (int i = 2; i < dstwidth-4; i++){
-        for (int j = 2; j < dstheight-4; j++){
+    for (unsigned int i = 2; i < dstwidth-4; i++){
+        for (unsigned int j = 2; j < dstheight-4; j++){
             //放大后的图像的像素位置相对于源图像的位置
             double x = i*(srcwidth/ dstwidth);
             double y = j*(srcheight / dstheight);
@@ -49,7 +49,7 @@ int image_rotate(unsigned char* src,int srcwidth,int srcheight,
             PixPos p_pos={i,j};
             for (int s = 0; s <= 3; s++){
                 for (int t = 0; t <= 3; t++){
-                    PixPos p_pos={int(x) + s - 1, int(y) + t - 1};
+                    PixPos p_pos={(unsigned int)(x) + s - 1, (unsigned int)(y) + t - 1};
                     getPixValueByFormat(src,srcwidth,srcheight,src_value,p_pos,format);
                     dst_value.x+=src_value.x*w_x[s] * w_y[t];
                     dst_value.y+=src_value.y*w_x[s] * w_y[t];
@@ -61,19 +61,19 @@ int image_rotate(unsigned char* src,int srcwidth,int srcheight,
     }
     return 0;
 }
-
+#if 0
 //bilinear interpolation
-int image_rotate(unsigned char* src,int srcwidth,int srcheight,
-                 unsigned char* dst,int dstwidth,int dstheight,
+int image_rotate(unsigned char* src,unsigned int srcwidth,unsigned int srcheight,
+                 unsigned char* dst,unsigned int dstwidth,unsigned int dstheight,
                  int format,double degree)
 {
     double angle = degree  * 3.1415926 / 180.;	//旋转角度
     double co=cos(angle);	//余弦
     double si=sin(angle);	//正弦
-    int rotateW,rotateH;	//旋转后图像的高宽
-    int x,y;
-    int xMin,xMax,yMin,yMax;
-    int xOff,yOff;	//偏移
+    unsigned int rotateW,rotateH;	//旋转后图像的高宽
+    unsigned int x,y;
+    unsigned int xMin,xMax,yMin,yMax;
+    unsigned int xOff,yOff;	//偏移
     double xSrc=0.;
     double ySrc=0.;	//变换后图像的坐标在原图中的坐标
     //计算旋转后的坐标范围
@@ -101,10 +101,10 @@ int image_rotate(unsigned char* src,int srcwidth,int srcheight,
             if (ySrc>=0. && ySrc<srcwidth-0.5 && xSrc>=0. && xSrc<srcwidth-0.5)
             {
                 //插值
-                int xSmall=floor(xSrc);
-                int xBig=ceil(xSrc);
-                int ySmall=floor(ySrc);
-                int yBig=ceil(ySrc);
+                unsigned int xSmall=floor(xSrc);
+                unsigned int xBig=ceil(xSrc);
+                unsigned int ySmall=floor(ySrc);
+                unsigned int yBig=ceil(ySrc);
 
                 PixValue temp_value[4];
                 if(xSmall>=0 && ySmall>=0)
@@ -153,3 +153,4 @@ int image_rotate(unsigned char* src,int srcwidth,int srcheight,
     }
     return 0;
 }
+#endif
