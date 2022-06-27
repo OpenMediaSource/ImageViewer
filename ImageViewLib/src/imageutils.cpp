@@ -628,7 +628,7 @@ int setYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     {
         const int nv_step = width * height;
         int nv_index = (p_pos.y / 2) * width + (p_pos.x/2)*2;
-        unsigned char* y= (src+p_pos.y*width+p_pos.y);
+        unsigned char* y= (src+p_pos.y*width+p_pos.x);
         unsigned char* u= (src +nv_step+ nv_index);
         unsigned char* v= (src +nv_step+ nv_index+1);
         *y=p_value.x;
@@ -639,7 +639,7 @@ int setYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     {
         const int nv_step = width * height;
         int nv_index = (p_pos.y / 2) * width + (p_pos.x/2)*2;
-        unsigned char* y= (src+p_pos.y*width+p_pos.y);
+        unsigned char* y= (src+p_pos.y*width+p_pos.x);
         unsigned char* v= (src +nv_step+ nv_index);
         unsigned char* u= (src +nv_step+ nv_index+1);
         *y=p_value.x;
@@ -957,7 +957,7 @@ int getYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     else if(yuv_format==IMAGE_FORMAT_YUY2)
     {
         int pix_stride=4;
-        int index=p_pos.y/2;
+        int index=p_pos.x/2;
         unsigned char y0=*(src+(p_pos.y*width+index)*pix_stride);
         unsigned char u0=*(src+(p_pos.y*width+index)*pix_stride+1);
         unsigned char y1=*(src+(p_pos.y*width+index)*pix_stride+2);
@@ -980,12 +980,12 @@ int getYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     else if(yuv_format==IMAGE_FORMAT_VYUY)
     {
         int pix_stride=4;
-        int index=p_pos.y/2;
+        int index=p_pos.x/2;
         unsigned char v0=*(src+(p_pos.y*width+index)*pix_stride);
         unsigned char y0=*(src+(p_pos.y*width+index)*pix_stride+1);
         unsigned char u1=*(src+(p_pos.y*width+index)*pix_stride+2);
         unsigned char y1=*(src+(p_pos.y*width+index)*pix_stride+3);
-        if(p_pos.y%2==0)
+        if(p_pos.x%2==0)
         {
             p_value.x=y0;
             p_value.y=u1;
@@ -1003,12 +1003,12 @@ int getYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     else if(yuv_format==IMAGE_FORMAT_YVYU)
     {
         int pix_stride=4;
-        int index=p_pos.y/2;
+        int index=p_pos.x/2;
         unsigned char y0=*(src+(p_pos.y*width+index)*pix_stride);
         unsigned char v0=*(src+(p_pos.y*width+index)*pix_stride+1);
         unsigned char y1=*(src+(p_pos.y*width+index)*pix_stride+2);
         unsigned char u1=*(src+(p_pos.y*width+index)*pix_stride+3);
-        if(p_pos.y%2==0)
+        if(p_pos.x%2==0)
         {
             p_value.x=y0;
             p_value.y=u1;
@@ -1035,7 +1035,7 @@ int getYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     }
     else if(yuv_format==IMAGE_FORMAT_422H)
     {
-        int index=p_pos.y/2;
+        int index=p_pos.x/2;
         p_value.x=*(src+p_pos.y*width+p_pos.x);
         p_value.y=*(src+width*height+p_pos.y*width+index);
         p_value.z=*(src+width*height+p_pos.y*width+index);
@@ -1045,7 +1045,7 @@ int getYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     else if(yuv_format==IMAGE_FORMAT_Y210)
     {
         int pix_stride=4;
-        int index=p_pos.y/2;
+        int index=p_pos.x/2;
         unsigned char tfx0=*(src+(p_pos.y*width+index)*pix_stride);
         unsigned char tfx1=*(src+(p_pos.y*width+index)*pix_stride+1);
         unsigned char tfu0=*(src+(p_pos.y*width+index)*pix_stride+2);
@@ -1063,7 +1063,7 @@ int getYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
 
         float factor=(pow(2,10)-1)/(pow(2,8)-1);
         p_value.a=0xff;
-        if(p_pos.y%2)
+        if(p_pos.x%2)
         {
           p_value.x=y0/factor;
           p_value.y=u0/factor;
@@ -1079,7 +1079,7 @@ int getYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     else if(yuv_format==IMAGE_FORMAT_Y216)
     {
         int pix_stride=4;
-        int index=p_pos.y/2;
+        int index=p_pos.x/2;
         unsigned char tfx0=*(src+(p_pos.y*width+index)*pix_stride);
         unsigned char tfx1=*(src+(p_pos.y*width+index)*pix_stride+1);
         unsigned char tfu0=*(src+(p_pos.y*width+index)*pix_stride+2);
@@ -1097,7 +1097,7 @@ int getYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
 
         float factor=(pow(2,16)-1)/(pow(2,8)-1);
         p_value.a=0xff;
-        if(p_pos.y%2)
+        if(p_pos.x%2)
         {
           p_value.x=y0/factor;
           p_value.y=u0/factor;
@@ -1112,7 +1112,7 @@ int getYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     }
     else if(yuv_format==IMAGE_FORMAT_422H)
     {
-        int index=p_pos.y/2;
+        int index=p_pos.x/2;
         p_value.x=*(src+p_pos.y*width+p_pos.x);
         p_value.z=*(src+width*height+p_pos.y*width+index);
         p_value.y=*(src+width*height+width*height/2+p_pos.y*width+index);
@@ -1122,7 +1122,7 @@ int getYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     else if(yuv_format==IMAGE_FORMAT_P010)
     {
         int pix_stride=4;
-        int index=p_pos.y/2;
+        int index=p_pos.x/2;
         unsigned char tfx0=*(src+(p_pos.y*width+index)*pix_stride);
         unsigned char tfx1=*(src+(p_pos.y*width+index)*pix_stride+1);
         unsigned char tsx0=*(src+(p_pos.y*width+index)*pix_stride+2);
@@ -1157,7 +1157,7 @@ int getYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     else if(yuv_format==IMAGE_FORMAT_P016)
     {
         int pix_stride=4;
-        int index=p_pos.y/2;
+        int index=p_pos.x/2;
         unsigned char tfx0=*(src+(p_pos.y*width+index)*pix_stride);
         unsigned char tfx1=*(src+(p_pos.y*width+index)*pix_stride+1);
         unsigned char tsx0=*(src+(p_pos.y*width+index)*pix_stride+2);
@@ -1247,7 +1247,7 @@ int getYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     }
     else if(yuv_format==IMAGE_FORMAT_422V)
     {
-        int index=p_pos.y/2;
+        int index=p_pos.x/2;
         p_value.x=*(src+p_pos.y*width+p_pos.x);
         p_value.z=*(src+width*height+index*width+p_pos.x);
         p_value.y=*(src+width*height+width*height/2+index*width+p_pos.x);
