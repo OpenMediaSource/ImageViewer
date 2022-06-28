@@ -52,8 +52,8 @@ int yuv_to_rgb(unsigned char* yuv,int yuv_format,unsigned char* rgb,int rgb_form
                 return -1;
             }
             r = MAX (0, MIN (255, (yuv_y[p_get_value.x]+yuv_v1[p_get_value.z])>>BITS_TRANSFER));   //R value
-            b = MAX (0, MIN (255, (yuv_y[p_get_value.x]-yuv_u1[p_get_value.y]-yuv_v2[p_get_value.z])>>BITS_TRANSFER));   //B value
-            g = MAX (0, MIN (255, (yuv_y[p_get_value.x]+yuv_u2[p_get_value.y])>>BITS_TRANSFER)); //G value
+            g = MAX (0, MIN (255, (yuv_y[p_get_value.x]-yuv_u1[p_get_value.y]-yuv_v2[p_get_value.z])>>BITS_TRANSFER));   //B value
+            b = MAX (0, MIN (255, (yuv_y[p_get_value.x]+yuv_u2[p_get_value.y])>>BITS_TRANSFER)); //G value
             a = p_get_value.a;
             PixValue p_set_value={r,g,b,a};
             if(setPixValueByFormat(rgb,width,height,p_set_value,p_pos,rgb_format))

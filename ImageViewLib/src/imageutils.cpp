@@ -746,6 +746,15 @@ int getRGBValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
         p_value.z=*(pix_ptr+2);
         p_value.a=*(pix_ptr+3);
     }
+    else if(rgb_format== IMAGE_FORMAT_RGB24 )
+    {
+        int pix_stride=3;
+        unsigned char* pix_ptr=src+(p_pos.y*width+p_pos.x)*pix_stride;
+        p_value.x=*(pix_ptr);
+        p_value.y=*(pix_ptr+1);
+        p_value.z=*(pix_ptr+2);
+        p_value.a=0xff;
+    }
     else if(rgb_format== IMAGE_FORMAT_BGRA ||rgb_format== IMAGE_FORMAT_BGRX)
     {
         int pix_stride=4;
@@ -1296,6 +1305,14 @@ int setRGBValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
         *(pix_ptr+1)=p_value.y;
         *(pix_ptr+2)=p_value.z;
         *(pix_ptr+3)=p_value.a;
+    }
+    else if(rgb_format== IMAGE_FORMAT_RGB24)
+    {
+        int pix_stride=3;
+        unsigned char* pix_ptr=src+(p_pos.y*width+p_pos.x)*pix_stride;
+        *(pix_ptr)=p_value.x;
+        *(pix_ptr+1)=p_value.y;
+        *(pix_ptr+2)=p_value.z;
     }
     else if(rgb_format== IMAGE_FORMAT_BGRA ||rgb_format== IMAGE_FORMAT_BGRX)
     {
