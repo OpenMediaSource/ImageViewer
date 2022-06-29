@@ -11,9 +11,8 @@ INCLUDEPATH += $$top_srcdir/ImageViewTest/gtest/include
 INCLUDEPATH += $$top_srcdir/ImageViewTest/gtest
 
 LIBS += -L$$top_builddir/ImageViewLib -lImageViewLib
+LIBS += -L$$top_builddir/ImageViewTest -lgtest
 
 SOURCES += $$files(src/*.cpp, true)
 HEADERS += $$files(src/*.h, true)
 
-SOURCES += $$files(gtest/src/*.cc, true)
-HEADERS += $$files(gtest/include/gtest/*.h, true)
