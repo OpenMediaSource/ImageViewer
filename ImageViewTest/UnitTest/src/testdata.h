@@ -3,7 +3,7 @@
 
 #include "testdef.h"
 
-static const TransferParamsBufferVec gTransferBuffer = {
+static const TestTransferParamsBufferVec gTransferBuffer = {
 
 };
 

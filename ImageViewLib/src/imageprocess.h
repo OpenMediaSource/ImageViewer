@@ -7,11 +7,11 @@
 class ImageOperations {
 public:
     ImageOperations(){};
-    virtual void transferImage(TransferParamsBuffer& data){};
-    virtual void scaleImage(ScaleParamsBuffer& data){};
-    virtual void rotateImage(RotateParamsBuffer& data){};
-    virtual void denoiseImage(DenoiseParamsBuffer& data){};
-    virtual void sharpenImage(SharpenParamsBuffer& data){};
+    virtual int transferImage(TransferParamsBuffer& data){return 0;};
+    virtual int scaleImage(ScaleParamsBuffer& data){return 0;};
+    virtual int rotateImage(RotateParamsBuffer& data){return 0;};
+    virtual int denoiseImage(DenoiseParamsBuffer& data){return 0;};
+    virtual int sharpenImage(SharpenParamsBuffer& data){return 0;};
 protected:
     void dumpTransferParamsBuffer(TransferParamsBuffer& data)
     {

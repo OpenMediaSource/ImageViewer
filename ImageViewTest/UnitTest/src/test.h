@@ -6,18 +6,41 @@
 #include "gtest/gtest.h"
 #include "testdef.h"
 #include "testdata.h"
+#include "imageutils.h"
+#include "imagehander.h"
 
 
 // The fixture for testing class Foo.
 class TestBase : public ::testing::Test {
 public:
-    TestBase();
+    TestBase():m_skip(""){
 
-    virtual ~TestBase();
+    };
+    ~TestBase(){
+        if (not m_skip.empty()) {
+            EXPECT_FALSE(HasFailure())
+                << "skip message is set, but something failed";
+            if (not HasFailure()) {
+                RecordProperty("skipped", true);
+                std::cout << "[ SKIPPED ] " << m_skip << std::endl;
+            }
+            }
+    };
+    void doTerminate(){};
 
-    void doTerminate();
+    void skipTest(const std::string& message)
+    {
+        ASSERT_FALSE(message.empty())
+            << "test logic error: skip message cannot be empty";
+        ASSERT_TRUE(m_skip.empty())
+            << "test logic error: test already marked as skipped";
+        m_skip = message;
+    };
+    void skipTest(){
+    };
 
-    void skipTest(const std::string& message);
+    bool checkParams(){};
+    virtual bool excute();
 
 protected:
     // You can remove any or all of the following functions if its body
@@ -40,6 +63,7 @@ protected:
 
     // Objects declared here can be used by all tests in the test case for
     // VAAPIFixture.
+    std::string m_skip;
 };
 
 

@@ -6,7 +6,16 @@
 #include <vector>
 #include "imagestruct.h"
 
-typedef  std::vector<TransferParamsBuffer>  TransferParamsBufferVec;
+typedef struct _TestTransferBuffer
+{
+    std::string in;
+    std::string out;
+    unsigned int width;
+    unsigned int height;
+    ImgFormat srcFormat;
+    ImgFormat dstFormat;
+}TestTransferParamsBuffer;
+typedef  std::vector<TestTransferParamsBuffer>  TestTransferParamsBufferVec;
 
 
 

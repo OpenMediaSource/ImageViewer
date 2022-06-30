@@ -88,7 +88,6 @@ int imageTraceTransferImage(TransferParamsBuffer buffer){
 }
 int imageTraceScaleImage(ScaleParamsBuffer buffer){
     return 0;
-
 }
 int imageTraceRotateImage(RotateParamsBuffer buffer){
     return 0;

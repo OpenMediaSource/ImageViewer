@@ -20,29 +20,30 @@ ImageHander::~ImageHander()
 {
 
 }
-void ImageHander::ProcessImage(ProcessParamsBuffer ppBuffer)
+int ImageHander::ProcessImage(ProcessParamsBuffer ppBuffer)
 {
-
+    int ret=0;
     if(ppBuffer.processType & IMAGE_PROCESS_TRANFER)
     {
-        imageOps->transferImage(ppBuffer.transBuffer);
+        ret= imageOps->transferImage(ppBuffer.transBuffer);
     }
     if(ppBuffer.processType & IMAGE_PROCESS_SCALE )
     {
-        imageOps->scaleImage(ppBuffer.scaleBuffer);
+        ret= imageOps->scaleImage(ppBuffer.scaleBuffer);
     }
     if(ppBuffer.processType & IMAGE_PROCESS_ROTATE )
     {
-        imageOps->rotateImage(ppBuffer.rotateBuffer);
+        ret= imageOps->rotateImage(ppBuffer.rotateBuffer);
     }
     if(ppBuffer.processType & IMAGE_PROCESS_DENOISE)
     {
-        imageOps->denoiseImage(ppBuffer.denoiseBuffer);
+        ret= imageOps->denoiseImage(ppBuffer.denoiseBuffer);
     }
     if(ppBuffer.processType & IMAGE_PROCESS_SHARPEN)
     {
-        imageOps->sharpenImage(ppBuffer.sharpenBuffer);
+        ret= imageOps->sharpenImage(ppBuffer.sharpenBuffer);
     }
+    return ret;
 }
 
 

@@ -36,7 +36,7 @@ class ImageHander
 public:
     ImageHander(ImgFormat format);
     ~ImageHander();
-    void ProcessImage(ProcessParamsBuffer ppBuffer);
+    int ProcessImage(ProcessParamsBuffer ppBuffer);
 private:
     std::shared_ptr<ImageOperations> imageOps;
 };

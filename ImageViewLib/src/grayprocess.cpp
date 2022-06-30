@@ -3,24 +3,28 @@
 GrayProcess::GrayProcess()
 {
 }
-void GrayProcess::transferImage(TransferParamsBuffer& data)
+int GrayProcess::transferImage(TransferParamsBuffer& data)
 {
+
+    return 0;
+}
+int GrayProcess::scaleImage(ScaleParamsBuffer& data)
+{
+    return 0;
 
 }
-void GrayProcess::scaleImage(ScaleParamsBuffer& data)
+int GrayProcess::rotateImage(RotateParamsBuffer& data)
 {
+    return 0;
 
 }
-void GrayProcess::rotateImage(RotateParamsBuffer& data)
+int GrayProcess::denoiseImage(DenoiseParamsBuffer& data)
 {
+    return 0;
 
 }
-void GrayProcess::denoiseImage(DenoiseParamsBuffer& data)
+int GrayProcess::sharpenImage(SharpenParamsBuffer& data)
 {
-
-}
-void GrayProcess::sharpenImage(SharpenParamsBuffer& data)
-{
-
+    return 0;
 }
 

@@ -6,11 +6,11 @@
 class GrayProcess:public ImageOperations{
 public:
     GrayProcess();
-    void transferImage(TransferParamsBuffer& data) override;
-    void scaleImage(ScaleParamsBuffer& data)override;
-    void rotateImage(RotateParamsBuffer& data)override;
-    void denoiseImage(DenoiseParamsBuffer& data)override;
-    void sharpenImage(SharpenParamsBuffer& data)override;
+    int transferImage(TransferParamsBuffer& data) override;
+    int scaleImage(ScaleParamsBuffer& data)override;
+    int rotateImage(RotateParamsBuffer& data)override;
+    int denoiseImage(DenoiseParamsBuffer& data)override;
+    int sharpenImage(SharpenParamsBuffer& data)override;
 };
 
 #endif // GRAYPROCESS_H

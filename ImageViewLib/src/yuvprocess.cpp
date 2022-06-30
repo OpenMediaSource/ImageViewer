@@ -5,32 +5,32 @@ YUVProcess::YUVProcess()
 {
     LOGD("YUV process constructor");
 }
-void YUVProcess::transferImage(TransferParamsBuffer& data)
+int YUVProcess::transferImage(TransferParamsBuffer& data)
 {
     if(data.srcData==nullptr)
     {
         LOGE("srcdata is null");
-        return;
+        return -1;
     }
     if(data.dstData==nullptr)
     {
         LOGE("dstdata is null");
-        return;
+        return -1;
     }
     if(data.srcFormat<=0 || data.srcFormat >=IMAGE_FORMAT_411R)
     {
         LOGE("srcFormat is null");
-        return;
+        return -1;
     }
     if(data.dstFormat<=0 || data.dstFormat >=IMAGE_FORMAT_MAX)
     {
         LOGE("dstFormat is null");
-        return;
+        return -1;
     }
     if((!data.width) || (!data.height))
     {
         LOGE("width or height is invalid");
-        return;
+        return -1;
     }
     dumpTransferParamsBuffer(data);
     if(isRGBFormat(data.dstFormat)&&isYUVFormat(data.srcFormat))
@@ -38,7 +38,7 @@ void YUVProcess::transferImage(TransferParamsBuffer& data)
         if(yuv_to_rgb(data.srcData,data.srcFormat,data.dstData,data.dstFormat,data.width,data.height))
         {
             LOGE("yuv to rgb transfer failed");
-            return;
+            return -1;
         }
     }
     if(isYUVFormat(data.dstFormat)&&isYUVFormat(data.srcFormat))
@@ -46,25 +46,28 @@ void YUVProcess::transferImage(TransferParamsBuffer& data)
         if(yuv_to_yuv(data.srcData,data.srcFormat,data.dstData,data.dstFormat,data.width,data.height))
         {
             LOGE("yuv to rgb transfer failed");
-            return;
+            return -1;
         }
     }
-
+    return 0;
+}
+int YUVProcess::scaleImage(ScaleParamsBuffer& data)
+{
+    return 0;
 
 }
-void YUVProcess::scaleImage(ScaleParamsBuffer& data)
+int YUVProcess::rotateImage(RotateParamsBuffer& data)
 {
+    return 0;
 
 }
-void YUVProcess::rotateImage(RotateParamsBuffer& data)
+int YUVProcess::denoiseImage(DenoiseParamsBuffer& data)
 {
+    return 0;
 
 }
-void YUVProcess::denoiseImage(DenoiseParamsBuffer& data)
+int YUVProcess::sharpenImage(SharpenParamsBuffer& data)
 {
-
-}
-void YUVProcess::sharpenImage(SharpenParamsBuffer& data)
-{
+    return 0;
 
 }
