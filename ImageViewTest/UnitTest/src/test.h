@@ -26,7 +26,6 @@ public:
             }
             }
     };
-    void doTerminate(){};
 
     void skipTest(const std::string& message)
     {
@@ -36,11 +35,10 @@ public:
             << "test logic error: test already marked as skipped";
         m_skip = message;
     };
-    void skipTest(){
-    };
+    virtual void skipTest(){};
 
-    bool checkParams(){};
-    virtual bool excute();
+    virtual bool checkParams(){};
+    virtual bool excute(){};
 
 protected:
     // You can remove any or all of the following functions if its body

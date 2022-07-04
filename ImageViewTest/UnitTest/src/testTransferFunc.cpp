@@ -1,7 +1,5 @@
 #include "test.h"
 
-
-
 class TestTransferFunc : public TestBase, public ::testing::WithParamInterface<TestTransferParamsBuffer> {
 public:
     TestTransferFunc():testBuffer(GetParam())

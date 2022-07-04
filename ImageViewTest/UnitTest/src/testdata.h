@@ -3,6 +3,8 @@
 
 #include "testdef.h"
 
+#define RES_PATH IMAGE_PATH
+
 static const TestTransferParamsBufferVec gTransferBuffer = {
 
 };
