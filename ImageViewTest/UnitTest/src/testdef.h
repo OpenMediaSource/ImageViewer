@@ -8,12 +8,10 @@
 
 typedef struct _TestTransferBuffer
 {
-    std::string in;
-    std::string out;
+    std::string file;
     unsigned int width;
     unsigned int height;
-    ImgFormat srcFormat;
-    ImgFormat dstFormat;
+    ImgFormat format;
 }TestTransferParamsBuffer;
 typedef  std::vector<TestTransferParamsBuffer>  TestTransferParamsBufferVec;
 

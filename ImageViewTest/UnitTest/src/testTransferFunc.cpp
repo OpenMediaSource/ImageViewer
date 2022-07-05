@@ -1,62 +1,66 @@
 #include "test.h"
 
-class TestTransferFunc : public TestBase, public ::testing::WithParamInterface<TestTransferParamsBuffer> {
+class TestTransferFunc : public TestBase, public ::testing::WithParamInterface<std::tuple<TestTransferParamsBuffer, TestTransferParamsBuffer>> {
 public:
-    TestTransferFunc():testBuffer(GetParam())
-    {}
-    ~TestTransferFunc(){}
-    bool checkParams()
+    TestTransferFunc():testSrcBuffer(::testing::get<0>(GetParam())),testDstBuffer(::testing::get<1>(GetParam()))
     {
-        if((testBuffer.in.empty()) ||(testBuffer.out.empty()))
+    }
+    ~TestTransferFunc(){}
+    bool checkParams(TestTransferParamsBuffer& buffer)
+    {
+        if((buffer.file.empty()))
             return  false;
-        if((testBuffer.width==0) ||(testBuffer.height==0))
+        if((buffer.width==0) ||(buffer.height==0))
             return  false;
-        if(testBuffer.srcFormat>IMAGE_FORMAT_NONE &&testBuffer.srcFormat<IMAGE_FORMAT_MAX)
-            return false;
-        if(testBuffer.dstFormat>IMAGE_FORMAT_NONE &&testBuffer.dstFormat<IMAGE_FORMAT_MAX)
+        if(buffer.format>IMAGE_FORMAT_NONE &&buffer.format<IMAGE_FORMAT_MAX)
             return false;
         return true;
     }
-
+    bool checkParams()
+    {
+        return  checkParams(testSrcBuffer)&&checkParams(testDstBuffer);
+    }
     void skipTest()
     {
         std::ostringstream oss;
         oss << "params is invalid";
-        oss <<"buffer.srcData:"<<testBuffer.in;
-        oss <<"buffer.dstData:"<<testBuffer.out;
-        oss <<"buffer.width:"<<testBuffer.width;
-        oss <<"buffer.height:"<<testBuffer.height;
-        oss <<"buffer.srcFormat:"<<testBuffer.srcFormat;
-        oss <<"buffer.dstFormat:"<<testBuffer.dstFormat;
+        oss <<"buffer.srcData:"<<testSrcBuffer.file;
+        oss <<"buffer.dstData:"<<testDstBuffer.file;
+        oss <<"buffer.width:"<<testSrcBuffer.width;
+        oss <<"buffer.height:"<<testSrcBuffer.height;
+        oss <<"buffer.srcFormat:"<<testSrcBuffer.format;
+        oss <<"buffer.dstFormat:"<<testDstBuffer.format;
         TestBase::skipTest(oss.str());
     }
     bool excute()
     {
         ProcessParamsBuffer p_buffer;
         TransferParamsBuffer& buffer=p_buffer.transBuffer;
-        buffer.width=testBuffer.width;
-        buffer.height=testBuffer.height;
-        buffer.srcFormat=(ImgFormat)testBuffer.srcFormat;
-        buffer.dstFormat=(ImgFormat)testBuffer.dstFormat;
+        buffer.width=testSrcBuffer.width;
+        buffer.height=testSrcBuffer.height;
+        buffer.srcFormat=(ImgFormat)testSrcBuffer.format;
+        buffer.dstFormat=(ImgFormat)testDstBuffer.format;
 
-        unsigned int srcSize=caculateImageSize(testBuffer.width,testBuffer.height,testBuffer.srcFormat);
+        unsigned int srcSize=caculateImageSize(testSrcBuffer.width,testSrcBuffer.height,testSrcBuffer.format);
         unsigned char* srcImage=(unsigned char*)malloc(srcSize);
-        readFileToMem(testBuffer.in.c_str(),srcSize,srcImage);
+        readFileToMem(testSrcBuffer.file.c_str(),srcSize,srcImage);
         buffer.srcData=srcImage;
-        unsigned int dstSize=caculateImageSize(testBuffer.width,testBuffer.height,testBuffer.dstFormat);
+        unsigned int dstSize=caculateImageSize(testDstBuffer.width,testDstBuffer.height,testDstBuffer.format);
         unsigned char* dstImage=(unsigned char*)malloc(dstSize);
         buffer.dstData=dstImage;
 
-        ImageHander ihander((ImgFormat)testBuffer.srcFormat);
+        ImageHander ihander((ImgFormat)testSrcBuffer.format);
         ihander.ProcessImage(p_buffer);
-        readMemToFile(testBuffer.out.c_str(),dstSize,dstImage);
+        readMemToFile(testDstBuffer.file.c_str(),dstSize,dstImage);
         free(srcImage);
         free(dstImage);
         return true;
     };
 
 protected:
-    TestTransferParamsBuffer testBuffer;
+    TestTransferParamsBuffer testSrcBuffer;
+    TestTransferParamsBuffer testDstBuffer;
+
 };
 
 TEST_P(TestTransferFunc, TransferWithOutData)
@@ -70,5 +74,6 @@ TEST_P(TestTransferFunc, TransferWithOutData)
 
 INSTANTIATE_TEST_CASE_P(
     Transfer, TestTransferFunc,
-    ::testing::ValuesIn(gTransferBuffer));
+    ::testing::Combine(::testing::ValuesIn(gTransferBuffer),
+                ::testing::ValuesIn(gTransferBuffer)));
 // namespace VAAPI
