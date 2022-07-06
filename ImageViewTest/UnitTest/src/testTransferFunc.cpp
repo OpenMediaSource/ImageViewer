@@ -12,24 +12,29 @@ public:
             return  false;
         if((buffer.width==0) ||(buffer.height==0))
             return  false;
-        if(buffer.format>IMAGE_FORMAT_NONE &&buffer.format<IMAGE_FORMAT_MAX)
+        if(buffer.format<=IMAGE_FORMAT_NONE &&buffer.format>=IMAGE_FORMAT_MAX)
             return false;
         return true;
     }
     bool checkParams()
     {
-        return  checkParams(testSrcBuffer)&&checkParams(testDstBuffer);
+       bool ret=false;
+       if(checkParams(testSrcBuffer)&&checkParams(testDstBuffer)&&testSrcBuffer.format!=testDstBuffer.format)
+           ret=true;
+       return  ret;
     }
     void skipTest()
     {
         std::ostringstream oss;
         oss << "params is invalid";
-        oss <<"buffer.srcData:"<<testSrcBuffer.file;
-        oss <<"buffer.dstData:"<<testDstBuffer.file;
-        oss <<"buffer.width:"<<testSrcBuffer.width;
-        oss <<"buffer.height:"<<testSrcBuffer.height;
+        oss <<"src file:"<<testSrcBuffer.file;
+        oss <<"src width:"<<testSrcBuffer.width;
+        oss <<"src height:"<<testSrcBuffer.height;
         oss <<"buffer.srcFormat:"<<testSrcBuffer.format;
-        oss <<"buffer.dstFormat:"<<testDstBuffer.format;
+        oss <<"dst file::"<<testDstBuffer.file;
+        oss <<"dst width:"<<testDstBuffer.width;
+        oss <<"dst height:"<<testDstBuffer.height;
+        oss <<"dst format:"<<testDstBuffer.format;
         TestBase::skipTest(oss.str());
     }
     bool excute()
@@ -51,7 +56,8 @@ public:
 
         ImageHander ihander((ImgFormat)testSrcBuffer.format);
         ihander.ProcessImage(p_buffer);
-        readMemToFile(testDstBuffer.file.c_str(),dstSize,dstImage);
+        std::string output=testDstBuffer.file+"/output_"+mapFormatToString(testSrcBuffer.format)+"_"+mapFormatToString(testDstBuffer.format);
+        readMemToFile(output.c_str(),dstSize,dstImage);
         free(srcImage);
         free(dstImage);
         return true;
@@ -69,11 +75,14 @@ TEST_P(TestTransferFunc, TransferWithOutData)
         skipTest();
         return;
     }
+    std::ostringstream oss;
+    oss << "Transfer: src format =" << testSrcBuffer.format << "; dst format=" << testDstBuffer.format;
+    SCOPED_TRACE(oss.str());
     excute();
 }
 
 INSTANTIATE_TEST_CASE_P(
     Transfer, TestTransferFunc,
-    ::testing::Combine(::testing::ValuesIn(gTransferBuffer),
-                ::testing::ValuesIn(gTransferBuffer)));
+    ::testing::Combine(::testing::ValuesIn(gSrcTransferBuffer),
+                ::testing::ValuesIn(gDstTransferBuffer)));
 // namespace VAAPI

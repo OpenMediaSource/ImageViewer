@@ -37,8 +37,8 @@ public:
     };
     virtual void skipTest(){};
 
-    virtual bool checkParams(){};
-    virtual bool excute(){};
+    virtual bool checkParams(){return true;};
+    virtual bool excute(){return true;};
 
 protected:
     // You can remove any or all of the following functions if its body
