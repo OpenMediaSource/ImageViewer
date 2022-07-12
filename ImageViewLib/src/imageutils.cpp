@@ -293,7 +293,7 @@ int readMemToFile(const char* filename,int size,unsigned char *image)
     FILE *fd = fopen(filename, "wb");
     if (fd == NULL)
     {
-        LOGE("open failed!");
+        LOGE("open file %s failed!",filename);
         exit(1);
     }
     size_t write_size=fwrite(image, size, 1, fd);

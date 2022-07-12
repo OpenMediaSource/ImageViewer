@@ -3,16 +3,17 @@
 
 #include "testdef.h"
 
-#define STR(X) #X
+#define __STR(X) #X
+#define STR(X) __STR(X)
 
-#ifndef SRC_DIR
+#ifdef SRC_DIR
 #define SRC_IMAGE_DIR STR(SRC_DIR)
 #else
 #define SRC_IMAGE_DIR "../../testImage/"
 #endif
 
-#ifndef DST_DIR
-#define DST_IMAGE_DIR STR(SRC_DIR)
+#ifdef DST_DIR
+#define DST_IMAGE_DIR STR(DST_DIR)
 #else
 #define DST_IMAGE_DIR "../../outImage/"
 #endif
@@ -101,7 +102,7 @@ static const TestTransferParamsBufferVec gDstTransferBuffer = {
         IMAGE_FORMAT_RGBA
     },
     {
-        DST_IMAGE_DIR+std::string("test_rgb565le.rgb"),
+        DST_IMAGE_DIR,
         640,480,
         IMAGE_FORMAT_RGB565
     }

@@ -26,15 +26,15 @@ public:
     void skipTest()
     {
         std::ostringstream oss;
-        oss << "params is invalid";
-        oss <<"src file:"<<testSrcBuffer.file;
-        oss <<"src width:"<<testSrcBuffer.width;
-        oss <<"src height:"<<testSrcBuffer.height;
-        oss <<"buffer.srcFormat:"<<testSrcBuffer.format;
-        oss <<"dst file::"<<testDstBuffer.file;
-        oss <<"dst width:"<<testDstBuffer.width;
-        oss <<"dst height:"<<testDstBuffer.height;
-        oss <<"dst format:"<<testDstBuffer.format;
+        oss << "params is invalid"<<std::endl;
+        oss <<" src file:"<<testSrcBuffer.file<<std::endl;
+        oss <<" src width:"<<testSrcBuffer.width<<std::endl;
+        oss <<" src height:"<<testSrcBuffer.height<<std::endl;
+        oss <<" src format:"<<mapFormatToString(testSrcBuffer.format)<<std::endl;
+        oss <<" dst file::"<<testDstBuffer.file<<std::endl;
+        oss <<" dst width:"<<testDstBuffer.width<<std::endl;
+        oss <<" dst height:"<<testDstBuffer.height<<std::endl;
+        oss <<" dst format:"<<mapFormatToString(testDstBuffer.format)<<std::endl;
         TestBase::skipTest(oss.str());
     }
     bool excute()
@@ -55,9 +55,17 @@ public:
         buffer.dstData=dstImage;
 
         ImageHander ihander((ImgFormat)testSrcBuffer.format);
-        ihander.ProcessImage(p_buffer);
+        int ret=ihander.ProcessImage(p_buffer);
+        if(ret)
+            return false;
+
         std::string output=testDstBuffer.file+"/output_"+mapFormatToString(testSrcBuffer.format)+"_"+mapFormatToString(testDstBuffer.format);
+        if(isYUVFormat(testDstBuffer.format))
+            output+=".yuv";
+        else
+            output+=".rgb";
         readMemToFile(output.c_str(),dstSize,dstImage);
+
         free(srcImage);
         free(dstImage);
         return true;
@@ -76,9 +84,17 @@ TEST_P(TestTransferFunc, TransferWithOutData)
         return;
     }
     std::ostringstream oss;
-    oss << "Transfer: src format =" << testSrcBuffer.format << "; dst format=" << testDstBuffer.format;
+    oss << "params : ";
+    oss <<" src file: "<<testSrcBuffer.file;
+    oss <<" src width: "<<testSrcBuffer.width;
+    oss <<" src height: "<<testSrcBuffer.height;
+    oss <<" buffer.srcFormat: "<<mapFormatToString(testSrcBuffer.format);
+    oss <<" dst file: "<<testDstBuffer.file;
+    oss <<" dst width: "<<testDstBuffer.width;
+    oss <<" dst height: "<<testDstBuffer.height;
+    oss <<" dst format: "<<mapFormatToString(testDstBuffer.format);
     SCOPED_TRACE(oss.str());
-    excute();
+    EXPECT_EQ(true,excute());
 }
 
 INSTANTIATE_TEST_CASE_P(
