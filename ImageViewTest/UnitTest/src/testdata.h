@@ -32,16 +32,6 @@ static const TestTransferParamsBufferVec gSrcTransferBuffer = {
         IMAGE_FORMAT_NV21
     },
     {
-        SRC_IMAGE_DIR+std::string("test_yuv410p.yuv"),
-        640,480,
-        IMAGE_FORMAT_Y410
-    },
-    {
-        SRC_IMAGE_DIR+std::string("test_yuv420p.yuv"),
-        640,480,
-        IMAGE_FORMAT_I420
-    },
-    {
         SRC_IMAGE_DIR+std::string("test_yuyv422.yuv"),
         640,480,
         IMAGE_FORMAT_YUY2
@@ -74,16 +64,6 @@ static const TestTransferParamsBufferVec gDstTransferBuffer = {
         DST_IMAGE_DIR,
         640,480,
         IMAGE_FORMAT_NV21
-    },
-    {
-        DST_IMAGE_DIR,
-        640,480,
-        IMAGE_FORMAT_Y410
-    },
-    {
-        DST_IMAGE_DIR,
-        640,480,
-        IMAGE_FORMAT_I420
     },
     {
         DST_IMAGE_DIR,

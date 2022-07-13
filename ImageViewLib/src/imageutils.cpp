@@ -965,13 +965,13 @@ int getYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     }
     else if(yuv_format==IMAGE_FORMAT_YUY2)
     {
-        int pix_stride=4;
+        int pix_stride=2;
         int index=p_pos.x/2;
         unsigned char y0=*(src+(p_pos.y*width+index)*pix_stride);
         unsigned char u0=*(src+(p_pos.y*width+index)*pix_stride+1);
         unsigned char y1=*(src+(p_pos.y*width+index)*pix_stride+2);
         unsigned char v1=*(src+(p_pos.y*width+index)*pix_stride+3);
-        if(p_pos.y%2==0)
+        if(p_pos.x%2==0)
         {
             p_value.x=y0;
             p_value.y=u0;

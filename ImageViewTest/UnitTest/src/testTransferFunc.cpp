@@ -40,6 +40,7 @@ public:
     bool excute()
     {
         ProcessParamsBuffer p_buffer;
+        p_buffer.processType=IMAGE_PROCESS_TRANFER;
         TransferParamsBuffer& buffer=p_buffer.transBuffer;
         buffer.width=testSrcBuffer.width;
         buffer.height=testSrcBuffer.height;
@@ -88,7 +89,7 @@ TEST_P(TestTransferFunc, TransferWithOutData)
     oss <<" src file: "<<testSrcBuffer.file;
     oss <<" src width: "<<testSrcBuffer.width;
     oss <<" src height: "<<testSrcBuffer.height;
-    oss <<" buffer.srcFormat: "<<mapFormatToString(testSrcBuffer.format);
+    oss <<" src format: "<<mapFormatToString(testSrcBuffer.format);
     oss <<" dst file: "<<testDstBuffer.file;
     oss <<" dst width: "<<testDstBuffer.width;
     oss <<" dst height: "<<testDstBuffer.height;
