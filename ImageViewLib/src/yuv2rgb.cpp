@@ -20,7 +20,7 @@ R = 1.164*(Y-16) + 1.792*(V-128);
 G = 1.164*(Y-16) - 0.213*(U-128) - 0.534*(V-128);
 B = 1.164*(Y-16) + 2.114*(U-128);
 */
-static long yuv_y[256], yuv_u1[256], yuv_u2[256], yuv_v1[256], yuv_v2[256];
+static long long yuv_y[256], yuv_u1[256], yuv_u2[256], yuv_v1[256], yuv_v2[256];
 #define BITS_TRANSFER 13
 /*
  * original formula :

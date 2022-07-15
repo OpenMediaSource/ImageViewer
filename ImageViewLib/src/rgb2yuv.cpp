@@ -21,9 +21,9 @@ G = 1.164*(Y-16) - 0.213*(U-128) - 0.534*(V-128);
 B = 1.164*(Y-16) + 2.114*(U-128);
 */
 
-static char rgb_yr[256], rgb_yg[256], rgb_yb[256];
-static char rgb_ur[256], rgb_ug[256], rgb_ub[256];
-static char rgb_vr[256], rgb_vg[256], rgb_vb[256];
+static  long long rgb_yr[256], rgb_yg[256], rgb_yb[256];
+static  long long rgb_ur[256], rgb_ug[256], rgb_ub[256];
+static  long long rgb_vr[256], rgb_vg[256], rgb_vb[256];
 
 
 static int init_rgb_to_yuv_table_flag=0;
