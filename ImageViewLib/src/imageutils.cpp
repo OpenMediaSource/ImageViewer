@@ -802,8 +802,8 @@ int getRGBValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     }
     else if(rgb_format== IMAGE_FORMAT_AR30)
     {
-        float factor_xyz=(pow(2,8)-1)/(pow(2,10)-1);
-        float factor_a=(pow(2,8)-1)/(pow(2,2)-1);
+        float factor_xyz=(pow(2,10)-1)/(pow(2,8)-1);
+        float factor_a=(pow(2,2)-1)/(pow(2,8)-1);
         int pix_stride=4;
         unsigned char* pix_ptr=src+(p_pos.y*width+p_pos.x)*pix_stride;
         unsigned char sa=*pix_ptr;
@@ -822,8 +822,8 @@ int getRGBValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     }
     else if(rgb_format== IMAGE_FORMAT_AB30)
     {
-        float factor_xyz=(pow(2,8)-1)/(pow(2,10)-1);
-        float factor_a=(pow(2,8)-1)/(pow(2,2)-1);
+        float factor_xyz=(pow(2,10)-1)/(pow(2,8)-1);
+        float factor_a=(pow(2,2)-1)/(pow(2,8)-1);
         int pix_stride=4;
         unsigned char* pix_ptr=src+(p_pos.y*width+p_pos.x)*pix_stride;
         unsigned char sa=*pix_ptr;
@@ -842,36 +842,32 @@ int getRGBValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     }
     else if(rgb_format== IMAGE_FORMAT_RGB565)
     {
-        float factor_f=(pow(2,8)-1)/(pow(2,5)-1);
-        float factor_s=(pow(2,8)-1)/(pow(2,6)-1);
         int pix_stride=2;
         unsigned char* pix_ptr=src+(p_pos.y*width+p_pos.x)*pix_stride;
         unsigned char pix_ptr_f=*pix_ptr;
         unsigned char pix_ptr_s=*(pix_ptr+1);
         unsigned short f=pix_ptr_f,s=pix_ptr_s;
         unsigned short tr=((f&0xf8)>>3);
-        unsigned short tg=((f&0x07)<<3)+((s&0xd0)>>5);
+        unsigned short tg=((f&0x07)<<3)+((s&0xe0)>>5);
         unsigned short tb=s&0x1f;
-        p_value.x=tr/factor_f;
-        p_value.y=tg/factor_s;
-        p_value.z=tb/factor_f;
+        p_value.x=tr<<3;
+        p_value.y=tg<<2;
+        p_value.z=tb<<3;
         p_value.a=0xff;
     }
     else if(rgb_format== IMAGE_FORMAT_BGR565)
     {
-        float factor_f=(pow(2,8)-1)/(pow(2,5)-1);
-        float factor_s=(pow(2,8)-1)/(pow(2,6)-1);
         int pix_stride=2;
         unsigned char* pix_ptr=src+(p_pos.y*width+p_pos.x)*pix_stride;
         unsigned char pix_ptr_f=*pix_ptr;
         unsigned char pix_ptr_s=*(pix_ptr+1);
         unsigned short f=pix_ptr_f,s=pix_ptr_s;
         unsigned short tb=((f&0xf8)>>3);
-        unsigned short tg=((f&0x07)<<3)+((s&0xd0)>>5);
+        unsigned short tg=((f&0x07)<<3)+((s&0xe0)>>5);
         unsigned short tr=s&0x1f;
-        p_value.x=tr/factor_f;
-        p_value.y=tg/factor_s;
-        p_value.z=tb/factor_f;
+        p_value.x=tr<<3;
+        p_value.y=tg<<2;
+        p_value.z=tb<<3;
         p_value.a=0xff;
     }
     else
@@ -1399,31 +1395,27 @@ int setRGBValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     }
     else if(rgb_format== IMAGE_FORMAT_RGB565)
     {
-        float factor_f=(pow(2,8)-1)/(pow(2,5)-1);
-        float factor_s=(pow(2,8)-1)/(pow(2,6)-1);
-        unsigned short tr=p_value.x/factor_f;
-        unsigned short tg=p_value.y/factor_s;
-        unsigned short tb=p_value.z/factor_f;
+        unsigned char tr=p_value.x>>3;
+        unsigned char tg=p_value.y>>2;
+        unsigned char tb=p_value.z>>3;
         int pix_stride=2;
         unsigned char* pix_ptr=src+(p_pos.y*width+p_pos.x)*pix_stride;
         unsigned char* pix_ptr_f=pix_ptr;
         unsigned char* pix_ptr_s=pix_ptr+1;
-        *pix_ptr_f=((tr&0x1f)<<3)+((tg&0x38)>>3);
-        *pix_ptr_s=((tg&0x07)<<5)+(tb&0x1f);
+        *pix_ptr_s=((tr&0x1f)<<3)+((tg&0x38)>>3);
+        *pix_ptr_f=((tg&0x07)<<5)+(tb&0x1f);
     }
     else if(rgb_format== IMAGE_FORMAT_BGR565)
     {
-        float factor_f=(pow(2,8)-1)/(pow(2,5)-1);
-        float factor_s=(pow(2,8)-1)/(pow(2,6)-1);
-        unsigned short tr=p_value.x/factor_f;
-        unsigned short tg=p_value.y/factor_s;
-        unsigned short tb=p_value.z/factor_f;
+        unsigned char tr=p_value.x>>3;
+        unsigned char tg=p_value.y>>2;
+        unsigned char tb=p_value.z>>3;
         int pix_stride=2;
         unsigned char* pix_ptr=src+(p_pos.y*width+p_pos.x)*pix_stride;
         unsigned char* pix_ptr_f=pix_ptr;
         unsigned char* pix_ptr_s=pix_ptr+1;
-        *pix_ptr_f=((tb&0x1f)<<3)+((tg&0x38)>>3);
-        *pix_ptr_s=((tg&0x07)<<5)+(tr&0x1f);
+        *pix_ptr_s=((tb&0x1f)<<3)+((tg&0x38)>>3);
+        *pix_ptr_f=((tg&0x07)<<5)+(tr&0x1f);
     }
     else
     {
