@@ -847,12 +847,14 @@ int getRGBValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
         unsigned char pix_ptr_f=*pix_ptr;
         unsigned char pix_ptr_s=*(pix_ptr+1);
         unsigned short f=pix_ptr_f,s=pix_ptr_s;
-        unsigned short tr=((f&0xf8)>>3);
-        unsigned short tg=((f&0x07)<<3)+((s&0xe0)>>5);
-        unsigned short tb=s&0x1f;
-        p_value.x=tr<<3;
-        p_value.y=tg<<2;
-        p_value.z=tb<<3;
+        //rgb565 store in mem in little endian order
+        unsigned short tr=((s&0xf8)>>3);
+        unsigned short tg=((s&0x07)<<3)+((f&0xe0)>>5);
+        unsigned short tb=f&0x1f;
+        //rgb565 to rgb24 need compensate low bits
+        p_value.x=tr<<3|(tr>>2);
+        p_value.y=tg<<2|(tg>>4);
+        p_value.z=tb<<3|(tb>>2);
         p_value.a=0xff;
     }
     else if(rgb_format== IMAGE_FORMAT_BGR565)
@@ -862,12 +864,14 @@ int getRGBValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
         unsigned char pix_ptr_f=*pix_ptr;
         unsigned char pix_ptr_s=*(pix_ptr+1);
         unsigned short f=pix_ptr_f,s=pix_ptr_s;
-        unsigned short tb=((f&0xf8)>>3);
-        unsigned short tg=((f&0x07)<<3)+((s&0xe0)>>5);
-        unsigned short tr=s&0x1f;
-        p_value.x=tr<<3;
-        p_value.y=tg<<2;
-        p_value.z=tb<<3;
+        //rgb565 store in mem in little endian order
+        unsigned short tb=((s&0xf8)>>3);
+        unsigned short tg=((s&0x07)<<3)+((s&0xe0)>>5);
+        unsigned short tr=f&0x1f;
+        //bgr565 to rgb24 need compensate low bits
+        p_value.x=tr<<3|(tr>>2);
+        p_value.y=tg<<2|(tg>>4);
+        p_value.z=tb<<3|(tb>>2);
         p_value.a=0xff;
     }
     else
