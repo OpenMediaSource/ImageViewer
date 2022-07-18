@@ -81,8 +81,8 @@ static ImageDesc formatDesc[]={
     {"Y210",IMAGE_FORMAT_Y210,4},
     {"Y216",IMAGE_FORMAT_Y216,4},
     {"YV16",IMAGE_FORMAT_YV16,4},
-    {"P010",IMAGE_FORMAT_P010,4},
-    {"P016",IMAGE_FORMAT_P016,4},
+    {"P010",IMAGE_FORMAT_P010,3},
+    {"P016",IMAGE_FORMAT_P016,3},
     {"NV12",IMAGE_FORMAT_NV12,1.5},
     {"NV21",IMAGE_FORMAT_NV21,1.5},
     {"YV12(IMC3)",IMAGE_FORMAT_YV12,1.5},
@@ -181,9 +181,11 @@ unsigned int getImageBitsPerPix(int format)
         bitsPerPix=16;
         break;
     case  IMAGE_FORMAT_Y216:
+        bitsPerPix=64;
+        break;
     case  IMAGE_FORMAT_P010:
     case  IMAGE_FORMAT_P016:
-        bitsPerPix=64;
+        bitsPerPix=24;
         break;
     case IMAGE_FORMAT_NV12:
     case IMAGE_FORMAT_NV21:
@@ -566,63 +568,33 @@ int setYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     }
     else if(yuv_format==IMAGE_FORMAT_P010)
     {
-        int pix_stride=1;
-        int uv_stride=width*height;
 
-        unsigned char* tfx0=(src+(p_pos.y*width)*pix_stride);
-        unsigned char* tfx1=(src+(p_pos.y*width)*pix_stride+1);
-        unsigned char *tfy0=(src+uv_stride+(p_pos.y*width+p_pos.x)*pix_stride+1);
-        unsigned char *tfy1=(src+uv_stride+(p_pos.y*width+p_pos.x)*pix_stride+2);
+        const int nv_step = width * height;
+        int nv_index = (p_pos.y / 2) * width + (p_pos.x/2)*2;
+        unsigned short* y_p = ((unsigned short*)src+p_pos.y*width+p_pos.x);
+        unsigned short* u_p = ((unsigned short*)src +nv_step+ nv_index);
+        unsigned short* v_p = ((unsigned short*)src +nv_step+ nv_index+1);
 
-        float factor=(pow(2,10)-1)/(pow(2,8)-1);
         unsigned short y=p_value.x;
         unsigned short u=p_value.y;
         unsigned short v=p_value.z;
-        y*=factor;
-        u*=factor;
-        v*=factor;
-        *tfx0=y&0xff00;
-        *tfx1=y&0xc0;
-        if(p_pos.x%2)
-        {
-            *tfy0=u&0xff00;
-            *tfy1=u&0xc0;
-        }
-        else
-        {
-            *tfy0=v&0xff00;
-            *tfy1=v&0xc0;
-        }
+        *y_p=(y<<8)|((y&0xc0)>>6);
+        *u_p=(u<<8)|((u&0xc0)>>6);
+        *v_p=(v<<8)|((v&0xc0)>>6);
     }
     else if(yuv_format==IMAGE_FORMAT_P016)
     {
-        int pix_stride=1;
-        int uv_stride=width*height;
-
-        unsigned char* tfx0=(src+(p_pos.y*width)*pix_stride);
-        unsigned char* tfx1=(src+(p_pos.y*width)*pix_stride+1);
-        unsigned char *tfy0=(src+uv_stride+(p_pos.y*width+p_pos.x)*pix_stride+1);
-        unsigned char *tfy1=(src+uv_stride+(p_pos.y*width+p_pos.x)*pix_stride+2);
-
-        float factor=(pow(2,16)-1)/(pow(2,8)-1);
+        const int nv_step = width * height;
+        int nv_index = (p_pos.y / 2) * width + (p_pos.x/2)*2;
+        unsigned short* y_p = ((unsigned short*)src+p_pos.y*width+p_pos.x);
+        unsigned short* u_p = ((unsigned short*)src +nv_step+ nv_index);
+        unsigned short* v_p = ((unsigned short*)src +nv_step+ nv_index+1);
         unsigned short y=p_value.x;
         unsigned short u=p_value.y;
         unsigned short v=p_value.z;
-        y*=factor;
-        u*=factor;
-        v*=factor;
-        *tfx0=y&0xff00;
-        *tfx1=y&0xc0;
-        if(p_pos.x%2)
-        {
-            *tfy0=u&0xff00;
-            *tfy1=u&0xff;
-        }
-        else
-        {
-            *tfy0=v&0xff00;
-            *tfy1=v&0xff;
-        }
+        *y_p=(y<<8)|((y&0xc0)>>6);
+        *u_p=(u<<8)|((u&0xc0)>>6);
+        *v_p=(v<<8)|((v&0xc0)>>6);
     }
     else if(yuv_format==IMAGE_FORMAT_NV12)
     {
@@ -1126,77 +1098,31 @@ int getYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
         p_value.z=*(src+width*height+p_pos.y*width+index);
         p_value.y=*(src+width*height+width*height/2+p_pos.y*width+index);
         p_value.a=0xff;
-
     }
     else if(yuv_format==IMAGE_FORMAT_P010)
     {
-        int pix_stride=4;
-        int index=p_pos.x/2;
-        unsigned char tfx0=*(src+(p_pos.y*width+index)*pix_stride);
-        unsigned char tfx1=*(src+(p_pos.y*width+index)*pix_stride+1);
-        unsigned char tsx0=*(src+(p_pos.y*width+index)*pix_stride+2);
-        unsigned char tsx1=*(src+(p_pos.y*width+index)*pix_stride+3);
 
-        unsigned char tfu0=*(src+width*height+(p_pos.y*width+index)*pix_stride+1);
-        unsigned char tfu1=*(src+width*height+(p_pos.y*width+index)*pix_stride+2);
-        unsigned char tfv0=*(src+width*height+(p_pos.y*width+index)*pix_stride+3);
-        unsigned char tfv1=*(src+width*height+(p_pos.y*width+index)*pix_stride+4);
-
-        unsigned short fx0=tfx0,fx1=tfx1,fu0=tfu0,fu1=tfu1,sx0=tsx0,sx1=tsx1,fv0=tfv0,fv1=tfv1;
-        unsigned short y0=(fx0<<8)+(fx1&0xc0);
-        unsigned short u0=(fu0<<8)+(fu1&0xc0);
-        unsigned short y1=(sx0<<8)+(sx1&0xc0);
-        unsigned short v0=(fv0<<8)+(fv1&0xc0);
-
-        float factor=(pow(2,16)-1)/(pow(2,8)-1);
+        const int nv_step = width * height;
+        int nv_index = (p_pos.y / 2) * width + (p_pos.x/2)*2;
+        unsigned short y = *((unsigned short*)src+p_pos.y*width+p_pos.x);
+        unsigned short u = *((unsigned short*)src +nv_step+ nv_index);
+        unsigned short v = *((unsigned short*)src +nv_step+ nv_index+1);
         p_value.a=0xff;
-        if(index%2)
-        {
-          p_value.x=y0/factor;
-          p_value.y=u0/factor;
-          p_value.z=v0/factor;
-        }
-        else
-        {
-            p_value.x=y1/factor;
-            p_value.y=u0/factor;
-            p_value.z=v0/factor;
-        }
+        p_value.x=(y&0xff00)>>8;
+        p_value.y=(u&0xff00)>>8;
+        p_value.z=(v&0xff00)>>8;
     }
     else if(yuv_format==IMAGE_FORMAT_P016)
     {
-        int pix_stride=4;
-        int index=p_pos.x/2;
-        unsigned char tfx0=*(src+(p_pos.y*width+index)*pix_stride);
-        unsigned char tfx1=*(src+(p_pos.y*width+index)*pix_stride+1);
-        unsigned char tsx0=*(src+(p_pos.y*width+index)*pix_stride+2);
-        unsigned char tsx1=*(src+(p_pos.y*width+index)*pix_stride+3);
-
-        unsigned char tfu0=*(src+width*height+(p_pos.y*width+index)*pix_stride+1);
-        unsigned char tfu1=*(src+width*height+(p_pos.y*width+index)*pix_stride+2);
-        unsigned char tfv0=*(src+width*height+(p_pos.y*width+index)*pix_stride+3);
-        unsigned char tfv1=*(src+width*height+(p_pos.y*width+index)*pix_stride+4);
-
-        unsigned short fx0=tfx0,fx1=tfx1,fu0=tfu0,fu1=tfu1,sx0=tsx0,sx1=tsx1,fv0=tfv0,fv1=tfv1;
-        unsigned short y0=(fx0<<8)+fx1;
-        unsigned short u0=(fu0<<8)+fu1;
-        unsigned short y1=(sx0<<8)+sx1;
-        unsigned short v0=(fv0<<8)+fv1;
-
-        float factor=(pow(2,16)-1)/(pow(2,8)-1);
+        const int nv_step = width * height;
+        int nv_index = (p_pos.y / 2) * width + (p_pos.x/2)*2;
+        unsigned short y = *((unsigned short*)src+p_pos.y*width+p_pos.x);
+        unsigned short u = *((unsigned short*)src +nv_step+ nv_index);
+        unsigned short v = *((unsigned short*)src +nv_step+ nv_index+1);
         p_value.a=0xff;
-        if(index%2)
-        {
-          p_value.x=y0/factor;
-          p_value.y=u0/factor;
-          p_value.z=v0/factor;
-        }
-        else
-        {
-            p_value.x=y1/factor;
-            p_value.y=u0/factor;
-            p_value.z=v0/factor;
-        }
+        p_value.x=(y&0xff00)>>8;
+        p_value.y=(u&0xff00)>>8;
+        p_value.z=(v&0xff00)>>8;
     }
     else if(yuv_format==IMAGE_FORMAT_NV12)
     {
