@@ -9,6 +9,12 @@ std::map<std::string,ImgFormat> formatStringMap={
     {"BMP",IMAGE_FORMAT_BMP},
 
     //YUV series
+    /*
+    YUV,AYUV,444P,YV24,YV32,Y410,Y416,YUY2
+    VYUY,YVYU,P208,422H,Y210,Y216,YV16,P010
+    P016,NV12,NV21,YV12,I420,I010,422V,NV11
+    411P,411R
+    */
     {"YUV",IMAGE_FORMAT_YUV},
     {"AYUV",IMAGE_FORMAT_AYUV},
     {"444P",IMAGE_FORMAT_444P},
@@ -37,6 +43,12 @@ std::map<std::string,ImgFormat> formatStringMap={
     {"411R",IMAGE_FORMAT_411R},
 
     // RGB series
+    /*
+    RGB24,RGBA,BGRA,ARGB,ABGR,RGBX,BGRX
+    XRGB,XBGR,RGBP,BGRP,BGR565,RGB565
+    ARGB64,ABGR64,AR30,AB30,A1RGB5,X1RGB5
+    ARGB4,XRGB4
+    */
     {"RGB24",IMAGE_FORMAT_RGB24},
     {"RGBA",IMAGE_FORMAT_RGBA},
     {"BGRA",IMAGE_FORMAT_BGRA},
@@ -50,83 +62,93 @@ std::map<std::string,ImgFormat> formatStringMap={
     {"BGRP",IMAGE_FORMAT_BGRP},
     {"BGR565",IMAGE_FORMAT_BGR565},
     {"RGB565",IMAGE_FORMAT_RGB565},
-    {"ARGB64",IMAGE_FORMAT_ARGB64},
-    {"ABGR64",IMAGE_FORMAT_ABGR64},
-    {"AR30",IMAGE_FORMAT_AR30},
-    {"AB30",IMAGE_FORMAT_AB30},
+    {"ARGB64",IMAGE_FORMAT_ARGB64},//A16B16G16R16
+    {"ABGR64",IMAGE_FORMAT_ABGR64},//X16B16G16R16
+    {"AR30",IMAGE_FORMAT_AR30},//A2R10G10B10
+    {"AB30",IMAGE_FORMAT_AB30},//A2B10G10R10
+    {"A1RGB5",IMAGE_FORMAT_A1RGB5},//A1B5G5R5
+    {"X1RGB5",IMAGE_FORMAT_X1RGB5},//X1B5G5R5
+    {"ARGB4",IMAGE_FORMAT_ARGB4},//A1B5G5R5
+    {"XRGB4",IMAGE_FORMAT_XRGB4},//X1B5G5R5
     //gray series
+    /*
+    Y16,Y8
+    */
     {"Y16",IMAGE_FORMAT_Y16},
     {"Y8",IMAGE_FORMAT_Y8},
     {"Y800",IMAGE_FORMAT_Y800}
 };
-static ImageDesc formatDesc[]={
-    {"PNG",IMAGE_FORMAT_PNG,0},
-    {"JPEG",IMAGE_FORMAT_JPEG,0},
-    {"BMP",IMAGE_FORMAT_BMP,0},
+// static ImageDesc formatDesc[]={
+//     {"PNG",IMAGE_FORMAT_PNG,0},
+//     {"JPEG",IMAGE_FORMAT_JPEG,0},
+//     {"BMP",IMAGE_FORMAT_BMP,0},
 
-    //YUV series
-    {"YUV",IMAGE_FORMAT_YUV,3},
-    {"AYUV",IMAGE_FORMAT_AYUV,4},
-    {"444P",IMAGE_FORMAT_444P,3},
-    {"YV24",IMAGE_FORMAT_YV24,3},
-    {"YV32",IMAGE_FORMAT_YV32,4},
-    {"Y410",IMAGE_FORMAT_Y410,4},
-    {"Y416",IMAGE_FORMAT_Y416,8},
-    {"YUY2",IMAGE_FORMAT_YUY2,2},
-    {"YUYV",IMAGE_FORMAT_YUY2,2},
-    {"VYUY",IMAGE_FORMAT_VYUY,2},
-    {"YVYU",IMAGE_FORMAT_YVYU,2},
-    {"P208",IMAGE_FORMAT_P208,2},
-    {"422H",IMAGE_FORMAT_422H,2},
-    {"Y210",IMAGE_FORMAT_Y210,4},
-    {"Y216",IMAGE_FORMAT_Y216,4},
-    {"YV16",IMAGE_FORMAT_YV16,4},
-    {"P010",IMAGE_FORMAT_P010,3},
-    {"P016",IMAGE_FORMAT_P016,3},
-    {"NV12",IMAGE_FORMAT_NV12,1.5},
-    {"NV21",IMAGE_FORMAT_NV21,1.5},
-    {"YV12(IMC3)",IMAGE_FORMAT_YV12,1.5},
-    {"I420(IYUV)",IMAGE_FORMAT_I420,1.5},
-    {"I010",IMAGE_FORMAT_I010,3},
-    {"422V",IMAGE_FORMAT_422V,2},
-    {"NV11",IMAGE_FORMAT_NV11,1.5},
-    {"411P",IMAGE_FORMAT_411P,1.5},
-    {"411R",IMAGE_FORMAT_411R,1.5},
+//     //YUV series
+//     {"YUV",IMAGE_FORMAT_YUV,3},
+//     {"AYUV",IMAGE_FORMAT_AYUV,4},
+//     {"444P",IMAGE_FORMAT_444P,3},
+//     {"YV24",IMAGE_FORMAT_YV24,3},
+//     {"YV32",IMAGE_FORMAT_YV32,4},
+//     {"Y410",IMAGE_FORMAT_Y410,4},
+//     {"Y416",IMAGE_FORMAT_Y416,8},
+//     {"YUY2",IMAGE_FORMAT_YUY2,2},
+//     {"YUYV",IMAGE_FORMAT_YUY2,2},
+//     {"VYUY",IMAGE_FORMAT_VYUY,2},
+//     {"YVYU",IMAGE_FORMAT_YVYU,2},
+//     {"P208",IMAGE_FORMAT_P208,2},
+//     {"422H",IMAGE_FORMAT_422H,2},
+//     {"Y210",IMAGE_FORMAT_Y210,4},
+//     {"Y216",IMAGE_FORMAT_Y216,4},
+//     {"YV16",IMAGE_FORMAT_YV16,4},
+//     {"P010",IMAGE_FORMAT_P010,3},
+//     {"P016",IMAGE_FORMAT_P016,3},
+//     {"NV12",IMAGE_FORMAT_NV12,1.5},
+//     {"NV21",IMAGE_FORMAT_NV21,1.5},
+//     {"YV12(IMC3)",IMAGE_FORMAT_YV12,1.5},
+//     {"I420(IYUV)",IMAGE_FORMAT_I420,1.5},
+//     {"I010",IMAGE_FORMAT_I010,3},
+//     {"422V",IMAGE_FORMAT_422V,2},
+//     {"NV11",IMAGE_FORMAT_NV11,1.5},
+//     {"411P",IMAGE_FORMAT_411P,1.5},
+//     {"411R",IMAGE_FORMAT_411R,1.5},
 
-    // RGB series
-    {"RGB24",IMAGE_FORMAT_RGB24,3},
-    {"RGBA",IMAGE_FORMAT_RGBA,4},
-    {"BGRA",IMAGE_FORMAT_BGRA,4},
-    {"ARGB",IMAGE_FORMAT_ARGB,4},
-    {"ABGR",IMAGE_FORMAT_ABGR,4},
-    {"RGBX",IMAGE_FORMAT_RGBX,4},
-    {"BGRX",IMAGE_FORMAT_BGRX,4},
-    {"XRGB",IMAGE_FORMAT_XRGB,4},
-    {"XBGR",IMAGE_FORMAT_XBGR,4},
-    {"RGBP",IMAGE_FORMAT_RGBP,3},
-    {"BGRP",IMAGE_FORMAT_BGRP,3},
-    {"BGR565",IMAGE_FORMAT_BGR565,2},
-    {"RGB565",IMAGE_FORMAT_RGB565,2},
-    {"ARGB64",IMAGE_FORMAT_ARGB64,8},
-    {"ABGR64",IMAGE_FORMAT_ABGR64,8},
-    {"AR30",IMAGE_FORMAT_AR30,4},
-    {"AB30",IMAGE_FORMAT_AB30,4},
-    //gray series
-    {"Y16",IMAGE_FORMAT_Y16,2},
-    {"Y8",IMAGE_FORMAT_Y8,1},
-    {"Y800",IMAGE_FORMAT_Y800,1}
-};
+//     // RGB series
+//     {"RGB24",IMAGE_FORMAT_RGB24,3},
+//     {"RGBA",IMAGE_FORMAT_RGBA,4},
+//     {"BGRA",IMAGE_FORMAT_BGRA,4},
+//     {"ARGB",IMAGE_FORMAT_ARGB,4},
+//     {"ABGR",IMAGE_FORMAT_ABGR,4},
+//     {"RGBX",IMAGE_FORMAT_RGBX,4},
+//     {"BGRX",IMAGE_FORMAT_BGRX,4},
+//     {"XRGB",IMAGE_FORMAT_XRGB,4},
+//     {"XBGR",IMAGE_FORMAT_XBGR,4},
+//     {"RGBP",IMAGE_FORMAT_RGBP,3},
+//     {"BGRP",IMAGE_FORMAT_BGRP,3},
+//     {"BGR565",IMAGE_FORMAT_BGR565,2},
+//     {"RGB565",IMAGE_FORMAT_RGB565,2},
+//     {"ARGB64",IMAGE_FORMAT_ARGB64,8},
+//     {"ABGR64",IMAGE_FORMAT_ABGR64,8},
+//     {"AR30",IMAGE_FORMAT_AR30,4},
+//     {"AB30",IMAGE_FORMAT_AB30,4},
+//     {"A1RGB5",IMAGE_FORMAT_A1RGB5},//A1B5G5R5
+//     {"X1RGB5",IMAGE_FORMAT_X1RGB5},//X1B5G5R5
+//     //gray series
+//     {"Y16",IMAGE_FORMAT_Y16,2},
+//     {"Y8",IMAGE_FORMAT_Y8,1},
+//     {"Y800",IMAGE_FORMAT_Y800,1}
+// };
+
 bool isYUVFormat(ImgFormat format)
 {
-    return (format>=IMAGE_FORMAT_YUV)&&(format<=IMAGE_FORMAT_411R);
+    return (format>IMAGE_FORMAT_NORMAL_MAX)&&(format<IMAGE_FORMAT_YUV_MAX);
 }
 bool isRGBFormat(ImgFormat format)
 {
-    return (format>=IMAGE_FORMAT_RGB24)&&(format<=IMAGE_FORMAT_AB30);
+    return (format>IMAGE_FORMAT_YUV_MAX)&&(format<IMAGE_FORMAT_RGB_MAX);
 }
 bool isGRAYFormat(ImgFormat format)
 {
-    return (format>=IMAGE_FORMAT_Y16)&&(format<=IMAGE_FORMAT_Y800);
+    return (format>IMAGE_FORMAT_RGB_MAX)&&(format<=IMAGE_FORMAT_MAX);
 }
 int mapStringToFormat(string value)
 {
@@ -152,6 +174,16 @@ string mapFormatToString(int value)
     }
     return "";
 }
+// #define TOSTR(enumCase) case enumCase: return #enumCase
+
+// const char *processTypeStr(ImageProcessType type)
+// {
+//     switch (type) {
+//     TOSTR(VAProfileNone);
+//     default: break;
+//     }
+//     return "<unknown profile>";
+// }
 unsigned int getImageBitsPerPix(int format)
 {
     unsigned int bitsPerPix=0;
@@ -223,6 +255,10 @@ unsigned int getImageBitsPerPix(int format)
         break;
     case IMAGE_FORMAT_BGR565:
     case IMAGE_FORMAT_RGB565:
+    case IMAGE_FORMAT_ARGB4:
+    case IMAGE_FORMAT_XRGB4:
+    case IMAGE_FORMAT_X1RGB5:
+    case IMAGE_FORMAT_A1RGB5:
         bitsPerPix=16;
         break;
     case IMAGE_FORMAT_ARGB64:
@@ -332,10 +368,10 @@ int setYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     else if(yuv_format==IMAGE_FORMAT_AYUV)
     {
         int pix_stride=4;
-        *(src+(p_pos.y*width+p_pos.x)*pix_stride)=p_value.x;
-        *(src+(p_pos.y*width+p_pos.x)*pix_stride+1)=p_value.y;
-        *(src+(p_pos.y*width+p_pos.x)*pix_stride+2)=p_value.z;
-        *(src+(p_pos.y*width+p_pos.x)*pix_stride+3)=p_value.a;
+        *(src+(p_pos.y*width+p_pos.x)*pix_stride)=p_value.a;
+        *(src+(p_pos.y*width+p_pos.x)*pix_stride+1)=p_value.x;
+        *(src+(p_pos.y*width+p_pos.x)*pix_stride+2)=p_value.y;
+        *(src+(p_pos.y*width+p_pos.x)*pix_stride+3)=p_value.z;
     }
     else if(yuv_format==IMAGE_FORMAT_YUY2)
     {
@@ -846,6 +882,78 @@ int getRGBValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
         p_value.z=tb<<3|(tb>>2);
         p_value.a=0xff;
     }
+    else if(rgb_format== IMAGE_FORMAT_A1RGB5||rgb_format== IMAGE_FORMAT_X1RGB5)
+    {
+        int pix_stride=2;
+        unsigned char* pix_ptr=src+(p_pos.y*width+p_pos.x)*pix_stride;
+        unsigned char pix_ptr_f=*pix_ptr;
+        unsigned char pix_ptr_s=*(pix_ptr+1);
+        unsigned short f=pix_ptr_f,s=pix_ptr_s;
+        //rgb565 store in mem in little endian order
+        unsigned short ta=(f&0x01);
+        unsigned short tr=((f&0x3e)>>1);
+        unsigned short tg=((f&0xc0)>>6)+((s&0x07)<<2);
+        unsigned short tb=f&0x1f;
+        //a1rgb555 to rgb24 need compensate low bits
+        p_value.x=tr<<3|(tr>>2);
+        p_value.y=tg<<3|(tg>>2);
+        p_value.z=tb<<3|(tb>>2);
+        if(rgb_format== IMAGE_FORMAT_A1RGB5)
+            p_value.a = ta == 0 ? 0 : 0xff;
+        else
+            p_value.a = 0xff;
+    }
+    else if(rgb_format== IMAGE_FORMAT_ARGB4||rgb_format== IMAGE_FORMAT_XRGB4)
+    {
+        int pix_stride=2;
+        unsigned char* pix_ptr=src+(p_pos.y*width+p_pos.x)*pix_stride;
+        unsigned char pix_ptr_f=*pix_ptr;
+        unsigned char pix_ptr_s=*(pix_ptr+1);
+        unsigned short f=pix_ptr_f,s=pix_ptr_s;
+        //rgb565 store in mem in little endian order
+        unsigned short ta = (f & 0x0f);
+        unsigned short tr = ((f & 0xf0) >> 4);
+        unsigned short tg = ((s & 0x0f));
+        unsigned short tb = ((s & 0xf0) >> 4);
+        //a1rgb555 to rgb24 need compensate low bits
+        p_value.x = (tr << 4) | (tr);
+        p_value.y = (tg << 4) | (tg);
+        p_value.z = (tb << 4) | (tb);
+        if (rgb_format == IMAGE_FORMAT_ARGB4)
+            p_value.a = ((ta << 4) | ta);
+        else
+            p_value.a = 0xff;
+    }
+    else if(rgb_format== IMAGE_FORMAT_ARGB64)
+    {
+        int pix_stride = 8;
+        unsigned char *pix_ptr = src + (p_pos.y * width + p_pos.x) * pix_stride;
+        // rgb565 store in mem in little endian order
+        unsigned short ta = *pix_ptr;
+        unsigned short tr = *(pix_ptr + 2);
+        unsigned short tg = *(pix_ptr + 4);
+        unsigned short tb = *(pix_ptr + 6);
+        // a1rgb555 to rgb24 need compensate low bits
+        p_value.x = (tr >> 8);
+        p_value.y = (tg >> 8);
+        p_value.z = (tb >> 8);
+        p_value.a = ta >> 8;
+    }
+    else if(rgb_format== IMAGE_FORMAT_ABGR64)
+    {
+        int pix_stride=8;
+        unsigned char* pix_ptr=src+(p_pos.y*width+p_pos.x)*pix_stride;
+        //rgb565 store in mem in little endian order
+        unsigned short ta = *pix_ptr;
+        unsigned short tb = *(pix_ptr + 2);
+        unsigned short tg = *(pix_ptr + 4);
+        unsigned short tr = *(pix_ptr + 6);
+        //a1rgb555 to rgb24 need compensate low bits
+        p_value.x = (tr >>8);
+        p_value.y = (tg >>8);
+        p_value.z = (tb >>8);
+        p_value.a = ta>>8;
+    }
     else
     {
         printf("not supported rgb format %d,%s \n",rgb_format,mapFormatToString(rgb_format).c_str());
@@ -1346,6 +1454,63 @@ int setRGBValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
         unsigned char* pix_ptr_s=pix_ptr+1;
         *pix_ptr_s=((tb&0x1f)<<3)+((tg&0x38)>>3);
         *pix_ptr_f=((tg&0x07)<<5)+(tr&0x1f);
+    }
+
+    else if(rgb_format== IMAGE_FORMAT_A1RGB5||rgb_format== IMAGE_FORMAT_X1RGB5)
+    {
+        unsigned char ta = (p_value.a == 0xff ? 1 : 0);
+        unsigned char tr=p_value.x>>3;
+        unsigned char tg=p_value.y>>3;
+        unsigned char tb=p_value.z>>3;
+        int pix_stride=2;
+        unsigned char* pix_ptr=src+(p_pos.y*width+p_pos.x)*pix_stride;
+        unsigned char* pix_ptr_f=pix_ptr;
+        unsigned char* pix_ptr_s=pix_ptr+1;
+        *pix_ptr_s=((tb&0x1f)<<3)+((tg&0x1c)>>2);
+        *pix_ptr_f=((tg&0x03)<<6)+((tr&0x1f)<<1)+ta;
+    }
+    else if(rgb_format== IMAGE_FORMAT_ARGB4||rgb_format== IMAGE_FORMAT_XRGB4)
+    {
+        unsigned char ta = p_value.x >> 4;
+        unsigned char tr = p_value.x >> 4;
+        unsigned char tg = p_value.y >> 4;
+        unsigned char tb = p_value.z >> 4;
+        int pix_stride=2;
+        unsigned char* pix_ptr=src+(p_pos.y*width+p_pos.x)*pix_stride;
+        unsigned char* pix_ptr_f=pix_ptr;
+        unsigned char* pix_ptr_s=pix_ptr+1;
+        *pix_ptr_s=(tb<<4)+(tg);
+        *pix_ptr_f=(tr<<4)+ta;
+    }
+    else if(rgb_format== IMAGE_FORMAT_ARGB64)
+    {
+        int pix_stride = 8;
+        unsigned char *pix_ptr = src + (p_pos.y * width + p_pos.x) * pix_stride;
+        // rgb565 store in mem in little endian order
+        unsigned short ta = *pix_ptr;
+        unsigned short tr = *(pix_ptr + 2);
+        unsigned short tg = *(pix_ptr + 4);
+        unsigned short tb = *(pix_ptr + 6);
+        // a1rgb555 to rgb24 need compensate low bits
+        p_value.x = (tr >> 8);
+        p_value.y = (tg >> 8);
+        p_value.z = (tb >> 8);
+        p_value.a = ta >> 8;
+    }
+    else if(rgb_format== IMAGE_FORMAT_ABGR64)
+    {
+        int pix_stride=8;
+        unsigned char* pix_ptr=src+(p_pos.y*width+p_pos.x)*pix_stride;
+        //rgb565 store in mem in little endian order
+        unsigned short ta = *pix_ptr;
+        unsigned short tb = *(pix_ptr + 2);
+        unsigned short tg = *(pix_ptr + 4);
+        unsigned short tr = *(pix_ptr + 6);
+        //a1rgb555 to rgb24 need compensate low bits
+        p_value.x = (tr >>8);
+        p_value.y = (tg >>8);
+        p_value.z = (tb >>8);
+        p_value.a = ta>>8;
     }
     else
     {
