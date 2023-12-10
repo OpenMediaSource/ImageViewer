@@ -3,38 +3,29 @@
 project(ImageViewApp)
 
 set(TARGET ImageViewApp)
+set(CMAKE_INCLUDE_CURRENT_DIR ON)
 #开启MOC、RCC和UIC，则会在预处理之前先进行MOC、RCC和UIC操作
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
  
-#设置UIC的查找路径，UIC默认会在引用ui头文件的源代码路径下查找ui文件，而我们的ui文件存放在/ui文件夹下
-set(CMAKE_AUTOUIC_SEARCH_PATHS ${CMAKE_SOURCE_DIR}/res)
+#设置UIC的查找路径，UIC默认会在引用ui头文件的源代码路径下查找ui文件，而我们的ui文件存放在其它文件夹下
+set(CMAKE_AUTOUIC_SEARCH_PATHS ${CMAKE_CURRENT_SOURCE_DIR}/res)
  
 #设置可执行文件的输出路径，默认在哪个路径编译则会放在哪个路径，而我们是在/build下编译，要存放在/bin路径
 #set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/bin)
- 
-#查找需要的Qt包
-find_package(Qt5 COMPONENTS Core Gui Widgets Multimedia Sql REQUIRED)
- 
+include(Qt.cmake)
 #将各个文件夹下的所有文件打包
 FILE(GLOB ${PROJECT_NAME}_SOURCES "./src/*.cpp")
-FILE(GLOB ${PROJECT_NAME}_UI "./ui/*.ui")
+FILE(GLOB ${PROJECT_NAME}_UI "./res/*.ui")
 FILE(GLOB ${PROJECT_NAME}_QRC "./qrc/*.qrc")
 
-set(SRC_DIR   ${CMAKE_CURRENT_SOURCE_DIR}/src)
-
-# set(SRC_FILE   ${SRC_DIR}/main.cpp
-#     ${SRC_DIR}/mainwindow.cpp
-#     ${SRC_DIR}/faceDectectWidget.cpp
-#     ${SRC_DIR}/faceDR.cpp
-#     ${SRC_DIR}/mysql.cpp
-#     ${SRC_DIR}/videoSource.cpp
-#     ${SRC_DIR}/videoSurface.cpp
-# )
+# set(SRC_DIR   ${CMAKE_CURRENT_SOURCE_DIR}/src)
+set(QT6_DEPENDS_LIB Qt6::Core Qt6::Gui Qt6::Widgets)
 
 #将/include路径包含到查找头文件路径
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src)
+include_directories(${QT6_PATH}/include)
  
 #直接将上述的所有文件进行编译和内部链接，ui和qrc以及包含Qt扩展语法的文件由于开启了开启MOC、RCC和UIC，因此会被自行处理
 add_executable(${TARGET}
@@ -42,8 +33,8 @@ add_executable(${TARGET}
           ${${PROJECT_NAME}_SOURCES}
           ${${PROJECT_NAME}_QRC}
           )       
- 
+
 #和Qt的库进行链接
-target_link_libraries(${TARGET} Qt5::Core Qt5::Gui Qt5::Widgets Qt5::Multimedia Qt5::Sql dl)
+target_link_libraries(${TARGET}  ${QT_DEPENDS_LIB} dl)
 
 
