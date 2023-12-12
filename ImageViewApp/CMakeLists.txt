@@ -4,6 +4,11 @@ project(ImageViewApp)
 
 set(TARGET ImageViewApp)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# set(CMAKE_PREFIX_PATH "D:/QT/install")
+# set(Qt6_DIR "D:/QT/install")
 #开启MOC、RCC和UIC，则会在预处理之前先进行MOC、RCC和UIC操作
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
@@ -14,19 +19,28 @@ set(CMAKE_AUTOUIC_SEARCH_PATHS ${CMAKE_CURRENT_SOURCE_DIR}/res)
  
 #设置可执行文件的输出路径，默认在哪个路径编译则会放在哪个路径，而我们是在/build下编译，要存放在/bin路径
 #set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/bin)
-include(Qt.cmake)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
 #将各个文件夹下的所有文件打包
 FILE(GLOB ${PROJECT_NAME}_SOURCES "./src/*.cpp")
 FILE(GLOB ${PROJECT_NAME}_UI "./res/*.ui")
 FILE(GLOB ${PROJECT_NAME}_QRC "./qrc/*.qrc")
 
 # set(SRC_DIR   ${CMAKE_CURRENT_SOURCE_DIR}/src)
-set(QT6_DEPENDS_LIB Qt6::Core Qt6::Gui Qt6::Widgets)
+set(QT6_INCLUDE_DIRS ${Qt6Core_INCLUDE_DIRS} ${Qt6Gui_INCLUDE_DIRS} ${Qt6Widgets_INCLUDE_DIRS})
+set(ImageViewLibDir ${CMAKE_CURRENT_SOURCE_DIR}/../ImageViewLib)
 
 #将/include路径包含到查找头文件路径
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src)
-include_directories(${QT6_PATH}/include)
- 
+include_directories(${PROJECT_SOURCE_DIR})
+include_directories(${QT6_INCLUDE_DIRS})
+include_directories(${ImageViewLibDir}/src)
+link_directories(${ImageViewLibDir}/lib)
+# message("${Qt6_DIR}")
+# message("${Qt6_FOUND}")
+# message("${Qt6_INCLUDE_DIRS}")
+# message("${Qt6Core_INCLUDE_DIRS}")
+# message("${Qt6Widgets_INCLUDE_DIRS}")
+
 #直接将上述的所有文件进行编译和内部链接，ui和qrc以及包含Qt扩展语法的文件由于开启了开启MOC、RCC和UIC，因此会被自行处理
 add_executable(${TARGET}
           ${${PROJECT_NAME}_UI}
@@ -35,6 +49,6 @@ add_executable(${TARGET}
           )       
 
 #和Qt的库进行链接
-target_link_libraries(${TARGET}  ${QT_DEPENDS_LIB} dl)
+target_link_libraries(${TARGET} Qt6::Core Qt6::Gui Qt6::Widgets ImageView)
 
 

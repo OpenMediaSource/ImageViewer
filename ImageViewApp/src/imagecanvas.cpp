@@ -230,7 +230,7 @@ void ImageCanvas::updateImageWidth(int width)
         staticWidth=imageWidth;
     }
     QString notice;
-    notice.sprintf("current image witdh , heigh and format is (%d,%d,%d)",imageWidth,imageHeight,imageFormat);
+    notice.asprintf("current image witdh , heigh and format is (%d,%d,%d)",imageWidth,imageHeight,imageFormat);
     emit updateCanvasNotice(tr(notice.toStdString().c_str()));
 }
 void ImageCanvas::updateImageHeight(int height)
@@ -245,7 +245,7 @@ void ImageCanvas::updateImageHeight(int height)
         staticHeight=imageHeight;
     }
     QString notice;
-    notice.sprintf("current image witdh , heigh and format is (%d,%d,%d)",imageWidth,imageHeight,imageFormat);
+    notice.asprintf("current image witdh , heigh and format is (%d,%d,%d)",imageWidth,imageHeight,imageFormat);
     emit updateCanvasNotice(tr(notice.toStdString().c_str()));
 }
 void ImageCanvas::updateImageFormat(int format)
@@ -258,6 +258,6 @@ void ImageCanvas::updateImageFormat(int format)
         staticFormat=imageFormat;
     }
     QString notice;
-    notice.sprintf("current image witdh , heigh and format is (%d,%d,%d)",imageWidth,imageHeight,imageFormat);
+    notice.asprintf("current image witdh , heigh and format is (%d,%d,%d)",imageWidth,imageHeight,imageFormat);
     emit updateCanvasNotice(tr(notice.toStdString().c_str()));
 }
