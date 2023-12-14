@@ -16,6 +16,5 @@ include_directories(
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     )
 
-#add_library(ImageView STATIC ${SRC_FILE})
-
-add_library(ImageView SHARED ${SRC_FILE})
+add_library(ImageView STATIC ${SRC_FILE})
+# add_library(ImageView SHARED ${SRC_FILE})

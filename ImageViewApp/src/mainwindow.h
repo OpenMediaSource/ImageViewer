@@ -19,13 +19,12 @@ public:
 
 private:
     Ui::MainWindow *ui;
+    QString curFilename;
 
 public slots:
-    void sizeChanged(QString sizeString);
     void textSizeChanged();
     void fileChanged(QAction * action);
     void colorFormatChanged(QString format);
-    void colorSpaceChanged(int index);
     void noticeQString(QString text);
 
 
