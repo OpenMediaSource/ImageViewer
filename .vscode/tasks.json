@@ -1,0 +1,107 @@
+{
+    "version": "2.0.0",
+    "tasks": 
+    [
+        {
+            "type": "shell",
+            "label": "stash",
+            "command": "git",
+            "args": [
+                "stash"
+            ],
+			"options": { "cwd": "${workspaceFolder}"
+			},
+            "problemMatcher": []
+        },
+        {
+            "type": "shell",
+            "label": "pull",
+            "command": "git",
+            "args": [
+                "pull"
+            ],
+			"options": { "cwd": "${workspaceFolder}"
+			},
+            "problemMatcher": []
+        },
+        {
+            "type": "shell",
+            "label": "reset",
+            "command": "git",
+            "args": [
+                "reset",
+				"--hard",
+				"HEAD"
+            ], 
+			"options": { "cwd": "${workspaceFolder}"
+			},
+            "problemMatcher": []
+        },
+        {
+            "type": "shell",
+            "label": "clean",
+            "command": "rm",
+            "args": [
+                "build",
+                "-r",
+            ],
+			"options": { "cwd": "${workspaceFolder}"
+			},
+            "problemMatcher": []
+        },
+		{
+            "type": "shell",
+            "label": "sync",
+            "dependsOn": ["stash","reset","pull"],
+			"options": { "cwd": "${workspaceFolder}"
+			},
+            "problemMatcher": []
+        },
+        {
+            "type": "shell",
+            "label": "ninja",
+            "command": "ninja",
+            "args": [
+                ""
+            ],
+			"options": { "cwd": "${workspaceFolder}/build"
+			},
+            "problemMatcher": []
+        },
+        {
+            "type": "shell",
+            "label": "cmake",
+            "command": "cmake",
+            "args": [
+                "-B build",
+                "-G Ninja",
+                "-DCMAKE_VERBOSE_MAKEFILE=ON"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "type": "shell",
+            "label": "make",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "command": "mingw32-make.exe",
+            "args": [ "V=1"],
+			"options": { "cwd": "${workspaceFolder}/build"
+		},
+        },
+        {
+            "label": "Build",
+            "dependsOn": [
+                "clean",
+                "cmake",
+                "ninja"
+            ],
+            "problemMatcher": [
+                "$gcc"
+            ]
+        }
+    ],
+}  
+
