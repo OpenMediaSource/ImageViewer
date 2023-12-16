@@ -64,6 +64,9 @@
             "args": [
                 ""
             ],
+			"dependsOn": [
+                "cmake"
+            ],
 			"options": { "cwd": "${workspaceFolder}/build"
 			},
             "problemMatcher": []
@@ -77,6 +80,9 @@
                 "-G Ninja",
                 "-DCMAKE_VERBOSE_MAKEFILE=ON"
             ],
+			"dependsOn": [
+                "clean"
+            ],
             "problemMatcher": []
         },
         {
@@ -88,14 +94,15 @@
             },
             "command": "mingw32-make.exe",
             "args": [ "V=1"],
-			"options": { "cwd": "${workspaceFolder}/build"
+			"options": { "cwd": "${workspaceFolder}/build",
+			"dependsOn": [
+                "cmake"
+            ],
 		},
         },
         {
-            "label": "Build",
+            "label": "build",
             "dependsOn": [
-                "clean",
-                "cmake",
                 "ninja"
             ],
             "problemMatcher": [
