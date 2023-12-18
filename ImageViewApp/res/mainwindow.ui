@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>1073</width>
-    <height>510</height>
+    <width>1140</width>
+    <height>718</height>
    </rect>
   </property>
   <property name="font">
@@ -41,17 +41,35 @@
           <pointsize>6</pointsize>
          </font>
         </property>
-        <layout class="QVBoxLayout" name="verticalLayout_2" stretch="1,10,2">
+        <layout class="QVBoxLayout" name="verticalLayout_2" stretch="1,10,1">
+         <property name="spacing">
+          <number>0</number>
+         </property>
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
          <item>
           <layout class="QHBoxLayout" name="horizontalLayout" stretch="1,1,4,1,1,1,1,1,1,1">
            <property name="spacing">
             <number>0</number>
            </property>
            <property name="sizeConstraint">
-            <enum>QLayout::SetMinimumSize</enum>
+            <enum>QLayout::SetDefaultConstraint</enum>
            </property>
            <property name="topMargin">
-            <number>0</number>
+            <number>10</number>
+           </property>
+           <property name="bottomMargin">
+            <number>10</number>
            </property>
            <item>
             <spacer name="horizontalSpacer">
@@ -71,8 +89,15 @@
            </item>
            <item>
             <widget class="QLabel" name="lable_file">
+             <property name="minimumSize">
+              <size>
+               <width>1</width>
+               <height>1</height>
+              </size>
+             </property>
              <property name="font">
               <font>
+               <family>Arial</family>
                <pointsize>12</pointsize>
               </font>
              </property>
@@ -87,28 +112,58 @@
            <item>
             <widget class="QTextBrowser" name="textBrowserFile">
              <property name="sizePolicy">
-              <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
-               <horstretch>2</horstretch>
+              <sizepolicy hsizetype="Expanding" vsizetype="Minimum">
+               <horstretch>0</horstretch>
                <verstretch>0</verstretch>
               </sizepolicy>
              </property>
+             <property name="minimumSize">
+              <size>
+               <width>1</width>
+               <height>1</height>
+              </size>
+             </property>
              <property name="styleSheet">
               <string notr="true">background-color: rgba(255, 255, 255, 50);</string>
+             </property>
+             <property name="sizeAdjustPolicy">
+              <enum>QAbstractScrollArea::AdjustIgnored</enum>
              </property>
             </widget>
            </item>
            <item>
             <widget class="QLabel" name="label_w">
+             <property name="minimumSize">
+              <size>
+               <width>1</width>
+               <height>1</height>
+              </size>
+             </property>
+             <property name="baseSize">
+              <size>
+               <width>0</width>
+               <height>0</height>
+              </size>
+             </property>
              <property name="font">
               <font>
+               <family>Arial</family>
                <pointsize>12</pointsize>
+               <weight>50</weight>
+               <bold>false</bold>
               </font>
              </property>
              <property name="text">
-              <string>Width</string>
+              <string>width</string>
+             </property>
+             <property name="scaledContents">
+              <bool>false</bool>
              </property>
              <property name="alignment">
               <set>Qt::AlignCenter</set>
+             </property>
+             <property name="wordWrap">
+              <bool>false</bool>
              </property>
             </widget>
            </item>
@@ -119,6 +174,12 @@
                <horstretch>1</horstretch>
                <verstretch>0</verstretch>
               </sizepolicy>
+             </property>
+             <property name="minimumSize">
+              <size>
+               <width>1</width>
+               <height>1</height>
+              </size>
              </property>
              <property name="palette">
               <palette>
@@ -300,13 +361,25 @@
              <property name="styleSheet">
               <string notr="true">background-color: rgba(255, 255, 255, 50);</string>
              </property>
+             <property name="placeholderText">
+              <string extracomment="640"/>
+             </property>
             </widget>
            </item>
            <item>
             <widget class="QLabel" name="label_h">
+             <property name="minimumSize">
+              <size>
+               <width>1</width>
+               <height>1</height>
+              </size>
+             </property>
              <property name="font">
               <font>
+               <family>Arial</family>
                <pointsize>12</pointsize>
+               <weight>50</weight>
+               <bold>false</bold>
               </font>
              </property>
              <property name="lineWidth">
@@ -328,6 +401,12 @@
                <verstretch>0</verstretch>
               </sizepolicy>
              </property>
+             <property name="minimumSize">
+              <size>
+               <width>1</width>
+               <height>1</height>
+              </size>
+             </property>
              <property name="font">
               <font>
                <pointsize>6</pointsize>
@@ -339,12 +418,22 @@
              <property name="styleSheet">
               <string notr="true">background-color: rgba(255, 255, 255, 50);</string>
              </property>
+             <property name="placeholderText">
+              <string extracomment="480"/>
+             </property>
             </widget>
            </item>
            <item>
             <widget class="QLabel" name="label_format">
+             <property name="minimumSize">
+              <size>
+               <width>1</width>
+               <height>1</height>
+              </size>
+             </property>
              <property name="font">
               <font>
+               <family>Arial</family>
                <pointsize>12</pointsize>
               </font>
              </property>
@@ -366,6 +455,12 @@
                <horstretch>4</horstretch>
                <verstretch>2</verstretch>
               </sizepolicy>
+             </property>
+             <property name="minimumSize">
+              <size>
+               <width>1</width>
+               <height>1</height>
+              </size>
              </property>
              <property name="palette">
               <palette>
@@ -524,8 +619,8 @@
     <rect>
      <x>0</x>
      <y>0</y>
-     <width>1073</width>
-     <height>22</height>
+     <width>1140</width>
+     <height>33</height>
     </rect>
    </property>
    <property name="font">
