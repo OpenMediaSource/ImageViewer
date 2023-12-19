@@ -1,19 +1,36 @@
 #include "imagecanvas.h"
 
-extern QMap<QString,ImgFormat> formatStringMap;
-
 ImageCanvas::ImageCanvas(QWidget *parent) : QWidget(parent)
 {
     imagefile="";
     imageWidth=640;
     imageHeight=480;
     imageFormat=IMAGE_FORMAT_PNG;
+    hideInputWindow();
 }
 ImageCanvas::~ImageCanvas()
 {
 
 }
-
+int ImageCanvas::hideInputWindow()
+{
+    QLayout* topLayout=this->layout();
+    QLayout* p=topLayout->itemAt(0)->layout();
+    for(int i=0;i<p->count();i++){
+        QWidget *pWidget = p->itemAt(i)->widget();
+        pWidget->setVisible(false);
+    }
+    return 0;
+}
+int ImageCanvas::showInputWindow()
+{
+    QLayout* p=this->layout();
+    for(int i=0;i<p->count();i++){
+        QWidget *pWidget = p->itemAt(i)->widget();
+        pWidget->setVisible(true);
+    }
+    return 0;
+}
 void ImageCanvas::paintEvent(QPaintEvent* event)
 {
     if(checkImageSize()==0)

@@ -1,22 +1,18 @@
 #ifndef IMAGECANVAS_H
 #define IMAGECANVAS_H
 
-#include <QWidget>
 #include <QPainter>
 #include <QImage>
-#include <QFileInfo>
-#include <QPair>
-#include <QMap>
 #include <QWidget>
+#include <QLayout>
 #include <QSharedPointer>
+#include <QMessageBox>
+#include <QDebug>
 #include <QByteArray>
 #include <QFile>
 #include <QSize>
 #include <QDataStream>
 #include <QFileInfo>
-#include <QMessageBox>
-#include <qmath.h>
-#include <QDebug>
 #include "imagehander.h"
 #include "imageutils.h"
 
@@ -49,6 +45,8 @@ private:
 
     QRect chooseBestRect();
     int checkImageSize();
+    int hideInputWindow();
+    int showInputWindow();
     QString imagefile;
     //image resolution
     int imageWidth;

@@ -1,0 +1,21 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "(gdb) Launch",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/ImageViewApp/ImageViewApp.exe",
+            "args": [],
+            "stopAtEntry": false,
+            "cwd": "${fileDirname}",
+            "environment": [],
+            "externalConsole": false,
+            "MIMode": "gdb",
+            "miDebuggerPath": "D:\\MinGW\\mingw64\\bin\\gdb.exe",
+            "setupCommands": [
+            ],
+            "visualizerFile": "c:\\Users\\zzx78\\AppData\\Roaming\\Code\\User\\workspaceStorage\\7e1b6ead0764280ccc5f12588ab438fc\\tonka3000.qtvsctools\\qt.natvis.xml"
+        }
+    ]
+}
