@@ -15,7 +15,11 @@ ImageCanvas::~ImageCanvas()
 int ImageCanvas::hideInputWindow()
 {
     QLayout* topLayout=this->layout();
+    // QVBoxLayout* topLayout=this->findChild<QVBoxLayout *>("verticalLayoutMain");
+    qDebug("top layout %p",topLayout);
     QLayout* p=topLayout->itemAt(0)->layout();
+    qDebug("top layout num %d",topLayout->count());
+    qDebug("sub layout num %d",p->count());
     for(int i=0;i<p->count();i++){
         QWidget *pWidget = p->itemAt(i)->widget();
         pWidget->setVisible(false);

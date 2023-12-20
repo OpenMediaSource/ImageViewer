@@ -16,7 +16,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(ui->lineEditH,SIGNAL(editingFinished()),this,SLOT(textSizeChanged()));
     connect(ui->lineEditH,SIGNAL(returnPressed()),this,SLOT(textSizeChanged()));
 
-    connect(ui->comboBoxCFormat,SIGNAL(currentIndexChanged(QString)),this,SLOT(colorFormatChanged(QString)));
+    connect(ui->comboBoxCFormat,SIGNAL(currentTextChanged(QString)),this,SLOT(colorFormatChanged(QString)));
     connect(ui->canvasWidget,SIGNAL(updateCanvasNotice(QString)),this,SLOT(noticeQString(QString)));
 
     connect(this,SIGNAL(updateCanvasPath(QString)),ui->canvasWidget,SLOT(updateImagePath(QString)));
@@ -45,9 +45,9 @@ void MainWindow::noticeQString(QString text)
 void MainWindow::textSizeChanged()
 {
     qDebug("this is a sizeChanged test");
-    QString height=ui->lineEditH->toPlainText();
+    QString height=ui->lineEditH->text();
     emit updateCanvasHeight(height.toInt());
-    QString width=ui->lineEditW->toPlainText();
+    QString width=ui->lineEditW->text();
     emit updateCanvasWidth(width.toInt());
 }
 void MainWindow::colorFormatChanged(QString format)
