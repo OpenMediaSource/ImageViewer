@@ -11,13 +11,15 @@ MainWindow::MainWindow(QWidget *parent)
 
     connect(ui->menuFile,SIGNAL(triggered(QAction *)),this,SLOT(fileChanged(QAction *)));
 
-    connect(ui->lineEditW,SIGNAL(editingFinished()),this,SLOT(textSizeChanged()));
-    connect(ui->lineEditW,SIGNAL(returnPressed()),this,SLOT(textSizeChanged()));
-    connect(ui->lineEditH,SIGNAL(editingFinished()),this,SLOT(textSizeChanged()));
-    connect(ui->lineEditH,SIGNAL(returnPressed()),this,SLOT(textSizeChanged()));
+    connect(ui->lineEditW,SIGNAL(editingFinished()),this,SLOT(widthTextChanged()));
+    connect(ui->lineEditW,SIGNAL(returnPressed()),this,SLOT(widthTextChanged()));
+    connect(ui->lineEditH,SIGNAL(editingFinished()),this,SLOT(heightTextChanged()));
+    connect(ui->lineEditH,SIGNAL(returnPressed()),this,SLOT(heightTextChanged()));
 
     connect(ui->comboBoxCFormat,SIGNAL(currentTextChanged(QString)),this,SLOT(colorFormatChanged(QString)));
     connect(ui->canvasWidget,SIGNAL(updateCanvasNotice(QString)),this,SLOT(noticeQString(QString)));
+    connect(ui->canvasWidget,SIGNAL(hideInputWindow()),this,SLOT(hideInputArea()));
+    connect(ui->canvasWidget,SIGNAL(showInputWindow()),this,SLOT(showInputArea()));
 
     connect(this,SIGNAL(updateCanvasPath(QString)),ui->canvasWidget,SLOT(updateImagePath(QString)));
     connect(this,SIGNAL(clearCanvasPath(QString)),ui->canvasWidget,SLOT(clearImagePath(QString)));
@@ -39,20 +41,24 @@ MainWindow::~MainWindow()
 void MainWindow::noticeQString(QString text)
 {
 //    ui->textEditNotice->setText(text);
+    qDebug()<<"print:"<<text;
      ui->textEditNotice->append(text);
 }
-
-void MainWindow::textSizeChanged()
+void MainWindow::widthTextChanged()
 {
-    qDebug("this is a sizeChanged test");
-    QString height=ui->lineEditH->text();
-    emit updateCanvasHeight(height.toInt());
+    qDebug()<<"width txt changed ";
     QString width=ui->lineEditW->text();
     emit updateCanvasWidth(width.toInt());
 }
+void MainWindow::heightTextChanged()
+{
+    qDebug()<<"height txt changed ";
+    QString height=ui->lineEditH->text();
+    emit updateCanvasHeight(height.toInt());
+}
 void MainWindow::colorFormatChanged(QString format)
 {
-    qDebug("this is a formatChanged test");
+    qDebug()<<"format txt changed ";
     int index=mapStringToFormat(format.toStdString());
     emit updateCanvasFormat(index);
 }
@@ -90,4 +96,47 @@ void MainWindow::fileChanged(QAction * action)
              }
     }
 
+}
+void MainWindow::hideInputArea()
+{
+    qDebug()<<"hide area";
+    ui->frame->setVisible(false);
+}
+void MainWindow::showInputArea()
+{
+    qDebug()<<"show area";
+    ui->frame->setVisible(true);
+}
+void MainWindow::enterEvent(QEnterEvent *event)
+{
+    QString notice=QString("enter widget area");
+    noticeQString(notice);
+}
+void MainWindow::leaveEvent(QEvent *event)
+{
+    QString notice=QString("leave widget area");
+    noticeQString(notice);
+}
+void MainWindow::mousePressEvent(QMouseEvent *event)
+{
+    QString notice=QString("press mouse");
+    noticeQString(notice);
+}
+void MainWindow::mouseReleaseEvent(QMouseEvent *event)
+{
+    QString notice=QString("release mouse");
+    noticeQString(notice);
+}
+void MainWindow::mouseDoubleClickEvent(QMouseEvent *event)
+{
+    QString notice=QString("double click mouse");
+    noticeQString(notice);
+}
+void MainWindow::mouseMoveEvent(QMouseEvent *event)
+{
+    QPointF pos=event->position();
+    qreal x=pos.x();
+    qreal y=pos.y();
+    QString notice=QString("move mouse to (%1,%2)").arg(x).arg(y);
+    noticeQString(notice);
 }

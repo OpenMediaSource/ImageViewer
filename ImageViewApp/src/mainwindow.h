@@ -4,6 +4,7 @@
 #include <QMainWindow>
 #include <QMessageBox>
 #include <QFileDialog>
+#include <QMouseEvent>
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
@@ -22,11 +23,13 @@ private:
     QString curFilename;
 
 public slots:
-    void textSizeChanged();
+    void widthTextChanged();
+    void heightTextChanged();
     void fileChanged(QAction * action);
     void colorFormatChanged(QString format);
     void noticeQString(QString text);
-
+    void hideInputArea();
+    void showInputArea();
 
 signals:
     void updateCanvasPath(QString path);
@@ -34,5 +37,13 @@ signals:
     void updateCanvasWidth(int width);
     void updateCanvasHeight(int height);
     void updateCanvasFormat(int format);
+protected:
+    //void enterEvent(QEvent *event)override; //QT older version(such as 5.15)  enter event
+    void enterEvent(QEnterEvent *event)override;
+    void leaveEvent(QEvent *event)override;
+    void mousePressEvent(QMouseEvent *event)override;
+    void mouseReleaseEvent(QMouseEvent *event)override;
+    void mouseDoubleClickEvent(QMouseEvent *event)override;
+    void mouseMoveEvent(QMouseEvent *event)override;
 };
 #endif // MAINWINDOW_H

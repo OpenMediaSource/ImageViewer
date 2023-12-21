@@ -33,9 +33,10 @@ public slots:
     void updateImageFormat(int format);
 signals:
     void updateCanvasNotice(QString notice);
+    void hideInputWindow();
+    void showInputWindow();
 protected:
     void paintEvent(QPaintEvent *) override;
-
 private:
     void drawCanvas();
     void clearCanvas();
@@ -45,14 +46,13 @@ private:
 
     QRect chooseBestRect();
     int checkImageSize();
-    int hideInputWindow();
-    int showInputWindow();
     QString imagefile;
     //image resolution
     int imageWidth;
     int imageHeight;
     //image format
     int imageFormat;
+    bool isHovered;
 };
 
 #endif // IMAGECANVAS_H
