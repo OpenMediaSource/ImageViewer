@@ -29,6 +29,8 @@ MainWindow::MainWindow(QWidget *parent)
     // hideInputArea();
     // QString notice=QString("Qframe rest to (%1,%2,%3,%4)").arg(x).arg(y);
     // noticeQString(notice);
+    winTitleString=windowTitle();
+    curFilename="";
 }
 
 MainWindow::~MainWindow()
@@ -82,13 +84,12 @@ void MainWindow::fileChanged(QAction * action)
             return;
         }
         curFilename=fileName;
-        ui->textBrowserFile->setText(fileName);
         emit updateCanvasPath(fileName);
+        setWindowTitle(winTitleString+QString("(%1)").arg(curFilename));
     }
     else if(action->text()==tr("Close"))
     {
         curFilename="";
-        ui->textBrowserFile->setText(curFilename);
         emit clearCanvasPath(curFilename);
     }
     else if(action->text()==tr("Exit"))
