@@ -26,6 +26,9 @@ MainWindow::MainWindow(QWidget *parent)
     connect(this,SIGNAL(updateCanvasWidth(int)),ui->canvasWidget,SLOT(updateImageWidth(int)));
     connect(this,SIGNAL(updateCanvasHeight(int)),ui->canvasWidget,SLOT(updateImageHeight(int)));
     connect(this,SIGNAL(updateCanvasFormat(int)),ui->canvasWidget,SLOT(updateImageFormat(int)));
+    // hideInputArea();
+    // QString notice=QString("Qframe rest to (%1,%2,%3,%4)").arg(x).arg(y);
+    // noticeQString(notice);
 }
 
 MainWindow::~MainWindow()
@@ -100,12 +103,14 @@ void MainWindow::fileChanged(QAction * action)
 void MainWindow::hideInputArea()
 {
     qDebug()<<"hide area";
-    ui->frame->setVisible(false);
+    if(ui->frame->isVisible())
+       ui->frame->setVisible(false);
 }
 void MainWindow::showInputArea()
 {
     qDebug()<<"show area";
-    ui->frame->setVisible(true);
+    if(ui->frame->isVisible()==false)
+        ui->frame->setVisible(true);
 }
 void MainWindow::enterEvent(QEnterEvent *event)
 {
@@ -131,12 +136,42 @@ void MainWindow::mouseDoubleClickEvent(QMouseEvent *event)
 {
     QString notice=QString("double click mouse");
     noticeQString(notice);
+    if(windowState()==Qt::WindowMaximized)
+    {
+        setWindowState(Qt::WindowNoState);
+    }
+    else if(windowState()==Qt::WindowNoState)
+    {
+        setWindowState(Qt::WindowMaximized);
+    }
 }
 void MainWindow::mouseMoveEvent(QMouseEvent *event)
 {
-    QPointF pos=event->position();
-    qreal x=pos.x();
-    qreal y=pos.y();
-    QString notice=QString("move mouse to (%1,%2)").arg(x).arg(y);
+    QPointF mfpos=event->position();
+    QRect rrect=ui->frame->frameRect();
+    QString notice=QString("relative move mouse to (%1,%2),frame area pos (%3,%4,%5,%6)").arg(mfpos.x()).arg(mfpos.y()).arg(rrect.topLeft().x()).arg(rrect.topLeft().y()).arg(rrect.bottomRight().x()).arg(rrect.bottomRight().y());
     noticeQString(notice);
+    QPoint ltpos=ui->frame->mapToGlobal(rrect.topLeft());
+    QPoint btpos=ui->frame->mapToGlobal(rrect.bottomRight());
+    QPoint mpos=ui->frame->mapToGlobal(mfpos.toPoint());
+    QRect frect=QRect(ltpos,btpos);
+    // QPoint rbpos=ui->frame->mapTo(ui->frame,rrect.bottomRight());
+    // QPoint rpos=ui->frame->mapFromGlobal(QPoint(apos.x(),apos.y()));
+    notice=QString("global move mouse to (%1,%2),frame area pos (%3,%4,%5,%6)").arg(mpos.x()).arg(mpos.y()).arg(ltpos.x()).arg(ltpos.y()).arg(btpos.x()).arg(btpos.y());
+    noticeQString(notice);
+    // // QRect rect=ui->frame->frameRect();
+    // QRect rect=ui->frame->frameGeometry();
+    // // QRect rect=ui->frame->mapToGlobal(ui->frame->frameRect());
+    // notice=QString("move mouse to qframe (%1,%2,%3,%4)").arg(ltpos.x()).arg(ltpos.y()).arg(rbpos.x()).arg(rbpos.y());
+    // noticeQString(notice);
+    if(frect.contains(mpos))
+    {
+        showInputArea();
+        QString notice=QString("move mouse to qframe (%1,%2,%3,%4)").arg(ltpos.x()).arg(ltpos.y()).arg(btpos.x()).arg(btpos.y());
+        noticeQString(notice);
+    }
+    else
+    {
+        hideInputArea();
+    }
 }

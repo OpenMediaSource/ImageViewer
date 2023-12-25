@@ -264,4 +264,3 @@ void ImageCanvas::updateImageFormat(int format)
     QString notice=QString("current image witdh , heigh and format is (%1,%2,%3)").arg(imageWidth).arg(imageHeight).arg(imageFormat);
     emit updateCanvasNotice(notice);
 }
-
