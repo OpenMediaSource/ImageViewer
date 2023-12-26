@@ -14,7 +14,7 @@ ImageCanvas::~ImageCanvas()
 
 void ImageCanvas::paintEvent(QPaintEvent* event)
 {
-    if(checkImageSize()==0&&imagefile.isEmpty()==false)
+    if(imagefile.isEmpty()==false)
         drawCanvas();
 }
 QRect ImageCanvas::chooseBestRect()
@@ -96,14 +96,20 @@ void ImageCanvas::drawCanvas()
     else if(file_suffix.contains("rgba",Qt::CaseInsensitive)||
             file_suffix.contains("rgb",Qt::CaseInsensitive))
     {
-        QRect rect=chooseBestRect();
-        drawRGBCanvas(painter,rect);
+        if (checkImageSize() == 0)
+        {
+            QRect rect = chooseBestRect();
+            drawRGBCanvas(painter, rect);
+        }
     }
     else if(file_suffix.contains("yuv",Qt::CaseInsensitive)||
             file_suffix.contains("yuy2",Qt::CaseInsensitive))
     {
-        QRect rect=chooseBestRect();
-        drawYUVCanvas(painter,rect);
+        if (checkImageSize() == 0)
+        {
+            QRect rect = chooseBestRect();
+            drawYUVCanvas(painter, rect);
+        }
     }
 }
 void ImageCanvas::drawRGBCanvas(QPainter& painter,QRect& rect)
@@ -236,7 +242,6 @@ void ImageCanvas::updateImageWidth(int width)
     }
     QString notice=QString("current image witdh , heigh and format is (%1,%2,%3)").arg(imageWidth).arg(imageHeight).arg(imageFormat);
     emit updateCanvasNotice(notice);
-    emit hideInputWindow();
 }
 void ImageCanvas::updateImageHeight(int height)
 {

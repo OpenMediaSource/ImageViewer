@@ -31,7 +31,8 @@ public slots:
     void noticeQString(QString text);
     void hideInputArea();
     void showInputArea();
-
+    void hideOpsArea();
+    void showOpsArea();
 signals:
     void updateCanvasPath(QString path);
     void clearCanvasPath(QString path);
