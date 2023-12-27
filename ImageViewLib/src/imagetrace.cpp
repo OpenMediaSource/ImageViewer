@@ -81,6 +81,7 @@ int imageTraceProcessImage(ProcessParamsBuffer buffer){
     {
 
     }
+    return 0;
 }
 int imageTraceTransferImage(TransferParamsBuffer buffer){
 

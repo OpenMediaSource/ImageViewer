@@ -1,4 +1,5 @@
 #include <map>
+#include <vector>
 #include "log.h"
 #include "imageutils.h"
 #include <math.h>
@@ -137,6 +138,17 @@ std::map<std::string,ImgFormat> formatStringMap={
 //     {"Y8",IMAGE_FORMAT_Y8,1},
 //     {"Y800",IMAGE_FORMAT_Y800,1}
 // };
+std::vector<ImgFormat> querySupportFormats()
+{
+    std::vector<ImgFormat> suppotedFmts;
+    suppotedFmts.clear();
+    std::map<std::string,ImgFormat>::iterator it;
+    for(it=formatStringMap.begin();it!=formatStringMap.end();it++)
+    {
+        suppotedFmts.push_back(it->second);
+    }
+    return suppotedFmts;
+}
 
 bool isYUVFormat(ImgFormat format)
 {

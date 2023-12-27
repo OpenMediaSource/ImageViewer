@@ -366,6 +366,46 @@
                 <height>20</height>
                </size>
               </property>
+              <item>
+               <property name="text">
+                <string>PNG</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>JPG</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>BMP</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>YUY2</string>
+               </property>
+               </item>
+              <item>
+               <property name="text">
+                <string>NV12</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>NV16</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>I420</string>
+               </property>
+               </item>
+              <item>
+               <property name="text">
+                <string>RGBA</string>
+               </property>
+              </item>
              </widget>
             </item>
             <item>

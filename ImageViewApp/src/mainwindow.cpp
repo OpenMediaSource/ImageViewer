@@ -32,6 +32,7 @@ MainWindow::MainWindow(QWidget *parent)
     // noticeQString(notice);
     winTitleString=windowTitle();
     curFilename="";
+    loadSupportedFormat();
 }
 
 MainWindow::~MainWindow()
@@ -66,8 +67,20 @@ void MainWindow::heightTextChanged()
 void MainWindow::colorFormatChanged(QString format)
 {
     qDebug()<<"format txt changed ";
-    int index=mapStringToFormat(format.toStdString());
-    emit updateCanvasFormat(index);
+    int imageFormat=mapStringToFormat(format.toStdString());
+    emit updateCanvasFormat(imageFormat);
+}
+void MainWindow::loadSupportedFormat()
+{
+    ui->comboBoxCFormat->clear();
+    QStringList options;
+    options.clear();
+    std::vector<ImgFormat> supportFormats=querySupportFormats();
+    for(int i=0;i<supportFormats.size();i++)
+    {
+        options.append(QString::fromStdString(mapFormatToString(supportFormats[i])));
+    }
+    ui->comboBoxCFormat->addItems(options);
 }
 
 void MainWindow::fileChanged(QAction * action)
@@ -105,52 +118,52 @@ void MainWindow::fileChanged(QAction * action)
 }
 void MainWindow::hideInputArea()
 {
-    qDebug()<<"hide area";
+    // qDebug()<<"hide area";
     if(ui->frame->isVisible())
        ui->frame->setVisible(false);
 }
 void MainWindow::showInputArea()
 {
-    qDebug()<<"show area";
+    // qDebug()<<"show area";
     if(ui->frame->isVisible()==false)
         ui->frame->setVisible(true);
 }
 void MainWindow::hideOpsArea()
 {
-    qDebug()<<"hide area";
+    // qDebug()<<"hide area";
     if(ui->frameOps->isVisible())
        ui->frameOps->setVisible(false);
 }
 void MainWindow::showOpsArea()
 {
-    qDebug()<<"show area";
+    // qDebug()<<"show area";s
     if(ui->frameOps->isVisible()==false)
         ui->frameOps->setVisible(true);
 }
 void MainWindow::enterEvent(QEnterEvent *event)
 {
-    QString notice=QString("enter widget area");
-    noticeQString(notice);
+    // QString notice=QString("enter widget area");
+    // noticeQString(notice);
 }
 void MainWindow::leaveEvent(QEvent *event)
 {
-    QString notice=QString("leave widget area");
-    noticeQString(notice);
+    // QString notice=QString("leave widget area");
+    // noticeQString(notice);
 }
 void MainWindow::mousePressEvent(QMouseEvent *event)
 {
-    QString notice=QString("press mouse");
-    noticeQString(notice);
+    // QString notice=QString("press mouse");
+    // noticeQString(notice);
 }
 void MainWindow::mouseReleaseEvent(QMouseEvent *event)
 {
-    QString notice=QString("release mouse");
-    noticeQString(notice);
+    // QString notice=QString("release mouse");
+    // noticeQString(notice);
 }
 void MainWindow::mouseDoubleClickEvent(QMouseEvent *event)
 {
-    QString notice=QString("double click mouse");
-    noticeQString(notice);
+    // QString notice=QString("double click mouse");
+    // noticeQString(notice);
     if(windowState()==Qt::WindowMaximized)
     {
         setWindowState(Qt::WindowNoState);
@@ -163,11 +176,11 @@ void MainWindow::mouseDoubleClickEvent(QMouseEvent *event)
 void MainWindow::mouseMoveEvent(QMouseEvent *event)
 {
     QPointF mfpos=event->position();
-    QString notice=QString("relative move mouse to (%1,%2)").arg(mfpos.x()).arg(mfpos.y());
-    noticeQString(notice);
+    // QString notice=QString("relative move mouse to (%1,%2)").arg(mfpos.x()).arg(mfpos.y());
+    // noticeQString(notice);
     QRect rrect=ui->frame->frameGeometry();
-    notice=QString("inputframe area pos (%1,%2,%3,%4)").arg(rrect.topLeft().x()).arg(rrect.topLeft().y()).arg(rrect.bottomRight().x()).arg(rrect.bottomRight().y());
-    noticeQString(notice);
+    // notice=QString("inputframe area pos (%1,%2,%3,%4)").arg(rrect.topLeft().x()).arg(rrect.topLeft().y()).arg(rrect.bottomRight().x()).arg(rrect.bottomRight().y());
+    // noticeQString(notice);
     QPoint ltpos=ui->frame->mapToGlobal(rrect.topLeft());
     QPoint btpos=ui->frame->mapToGlobal(rrect.bottomRight());
     QPoint mpos=ui->frame->mapToGlobal(mfpos.toPoint());
@@ -184,8 +197,8 @@ void MainWindow::mouseMoveEvent(QMouseEvent *event)
     if(frect.contains(mpos))
     {
         showInputArea();
-        notice=QString("move mouse to qframe (%1,%2,%3,%4)").arg(ltpos.x()).arg(ltpos.y()).arg(btpos.x()).arg(btpos.y());
-        noticeQString(notice);
+        // notice=QString("move mouse to qframe (%1,%2,%3,%4)").arg(ltpos.x()).arg(ltpos.y()).arg(btpos.x()).arg(btpos.y());
+        // noticeQString(notice);
     }
     else
     {
@@ -196,13 +209,13 @@ void MainWindow::mouseMoveEvent(QMouseEvent *event)
     btpos=ui->frameOps->mapToGlobal(rrect.bottomRight());
     mpos=ui->frameOps->mapToGlobal(mfpos.toPoint());
     frect=QRect(ltpos,btpos);
-    notice=QString("opsframe area pos (%1,%2,%3,%4)").arg(rrect.topLeft().x()).arg(rrect.topLeft().y()).arg(rrect.bottomRight().x()).arg(rrect.bottomRight().y());
-    noticeQString(notice);
+    // notice=QString("opsframe area pos (%1,%2,%3,%4)").arg(rrect.topLeft().x()).arg(rrect.topLeft().y()).arg(rrect.bottomRight().x()).arg(rrect.bottomRight().y());
+    // noticeQString(notice);
     if(frect.contains(mpos))
     {
         showOpsArea();
-        notice=QString("move mouse to qopsframe (%1,%2,%3,%4)").arg(ltpos.x()).arg(ltpos.y()).arg(btpos.x()).arg(btpos.y());
-        noticeQString(notice);
+        // notice=QString("move mouse to qopsframe (%1,%2,%3,%4)").arg(ltpos.x()).arg(ltpos.y()).arg(btpos.x()).arg(btpos.y());
+        // noticeQString(notice);
     }
     else
     {

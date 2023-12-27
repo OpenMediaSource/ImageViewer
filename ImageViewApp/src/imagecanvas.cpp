@@ -240,7 +240,7 @@ void ImageCanvas::updateImageWidth(int width)
         update();
         staticWidth=imageWidth;
     }
-    QString notice=QString("current image witdh , heigh and format is (%1,%2,%3)").arg(imageWidth).arg(imageHeight).arg(imageFormat);
+    QString notice=QString("current image witdh , heigh and format is (%1,%2,%3)").arg(imageWidth).arg(imageHeight).arg(QString::fromStdString(mapFormatToString(imageFormat)));
     emit updateCanvasNotice(notice);
 }
 void ImageCanvas::updateImageHeight(int height)
@@ -254,7 +254,7 @@ void ImageCanvas::updateImageHeight(int height)
         update();
         staticHeight=imageHeight;
     }
-    QString notice=QString("current image witdh , heigh and format is (%1,%2,%3)").arg(imageWidth).arg(imageHeight).arg(imageFormat);
+    QString notice=QString("current image witdh , heigh and format is (%1,%2,%3)").arg(imageWidth).arg(imageHeight).arg(QString::fromStdString(mapFormatToString(imageFormat)));
     emit updateCanvasNotice(notice);
 }
 void ImageCanvas::updateImageFormat(int format)
@@ -266,6 +266,6 @@ void ImageCanvas::updateImageFormat(int format)
         update();
         staticFormat=imageFormat;
     }
-    QString notice=QString("current image witdh , heigh and format is (%1,%2,%3)").arg(imageWidth).arg(imageHeight).arg(imageFormat);
+    QString notice=QString("current image witdh , heigh and format is (%1,%2,%3)").arg(imageWidth).arg(imageHeight).arg(QString::fromStdString(mapFormatToString(imageFormat)));
     emit updateCanvasNotice(notice);
 }

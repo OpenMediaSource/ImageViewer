@@ -22,6 +22,8 @@ private:
     Ui::MainWindow *ui;
     QString curFilename;
     QString winTitleString;
+    void loadSupportedFormat();
+
 
 public slots:
     void widthTextChanged();
