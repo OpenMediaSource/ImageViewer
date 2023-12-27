@@ -18,6 +18,7 @@ int readFileToMem(const char* filename,int size,unsigned char *image);
 int mapStringToFormat(string value);
 string mapFormatToString(int value);
 unsigned long getCurrentTime();
+bool isNormalFormat(ImgFormat format);
 bool isRGBFormat(ImgFormat format);
 bool isYUVFormat(ImgFormat format);
 bool isGRAYFormat(ImgFormat format);

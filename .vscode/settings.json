@@ -58,6 +58,8 @@
         "source_location": "cpp",
         "mutex": "cpp",
         "thread": "cpp",
-        "variant": "cpp"
+        "variant": "cpp",
+        "qimage": "cpp",
+        "qsharedpointer": "cpp"
     }
 }

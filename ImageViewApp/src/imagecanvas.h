@@ -3,6 +3,7 @@
 
 #include <QPainter>
 #include <QImage>
+#include <QSharedPointer>
 #include <QWidget>
 #include <QLayout>
 #include <QSharedPointer>
@@ -52,7 +53,8 @@ private:
     int imageHeight;
     //image format
     int imageFormat;
-    bool isHovered;
+    QSharedPointer<char> srcSharePtr;
+    QSharedPointer<char> dstSharePtr;
 };
 
 #endif // IMAGECANVAS_H
