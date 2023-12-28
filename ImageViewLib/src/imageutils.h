@@ -10,6 +10,24 @@
 #include "imagestruct.h"
 
 using namespace std;
+typedef struct _PPMHeader
+{
+    char type[16];
+    int width;
+    int height;
+    int maxValue;
+}PPMHeader;
+typedef struct _BMPHeader
+{
+    char type[16];
+    int witdh;
+    int height;
+    int maxValue;
+}BMPHeader;
+int readPPMToMem(const char* filename,unsigned char *image,PPMHeader* header);
+int writePPMToFile(const char* filename,unsigned char *image,PPMHeader* header);
+int readBMPToMem(const char* filename,unsigned char *image,BMPHeader* header);
+int writeBMPToFile(const char* filename,unsigned char *image,BMPHeader* header);
 
 unsigned int caculateImageSize(unsigned int width,unsigned int height,int format);
 unsigned int getImageBitsPerPix(int format);

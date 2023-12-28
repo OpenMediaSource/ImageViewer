@@ -3,7 +3,8 @@
 #include "log.h"
 #include "imageutils.h"
 #include <math.h>
-
+#include <assert.h>
+#include <malloc.h>
 std::map<std::string,ImgFormat> formatStringMap={
     {"PNG",IMAGE_FORMAT_PNG},
     {"JPEG",IMAGE_FORMAT_JPEG},
@@ -1575,5 +1576,76 @@ int setPixValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
         LOGE("unkown format");
     }
 
+    return 0;
+}
+
+// 从文件读取PPM图片
+int readPPMToMem(const char* filename,unsigned char *image,PPMHeader* header)
+{
+    FILE* fp = NULL;
+    int num_chars = 0;
+    std::string str="";
+    fp = fopen(filename, "rb");
+    // 读取图片格式(例如:"P6"
+    char c;
+    int part=0;
+    while(c = fgetc(fp))
+    {
+        if(c=='\n')
+        {
+            break;
+            switch (part)
+            {
+            case 0:
+                strcpy(header->type,str.c_str());
+                break;
+            case 1:
+                sscanf(str.c_str(),"%d %d", &header->width, &header->height);
+                break;
+            case 2:
+                sscanf(str.c_str(),"%d", &header->maxValue);
+                break;
+            default:
+                break;
+            }
+            str.clear();
+            part++;
+        }
+        else if(c=='#')
+        {
+            while ((c==getc(fp)) != '\n');
+            ungetc(c,fp);
+        }
+        else
+            str.push_back(c);
+    }
+    int rgaSize=header->width*header->height*3;
+    // int malloc_size=malloc_usable_size(image);
+    // assert(malloc_size>rgaSize);
+    fread(image, rgaSize, 1, fp);
+    fclose(fp);
+    return 0;
+}
+ 
+// 写ppm图像到文件
+int writePPMToFile(const char* filename,unsigned char *image,PPMHeader* header)
+{
+    FILE* fp;
+    int size=header->width*header->height*3;
+    fp = fopen(filename, "wb");
+    // 写图片格式、宽高、最大像素值
+    fprintf(fp,"P6\n%d %d\n255\n",header->width,header->height);
+    // 写RGB数据
+    fwrite(image, size, 1, fp);
+    fclose(fp);
+    return 0;
+}
+int readBMPToMem(const char* filename,unsigned char *image,BMPHeader* header)
+{
+    return 0;
+
+}
+int writeBMPToFile(const char* filename,unsigned char *image,BMPHeader* header)
+{
     return 0;
 }
