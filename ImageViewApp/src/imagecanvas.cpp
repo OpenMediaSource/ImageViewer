@@ -1,5 +1,17 @@
 #include "imagecanvas.h"
-
+#if 0
+QImage supported foramat
+BMP	Windows Bitmap	Read/write
+GIF	Graphic Interchange Format (optional)	Read
+JPG	Joint Photographic Experts Group	Read/write
+JPEG	Joint Photographic Experts Group	Read/write
+PNG	Portable Network Graphics	Read/write
+PBM	Portable Bitmap	Read
+PGM	Portable Graymap	Read
+PPM	Portable Pixmap	Read/write
+XBM	X11 Bitmap	Read/write
+XPM	X11 Pixmap	Read/write
+#endif
 ImageCanvas::ImageCanvas(QWidget *parent) : QWidget(parent)
 {
     imagefile="";
@@ -89,6 +101,11 @@ void ImageCanvas::drawCanvas()
             file_suffix.contains("jpg",Qt::CaseInsensitive) ||
             file_suffix.contains("jpeg",Qt::CaseInsensitive) ||
             file_suffix.contains("gif",Qt::CaseInsensitive) ||
+            file_suffix.contains("ppm",Qt::CaseInsensitive) ||
+            file_suffix.contains("pbm",Qt::CaseInsensitive) ||
+            file_suffix.contains("xbm",Qt::CaseInsensitive) ||
+            file_suffix.contains("xpm",Qt::CaseInsensitive) ||
+            file_suffix.contains("pgm",Qt::CaseInsensitive) ||
             file_suffix.contains("bmp",Qt::CaseInsensitive))
     {
         drawNormalCanvas(painter);

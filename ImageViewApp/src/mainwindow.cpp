@@ -25,7 +25,10 @@ MainWindow::MainWindow(QWidget *parent)
     connect(this,SIGNAL(clearCanvasPath(QString)),ui->canvasWidget,SLOT(clearImagePath(QString)));
     connect(this,SIGNAL(updateCanvasWidth(int)),ui->canvasWidget,SLOT(updateImageWidth(int)));
     connect(this,SIGNAL(updateCanvasHeight(int)),ui->canvasWidget,SLOT(updateImageHeight(int)));
-    connect(this,SIGNAL(updateCanvasFormat(int)),ui->canvasWidget,SLOT(updateImageFormat(int)));
+    connect(this,SIGNAL(updateCanvasFormat(int)),ui->canvasWidget,SLOT(updateImageFormat(int)));    
+    connect(ui->canvasWidget,SLOT(freshImageWidth(int)),this,SIGNAL(freshCanvasWidth(int)));
+    connect(ui->canvasWidget,SLOT(freshImageHeight(int)),this,SIGNAL(freshCanvasHeight(int)));
+    connect(ui->canvasWidget,SLOT(freshImageFormat(int)),this,SIGNAL(freshCanvasFormat(int)));
     // connect(ui->textEditNotice,SIGNAL(textChanged()),this,[=](){ui->textEditNotice->moveCursor(QTextCursor::End)});
     // hideInputArea();
     // QString notice=QString("Qframe rest to (%1,%2,%3,%4)").arg(x).arg(y);
@@ -221,4 +224,28 @@ void MainWindow::mouseMoveEvent(QMouseEvent *event)
     {
         hideOpsArea();
     }
+}
+void MainWindow::freshCanvasWidth(int width)
+{
+    QString notice=QString("%1").arg(width);
+    ui->lineEditW->setText(notice);
+}
+void MainWindow::freshCanvasHeight(int height)
+{
+    QString notice=QString("%1").arg(height);
+    ui->lineEditH->setText(notice);
+}
+void MainWindow::freshCanvasFormat(int format)
+{
+    int idx=ui->comboBoxCFormat->findText(QString::fromStdString(mapFormatToString(format)));
+    ui->comboBoxCFormat->setCurrentIndex(idx);
+#if 0
+for(int m = 0; m < ui->comboBoxCFormat->count(); m++)
+{
+    if(ui->comboBoxCFormat->itemText(m) == QString::fromStdString(mapFormatToString(format)))
+    {
+
+    }
+}
+#endif
 }

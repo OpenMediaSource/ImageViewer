@@ -9,7 +9,12 @@ std::map<std::string,ImgFormat> formatStringMap={
     {"PNG",IMAGE_FORMAT_PNG},
     {"JPEG",IMAGE_FORMAT_JPEG},
     {"BMP",IMAGE_FORMAT_BMP},
-
+    {"GIF",IMAGE_FORMAT_GIF},
+    {"PPM",IMAGE_FORMAT_PPM},
+    {"PGM",IMAGE_FORMAT_PGM},
+    {"PBM",IMAGE_FORMAT_PBM},
+    {"XBM",IMAGE_FORMAT_XBM},
+    {"XPM",IMAGE_FORMAT_XPM},
     //YUV series
     /*
     YUV,AYUV,444P,YV24,YV32,Y410,Y416,YUY2
@@ -1578,7 +1583,7 @@ int setPixValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
 
     return 0;
 }
-
+#if 0
 // 从文件读取PPM图片
 int readPPMToMem(const char* filename,unsigned char *image,PPMHeader* header)
 {
@@ -1649,3 +1654,4 @@ int writeBMPToFile(const char* filename,unsigned char *image,BMPHeader* header)
 {
     return 0;
 }
+#endif

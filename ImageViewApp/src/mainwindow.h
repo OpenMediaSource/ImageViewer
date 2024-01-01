@@ -35,6 +35,9 @@ public slots:
     void showInputArea();
     void hideOpsArea();
     void showOpsArea();
+    void freshCanvasWidth(int width);
+    void freshCanvasHeight(int height);
+    void freshCanvasFormat(int format);
 signals:
     void updateCanvasPath(QString path);
     void clearCanvasPath(QString path);
