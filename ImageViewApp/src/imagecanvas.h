@@ -36,6 +36,9 @@ signals:
     void updateCanvasNotice(QString notice);
     void hideInputWindow();
     void showInputWindow();
+    void freshImageWidth(int width);
+    void freshImageHeight(int height);
+    void freshImageFormat(int format);
 protected:
     void paintEvent(QPaintEvent *) override;
 private:

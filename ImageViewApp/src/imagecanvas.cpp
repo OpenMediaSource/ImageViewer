@@ -17,7 +17,7 @@ ImageCanvas::ImageCanvas(QWidget *parent) : QWidget(parent)
     imagefile="";
     imageWidth=640;
     imageHeight=480;
-    imageFormat=IMAGE_FORMAT_PNG;
+    imageFormat=IMAGE_FORMAT_NONE;
 }
 ImageCanvas::~ImageCanvas()
 {
@@ -97,35 +97,74 @@ void ImageCanvas::drawCanvas()
 #endif
     //文件后缀
     QString file_suffix = fileinfo.suffix();
-    if(file_suffix.contains("png",Qt::CaseInsensitive) ||
-            file_suffix.contains("jpg",Qt::CaseInsensitive) ||
-            file_suffix.contains("jpeg",Qt::CaseInsensitive) ||
-            file_suffix.contains("gif",Qt::CaseInsensitive) ||
-            file_suffix.contains("ppm",Qt::CaseInsensitive) ||
-            file_suffix.contains("pbm",Qt::CaseInsensitive) ||
-            file_suffix.contains("xbm",Qt::CaseInsensitive) ||
-            file_suffix.contains("xpm",Qt::CaseInsensitive) ||
-            file_suffix.contains("pgm",Qt::CaseInsensitive) ||
-            file_suffix.contains("bmp",Qt::CaseInsensitive))
+    if (file_suffix.contains("png", Qt::CaseInsensitive))
     {
+        imageFormat=IMAGE_FORMAT_PNG;
+        emit freshImageFormat(imageFormat);
         drawNormalCanvas(painter);
     }
-    else if(file_suffix.contains("rgba",Qt::CaseInsensitive)||
-            file_suffix.contains("rgb",Qt::CaseInsensitive))
+    else if (file_suffix.contains("jpg", Qt::CaseInsensitive))
     {
-        if (checkImageSize() == 0)
-        {
-            QRect rect = chooseBestRect();
-            drawRGBCanvas(painter, rect);
-        }
+        imageFormat=IMAGE_FORMAT_JPEG;
+        emit freshImageFormat(imageFormat);
+        drawNormalCanvas(painter);
     }
-    else if(file_suffix.contains("yuv",Qt::CaseInsensitive)||
-            file_suffix.contains("yuy2",Qt::CaseInsensitive))
+    else if (file_suffix.contains("jpeg", Qt::CaseInsensitive))
+    {
+        imageFormat=IMAGE_FORMAT_JPEG;
+        emit freshImageFormat(imageFormat);
+        drawNormalCanvas(painter);
+    }
+    if (file_suffix.contains("gif", Qt::CaseInsensitive))
+    {
+        imageFormat=IMAGE_FORMAT_GIF;
+        emit freshImageFormat(imageFormat);
+        drawNormalCanvas(painter);
+    }
+    else if (file_suffix.contains("ppm", Qt::CaseInsensitive))
+    {
+        imageFormat=IMAGE_FORMAT_PPM;
+        emit freshImageFormat(imageFormat);
+        drawNormalCanvas(painter);
+    }
+    else if (file_suffix.contains("pbm", Qt::CaseInsensitive))
+    {
+        imageFormat=IMAGE_FORMAT_PBM;
+        emit freshImageFormat(imageFormat);
+        drawNormalCanvas(painter);
+    }
+    else if (file_suffix.contains("xbm", Qt::CaseInsensitive))
+    {
+        imageFormat=IMAGE_FORMAT_XBM;
+        emit freshImageFormat(imageFormat);
+        drawNormalCanvas(painter);
+    }
+    else if (file_suffix.contains("xpm", Qt::CaseInsensitive))
+    {
+        imageFormat=IMAGE_FORMAT_XPM;
+        drawNormalCanvas(painter);
+    }
+    else if (file_suffix.contains("pgm", Qt::CaseInsensitive))
+    {
+        imageFormat=IMAGE_FORMAT_PGM;
+        emit freshImageFormat(imageFormat);
+        drawNormalCanvas(painter);
+    }
+    else if (file_suffix.contains("bmp", Qt::CaseInsensitive))
+    {
+        imageFormat=IMAGE_FORMAT_BMP;
+        emit freshImageFormat(imageFormat);
+        drawNormalCanvas(painter);
+    }
+    else
     {
         if (checkImageSize() == 0)
         {
             QRect rect = chooseBestRect();
-            drawYUVCanvas(painter, rect);
+            if(isRGBFormat((ImgFormat)imageFormat))
+                drawRGBCanvas(painter, rect);
+            if(isYUVFormat((ImgFormat)imageFormat))
+                drawYUVCanvas(painter, rect);
         }
     }
 }
@@ -201,9 +240,10 @@ void ImageCanvas::drawNormalCanvas(QPainter& painter)
     QImage image(imagefile);
     imageWidth=image.width();
     imageHeight=image.height();
+    emit freshImageWidth(imageWidth);
+    emit freshImageHeight(imageHeight);
     QRect rect=chooseBestRect();
     painter.drawImage(rect,image);
-
 }
 int ImageCanvas::checkImageSize()
 {
