@@ -51,7 +51,7 @@ MainWindow::~MainWindow()
 void MainWindow::noticeQString(QString text)
 {
 //    ui->textEditNotice->setText(text);
-    qDebug()<<"print:"<<text;
+    qDebug()<<"notice:"<<text;
     //  ui->textEditNotice->append(text);
      ui->textEditNotice->append(text);
 }

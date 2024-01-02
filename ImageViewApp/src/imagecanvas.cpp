@@ -28,6 +28,8 @@ void ImageCanvas::paintEvent(QPaintEvent* event)
 {
     if(imagefile.isEmpty()==false)
         drawCanvas();
+    // else
+    //     clearCanvas();
 }
 QRect ImageCanvas::chooseBestRect()
 {
@@ -115,7 +117,7 @@ void ImageCanvas::drawCanvas()
         emit freshImageFormat(imageFormat);
         drawNormalCanvas(painter);
     }
-    if (file_suffix.contains("gif", Qt::CaseInsensitive))
+    else if (file_suffix.contains("gif", Qt::CaseInsensitive))
     {
         imageFormat=IMAGE_FORMAT_GIF;
         emit freshImageFormat(imageFormat);
@@ -142,6 +144,7 @@ void ImageCanvas::drawCanvas()
     else if (file_suffix.contains("xpm", Qt::CaseInsensitive))
     {
         imageFormat=IMAGE_FORMAT_XPM;
+        emit freshImageFormat(imageFormat);
         drawNormalCanvas(painter);
     }
     else if (file_suffix.contains("pgm", Qt::CaseInsensitive))
@@ -264,65 +267,52 @@ int ImageCanvas::checkImageSize()
 }
 void ImageCanvas::updateImagePath(QString path)
 {
-    static QString staticPath="";
     if(path.isEmpty())
         return;
-    imagefile=path;
-    if(staticPath.compare(imagefile)!=0)
+    if(imagefile.compare(path)!=0)
     {
         update();
-        staticPath=imagefile;
+        imagefile=path;
+        QString notice=QString("update image path: %1").arg(imagefile);
+        emit updateCanvasNotice(notice);
     }
 }
 void ImageCanvas::clearImagePath(QString path)
 {
-    static QString staticPath="";
-    if(path.isEmpty())
-        return;
-    imagefile=path;
-    if(staticPath.compare(imagefile)!=0)
-    {
-        update();
-        staticPath=imagefile;
-    }
+    imagefile="";
+    update();
 }
 void ImageCanvas::updateImageWidth(int width)
 {
-    static int staticWidth=0;
     if(width==0)
         return;
-    imageWidth=width;
-    if(staticWidth!=imageWidth)
+    if(imageWidth!=width)
     {
         update();
-        staticWidth=imageWidth;
+        imageWidth=width;
+        QString notice=QString("update image width , height and format is (%1,%2,%3)").arg(imageWidth).arg(imageHeight).arg(QString::fromStdString(mapFormatToString(imageFormat)));
+        emit updateCanvasNotice(notice);
     }
-    QString notice=QString("current image witdh , heigh and format is (%1,%2,%3)").arg(imageWidth).arg(imageHeight).arg(QString::fromStdString(mapFormatToString(imageFormat)));
-    emit updateCanvasNotice(notice);
 }
 void ImageCanvas::updateImageHeight(int height)
 {
-    static int staticHeight=0;
     if(height==0)
         return;
-    imageHeight=height;
-    if(staticHeight!=imageHeight)
+    if(imageHeight!=height)
     {
         update();
-        staticHeight=imageHeight;
+        imageHeight=height;
+        QString notice=QString("update image width , height and format is (%1,%2,%3)").arg(imageWidth).arg(imageHeight).arg(QString::fromStdString(mapFormatToString(imageFormat)));
+        emit updateCanvasNotice(notice);
     }
-    QString notice=QString("current image witdh , heigh and format is (%1,%2,%3)").arg(imageWidth).arg(imageHeight).arg(QString::fromStdString(mapFormatToString(imageFormat)));
-    emit updateCanvasNotice(notice);
 }
 void ImageCanvas::updateImageFormat(int format)
 {
-    static int staticFormat=0;
-    imageFormat=format;
-    if(staticFormat!=imageFormat)
+    if(imageFormat!=format)
     {
         update();
-        staticFormat=imageFormat;
+        imageFormat=format;
     }
-    QString notice=QString("current image witdh , heigh and format is (%1,%2,%3)").arg(imageWidth).arg(imageHeight).arg(QString::fromStdString(mapFormatToString(imageFormat)));
+    QString notice=QString("current image width , height and format is (%1,%2,%3)").arg(imageWidth).arg(imageHeight).arg(QString::fromStdString(mapFormatToString(imageFormat)));
     emit updateCanvasNotice(notice);
 }
