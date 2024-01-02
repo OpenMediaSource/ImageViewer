@@ -26,9 +26,9 @@ MainWindow::MainWindow(QWidget *parent)
     connect(this,SIGNAL(updateCanvasWidth(int)),ui->canvasWidget,SLOT(updateImageWidth(int)));
     connect(this,SIGNAL(updateCanvasHeight(int)),ui->canvasWidget,SLOT(updateImageHeight(int)));
     connect(this,SIGNAL(updateCanvasFormat(int)),ui->canvasWidget,SLOT(updateImageFormat(int)));    
-    connect(ui->canvasWidget,SLOT(freshImageWidth(int)),this,SIGNAL(freshCanvasWidth(int)));
-    connect(ui->canvasWidget,SLOT(freshImageHeight(int)),this,SIGNAL(freshCanvasHeight(int)));
-    connect(ui->canvasWidget,SLOT(freshImageFormat(int)),this,SIGNAL(freshCanvasFormat(int)));
+    connect(ui->canvasWidget,SIGNAL(freshImageWidth(int)),this,SLOT(freshCanvasWidth(int)));
+    connect(ui->canvasWidget,SIGNAL(freshImageHeight(int)),this,SLOT(freshCanvasHeight(int)));
+    connect(ui->canvasWidget,SIGNAL(freshImageFormat(int)),this,SLOT(freshCanvasFormat(int)));
     // connect(ui->textEditNotice,SIGNAL(textChanged()),this,[=](){ui->textEditNotice->moveCursor(QTextCursor::End)});
     // hideInputArea();
     // QString notice=QString("Qframe rest to (%1,%2,%3,%4)").arg(x).arg(y);

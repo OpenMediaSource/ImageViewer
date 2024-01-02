@@ -17,7 +17,7 @@ ImageCanvas::ImageCanvas(QWidget *parent) : QWidget(parent)
     imagefile="";
     imageWidth=640;
     imageHeight=480;
-    imageFormat=IMAGE_FORMAT_NONE;
+    imageFormat=IMAGE_FORMAT_PNG;
 }
 ImageCanvas::~ImageCanvas()
 {

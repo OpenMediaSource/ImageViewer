@@ -171,8 +171,22 @@
                 <height>1</height>
                </size>
               </property>
+              <property name="font">
+               <font>
+                <pointsize>12</pointsize>
+                <weight>50</weight>
+                <bold>false</bold>
+                <kerning>false</kerning>
+               </font>
+              </property>
               <property name="styleSheet">
                <string notr="true">background-color: rgba(255, 255, 255, 100);</string>
+              </property>
+              <property name="text">
+               <string>640</string>
+              </property>
+              <property name="alignment">
+               <set>Qt::AlignCenter</set>
               </property>
              </widget>
             </item>
@@ -206,7 +220,7 @@
             <item>
              <widget class="QLineEdit" name="lineEditH">
               <property name="sizePolicy">
-               <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+               <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
                 <horstretch>0</horstretch>
                 <verstretch>0</verstretch>
                </sizepolicy>
@@ -217,8 +231,19 @@
                 <height>1</height>
                </size>
               </property>
+              <property name="font">
+               <font>
+                <pointsize>12</pointsize>
+               </font>
+              </property>
               <property name="styleSheet">
                <string notr="true">background-color: rgba(255, 255, 255, 100);</string>
+              </property>
+              <property name="text">
+               <string>480</string>
+              </property>
+              <property name="alignment">
+               <set>Qt::AlignCenter</set>
               </property>
              </widget>
             </item>
@@ -354,7 +379,7 @@
               </property>
               <property name="font">
                <font>
-                <pointsize>6</pointsize>
+                <pointsize>12</pointsize>
                </font>
               </property>
               <property name="styleSheet">
@@ -385,7 +410,7 @@
                <property name="text">
                 <string>YUY2</string>
                </property>
-               </item>
+              </item>
               <item>
                <property name="text">
                 <string>NV12</string>
@@ -400,7 +425,7 @@
                <property name="text">
                 <string>I420</string>
                </property>
-               </item>
+              </item>
               <item>
                <property name="text">
                 <string>RGBA</string>
