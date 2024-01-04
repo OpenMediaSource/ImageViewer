@@ -36,11 +36,6 @@ typedef struct BMP_DATA_t
     uint8_t*           dataPtr;
 }BMP_DATA;
 
-void saveBmpDataToFile_colorTBL(uint8_t * data_p,uint32_t pixelW,uint32_t pixelH,uint32_t pixelS,uint8_t * colorTbl,uint32_t colorTblSize,char * path);
-void createBmpDataFromFile(BMP_DATA * bmp_data_p,char* path);
-void releaseBmpData(BMP_DATA * bmp_data_p);
-void saveBmpDataToFile(uint8_t * data_p,uint32_t pixelW,uint32_t pixelH,uint32_t pixelS,char * path,int compLevel);
-void logBmpDataInfo(BMP_DATA * bmp_data_p);
+void writeBmpDataToFile(uint8_t * data_p,uint32_t pixelW,uint32_t pixelH,uint32_t pixelS,char * path,int compLevel);
 void readBmpFromFile(char* path,BMP_FILE_HEADER * bmpFileHeader_p,BMP_INFO_HEADER * bmpInfoHeader_p,uint8_t ** dataPtr);
-void displayBmpHeader(BMP_FILE_HEADER * bmpFileHeader_p,BMP_INFO_HEADER * bmpInfoHeader_p);
 #endif //__BMP_H__

@@ -1,9 +1,12 @@
-#include "imageppm.h"
 #include <stdio.h>
 #include <string>
 #include <string.h>
+#include <malloc.h>
+#include <assert.h>
+#include "imageppm.h"
+#include "imagedefines.h"
 
-int read_ppm_to_mem(const char* filename,unsigned char *image,PPM_INFO_HEADER* header)
+int read_ppm_to_mem(const char* filename,unsigned char* image,PPM_INFO_HEADER* header)
 {
     FILE* fp = NULL;
     int num_chars = 0;
@@ -43,8 +46,11 @@ int read_ppm_to_mem(const char* filename,unsigned char *image,PPM_INFO_HEADER* h
             str.push_back(c);
     }
     int rgaSize=header->width*header->height*3;
-    // int malloc_size=malloc_usable_size(image);
-    // assert(malloc_size>rgaSize);
+    int malloc_size=MALLOC_SIZE(image);
+    if(malloc_size<rgaSize)
+    {
+        realloc(image,rgaSize);
+    }
     fread(image, rgaSize, 1, fp);
     fclose(fp);
     return 0;
