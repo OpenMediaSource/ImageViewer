@@ -8,15 +8,13 @@ Software architecture description
 
 #### Installation
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+1.  mkdir build
+2.  cd build && cmake ..
+3.  make -j8
 
 #### Instructions
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+ImageViewApp.exe is fine and just run it is ok
 
 #### Contribution
 
