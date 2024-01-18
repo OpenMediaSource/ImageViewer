@@ -44,6 +44,7 @@ signals:
     void updateCanvasWidth(int width);
     void updateCanvasHeight(int height);
     void updateCanvasFormat(int format);
+    void saveCanvasImage(QString file);
 protected:
     //void enterEvent(QEvent *event)override; //QT older version(such as 5.15)  enter event
     void enterEvent(QEnterEvent *event)override;

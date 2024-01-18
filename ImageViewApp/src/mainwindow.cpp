@@ -21,6 +21,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(ui->canvasWidget,SIGNAL(hideInputWindow()),this,SLOT(hideInputArea()));
     connect(ui->canvasWidget,SIGNAL(showInputWindow()),this,SLOT(showInputArea()));
 
+    connect(this,SIGNAL(saveCanvasImage(QString)),ui->canvasWidget,SLOT(saveImagePath(QString)));
     connect(this,SIGNAL(updateCanvasPath(QString)),ui->canvasWidget,SLOT(updateImagePath(QString)));
     connect(this,SIGNAL(clearCanvasPath(QString)),ui->canvasWidget,SLOT(clearImagePath(QString)));
     connect(this,SIGNAL(updateCanvasWidth(int)),ui->canvasWidget,SLOT(updateImageWidth(int)));
@@ -116,6 +117,21 @@ void MainWindow::fileChanged(QAction * action)
              {
                    qApp->exit(0);
              }
+    }
+    else if(action->text()==tr("Save"))
+    {
+        QString filePath = QFileDialog::getSaveFileName(nullptr, "Save Image", "./", "Images (*.png *.bmp *.jpg *.ppm *.xbm *.xpm)");
+        if (!filePath.isEmpty()) {
+            QString notice=QString("save image %1").arg(filePath);
+            noticeQString(notice);
+            emit saveCanvasImage(filePath);
+        }
+        else
+        {
+            QMessageBox mesg;
+            mesg.warning(this,tr("warning"),tr("save image file failed !"));
+            return;
+        }
     }
 
 }

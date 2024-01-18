@@ -206,6 +206,7 @@ void ImageCanvas::drawRGBCanvas(QPainter& painter,QRect& rect)
     QString notice;
     notice.asprintf("draw rgb rect (%d,%d,%d,%d)", rect.left(), rect.top(), rect.right(), rect.bottom());
     qDebug() << notice;
+    curImage=image;
     painter.drawImage(rect, image);
     if(imagePtr)
         free(imagePtr);
@@ -234,6 +235,7 @@ void ImageCanvas::drawYUVCanvas(QPainter& painter,QRect& rect)
     QString notice;
     notice.asprintf("draw yuv rect (%d,%d,%d,%d)", rect.left(), rect.top(), rect.right(), rect.bottom());
     qDebug() << notice;
+    curImage=image;
     painter.drawImage(rect, image);
     free(srcImage);
     free(dstImage);
@@ -241,12 +243,34 @@ void ImageCanvas::drawYUVCanvas(QPainter& painter,QRect& rect)
 void ImageCanvas::drawNormalCanvas(QPainter& painter)
 {
     QImage image(imagefile);
+    curImage=image;
     imageWidth=image.width();
     imageHeight=image.height();
     emit freshImageWidth(imageWidth);
     emit freshImageHeight(imageHeight);
     QRect rect=chooseBestRect();
     painter.drawImage(rect,image);
+}
+void ImageCanvas::saveImagePath(QString path)
+{
+    int dotIndex = path.lastIndexOf(".");
+    QString suffix="";
+    if (dotIndex != -1) {
+        suffix = path.right(path.length() - dotIndex-1);
+    }
+    if(suffix=="png"||suffix=="jpg"
+        ||suffix=="bmp"||suffix=="ppm"
+        ||suffix=="xbm"||suffix=="xpm")
+        {
+            QString notice=QString("save path : %1").arg(path);
+            emit updateCanvasNotice(notice);
+            curImage.save(path);
+        }
+    else
+    {
+        QString notice=QString("path subfix wrong : %1").arg(suffix);
+        emit updateCanvasNotice(notice);
+    }
 }
 int ImageCanvas::checkImageSize()
 {

@@ -32,6 +32,7 @@ public slots:
     void updateImageWidth(int width);
     void updateImageHeight(int height);
     void updateImageFormat(int format);
+    void saveImagePath(QString path);
 signals:
     void updateCanvasNotice(QString notice);
     void hideInputWindow();
@@ -51,6 +52,7 @@ private:
     QRect chooseBestRect();
     int checkImageSize();
     QString imagefile;
+    QImage curImage;
     //image resolution
     int imageWidth;
     int imageHeight;
