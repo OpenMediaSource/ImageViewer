@@ -86,7 +86,27 @@ std::map<std::string,ImgFormat> formatStringMap={
     */
     {"Y16",IMAGE_FORMAT_Y16},
     {"Y8",IMAGE_FORMAT_Y8},
-    {"Y800",IMAGE_FORMAT_Y800}
+    {"Y800",IMAGE_FORMAT_Y800},
+    //RAW series
+    /*
+    Y16,Y8
+    */
+    {"RAW8_RGGB",IMAGE_FORMAT_RAW8_RGGB},
+    {"RAW8_GRBG",IMAGE_FORMAT_RAW8_GRBG},
+    {"RAW8_BGGR",IMAGE_FORMAT_RAW8_BGGR},
+    {"RAW8_GBRG",IMAGE_FORMAT_RAW8_GBRG},
+    {"RAW10_RGGB",IMAGE_FORMAT_RAW10_RGGB},
+    {"RAW10_GRBG",IMAGE_FORMAT_RAW10_GRBG},
+    {"RAW10_BGGR",IMAGE_FORMAT_RAW10_BGGR},
+    {"RAW10_GBRG",IMAGE_FORMAT_RAW10_GBRG},
+    {"RAW12_RGGB",IMAGE_FORMAT_RAW12_RGGB},
+    {"RAW12_GRBG",IMAGE_FORMAT_RAW12_GRBG},
+    {"RAW12_BGGR",IMAGE_FORMAT_RAW12_BGGR},
+    {"RAW12_GBRG",IMAGE_FORMAT_RAW12_GBRG},
+    {"RAW16_RGGB",IMAGE_FORMAT_RAW16_RGGB},
+    {"RAW16_GRBG",IMAGE_FORMAT_RAW16_GRBG},
+    {"RAW16_BGGR",IMAGE_FORMAT_RAW16_BGGR},
+    {"RAW16_GBRG",IMAGE_FORMAT_RAW16_GBRG}
 };
 // static ImageDesc formatDesc[]={
 //     {"PNG",IMAGE_FORMAT_PNG,0},
@@ -172,7 +192,11 @@ bool isRGBFormat(ImgFormat format)
 }
 bool isGRAYFormat(ImgFormat format)
 {
-    return (format>IMAGE_FORMAT_RGB_MAX)&&(format<=IMAGE_FORMAT_MAX);
+    return (format>IMAGE_FORMAT_RGB_MAX)&&(format<IMAGE_FORMAT_GRAY_MAX);
+}
+bool isRAWFormat(ImgFormat format)
+{
+    return (format>IMAGE_FORMAT_GRAY_MAX)&&(format<IMAGE_FORMAT_RAW_MAX);
 }
 int mapStringToFormat(string value)
 {
@@ -986,6 +1010,69 @@ int getRGBValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     return 0;
 }
 
+int getRAWValueByFormat(unsigned char* src,unsigned int width,unsigned int height,PixValue& p_value,PixPos& p_pos,int raw_format)
+{
+    LOG_CHECK_COND_RETURN(src==nullptr,-1,"src is nullptr");
+    if(isRAWFormat((ImgFormat)raw_format)==false)
+    {
+        printf("only support YUV formats to get\n");
+        return -1;
+    }
+    if(raw_format==IMAGE_FORMAT_RAW8_RGGB)
+    {
+
+    }
+    else if(raw_format==IMAGE_FORMAT_RAW8_GRBG)
+    {
+
+    }
+    else if(raw_format==IMAGE_FORMAT_RAW8_BGGR)
+    {
+
+    }
+    else if(raw_format==IMAGE_FORMAT_RAW8_GBRG)
+    {
+
+    }
+    else
+    {
+        printf("not supported raw format %d,%s \n",raw_format,mapFormatToString(raw_format).c_str());
+        return -1;
+    }
+    return 0;
+}
+
+int setRAWValueByFormat(unsigned char* src,unsigned int width,unsigned int height,PixValue& p_value,PixPos& p_pos,int raw_format)
+{
+    LOG_CHECK_COND_RETURN(src==nullptr,-1,"src is nullptr");
+    if(isRAWFormat((ImgFormat)raw_format)==false)
+    {
+        printf("only support YUV formats to get\n");
+        return -1;
+    }
+    if(raw_format==IMAGE_FORMAT_RAW8_RGGB)
+    {
+
+    }
+    else if(raw_format==IMAGE_FORMAT_RAW8_GRBG)
+    {
+
+    }
+    else if(raw_format==IMAGE_FORMAT_RAW8_BGGR)
+    {
+
+    }
+    else if(raw_format==IMAGE_FORMAT_RAW8_GBRG)
+    {
+
+    }
+    else
+    {
+        printf("not supported raw format %d,%s \n",raw_format,mapFormatToString(raw_format).c_str());
+        return -1;
+    }
+    return 0;
+}
 int getYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int height,PixValue& p_value,PixPos& p_pos,int yuv_format)
 {
     LOG_CHECK_COND_RETURN(src==nullptr,-1,"src is nullptr");
@@ -1554,6 +1641,10 @@ int getPixValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     {
         getYUVValueByFormat(src,width,height,p_value,p_pos,format);
     }
+    else if(isRAWFormat((ImgFormat)format))
+    {
+        getRAWValueByFormat(src,width,height,p_value,p_pos,format);
+    }
     else if(isGRAYFormat((ImgFormat)format))
     {
         LOGI("this is unimplemented");
@@ -1574,6 +1665,10 @@ int setPixValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     else if(isYUVFormat((ImgFormat)format))
     {
         setYUVValueByFormat(src,width,height,p_value,p_pos,format);
+    }
+    else if(isRAWFormat((ImgFormat)format))
+    {
+        setRAWValueByFormat(src,width,height,p_value,p_pos,format);
     }
     else if(isGRAYFormat((ImgFormat)format))
     {

@@ -54,6 +54,7 @@ bool isNormalFormat(ImgFormat format);
 bool isRGBFormat(ImgFormat format);
 bool isYUVFormat(ImgFormat format);
 bool isGRAYFormat(ImgFormat format);
+bool isRAWFormat(ImgFormat format);
 int getPixValueByFormat(unsigned char* src,unsigned int width,unsigned int height,PixValue& p_value,PixPos& p_pos,int format);
 int setPixValueByFormat(unsigned char* src,unsigned int width,unsigned int height,PixValue& p_value,PixPos& p_pos,int format);
 std::vector<ImgFormat> querySupportFormats();
