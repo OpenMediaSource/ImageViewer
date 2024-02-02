@@ -1020,19 +1020,47 @@ int getRAWValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     }
     if(raw_format==IMAGE_FORMAT_RAW8_RGGB)
     {
-
+        p_value.a=255;
+        unsigned int r=*(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2);
+        unsigned int g1=*(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1);
+        unsigned int g2=*(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2);
+        unsigned int b=*(src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1);
+        p_value.x=r;
+        p_value.y=(g1+g2)/2;
+        p_value.z=b;
     }
     else if(raw_format==IMAGE_FORMAT_RAW8_GRBG)
     {
-
+        p_value.a=255;
+        unsigned int g1=*(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2);
+        unsigned int r=*(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1);
+        unsigned int b=*(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2);
+        unsigned int g2=*(src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1);
+        p_value.x=r;
+        p_value.y=(g1+g2)/2;
+        p_value.z=b;
     }
     else if(raw_format==IMAGE_FORMAT_RAW8_BGGR)
     {
-
+        p_value.a=255;
+        unsigned int b=*(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2);
+        unsigned int g1=*(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1);
+        unsigned int g2=*(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2);
+        unsigned int r=*(src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1);
+        p_value.x=r;
+        p_value.y=(g1+g2)/2;
+        p_value.z=b;
     }
     else if(raw_format==IMAGE_FORMAT_RAW8_GBRG)
     {
-
+        p_value.a=255;
+        unsigned int g1=*(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2);
+        unsigned int b=*(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1);
+        unsigned int r=*(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2);
+        unsigned int g2=*(src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1);
+        p_value.x=r;
+        p_value.y=(g1+g2)/2;
+        p_value.z=b;
     }
     else
     {
@@ -1052,19 +1080,31 @@ int setRAWValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     }
     if(raw_format==IMAGE_FORMAT_RAW8_RGGB)
     {
-
+        *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=p_value.x;
+        *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=p_value.y;
+        *(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=p_value.y;
+        *(src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1)=p_value.z;
     }
     else if(raw_format==IMAGE_FORMAT_RAW8_GRBG)
     {
-
+        *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=p_value.y;
+        *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=p_value.x;
+        *(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=p_value.z;
+        *(src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1)=p_value.y;
     }
     else if(raw_format==IMAGE_FORMAT_RAW8_BGGR)
     {
-
+        *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=p_value.z;
+        *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=p_value.y;
+        *(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=p_value.y;
+        *(src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1)=p_value.x;
     }
     else if(raw_format==IMAGE_FORMAT_RAW8_GBRG)
     {
-
+        *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=p_value.y;
+        *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=p_value.z;
+        *(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=p_value.x;
+        *(src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1)=p_value.y;
     }
     else
     {
