@@ -1,4 +1,5 @@
 #include "rgbprocess.h"
+#include "imagetransfer.h"
 
 RGBProcess::RGBProcess()
 {

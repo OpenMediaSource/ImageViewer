@@ -9,8 +9,8 @@ Software architecture description
 #### Installation
 1.  mkdir build
 ##using make to build
-//cmake -G "MinGW Makefiles"，generator MinGW makefiles
-//cmake -G "Unix Makefiles"，generator MinGW makefiles
+//cmake -G "MinGW Makefiles" ..，generator MinGW makefiles
+//cmake -G "Unix Makefiles" ..，generator MinGW makefiles
 ##using ninja to build
 //cmake -GNinja,generate ninja.build
 2.  cd build && cmake ..

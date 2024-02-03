@@ -2,7 +2,6 @@
 #define YUVPROCESS_H
 #include "imageprocess.h"
 #include "imagestruct.h"
-#include "yuv2rgb.h"
 #include <stdio.h>
 
 class YUVProcess:public ImageOperations{

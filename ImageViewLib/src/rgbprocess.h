@@ -2,7 +2,6 @@
 #define RGBPROCESS_H
 #include "imageprocess.h"
 #include "imagestruct.h"
-#include "rgb2yuv.h"
 #include <stdio.h>
 
 class RGBProcess:public ImageOperations{
