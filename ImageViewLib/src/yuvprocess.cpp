@@ -34,7 +34,7 @@ int YUVProcess::transferImage(TransferParamsBuffer& data)
         return -1;
     }
     dumpTransferParamsBuffer(data);
-    if(isRGBFormat(data.dstFormat)&&isYUVFormat(data.srcFormat))
+    if(isYUVFormat(data.srcFormat)&&isRGBFormat(data.dstFormat))
     {
         if(yuv_to_rgb(data.srcData,data.srcFormat,data.dstData,data.dstFormat,data.width,data.height))
         {
@@ -42,13 +42,19 @@ int YUVProcess::transferImage(TransferParamsBuffer& data)
             return -1;
         }
     }
-    if(isYUVFormat(data.dstFormat)&&isYUVFormat(data.srcFormat))
+    else if(isYUVFormat(data.srcFormat)&&isYUVFormat(data.dstFormat))
     {
         if(yuv_to_yuv(data.srcData,data.srcFormat,data.dstData,data.dstFormat,data.width,data.height))
         {
             LOGE("yuv to rgb transfer failed");
             return -1;
         }
+    }
+    else
+    {
+        LOGE("transfer src format %s to dst format %s not supported",
+            mapFormatToString(data.srcFormat).c_str(),mapFormatToString(data.dstFormat).c_str());
+        return -1;
     }
     return 0;
 }

@@ -1,4 +1,6 @@
 #include "imagecanvas.h"
+#include "imagehander.h"
+#include "imageutils.h"
 #if 0
 QImage supported foramat
 BMP	Windows Bitmap	Read/write
@@ -166,8 +168,10 @@ void ImageCanvas::drawCanvas()
             QRect rect = chooseBestRect();
             if(isRGBFormat((ImgFormat)imageFormat))
                 drawRGBCanvas(painter, rect);
-            if(isYUVFormat((ImgFormat)imageFormat))
+            else if(isYUVFormat((ImgFormat)imageFormat))
                 drawYUVCanvas(painter, rect);
+            else if(isRAWFormat((ImgFormat)imageFormat))
+                drawRAWCanvas(painter, rect);
         }
     }
 }
@@ -240,6 +244,35 @@ void ImageCanvas::drawYUVCanvas(QPainter& painter,QRect& rect)
     free(srcImage);
     free(dstImage);
 }
+
+void ImageCanvas::drawRAWCanvas(QPainter& painter,QRect& rect)
+{
+    qDebug() << "start draw yuv file ";
+    ImageHander ihander((ImgFormat)imageFormat);
+    ProcessParamsBuffer pparms;
+    memset(&pparms,0,sizeof(ProcessParamsBuffer));
+    pparms.processType=IMAGE_PROCESS_TRANFER;
+    pparms.transBuffer.srcFormat=(ImgFormat)imageFormat;
+    pparms.transBuffer.width=imageWidth;
+    pparms.transBuffer.height=imageHeight;
+    pparms.transBuffer.dstFormat=IMAGE_FORMAT_RGBA;
+    unsigned int srcSize=caculateImageSize(imageWidth,imageHeight,imageFormat);
+    unsigned char* srcImage=(unsigned char*)malloc(srcSize);
+    readFileToMem(imagefile.toStdString().c_str(),srcSize,srcImage);
+    pparms.transBuffer.srcData=srcImage;
+    unsigned int dstSize=caculateImageSize(imageWidth,imageHeight,IMAGE_FORMAT_RGBA);
+    unsigned char* dstImage=(unsigned char*)malloc(dstSize);
+    pparms.transBuffer.dstData=dstImage;
+    ihander.ProcessImage(pparms);
+    QImage image(dstImage, imageWidth, imageHeight, QImage::Format_RGBA8888);
+    QString notice;
+    notice.asprintf("draw RAW rect (%d,%d,%d,%d)", rect.left(), rect.top(), rect.right(), rect.bottom());
+    qDebug() << notice;
+    curImage=image;
+    painter.drawImage(rect, image);
+    free(srcImage);
+    free(dstImage);
+}
 void ImageCanvas::drawNormalCanvas(QPainter& painter)
 {
     QImage image(imagefile);
@@ -268,8 +301,71 @@ void ImageCanvas::saveImagePath(QString path)
         }
     else
     {
-        QString notice=QString("path subfix wrong : %1").arg(suffix);
-        emit updateCanvasNotice(notice);
+        bool isSupported=false;
+        std::vector<ImgFormat> supportFormats=querySupportFormats();
+        for(int i=0;i<supportFormats.size();i++)
+        {
+            QString format=QString::fromStdString(mapFormatToString(supportFormats[i]));
+            LOGI("compare %s and %s",suffix.toStdString().c_str(),format.toStdString().c_str());
+            if(suffix.compare(format,Qt::CaseInsensitive))
+            {
+                isSupported=true;
+                break;
+            }
+        }
+        if(isSupported)
+        {
+            QString format=QString::fromStdString(mapFormatToString(imageFormat));
+            if(format==suffix)
+            {
+                unsigned int srcSize=caculateImageSize(imageWidth,imageHeight,imageFormat);
+                unsigned char* srcImage=(unsigned char*)malloc(srcSize);
+                readFileToMem(imagefile.toStdString().c_str(),srcSize,srcImage);
+                readMemToFile(path.toStdString().c_str(),srcSize,srcImage);
+            }
+            else
+            {
+                ImgFormat dstFormat=(ImgFormat)mapStringToFormat(suffix.toStdString());
+                ImgFormat srcFormat=IMAGE_FORMAT_RGBA;
+                QImage::Format imgFmt=curImage.format();
+                if(imgFmt==QImage::Format_RGB888)
+                    srcFormat==IMAGE_FORMAT_RGB24;
+                else if(imgFmt==QImage::Format_RGBA8888||
+                imgFmt==QImage::Format_RGBA8888_Premultiplied||
+                imgFmt==QImage::Format_RGBX8888||
+                imgFmt==QImage::Format_RGB32||
+                imgFmt==QImage::Format_ARGB32||
+                imgFmt==QImage::Format_ARGB32_Premultiplied
+                )
+                    srcFormat==IMAGE_FORMAT_RGBA;
+                else
+                {
+                    LOGE("err current image format %d ",imgFmt);
+                    return ;
+                }
+                ImageHander ihander((ImgFormat)srcFormat);
+                ProcessParamsBuffer pparms;
+                memset(&pparms,0,sizeof(ProcessParamsBuffer));
+                pparms.processType=IMAGE_PROCESS_TRANFER;
+                pparms.transBuffer.srcFormat=(ImgFormat)IMAGE_FORMAT_RGBA;
+                pparms.transBuffer.width=imageWidth;
+                pparms.transBuffer.height=imageHeight;
+                pparms.transBuffer.dstFormat=dstFormat;
+                pparms.transBuffer.srcData=(uchar*)curImage.bits();
+                unsigned int dstSize=caculateImageSize(imageWidth,imageHeight,dstFormat);
+                unsigned char* imagePtr=(unsigned char*)malloc(dstSize);
+                pparms.transBuffer.dstData=imagePtr;
+                ihander.ProcessImage(pparms);
+                readMemToFile(path.toStdString().c_str(),dstSize,imagePtr);
+                if(imagePtr)
+                    free(imagePtr);
+            }
+        }
+        else
+        {
+            QString notice=QString("path subfix wrong : %1").arg(suffix);
+            emit updateCanvasNotice(notice);
+        }
     }
 }
 int ImageCanvas::checkImageSize()

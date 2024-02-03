@@ -344,7 +344,7 @@ unsigned int getImageBitsPerPix(int format)
         bitsPerPix=16;
         break;
     default:
-        LOGI("unkown format \n");
+        LOGI("unkown format");
         break;
     }
     return bitsPerPix;
@@ -365,13 +365,13 @@ int readFileToMem(const char* filename,int size,unsigned char *image)
 {
     if(image==nullptr)
     {
-        LOGI("image ptr is null \n");
+        LOGI("image ptr is null");
         return -1;
     }
 
     if(access(filename,F_OK))
     {
-        LOGE("file %s not exsist\n", filename);
+        LOGE("file %s not exsist", filename);
         return -1;
     }
     FILE *fd = fopen(filename, "rb");
@@ -383,7 +383,7 @@ int readFileToMem(const char* filename,int size,unsigned char *image)
     size_t read_size=fread(image, size, 1, fd);
     if ( read_size< 0)
     {
-        LOGI("read file %s failed\n", filename);
+        LOGI("read file %s failed", filename);
         return -2;
     }
     fclose(fd);
@@ -393,7 +393,7 @@ int readMemToFile(const char* filename,int size,unsigned char *image)
 {
     if(image==nullptr)
     {
-        LOGE("image ptr is null \n");
+        LOGE("image ptr is null");
         return -1;
     }
     FILE *fd = fopen(filename, "wb");
@@ -405,7 +405,7 @@ int readMemToFile(const char* filename,int size,unsigned char *image)
     size_t write_size=fwrite(image, size, 1, fd);
     if ( write_size< 0)
     {
-        LOGE("write file %s failed\n", filename);
+        LOGE("write file %s failed", filename);
         return -2;
     }
     fclose(fd);
@@ -423,7 +423,7 @@ int setYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
 {
     if(isYUVFormat((ImgFormat)yuv_format)==false)
     {
-        printf("only support YUV formats to set\n");
+        LOGE("only support YUV formats to set");
         return -1;
     }
     if(yuv_format==IMAGE_FORMAT_YUV)
@@ -801,7 +801,7 @@ int setYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     }
     else
     {
-        printf("not supported yuv format %d,%s \n",yuv_format,mapFormatToString(yuv_format).c_str());
+        LOGE("not supported yuv format %d,%s",yuv_format,mapFormatToString(yuv_format).c_str());
         return -1;
     }
     return 0;
@@ -810,7 +810,7 @@ int getRGBValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
 {
     if(isRGBFormat((ImgFormat)rgb_format)==false)
     {
-        printf("only support RGB formats to get\n");
+        LOGE("only support RGB formats to get");
         return -1;
     }
     if( rgb_format==IMAGE_FORMAT_RGBA || rgb_format== IMAGE_FORMAT_RGBX)
@@ -1024,7 +1024,7 @@ int getRGBValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     }
     else
     {
-        printf("not supported rgb format %d,%s \n",rgb_format,mapFormatToString(rgb_format).c_str());
+        LOGE("not supported rgb format %d,%s",rgb_format,mapFormatToString(rgb_format).c_str());
         return -1;
     }
     return 0;
@@ -1035,7 +1035,7 @@ int getRAWValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     LOG_CHECK_COND_RETURN(src==nullptr,-1,"src is nullptr");
     if(isRAWFormat((ImgFormat)raw_format)==false)
     {
-        printf("only support YUV formats to get\n");
+        LOGE("only support YUV formats to get");
         return -1;
     }
     if(raw_format==IMAGE_FORMAT_RAW8_RGGB)
@@ -1228,7 +1228,7 @@ int getRAWValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     }
     else
     {
-        printf("not supported raw format %d,%s \n",raw_format,mapFormatToString(raw_format).c_str());
+        LOGE("not supported raw format %d,%s ",raw_format,mapFormatToString(raw_format).c_str());
         return -1;
     }
     return 0;
@@ -1239,7 +1239,7 @@ int setRAWValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     LOG_CHECK_COND_RETURN(src==nullptr,-1,"src is nullptr");
     if(isRAWFormat((ImgFormat)raw_format)==false)
     {
-        printf("only support YUV formats to get\n");
+        LOGE("only support raw formats to set");
         return -1;
     }
     if(raw_format==IMAGE_FORMAT_RAW8_RGGB)
@@ -1247,28 +1247,28 @@ int setRAWValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
         *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=p_value.x;
         *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=p_value.y;
         *(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=p_value.y;
-        *(src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1)=p_value.z;
+        *(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=p_value.z;
     }
     else if(raw_format==IMAGE_FORMAT_RAW8_GRBG)
     {
         *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=p_value.y;
         *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=p_value.x;
         *(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=p_value.z;
-        *(src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1)=p_value.y;
+        *(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=p_value.y;
     }
     else if(raw_format==IMAGE_FORMAT_RAW8_BGGR)
     {
         *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=p_value.z;
         *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=p_value.y;
         *(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=p_value.y;
-        *(src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1)=p_value.x;
+        *(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=p_value.x;
     }
     else if(raw_format==IMAGE_FORMAT_RAW8_GBRG)
     {
         *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=p_value.y;
         *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=p_value.z;
         *(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=p_value.x;
-        *(src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1)=p_value.y;
+        *(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=p_value.y;
     }
     else if(raw_format==IMAGE_FORMAT_RAW10_RGGB)
     {
@@ -1279,7 +1279,7 @@ int setRAWValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(r<<2)|(r>>6);
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(g<<2)|(g>>6);
         *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(g<<2)|(g>>6);
-        *(short_src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1)=(b<<2)|(b>>6);
+        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(b<<2)|(b>>6);
     }
     else if(raw_format==IMAGE_FORMAT_RAW10_GRBG)
     {
@@ -1290,7 +1290,7 @@ int setRAWValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(g<<2)|(g>>6);
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(r<<2)|(r>>6);
         *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(b<<2)|(b>>6);
-        *(short_src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1)=(g<<2)|(g>>6);
+        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(g<<2)|(g>>6);
     }
     else if(raw_format==IMAGE_FORMAT_RAW10_BGGR)
     {
@@ -1301,7 +1301,7 @@ int setRAWValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(b<<2)|(b>>6);
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(g<<2)|(g>>6);
         *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(g<<2)|(g>>6);
-        *(short_src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1)=(r<<2)|(r>>6);
+        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(r<<2)|(r>>6);
     }
     else if(raw_format==IMAGE_FORMAT_RAW10_GBRG)
     {
@@ -1312,7 +1312,7 @@ int setRAWValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(g<<2)|(g>>6);
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(b<<2)|(b>>6);
         *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(r<<2)|(r>>6);
-        *(short_src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1)=(g<<2)|(g>>6);
+        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(g<<2)|(g>>6);
     }
     else if(raw_format==IMAGE_FORMAT_RAW12_RGGB)
     {
@@ -1323,7 +1323,7 @@ int setRAWValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(r<<4)|(r>>4);
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(g<<4)|(g>>4);
         *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(g<<4)|(g>>4);
-        *(short_src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1)=(b<<4)|(b>>4);
+        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(b<<4)|(b>>4);
     }
     else if(raw_format==IMAGE_FORMAT_RAW12_GRBG)
     {
@@ -1334,7 +1334,7 @@ int setRAWValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(g<<4)|(g>>4);
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(r<<4)|(r>>4);
         *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(b<<4)|(b>>4);
-        *(short_src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1)=(g<<4)|(g>>4);
+        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(g<<4)|(g>>4);
     }
     else if(raw_format==IMAGE_FORMAT_RAW12_BGGR)
     {
@@ -1345,7 +1345,7 @@ int setRAWValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(b<<4)|(b>>4);
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(g<<4)|(g>>4);
         *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(g<<4)|(g>>4);
-        *(short_src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1)=(r<<4)|(r>>4);
+        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(r<<4)|(r>>4);
     }
     else if(raw_format==IMAGE_FORMAT_RAW12_GBRG)
     {
@@ -1356,7 +1356,7 @@ int setRAWValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(g<<4)|(g>>4);
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(b<<4)|(b>>4);
         *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(r<<4)|(r>>4);
-        *(short_src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1)=(g<<4)|(g>>4);
+        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(g<<4)|(g>>4);
     }
     else if(raw_format==IMAGE_FORMAT_RAW16_RGGB)
     {
@@ -1367,7 +1367,7 @@ int setRAWValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(r<<8)|r;
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(g<<8)|g;
         *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(g<<8)|g;
-        *(short_src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1)=(b<<8)|b;
+        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(b<<8)|b;
     }
     else if(raw_format==IMAGE_FORMAT_RAW16_GRBG)
     {
@@ -1378,7 +1378,7 @@ int setRAWValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(g<<8)|g;
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(r<<8)|r;
         *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(b<<8)|b;
-        *(short_src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1)=(g<<8)|g;
+        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(g<<8)|g;
     }
     else if(raw_format==IMAGE_FORMAT_RAW16_BGGR)
     {
@@ -1389,7 +1389,7 @@ int setRAWValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(b<<8)|b;
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(g<<8)|g;
         *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(g<<8)|g;
-        *(short_src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1)=(r<<8)|r;
+        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(r<<8)|r;
     }
     else if(raw_format==IMAGE_FORMAT_RAW16_GBRG)
     {
@@ -1400,11 +1400,11 @@ int setRAWValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(g<<8)|g;
         *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(b<<8)|b;
         *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(r<<8)|r;
-        *(short_src+((p_pos.y/2)*2*+1)*width+(p_pos.x/2)*2+1)=(g<<8)|g;
+        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(g<<8)|g;
     }
     else
     {
-        printf("not supported raw format %d,%s \n",raw_format,mapFormatToString(raw_format).c_str());
+        LOGE("not supported raw format %d,%s ",raw_format,mapFormatToString(raw_format).c_str());
         return -1;
     }
     return 0;
@@ -1414,7 +1414,7 @@ int getYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     LOG_CHECK_COND_RETURN(src==nullptr,-1,"src is nullptr");
     if(isYUVFormat((ImgFormat)yuv_format)==false)
     {
-        printf("only support YUV formats to get\n");
+        LOGE("only support YUV formats to get");
         return -1;
     }
     if(yuv_format==IMAGE_FORMAT_YUV)
@@ -1766,7 +1766,7 @@ int getYUVValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     }
     else
     {
-        printf("not supported yuv format %d,%s \n",yuv_format,mapFormatToString(yuv_format).c_str());
+        LOGE("not supported yuv format %d,%s",yuv_format,mapFormatToString(yuv_format).c_str());
         return -1;
     }
     return 0;
@@ -1775,7 +1775,7 @@ int setRGBValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
 {
     if(isRGBFormat((ImgFormat)rgb_format)==false)
     {
-        printf("only support RGB formats to set\n");
+        LOGE("only support RGB formats to set");
         return -1;
     }
     if( rgb_format==IMAGE_FORMAT_RGBA || rgb_format== IMAGE_FORMAT_RGBX)
@@ -1961,7 +1961,7 @@ int setRGBValueByFormat(unsigned char* src,unsigned int width,unsigned int heigh
     }
     else
     {
-        printf("not supported rgb format %d,%s \n",rgb_format,mapFormatToString(rgb_format).c_str());
+        LOGE("not supported rgb format %d,%s",rgb_format,mapFormatToString(rgb_format).c_str());
         return -1;
     }
     return 0;

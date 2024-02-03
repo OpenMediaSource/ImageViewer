@@ -4,6 +4,7 @@
 #include "rgbprocess.h"
 #include "yuvprocess.h"
 #include "grayprocess.h"
+#include "rawprocess.h"
 
 ImageHander::ImageHander(ImgFormat format)
 {
@@ -13,6 +14,8 @@ ImageHander::ImageHander(ImgFormat format)
         imageOps=std::make_shared<RGBProcess>();
     else if(isGRAYFormat(format))
         imageOps=std::make_shared<GrayProcess>();
+    else if(isRAWFormat(format))
+        imageOps=std::make_shared<RawProcess>();
     else
         std::cout<<format<<" format not supported"<<std::endl;
 }

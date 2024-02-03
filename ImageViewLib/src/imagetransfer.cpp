@@ -232,3 +232,7 @@ int raw_to_rgb(unsigned char* src,int src_format,unsigned char* dst,int dst_form
 {
     return rgb_to_rgb(src,src_format,dst,dst_format,width,height);
 }
+int raw_to_raw(unsigned char* src,int src_format,unsigned char* dst,int dst_format,unsigned int width,unsigned int height)
+{
+    return rgb_to_rgb(src,src_format,dst,dst_format,width,height);
+}

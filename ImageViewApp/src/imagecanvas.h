@@ -14,9 +14,6 @@
 #include <QSize>
 #include <QDataStream>
 #include <QFileInfo>
-#include "imagehander.h"
-#include "imageutils.h"
-
 
 class ImageCanvas : public QWidget
 {
@@ -47,6 +44,7 @@ private:
     void clearCanvas();
     void drawRGBCanvas(QPainter& painter,QRect& rect);
     void drawYUVCanvas(QPainter& painter,QRect& rect);
+    void drawRAWCanvas(QPainter& painter,QRect& rect);
     void drawNormalCanvas(QPainter& painter);
 
     QRect chooseBestRect();

@@ -1,5 +1,6 @@
 #include "rawprocess.h"
 #include "imagetransfer.h"
+#include "log.h"
 
 RawProcess::RawProcess()
 {
@@ -9,22 +10,22 @@ int RawProcess::transferImage(TransferParamsBuffer& data)
 {
     if(data.srcData==nullptr)
     {
-        printf("srcdata is null \n");
+        LOGE("srcdata is null");
         return -1;
     }
     if(data.dstData==nullptr)
     {
-        printf("dstdata is null \n");
+        LOGE("dstdata is null");
         return -1;
     }
     if(data.srcFormat<=0 || data.srcFormat >=IMAGE_FORMAT_MAX)
     {
-        printf("srcFormat is null \n");
+        LOGE("srcFormat is null");
         return -1;
     }
     if(data.dstFormat<=0 || data.dstFormat >=IMAGE_FORMAT_MAX)
     {
-        printf("dstFormat is null \n");
+        LOGE("dstFormat is null");
         return -1;
     }
     dumpTransferParamsBuffer(data);
@@ -32,9 +33,23 @@ int RawProcess::transferImage(TransferParamsBuffer& data)
     {
         if(raw_to_rgb(data.srcData,data.srcFormat,data.dstData,data.dstFormat,data.width,data.height))
         {
-            printf("rgb to rgb transfer failed \n");
+            LOGE("rgb to rgb transfer failed");
             return -1;
         }
+    }
+    else if(isRAWFormat(data.srcFormat)&&isRAWFormat(data.dstFormat))
+    {
+        if(raw_to_raw(data.srcData,data.srcFormat,data.dstData,data.dstFormat,data.width,data.height))
+        {
+            LOGE("rgb to rgb transfer failed");
+            return -1;
+        }
+    }
+    else
+    {
+        LOGE("transfer src format %s to dst format %s not supported",
+            mapFormatToString(data.srcFormat).c_str(),mapFormatToString(data.dstFormat).c_str());
+        return -1;
     }
     return 0;
 }

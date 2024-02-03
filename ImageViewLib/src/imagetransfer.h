@@ -891,6 +891,7 @@ int yuyv_to_i420(const unsigned char *yuyv, unsigned char *i420, unsigned int wi
 
 
 int raw_to_rgb(unsigned char* src,int src_format,unsigned char* dst,int dst_format,unsigned int width,unsigned int height);
+int raw_to_raw(unsigned char* src,int src_format,unsigned char* dst,int dst_format,unsigned int width,unsigned int height);
 
 /***************raw to others data format************************/
 #endif // RGB2YUV_H

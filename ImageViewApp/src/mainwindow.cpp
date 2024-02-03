@@ -94,7 +94,7 @@ void MainWindow::fileChanged(QAction * action)
         //打开图片操作
         QString fileName = QFileDialog::getOpenFileName(
                     this, tr("open image file"),
-                    "./", tr("All files (*.*);;Image files(*.bmp *.jpg *.pbm *.pgm *.png *.ppm *.xbm *.xpm);;YUV files (*.YUV *.yuv *.YUVA *.yuva);;RGB files (*.rgb *.RGB *.RGBA *.rgba)"));
+                    "./", tr("All files (*.*);;Image files(*.bmp *.jpg *.pbm *.pgm *.png *.ppm *.xbm *.xpm);;YUV files (*.YUV *.yuv *.YUVA *.yuva);;RGB files (*.rgb *.RGB *.RGBA *.rgba);;RAW files (*.raw8 *.raw10 *.raw12 *.raw16)"));
 
         if(fileName.isEmpty())
         {
@@ -120,7 +120,15 @@ void MainWindow::fileChanged(QAction * action)
     }
     else if(action->text()==tr("Save"))
     {
-        QString filePath = QFileDialog::getSaveFileName(nullptr, "Save Image", "./", "Images (*.png *.bmp *.jpg *.ppm *.xbm *.xpm)");
+        QString filter="";
+        std::vector<ImgFormat> supportFormats=querySupportFormats();
+        for(int i=0;i<supportFormats.size();i++)
+        {
+            QString format=QString::fromStdString(mapFormatToString(supportFormats[i]));
+            QString str=QString("%1 files(*.%2);; ").arg(format).arg(format.toLower());
+            filter+=str;
+        }
+        QString filePath = QFileDialog::getSaveFileName(nullptr, tr("Save Image"), tr("test.jpg"),filter);
         if (!filePath.isEmpty()) {
             QString notice=QString("save image %1").arg(filePath);
             noticeQString(notice);
