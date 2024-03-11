@@ -72,6 +72,19 @@
     主要是基于QT  发的一款带有UI界面的图片查看器，数据流主要是UI界面 -> 控件响应 -> 图片加载类加载图片 -> UI控件显示图片。
 
 
+#### 编译教程
+本项目可以基于qmake或者cmake进行编译。
+windows 平台cmake编译：
+```
+cmake .. -G "MinGW Makefiles"
+make -j8
+```
+linux 平台cmake编译：
+```
+cmake .. -G "Unix Makefiles"
+make -j8
+```
+
 #### 安装教程
 
 windows 平台：直接运行exe即可，无需安装。
