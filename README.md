@@ -77,7 +77,7 @@
 windows 平台cmake编译：
 ```
 cmake .. -G "MinGW Makefiles"
-make -j8
+mingw32-make -j8
 ```
 linux 平台cmake编译：
 ```
