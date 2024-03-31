@@ -76,11 +76,19 @@
 本项目可以基于qmake或者cmake进行编译。
 windows 平台cmake编译：
 ```
+mkdir -p build && cd  build
 cmake .. -G "MinGW Makefiles"
+mingw32-make -j8
+```
+windows 平台qmake编译：
+```
+mkdir -p build && cd  build
+qmake ../ImageView.pro
 mingw32-make -j8
 ```
 linux 平台cmake编译：
 ```
+mkdir -p build && cd  build
 cmake .. -G "Unix Makefiles"
 make -j8
 ```
