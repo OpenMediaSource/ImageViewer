@@ -62,7 +62,7 @@
 #### 软件架构
 
  **项目架构说明**   
-    ImageViewer是使用libImageView的基于QT6.0编的一个图片查看器。  
+    ImageViewer是使用libImageView的基于QT5.15编的一个图片查看器。  
     ImageViewerLib是提供图片操作的一系列的实现库。  
     ImageViewerUtils使用libImageView的基于命令行的编写的一个图片查看器。  
     ImageViewerTest是基于谷歌测试框架gtest的一个单元测试项目,目前未使用.
@@ -74,6 +74,7 @@
 
 #### 编译教程
 本项目可以基于qmake或者cmake进行编译。
+需要在Windows或者Linux平台安装QT5.15的开发库，才可以进行编译。
 windows 平台cmake编译：
 ```
 mkdir -p build && cd  build
