@@ -19,8 +19,8 @@ set(CMAKE_AUTOUIC_SEARCH_PATHS ${CMAKE_CURRENT_SOURCE_DIR}/res)
  
 #设置可执行文件的输出路径，默认在哪个路径编译则会放在哪个路径，而我们是在/build下编译，要存放在/bin路径
 #set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/bin)
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
-# #将各个文件夹下的所有文件打包
+find_package(Qt5 REQUIRED COMPONENTS Core Gui Widgets)
+#将各个文件夹下的所有文件打包
 FILE(GLOB ${PROJECT_NAME}_SOURCES "./src/*.cpp")
 FILE(GLOB ${PROJECT_NAME}_UI "./res/*.ui")
 FILE(GLOB ${PROJECT_NAME}_QRC "./qrc/*.qrc")
@@ -35,13 +35,11 @@ include_directories(${PROJECT_SOURCE_DIR})
 # include_directories(${QT6_INCLUDE_DIRS})
 include_directories(${ImageViewLibDir}/src)
 link_directories(${ImageViewLibDir}/lib)
-# message("${Qt6_DIR}")
-# message("${Qt6_FOUND}")
-# message("${Qt6_INCLUDE_DIRS}")
-# message("${Qt6Core_INCLUDE_DIRS}")
-# message("${Qt6Widgets_INCLUDE_DIRS}")
-#qt_standard_project_setup and qt_add_executable need > QT6.3
-# qt_standard_project_setup()
+# message("${Qt5_DIR}")
+# message("${Qt5_FOUND}")
+# message("${Qt5_INCLUDE_DIRS}")
+# message("${Qt5Core_INCLUDE_DIRS}")
+# message("${Qt5Widgets_INCLUDE_DIRS}")
 
 # qt_add_executable(${TARGET}
 #     ${${PROJECT_NAME}_UI}
@@ -56,7 +54,7 @@ add_executable(${TARGET}
           )       
 
 #和Qt的库进行链接
-target_link_libraries(${TARGET} Qt6::Core Qt6::Gui Qt6::Widgets ImageView)
+target_link_libraries(${TARGET} Qt5::Core Qt5::Gui Qt5::Widgets ImageView)
 
 set_target_properties(${TARGET} PROPERTIES
     WIN32_EXECUTABLE ON

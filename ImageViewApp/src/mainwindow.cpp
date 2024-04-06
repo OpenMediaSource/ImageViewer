@@ -167,7 +167,8 @@ void MainWindow::showOpsArea()
     if(ui->frameOps->isVisible()==false)
         ui->frameOps->setVisible(true);
 }
-void MainWindow::enterEvent(QEnterEvent *event)
+// void MainWindow::enterEvent(QEnterEvent *event)
+void MainWindow::enterEvent(QEvent *event)
 {
     // QString notice=QString("enter widget area");
     // noticeQString(notice);
@@ -202,7 +203,7 @@ void MainWindow::mouseDoubleClickEvent(QMouseEvent *event)
 }
 void MainWindow::mouseMoveEvent(QMouseEvent *event)
 {
-    QPointF mfpos=event->position();
+    QPointF mfpos=event->localPos();
     // QString notice=QString("relative move mouse to (%1,%2)").arg(mfpos.x()).arg(mfpos.y());
     // noticeQString(notice);
     QRect rrect=ui->frame->frameGeometry();
