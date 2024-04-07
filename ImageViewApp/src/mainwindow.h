@@ -5,6 +5,7 @@
 #include <QMessageBox>
 #include <QFileDialog>
 #include <QMouseEvent>
+#include <QWheelEvent>
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
@@ -45,6 +46,7 @@ signals:
     void updateCanvasHeight(int height);
     void updateCanvasFormat(int format);
     void saveCanvasImage(QString file);
+    void updateCanvasScale(float);
 protected:
     //void enterEvent(QEvent *event)override; //QT older version(such as 5.15)  enter event
     // void enterEvent(QEnterEvent *event)override;//QT newer version(such as 6.0.0)  enter event
@@ -54,5 +56,6 @@ protected:
     void mouseReleaseEvent(QMouseEvent *event)override;
     void mouseDoubleClickEvent(QMouseEvent *event)override;
     void mouseMoveEvent(QMouseEvent *event)override;
+    void wheelEvent(QWheelEvent *event) override;
 };
 #endif // MAINWINDOW_H

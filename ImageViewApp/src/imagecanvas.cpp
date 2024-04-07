@@ -91,6 +91,7 @@ void ImageCanvas::drawCanvas()
     //使用画刷
     painter.setBrush(brush);
     painter.drawRect(rect());
+    // painter.scale(scaleFactor,scaleFactor);
     // 指定要绘制的图片（将图片路径替换为有效的图片路径）
     QFileInfo fileinfo = QFileInfo(imagefile);
 #if 0
@@ -434,5 +435,15 @@ void ImageCanvas::updateImageFormat(int format)
         imageFormat=format;
     }
     QString notice=QString("current image width , height and format is (%1,%2,%3)").arg(imageWidth).arg(imageHeight).arg(QString::fromStdString(mapFormatToString(imageFormat)));
+    emit updateCanvasNotice(notice);
+}
+void ImageCanvas::updateCanvasScale(float scaleFactor)
+{
+    if(scaleFactor!=1.0)
+    {
+        this->scaleFactor=scaleFactor;
+        update();
+    }
+    QString notice=QString("current image scale factor is %1").arg(scaleFactor);
     emit updateCanvasNotice(notice);
 }

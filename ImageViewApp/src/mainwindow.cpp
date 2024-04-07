@@ -26,7 +26,8 @@ MainWindow::MainWindow(QWidget *parent)
     connect(this,SIGNAL(clearCanvasPath(QString)),ui->canvasWidget,SLOT(clearImagePath(QString)));
     connect(this,SIGNAL(updateCanvasWidth(int)),ui->canvasWidget,SLOT(updateImageWidth(int)));
     connect(this,SIGNAL(updateCanvasHeight(int)),ui->canvasWidget,SLOT(updateImageHeight(int)));
-    connect(this,SIGNAL(updateCanvasFormat(int)),ui->canvasWidget,SLOT(updateImageFormat(int)));    
+    connect(this,SIGNAL(updateCanvasFormat(int)),ui->canvasWidget,SLOT(updateImageFormat(int)));
+    connect(this,SIGNAL(updateCanvasScale(float)),ui->canvasWidget,SLOT(updateImageScale(float)));
     connect(ui->canvasWidget,SIGNAL(freshImageWidth(int)),this,SLOT(freshCanvasWidth(int)));
     connect(ui->canvasWidget,SIGNAL(freshImageHeight(int)),this,SLOT(freshCanvasHeight(int)));
     connect(ui->canvasWidget,SIGNAL(freshImageFormat(int)),this,SLOT(freshCanvasFormat(int)));
@@ -273,4 +274,17 @@ for(int m = 0; m < ui->comboBoxCFormat->count(); m++)
     }
 }
 #endif
+}
+void MainWindow::wheelEvent(QWheelEvent *event)
+{
+    const double delta = event->angleDelta().y() / 8;
+    static double scaleFactor=1.0;
+    scaleFactor += (delta * 0.001);
+    scaleFactor = qBound(0.1, scaleFactor, 10.0); // 限制缩放级别
+    QString notice=QString("current image scale factor is %1").arg(scaleFactor);
+    noticeQString(notice);
+    if(scaleFactor!=1.0)
+    {
+        emit updateCanvasScale(scaleFactor);
+    }
 }

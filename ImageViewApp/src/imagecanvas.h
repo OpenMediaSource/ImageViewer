@@ -30,6 +30,7 @@ public slots:
     void updateImageHeight(int height);
     void updateImageFormat(int format);
     void saveImagePath(QString path);
+    void updateCanvasScale(float scaleFactor);
 signals:
     void updateCanvasNotice(QString notice);
     void hideInputWindow();
@@ -46,6 +47,7 @@ private:
     void drawYUVCanvas(QPainter& painter,QRect& rect);
     void drawRAWCanvas(QPainter& painter,QRect& rect);
     void drawNormalCanvas(QPainter& painter);
+    void freshCanvasScale(float scaleFactor);
 
     QRect chooseBestRect();
     int checkImageSize();
@@ -56,6 +58,7 @@ private:
     int imageHeight;
     //image format
     int imageFormat;
+    float scaleFactor;
     QSharedPointer<char> srcSharePtr;
     QSharedPointer<char> dstSharePtr;
 };
