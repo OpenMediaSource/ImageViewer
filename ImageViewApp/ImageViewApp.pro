@@ -18,7 +18,7 @@ DEFINES += QT_DEPRECATED_WARNINGS
 INCLUDEPATH += $$top_srcdir/ImageViewLib/src
 INCLUDEPATH += $$top_srcdir/ImageViewApp/src
 
-LIBS += -L$$top_srcdir/ImageViewLib/lib -lImageView
+LIBS += -L../ImageViewLib/lib -lImageView
 
 SOURCES += $$files(src/*.cpp, true)
 HEADERS += $$files(src/*.h, true)

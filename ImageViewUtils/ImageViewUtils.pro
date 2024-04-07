@@ -8,6 +8,6 @@ SOURCES += $$files(src/*.cpp, true) \
 
 HEADERS += $$files(src/*.h, true) \
 
-INCLUDEPATH += $$top_srcdir/ImageViewLib/src
+INCLUDEPATH += ../ImageViewLib/src
 
-LIBS += -L$$top_builddir/ImageViewLib/lib -lImageView
+LIBS += -L../ImageViewLib/lib -lImageView

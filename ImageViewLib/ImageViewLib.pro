@@ -1,8 +1,8 @@
 TEMPLATE = lib
 CONFIG += dll
 CONFIG += c++11
-#CONFIG += staticlib
-CONFIG += object_parallel_to_source
+CONFIG += staticlib
+#CONFIG += object_parallel_to_source
 
 TARGET = ImageView
 DESTDIR = lib
