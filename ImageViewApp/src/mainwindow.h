@@ -48,14 +48,16 @@ signals:
     void saveCanvasImage(QString file);
     void updateCanvasScale(float);
 protected:
+#if 0
     //void enterEvent(QEvent *event)override; //QT older version(such as 5.15)  enter event
     // void enterEvent(QEnterEvent *event)override;//QT newer version(such as 6.0.0)  enter event
     void enterEvent(QEvent *event)override;
     void leaveEvent(QEvent *event)override;
     void mousePressEvent(QMouseEvent *event)override;
     void mouseReleaseEvent(QMouseEvent *event)override;
+    void wheelEvent(QWheelEvent *event) override;
+#endif
     void mouseDoubleClickEvent(QMouseEvent *event)override;
     void mouseMoveEvent(QMouseEvent *event)override;
-    void wheelEvent(QWheelEvent *event) override;
 };
 #endif // MAINWINDOW_H

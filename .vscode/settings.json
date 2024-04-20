@@ -60,6 +60,10 @@
         "thread": "cpp",
         "variant": "cpp",
         "qimage": "cpp",
-        "qsharedpointer": "cpp"
+        "qsharedpointer": "cpp",
+        "qmouseevent": "cpp",
+        "qfileinfo": "cpp",
+        "qgraphicsitem": "cpp",
+        "qgraphicsview": "cpp"
     }
 }

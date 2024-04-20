@@ -1,3 +1,4 @@
+#include <QDebug>
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
 #include "imageutils.h"
@@ -168,6 +169,32 @@ void MainWindow::showOpsArea()
     if(ui->frameOps->isVisible()==false)
         ui->frameOps->setVisible(true);
 }
+
+void MainWindow::freshCanvasWidth(int width)
+{
+    QString notice=QString("%1").arg(width);
+    ui->lineEditW->setText(notice);
+}
+void MainWindow::freshCanvasHeight(int height)
+{
+    QString notice=QString("%1").arg(height);
+    ui->lineEditH->setText(notice);
+}
+void MainWindow::freshCanvasFormat(int format)
+{
+    int idx=ui->comboBoxCFormat->findText(QString::fromStdString(mapFormatToString(format)));
+    ui->comboBoxCFormat->setCurrentIndex(idx);
+#if 0
+for(int m = 0; m < ui->comboBoxCFormat->count(); m++)
+{
+    if(ui->comboBoxCFormat->itemText(m) == QString::fromStdString(mapFormatToString(format)))
+    {
+
+    }
+}
+#endif
+}
+#if 0
 // void MainWindow::enterEvent(QEnterEvent *event)
 void MainWindow::enterEvent(QEvent *event)
 {
@@ -189,6 +216,21 @@ void MainWindow::mouseReleaseEvent(QMouseEvent *event)
     // QString notice=QString("release mouse");
     // noticeQString(notice);
 }
+
+void MainWindow::wheelEvent(QWheelEvent *event)
+{
+    const double delta = event->angleDelta().y() / 8;
+    static double scaleFactor=1.0;
+    scaleFactor += (delta * 0.001);
+    scaleFactor = qBound(0.1, scaleFactor, 10.0); // 限制缩放级别
+    QString notice=QString("current image scale factor is %1").arg(scaleFactor);
+    noticeQString(notice);
+    if(scaleFactor!=1.0)
+    {
+        emit updateCanvasScale(scaleFactor);
+    }
+}
+#endif
 void MainWindow::mouseDoubleClickEvent(QMouseEvent *event)
 {
     // QString notice=QString("double click mouse");
@@ -249,42 +291,5 @@ void MainWindow::mouseMoveEvent(QMouseEvent *event)
     else
     {
         hideOpsArea();
-    }
-}
-void MainWindow::freshCanvasWidth(int width)
-{
-    QString notice=QString("%1").arg(width);
-    ui->lineEditW->setText(notice);
-}
-void MainWindow::freshCanvasHeight(int height)
-{
-    QString notice=QString("%1").arg(height);
-    ui->lineEditH->setText(notice);
-}
-void MainWindow::freshCanvasFormat(int format)
-{
-    int idx=ui->comboBoxCFormat->findText(QString::fromStdString(mapFormatToString(format)));
-    ui->comboBoxCFormat->setCurrentIndex(idx);
-#if 0
-for(int m = 0; m < ui->comboBoxCFormat->count(); m++)
-{
-    if(ui->comboBoxCFormat->itemText(m) == QString::fromStdString(mapFormatToString(format)))
-    {
-
-    }
-}
-#endif
-}
-void MainWindow::wheelEvent(QWheelEvent *event)
-{
-    const double delta = event->angleDelta().y() / 8;
-    static double scaleFactor=1.0;
-    scaleFactor += (delta * 0.001);
-    scaleFactor = qBound(0.1, scaleFactor, 10.0); // 限制缩放级别
-    QString notice=QString("current image scale factor is %1").arg(scaleFactor);
-    noticeQString(notice);
-    if(scaleFactor!=1.0)
-    {
-        emit updateCanvasScale(scaleFactor);
     }
 }
