@@ -46,6 +46,7 @@ protected:
     void mouseReleaseEvent(QMouseEvent *event) Q_DECL_OVERRIDE;
     // 放大/缩小
     void wheelEvent(QWheelEvent *event) Q_DECL_OVERRIDE;
+    bool event(QEvent *event)Q_DECL_OVERRIDE;
 private:
     float scaleFactor;
     QSharedPointer<char> srcSharePtr;

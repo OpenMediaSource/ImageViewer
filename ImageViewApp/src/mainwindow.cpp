@@ -54,9 +54,17 @@ MainWindow::~MainWindow()
 void MainWindow::noticeQString(QString text)
 {
 //    ui->textEditNotice->setText(text);
-    qDebug()<<"notice:"<<text;
+    // qDebug()<<"notice:"<<text;
     //  ui->textEditNotice->append(text);
-     ui->textEditNotice->append(text);
+#define HISTORY_TEXT_CNT 10
+    static int historyCnt=0;
+    if(historyCnt%HISTORY_TEXT_CNT==0)
+    {
+        ui->textEditNotice->clearHistory();
+        ui->textEditNotice->setText("--------------------------------");
+        historyCnt++;
+    }
+    ui->textEditNotice->append(text);
 }
 void MainWindow::widthTextChanged()
 {
@@ -247,49 +255,41 @@ void MainWindow::mouseDoubleClickEvent(QMouseEvent *event)
 void MainWindow::mouseMoveEvent(QMouseEvent *event)
 {
     QPointF mfpos=event->localPos();
-    // QString notice=QString("relative move mouse to (%1,%2)").arg(mfpos.x()).arg(mfpos.y());
-    // noticeQString(notice);
+    QString notice=QString("relative move mouse to (%1,%2)").arg(mfpos.x()).arg(mfpos.y());
+    noticeQString(notice);
     QRect rrect=ui->frame->frameGeometry();
-    // notice=QString("inputframe area pos (%1,%2,%3,%4)").arg(rrect.topLeft().x()).arg(rrect.topLeft().y()).arg(rrect.bottomRight().x()).arg(rrect.bottomRight().y());
-    // noticeQString(notice);
+    notice=QString("local frame area pos (%1,%2,%3,%4)").arg(rrect.topLeft().x()).arg(rrect.topLeft().y()).arg(rrect.bottomRight().x()).arg(rrect.bottomRight().y());
+    noticeQString(notice);
     QPoint ltpos=ui->frame->mapToGlobal(rrect.topLeft());
     QPoint btpos=ui->frame->mapToGlobal(rrect.bottomRight());
     QPoint mpos=ui->frame->mapToGlobal(mfpos.toPoint());
     QRect frect=QRect(ltpos,btpos);
-    // QPoint rbpos=ui->frame->mapTo(ui->frame,rrect.bottomRight());
-    // QPoint rpos=ui->frame->mapFromGlobal(QPoint(apos.x(),apos.y()));
-    // notice=QString("global move mouse to (%1,%2),frame area pos (%3,%4,%5,%6)").arg(mpos.x()).arg(mpos.y()).arg(ltpos.x()).arg(ltpos.y()).arg(btpos.x()).arg(btpos.y());
-    // noticeQString(notice);
-    // // QRect rect=ui->frame->frameRect();
-    // QRect rect=ui->frame->frameGeometry();
-    // // QRect rect=ui->frame->mapToGlobal(ui->frame->frameRect());
-    // notice=QString("move mouse to qframe (%1,%2,%3,%4)").arg(ltpos.x()).arg(ltpos.y()).arg(rbpos.x()).arg(rbpos.y());
-    // noticeQString(notice);
+    notice=QString("global frame area pos (%3,%4,%5,%6)").arg(ltpos.x()).arg(ltpos.y()).arg(btpos.x()).arg(btpos.y());
+    noticeQString(notice);
     if(frect.contains(mpos))
     {
         showInputArea();
-        // notice=QString("move mouse to qframe (%1,%2,%3,%4)").arg(ltpos.x()).arg(ltpos.y()).arg(btpos.x()).arg(btpos.y());
-        // noticeQString(notice);
     }
     else
     {
         hideInputArea();
     }
     rrect=ui->frameOps->frameGeometry();
+    notice=QString("local frameOps area pos (%1,%2,%3,%4)").arg(rrect.topLeft().x()).arg(rrect.topLeft().y()).arg(rrect.bottomRight().x()).arg(rrect.bottomRight().y());
+    noticeQString(notice);
     ltpos=ui->frameOps->mapToGlobal(rrect.topLeft());
     btpos=ui->frameOps->mapToGlobal(rrect.bottomRight());
     mpos=ui->frameOps->mapToGlobal(mfpos.toPoint());
     frect=QRect(ltpos,btpos);
-    // notice=QString("opsframe area pos (%1,%2,%3,%4)").arg(rrect.topLeft().x()).arg(rrect.topLeft().y()).arg(rrect.bottomRight().x()).arg(rrect.bottomRight().y());
-    // noticeQString(notice);
+    notice=QString("global opsframe area pos (%1,%2,%3,%4)").arg(ltpos.x()).arg(ltpos.y()).arg(btpos.x()).arg(btpos.y());
+    noticeQString(notice);
     if(frect.contains(mpos))
     {
         showOpsArea();
-        // notice=QString("move mouse to qopsframe (%1,%2,%3,%4)").arg(ltpos.x()).arg(ltpos.y()).arg(btpos.x()).arg(btpos.y());
-        // noticeQString(notice);
     }
     else
     {
         hideOpsArea();
     }
+    QWidget::mouseMoveEvent(event);
 }

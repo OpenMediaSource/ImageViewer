@@ -291,6 +291,17 @@ void ImageCanvas::wheelEvent(QWheelEvent *event)
     // 正值表示滚轮远离使用者（放大），负值表示朝向使用者（缩小）
     scrollAmount.y() > 0 ? zoomIn() : zoomOut();
 }
+bool ImageCanvas::event(QEvent *event)
+{
+    if (event->type() == QEvent::MouseMove) {
+       // 处理子控件自己的逻辑
+       // 将事件传递给父控件
+       QMouseEvent *mouseEvent = static_cast<QMouseEvent*>(event);
+       mouseMoveEvent(mouseEvent);
+       return true;
+   }
+    return QWidget::event(event);
+}
 // 放大
 void ImageCanvas::zoomIn()
 {
