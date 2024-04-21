@@ -4,7 +4,7 @@
 #include <QSharedPointer>
 #include <QGraphicsView>
 #include <QKeyEvent>
-
+#include "imageitem.h"
 
 class ImageCanvas : public QGraphicsView
 {
@@ -28,28 +28,15 @@ public slots:
     void updateImageHeight(int height);
     void updateImageFormat(int format);
     void saveImagePath(QString path);
-    void updateCanvasScale(float scaleFactor);
     void zoomIn();  // 放大
     void zoomOut();  // 缩小
     void zoom(float scaleFactor); // 缩放 - scaleFactor：缩放的比例因子
     void translate(QPointF delta);  // 平移
 signals:
     void updateCanvasNotice(QString notice);
-    void hideInputWindow();
-    void showInputWindow();
     void freshImageWidth(int width);
     void freshImageHeight(int height);
     void freshImageFormat(int format);
-protected:
-    // void paintEvent(QPaintEvent *) override;
-private:
-    void drawCanvas();
-    void clearCanvas();
-    void drawRGBCanvas(QPainter& painter,QRect& rect);
-    void drawYUVCanvas(QPainter& painter,QRect& rect);
-    void drawRAWCanvas(QPainter& painter,QRect& rect);
-    void drawNormalCanvas(QPainter& painter);
-    void freshCanvasScale(float scaleFactor);
 protected:
     // 上/下/左/右键向各个方向移动、加/减键进行缩放、空格/回车键旋转
     void keyPressEvent(QKeyEvent *event) Q_DECL_OVERRIDE;
@@ -60,14 +47,6 @@ protected:
     // 放大/缩小
     void wheelEvent(QWheelEvent *event) Q_DECL_OVERRIDE;
 private:
-    int checkImageSize();
-    QString imagefile;
-    QImage curImage;
-    //image resolution
-    int imageWidth;
-    int imageHeight;
-    //image format
-    int imageFormat;
     float scaleFactor;
     QSharedPointer<char> srcSharePtr;
     QSharedPointer<char> dstSharePtr;
@@ -77,6 +56,7 @@ private:
     bool m_bMouseTranslate;  // 平移标识
     QPoint m_lastMousePos;  // 鼠标最后按下的位置
     qreal m_scale;  // 缩放值
+    ImageItem* imageItem;
 };
 
 #endif // IMAGECANVAS_H
