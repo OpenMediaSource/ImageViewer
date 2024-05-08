@@ -19,8 +19,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     connect(ui->comboBoxCFormat,SIGNAL(currentTextChanged(QString)),this,SLOT(colorFormatChanged(QString)));
     connect(ui->canvasWidget,SIGNAL(updateCanvasNotice(QString)),this,SLOT(noticeQString(QString)));
-    connect(ui->canvasWidget,SIGNAL(hideInputWindow()),this,SLOT(hideInputArea()));
-    connect(ui->canvasWidget,SIGNAL(showInputWindow()),this,SLOT(showInputArea()));
+    connect(ui->toolButton,SIGNAL(click()),this,SLOT(viewSettingFrame()));
 
     connect(this,SIGNAL(saveCanvasImage(QString)),ui->canvasWidget,SLOT(saveImagePath(QString)));
     connect(this,SIGNAL(updateCanvasPath(QString)),ui->canvasWidget,SLOT(updateImagePath(QString)));
@@ -32,12 +31,9 @@ MainWindow::MainWindow(QWidget *parent)
     connect(ui->canvasWidget,SIGNAL(freshImageWidth(int)),this,SLOT(freshCanvasWidth(int)));
     connect(ui->canvasWidget,SIGNAL(freshImageHeight(int)),this,SLOT(freshCanvasHeight(int)));
     connect(ui->canvasWidget,SIGNAL(freshImageFormat(int)),this,SLOT(freshCanvasFormat(int)));
-    // connect(ui->textEditNotice,SIGNAL(textChanged()),this,[=](){ui->textEditNotice->moveCursor(QTextCursor::End)});
-    // hideInputArea();
-    // QString notice=QString("Qframe rest to (%1,%2,%3,%4)").arg(x).arg(y);
-    // noticeQString(notice);
     winTitleString=windowTitle();
     curFilename="";
+    showSettingFrame=false;
     loadSupportedFormat();
 }
 
@@ -53,18 +49,6 @@ MainWindow::~MainWindow()
 }
 void MainWindow::noticeQString(QString text)
 {
-//    ui->textEditNotice->setText(text);
-    // qDebug()<<"notice:"<<text;
-    //  ui->textEditNotice->append(text);
-#define HISTORY_TEXT_CNT 10
-    static int historyCnt=0;
-    if(historyCnt%HISTORY_TEXT_CNT==0)
-    {
-        ui->textEditNotice->clearHistory();
-        ui->textEditNotice->setText("--------------------------------");
-        historyCnt++;
-    }
-    ui->textEditNotice->append(text);
 }
 void MainWindow::widthTextChanged()
 {
@@ -153,29 +137,11 @@ void MainWindow::fileChanged(QAction * action)
     }
 
 }
-void MainWindow::hideInputArea()
+void MainWindow::viewSettingFrame()
 {
-    // qDebug()<<"hide area";
-    if(ui->frame->isVisible())
-       ui->frame->setVisible(false);
-}
-void MainWindow::showInputArea()
-{
-    // qDebug()<<"show area";
-    if(ui->frame->isVisible()==false)
-        ui->frame->setVisible(true);
-}
-void MainWindow::hideOpsArea()
-{
-    // qDebug()<<"hide area";
-    if(ui->frameOps->isVisible())
-       ui->frameOps->setVisible(false);
-}
-void MainWindow::showOpsArea()
-{
-    // qDebug()<<"show area";s
-    if(ui->frameOps->isVisible()==false)
-        ui->frameOps->setVisible(true);
+    ui->toolButton->setArrowType(showSettingFrame?Qt::RightArrow:Qt::LeftArrow);
+    ui->frameSetting->setVisible(showSettingFrame);
+    showSettingFrame=showSettingFrame?false:true;
 }
 
 void MainWindow::freshCanvasWidth(int width)
@@ -192,51 +158,26 @@ void MainWindow::freshCanvasFormat(int format)
 {
     int idx=ui->comboBoxCFormat->findText(QString::fromStdString(mapFormatToString(format)));
     ui->comboBoxCFormat->setCurrentIndex(idx);
-#if 0
-for(int m = 0; m < ui->comboBoxCFormat->count(); m++)
-{
-    if(ui->comboBoxCFormat->itemText(m) == QString::fromStdString(mapFormatToString(format)))
-    {
-
-    }
-}
-#endif
 }
 #if 0
-// void MainWindow::enterEvent(QEnterEvent *event)
-void MainWindow::enterEvent(QEvent *event)
+bool MainWindow::eventFilter(QObject *obj, QEvent *event)
 {
-    // QString notice=QString("enter widget area");
-    // noticeQString(notice);
-}
-void MainWindow::leaveEvent(QEvent *event)
-{
-    // QString notice=QString("leave widget area");
-    // noticeQString(notice);
-}
-void MainWindow::mousePressEvent(QMouseEvent *event)
-{
-    // QString notice=QString("press mouse");
-    // noticeQString(notice);
-}
-void MainWindow::mouseReleaseEvent(QMouseEvent *event)
-{
-    // QString notice=QString("release mouse");
-    // noticeQString(notice);
-}
-
-void MainWindow::wheelEvent(QWheelEvent *event)
-{
-    const double delta = event->angleDelta().y() / 8;
-    static double scaleFactor=1.0;
-    scaleFactor += (delta * 0.001);
-    scaleFactor = qBound(0.1, scaleFactor, 10.0); // 限制缩放级别
-    QString notice=QString("current image scale factor is %1").arg(scaleFactor);
-    noticeQString(notice);
-    if(scaleFactor!=1.0)
-    {
-        emit updateCanvasScale(scaleFactor);
-    }
+    if (obj == ui->frameSetting)
+     {
+         if (event->type() == QEvent::HoverEnter)	//鼠标进入浅红色侧边栏中悬浮，正向播动画
+         {
+             m_propertyAnimation->setDirection(QAbstractAnimation::Forward);
+             m_propertyAnimation->start();
+             return true;
+         }
+         else if (event->type() == QEvent::HoverLeave) //鼠标离开浅红色侧边栏，反向播动画
+         {
+             m_propertyAnimation->setDirection(QAbstractAnimation::Backward);
+             m_propertyAnimation->start();
+             return false;
+         }
+     }
+     return QWidget::eventFilter(obj, event);
 }
 #endif
 void MainWindow::mouseDoubleClickEvent(QMouseEvent *event)
@@ -251,45 +192,4 @@ void MainWindow::mouseDoubleClickEvent(QMouseEvent *event)
     {
         setWindowState(Qt::WindowMaximized);
     }
-}
-void MainWindow::mouseMoveEvent(QMouseEvent *event)
-{
-    QPointF mfpos=event->localPos();
-    QString notice=QString("relative move mouse to (%1,%2)").arg(mfpos.x()).arg(mfpos.y());
-    noticeQString(notice);
-    QRect rrect=ui->frame->frameGeometry();
-    notice=QString("local frame area pos (%1,%2,%3,%4)").arg(rrect.topLeft().x()).arg(rrect.topLeft().y()).arg(rrect.bottomRight().x()).arg(rrect.bottomRight().y());
-    noticeQString(notice);
-    QPoint ltpos=ui->frame->mapToGlobal(rrect.topLeft());
-    QPoint btpos=ui->frame->mapToGlobal(rrect.bottomRight());
-    QPoint mpos=ui->frame->mapToGlobal(mfpos.toPoint());
-    QRect frect=QRect(ltpos,btpos);
-    notice=QString("global frame area pos (%3,%4,%5,%6)").arg(ltpos.x()).arg(ltpos.y()).arg(btpos.x()).arg(btpos.y());
-    noticeQString(notice);
-    if(frect.contains(mpos))
-    {
-        showInputArea();
-    }
-    else
-    {
-        hideInputArea();
-    }
-    rrect=ui->frameOps->frameGeometry();
-    notice=QString("local frameOps area pos (%1,%2,%3,%4)").arg(rrect.topLeft().x()).arg(rrect.topLeft().y()).arg(rrect.bottomRight().x()).arg(rrect.bottomRight().y());
-    noticeQString(notice);
-    ltpos=ui->frameOps->mapToGlobal(rrect.topLeft());
-    btpos=ui->frameOps->mapToGlobal(rrect.bottomRight());
-    mpos=ui->frameOps->mapToGlobal(mfpos.toPoint());
-    frect=QRect(ltpos,btpos);
-    notice=QString("global opsframe area pos (%1,%2,%3,%4)").arg(ltpos.x()).arg(ltpos.y()).arg(btpos.x()).arg(btpos.y());
-    noticeQString(notice);
-    if(frect.contains(mpos))
-    {
-        showOpsArea();
-    }
-    else
-    {
-        hideOpsArea();
-    }
-    QWidget::mouseMoveEvent(event);
 }

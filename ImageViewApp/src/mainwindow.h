@@ -6,6 +6,7 @@
 #include <QFileDialog>
 #include <QMouseEvent>
 #include <QWheelEvent>
+#include <QPropertyAnimation>
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
@@ -32,13 +33,10 @@ public slots:
     void fileChanged(QAction * action);
     void colorFormatChanged(QString format);
     void noticeQString(QString text);
-    void hideInputArea();
-    void showInputArea();
-    void hideOpsArea();
-    void showOpsArea();
     void freshCanvasWidth(int width);
     void freshCanvasHeight(int height);
     void freshCanvasFormat(int format);
+    void viewSettingFrame();
 signals:
     void updateCanvasPath(QString path);
     void clearCanvasPath(QString path);
@@ -48,16 +46,11 @@ signals:
     void saveCanvasImage(QString file);
     void updateCanvasScale(float);
 protected:
-#if 0
-    //void enterEvent(QEvent *event)override; //QT older version(such as 5.15)  enter event
-    // void enterEvent(QEnterEvent *event)override;//QT newer version(such as 6.0.0)  enter event
-    void enterEvent(QEvent *event)override;
-    void leaveEvent(QEvent *event)override;
-    void mousePressEvent(QMouseEvent *event)override;
-    void mouseReleaseEvent(QMouseEvent *event)override;
-    void wheelEvent(QWheelEvent *event) override;
-#endif
+    // bool eventFilter(QObject *obj, QEvent *event)override;
     void mouseDoubleClickEvent(QMouseEvent *event)override;
-    void mouseMoveEvent(QMouseEvent *event)override;
+    // void resizeEvent(QResizeEvent *event)override;
+private:
+    // QPropertyAnimation *m_propertyAnimation;
+    bool showSettingFrame;
 };
 #endif // MAINWINDOW_H

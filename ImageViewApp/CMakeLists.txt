@@ -54,7 +54,7 @@ add_executable(${TARGET}
           )       
 
 #和Qt的库进行链接
-target_link_libraries(${TARGET} Qt5::Core Qt5::Gui Qt5::Widgets ImageView)
+target_link_libraries(${TARGET} Qt5::Core Qt5::Gui Qt5::Widgets ImageView pthread)
 
 set_target_properties(${TARGET} PROPERTIES
     WIN32_EXECUTABLE ON
