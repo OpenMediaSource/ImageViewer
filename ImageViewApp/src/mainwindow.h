@@ -36,7 +36,7 @@ public slots:
     void freshCanvasWidth(int width);
     void freshCanvasHeight(int height);
     void freshCanvasFormat(int format);
-    void viewSettingFrame();
+    void viewSettingFrame(bool checked);
 signals:
     void updateCanvasPath(QString path);
     void clearCanvasPath(QString path);
@@ -46,7 +46,7 @@ signals:
     void saveCanvasImage(QString file);
     void updateCanvasScale(float);
 protected:
-    // bool eventFilter(QObject *obj, QEvent *event)override;
+    bool eventFilter(QObject *obj, QEvent *event)override;
     void mouseDoubleClickEvent(QMouseEvent *event)override;
     // void resizeEvent(QResizeEvent *event)override;
 private:

@@ -19,7 +19,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     connect(ui->comboBoxCFormat,SIGNAL(currentTextChanged(QString)),this,SLOT(colorFormatChanged(QString)));
     connect(ui->canvasWidget,SIGNAL(updateCanvasNotice(QString)),this,SLOT(noticeQString(QString)));
-    connect(ui->toolButton,SIGNAL(click()),this,SLOT(viewSettingFrame()));
+    connect(ui->toolButton,SIGNAL(clicked(bool)),this,SLOT(viewSettingFrame(bool)));
 
     connect(this,SIGNAL(saveCanvasImage(QString)),ui->canvasWidget,SLOT(saveImagePath(QString)));
     connect(this,SIGNAL(updateCanvasPath(QString)),ui->canvasWidget,SLOT(updateImagePath(QString)));
@@ -35,6 +35,9 @@ MainWindow::MainWindow(QWidget *parent)
     curFilename="";
     showSettingFrame=false;
     loadSupportedFormat();
+    ui->textBrowser->installEventFilter(this);
+    // ui->frameNotice->installEventFilter(this);
+    // ui->frameSetting->installEventFilter(this);
 }
 
 MainWindow::~MainWindow()
@@ -49,6 +52,7 @@ MainWindow::~MainWindow()
 }
 void MainWindow::noticeQString(QString text)
 {
+     ui->textBrowser->append(text);
 }
 void MainWindow::widthTextChanged()
 {
@@ -137,8 +141,10 @@ void MainWindow::fileChanged(QAction * action)
     }
 
 }
-void MainWindow::viewSettingFrame()
+void MainWindow::viewSettingFrame(bool checked)
 {
+    QString notice=QString("view setting frame is %1").arg(showSettingFrame);
+    noticeQString(notice);
     ui->toolButton->setArrowType(showSettingFrame?Qt::RightArrow:Qt::LeftArrow);
     ui->frameSetting->setVisible(showSettingFrame);
     showSettingFrame=showSettingFrame?false:true;
@@ -159,27 +165,32 @@ void MainWindow::freshCanvasFormat(int format)
     int idx=ui->comboBoxCFormat->findText(QString::fromStdString(mapFormatToString(format)));
     ui->comboBoxCFormat->setCurrentIndex(idx);
 }
-#if 0
 bool MainWindow::eventFilter(QObject *obj, QEvent *event)
 {
-    if (obj == ui->frameSetting)
+    if (obj == ui->textBrowser)
      {
-         if (event->type() == QEvent::HoverEnter)	//鼠标进入浅红色侧边栏中悬浮，正向播动画
+        if (event->type() == QEvent::MouseMove)
          {
-             m_propertyAnimation->setDirection(QAbstractAnimation::Forward);
-             m_propertyAnimation->start();
-             return true;
+            QMouseEvent* ev = static_cast<QMouseEvent*>(event);
+            if(ev->button()==Qt::LeftButton)
+            {
+                QString notice=QString("textBrowser event caped");
+                noticeQString(notice);
+            }
+            // return ui->canvasWidget->event(event);
+            return QWidget::eventFilter(obj, event);
          }
-         else if (event->type() == QEvent::HoverLeave) //鼠标离开浅红色侧边栏，反向播动画
+         else
          {
-             m_propertyAnimation->setDirection(QAbstractAnimation::Backward);
-             m_propertyAnimation->start();
-             return false;
+            return true;
          }
+
      }
-     return QWidget::eventFilter(obj, event);
+     else
+     {
+        return true;
+     }
 }
-#endif
 void MainWindow::mouseDoubleClickEvent(QMouseEvent *event)
 {
     // QString notice=QString("double click mouse");

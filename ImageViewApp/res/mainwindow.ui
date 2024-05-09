@@ -45,7 +45,7 @@
       <property name="mouseTracking">
        <bool>true</bool>
       </property>
-      <layout class="QHBoxLayout" name="horizontalLayout_2" stretch="1,4,16">
+      <layout class="QHBoxLayout" name="horizontalLayout_2" stretch="1,8,16">
        <property name="spacing">
         <number>6</number>
        </property>
@@ -143,7 +143,7 @@
           <string notr="true">background-color: rgba(252, 246, 255, 48);</string>
          </property>
          <property name="frameShape">
-          <enum>QFrame::StyledPanel</enum>
+          <enum>QFrame::NoFrame</enum>
          </property>
          <property name="frameShadow">
           <enum>QFrame::Raised</enum>
@@ -254,22 +254,34 @@
         </widget>
        </item>
        <item>
-        <spacer name="horizontalSpacer">
-         <property name="orientation">
-          <enum>Qt::Horizontal</enum>
+        <widget class="QFrame" name="frameNotice">
+         <property name="styleSheet">
+          <string notr="true">background-color: rgba(252, 246, 255, 48);</string>
          </property>
-         <property name="sizeHint" stdset="0">
-          <size>
-           <width>40</width>
-           <height>20</height>
-          </size>
+         <property name="frameShape">
+          <enum>QFrame::NoFrame</enum>
          </property>
-        </spacer>
+         <property name="frameShadow">
+          <enum>QFrame::Raised</enum>
+         </property>
+         <layout class="QVBoxLayout" name="verticalLayout_3">
+          <item>
+           <widget class="QTextBrowser" name="textBrowser">
+            <property name="mouseTracking">
+             <bool>true</bool>
+            </property>
+            <property name="frameShape">
+             <enum>QFrame::Panel</enum>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </widget>
        </item>
       </layout>
-      <zorder>horizontalSpacer</zorder>
       <zorder>frameSetting</zorder>
       <zorder>frameMenu</zorder>
+      <zorder>frameNotice</zorder>
      </widget>
     </item>
    </layout>
