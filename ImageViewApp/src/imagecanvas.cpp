@@ -259,7 +259,8 @@ void ImageCanvas::mouseMoveEvent(QMouseEvent *event)
         QPointF mouseDelta = mapToScene(event->pos()) - mapToScene(m_lastMousePos);
         translate(mouseDelta);
     }
- 
+    // QString notice=QString("mouseMoveEvent in ImageCanvas");
+    // emit updateCanvasNotice(notice);
     m_lastMousePos = event->pos();
  
     QGraphicsView::mouseMoveEvent(event);
@@ -273,6 +274,8 @@ void ImageCanvas::mousePressEvent(QMouseEvent *event)
         if (scene()->itemAt(point, transform()) == NULL)  {
             m_bMouseTranslate = true;
             m_lastMousePos = event->pos();
+            QString notice=QString("mousePressEvent in ImageCanvas");
+            emit updateCanvasNotice(notice);
         }
     }
     QGraphicsView::mousePressEvent(event);
@@ -281,6 +284,8 @@ void ImageCanvas::mouseReleaseEvent(QMouseEvent *event)
 {
     if (event->button() == m_translateButton)
         m_bMouseTranslate = false;
+    QString notice=QString("mouseReleaseEvent in ImageCanvas");
+    emit updateCanvasNotice(notice);
     QGraphicsView::mouseReleaseEvent(event);
 }
 // 放大/缩小

@@ -52,5 +52,6 @@ protected:
 private:
     // QPropertyAnimation *m_propertyAnimation;
     bool showSettingFrame;
+    bool showDebugFrame;
 };
 #endif // MAINWINDOW_H

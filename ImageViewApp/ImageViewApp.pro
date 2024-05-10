@@ -29,5 +29,8 @@ FORMS += \
 DISTFILES += \
     res/app.ico \
 
+CONFIG      += console
+CONFIG      += debug
+
 RC_ICONS = res/app.ico
 

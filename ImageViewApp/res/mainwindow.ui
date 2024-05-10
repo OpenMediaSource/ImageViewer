@@ -45,7 +45,7 @@
       <property name="mouseTracking">
        <bool>true</bool>
       </property>
-      <layout class="QHBoxLayout" name="horizontalLayout_2" stretch="1,8,16">
+      <layout class="QHBoxLayout" name="horizontalLayout_2" stretch="1,4,16">
        <property name="spacing">
         <number>6</number>
        </property>
@@ -89,9 +89,9 @@
            <number>0</number>
           </property>
           <item>
-           <widget class="QToolButton" name="toolButton">
+           <widget class="QToolButton" name="toolButtonSetting">
             <property name="sizePolicy">
-             <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+             <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
               <horstretch>0</horstretch>
               <verstretch>0</verstretch>
              </sizepolicy>
@@ -100,13 +100,13 @@
              <string notr="true">background-color: rgba(132, 255, 66, 48);</string>
             </property>
             <property name="text">
-             <string>setting</string>
+             <string>debug</string>
             </property>
             <property name="autoRaise">
              <bool>true</bool>
             </property>
             <property name="arrowType">
-             <enum>Qt::RightArrow</enum>
+             <enum>Qt::LeftArrow</enum>
             </property>
            </widget>
           </item>
@@ -254,34 +254,19 @@
         </widget>
        </item>
        <item>
-        <widget class="QFrame" name="frameNotice">
-         <property name="styleSheet">
-          <string notr="true">background-color: rgba(252, 246, 255, 48);</string>
+        <spacer name="horizontalSpacer">
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
          </property>
-         <property name="frameShape">
-          <enum>QFrame::NoFrame</enum>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>40</width>
+           <height>20</height>
+          </size>
          </property>
-         <property name="frameShadow">
-          <enum>QFrame::Raised</enum>
-         </property>
-         <layout class="QVBoxLayout" name="verticalLayout_3">
-          <item>
-           <widget class="QTextBrowser" name="textBrowser">
-            <property name="mouseTracking">
-             <bool>true</bool>
-            </property>
-            <property name="frameShape">
-             <enum>QFrame::Panel</enum>
-            </property>
-           </widget>
-          </item>
-         </layout>
-        </widget>
+        </spacer>
        </item>
       </layout>
-      <zorder>frameSetting</zorder>
-      <zorder>frameMenu</zorder>
-      <zorder>frameNotice</zorder>
      </widget>
     </item>
    </layout>

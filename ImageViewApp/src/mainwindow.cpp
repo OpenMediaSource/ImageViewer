@@ -3,7 +3,6 @@
 #include "ui_mainwindow.h"
 #include "imageutils.h"
 
-
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
     , ui(new Ui::MainWindow)
@@ -19,7 +18,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     connect(ui->comboBoxCFormat,SIGNAL(currentTextChanged(QString)),this,SLOT(colorFormatChanged(QString)));
     connect(ui->canvasWidget,SIGNAL(updateCanvasNotice(QString)),this,SLOT(noticeQString(QString)));
-    connect(ui->toolButton,SIGNAL(clicked(bool)),this,SLOT(viewSettingFrame(bool)));
+    connect(ui->toolButtonSetting,SIGNAL(clicked(bool)),this,SLOT(viewSettingFrame(bool)));
 
     connect(this,SIGNAL(saveCanvasImage(QString)),ui->canvasWidget,SLOT(saveImagePath(QString)));
     connect(this,SIGNAL(updateCanvasPath(QString)),ui->canvasWidget,SLOT(updateImagePath(QString)));
@@ -35,7 +34,6 @@ MainWindow::MainWindow(QWidget *parent)
     curFilename="";
     showSettingFrame=false;
     loadSupportedFormat();
-    ui->textBrowser->installEventFilter(this);
     // ui->frameNotice->installEventFilter(this);
     // ui->frameSetting->installEventFilter(this);
 }
@@ -52,7 +50,7 @@ MainWindow::~MainWindow()
 }
 void MainWindow::noticeQString(QString text)
 {
-     ui->textBrowser->append(text);
+    qDebug()<<text;
 }
 void MainWindow::widthTextChanged()
 {
@@ -145,11 +143,10 @@ void MainWindow::viewSettingFrame(bool checked)
 {
     QString notice=QString("view setting frame is %1").arg(showSettingFrame);
     noticeQString(notice);
-    ui->toolButton->setArrowType(showSettingFrame?Qt::RightArrow:Qt::LeftArrow);
+    ui->toolButtonSetting->setArrowType(showSettingFrame?Qt::RightArrow:Qt::LeftArrow);
     ui->frameSetting->setVisible(showSettingFrame);
     showSettingFrame=showSettingFrame?false:true;
 }
-
 void MainWindow::freshCanvasWidth(int width)
 {
     QString notice=QString("%1").arg(width);
@@ -167,29 +164,28 @@ void MainWindow::freshCanvasFormat(int format)
 }
 bool MainWindow::eventFilter(QObject *obj, QEvent *event)
 {
-    if (obj == ui->textBrowser)
-     {
-        if (event->type() == QEvent::MouseMove)
-         {
-            QMouseEvent* ev = static_cast<QMouseEvent*>(event);
-            if(ev->button()==Qt::LeftButton)
-            {
-                QString notice=QString("textBrowser event caped");
-                noticeQString(notice);
-            }
-            // return ui->canvasWidget->event(event);
-            return QWidget::eventFilter(obj, event);
-         }
-         else
-         {
-            return true;
-         }
+    // if (obj == ui->textBrowser)
+    //  {
+    //     if (event->type() == QEvent::MouseMove)
+    //      {
+    //         QMouseEvent* ev = static_cast<QMouseEvent*>(event);
+    //         if(ev->button()==Qt::LeftButton)
+    //         {
+    //             QString notice=QString("textBrowser event caped");
+    //             noticeQString(notice);
+    //         }
+    //      }
+    //      else
+    //      {
+    //         return true;
+    //      }
 
-     }
-     else
-     {
-        return true;
-     }
+    //  }
+    //  else
+    //  {
+    //     return true;
+    //  }
+    return MainWindow::eventFilter(obj, event);
 }
 void MainWindow::mouseDoubleClickEvent(QMouseEvent *event)
 {
