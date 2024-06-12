@@ -44,7 +44,7 @@ ImageCanvas::ImageCanvas(QWidget *parent)
     int wHeight=height();
     imageItem = new ImageItem(this);//有几率会崩 oeGraphicsPixmapItem
     imageItem->setAcceptHoverEvents(true);//为图元QGraphicsPixmapItem设置鼠标不点击也捕捉鼠标移动事件
-    QGraphicsScene* m_GraphScene = new QGraphicsScene(this);
+    m_GraphScene = new QGraphicsScene(this);
     m_GraphScene->addItem(imageItem);
     setScene(m_GraphScene);
     show();

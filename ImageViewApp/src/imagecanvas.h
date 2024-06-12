@@ -58,6 +58,7 @@ private:
     QPoint m_lastMousePos;  // 鼠标最后按下的位置
     qreal m_scale;  // 缩放值
     ImageItem* imageItem;
+    QGraphicsScene* m_GraphScene;
 };
 
 #endif // IMAGECANVAS_H
