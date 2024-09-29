@@ -34,11 +34,9 @@ using ProcessParamsBuffer = class __ProcessParamsBuffer;
 class ImageHander
 {
 public:
-    ImageHander(ImgFormat format);
+    ImageHander();
     ~ImageHander();
     int ProcessImage(ProcessParamsBuffer ppBuffer);
-private:
-    std::shared_ptr<ImageOperations> imageOps;
 };
 
 #endif // IMAGEHANDER_H

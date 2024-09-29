@@ -98,7 +98,7 @@ void ImageItem::transferRGBCanvas()
         image=QImage((uchar*)srcByte.data(),imageWidth,imageHeight,QImage::Format_RGB888);
     else
     {
-        ImageHander ihander((ImgFormat)imageFormat);
+        ImageHander ihander();
         ProcessParamsBuffer pparms;
         memset(&pparms,0,sizeof(ProcessParamsBuffer));
         pparms.processType=IMAGE_PROCESS_TRANFER;
@@ -124,7 +124,7 @@ void ImageItem::transferRGBCanvas()
 void ImageItem::transferYUVCanvas()
 {
     qDebug() << "start transfer yuv file ";
-    ImageHander ihander((ImgFormat)imageFormat);
+    ImageHander ihander();
     ProcessParamsBuffer pparms;
     memset(&pparms,0,sizeof(ProcessParamsBuffer));
     pparms.processType=IMAGE_PROCESS_TRANFER;
@@ -153,7 +153,7 @@ void ImageItem::transferYUVCanvas()
 void ImageItem::transferRAWCanvas()
 {
     qDebug() << "start transfer yuv file ";
-    ImageHander ihander((ImgFormat)imageFormat);
+    ImageHander ihander();
     ProcessParamsBuffer pparms;
     memset(&pparms,0,sizeof(ProcessParamsBuffer));
     pparms.processType=IMAGE_PROCESS_TRANFER;
@@ -244,7 +244,7 @@ void ImageItem::saveImagePath(QString path)
                     LOGE("err current image format %d ",imgFmt);
                     return ;
                 }
-                ImageHander ihander((ImgFormat)srcFormat);
+                ImageHander ihander();
                 ProcessParamsBuffer pparms;
                 memset(&pparms,0,sizeof(ProcessParamsBuffer));
                 pparms.processType=IMAGE_PROCESS_TRANFER;

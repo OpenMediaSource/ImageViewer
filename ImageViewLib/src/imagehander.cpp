@@ -6,18 +6,8 @@
 #include "grayprocess.h"
 #include "rawprocess.h"
 
-ImageHander::ImageHander(ImgFormat format)
+ImageHander::ImageHander()
 {
-    if(isYUVFormat(format))
-        imageOps=std::make_shared<YUVProcess>();
-    else if(isRGBFormat(format))
-        imageOps=std::make_shared<RGBProcess>();
-    else if(isGRAYFormat(format))
-        imageOps=std::make_shared<GrayProcess>();
-    else if(isRAWFormat(format))
-        imageOps=std::make_shared<RawProcess>();
-    else
-        std::cout<<format<<" format not supported"<<std::endl;
 }
 ImageHander::~ImageHander()
 {
@@ -25,30 +15,89 @@ ImageHander::~ImageHander()
 }
 int ImageHander::ProcessImage(ProcessParamsBuffer ppBuffer)
 {
-    int ret=0;
-    if(ppBuffer.processType & IMAGE_PROCESS_TRANFER)
+    int ret = 0;
+    if (ppBuffer.processType & IMAGE_PROCESS_TRANFER)
     {
-        ret= imageOps->transferImage(ppBuffer.transBuffer);
+        ImgFormat format = ppBuffer.transBuffer.srcFormat;
+        std::shared_ptr<ImageOperations> imageOps=NULL;
+        if (isYUVFormat(format))
+            imageOps = std::make_shared<YUVProcess>();
+        else if (isRGBFormat(format))
+            imageOps = std::make_shared<RGBProcess>();
+        else if (isGRAYFormat(format))
+            imageOps = std::make_shared<GrayProcess>();
+        else if (isRAWFormat(format))
+            imageOps = std::make_shared<RawProcess>();
+        else
+            std::cout << format << " format not supported" << std::endl;
+        ret = imageOps->transferImage(ppBuffer.transBuffer);
     }
-    if(ppBuffer.processType & IMAGE_PROCESS_SCALE )
+    if (ppBuffer.processType & IMAGE_PROCESS_SCALE)
     {
-        ret= imageOps->scaleImage(ppBuffer.scaleBuffer);
+        ImgFormat format = ppBuffer.scaleBuffer.format;
+        std::shared_ptr<ImageOperations> imageOps=NULL;
+        if (isYUVFormat(format))
+            imageOps = std::make_shared<YUVProcess>();
+        else if (isRGBFormat(format))
+            imageOps = std::make_shared<RGBProcess>();
+        else if (isGRAYFormat(format))
+            imageOps = std::make_shared<GrayProcess>();
+        else if (isRAWFormat(format))
+            imageOps = std::make_shared<RawProcess>();
+        else
+            std::cout << format << " format not supported" << std::endl;
+        ret = imageOps->scaleImage(ppBuffer.scaleBuffer);
     }
-    if(ppBuffer.processType & IMAGE_PROCESS_ROTATE )
+    if (ppBuffer.processType & IMAGE_PROCESS_ROTATE)
     {
-        ret= imageOps->rotateImage(ppBuffer.rotateBuffer);
+        ImgFormat format = ppBuffer.rotateBuffer.format;
+        std::shared_ptr<ImageOperations> imageOps=NULL;
+        if (isYUVFormat(format))
+            imageOps = std::make_shared<YUVProcess>();
+        else if (isRGBFormat(format))
+            imageOps = std::make_shared<RGBProcess>();
+        else if (isGRAYFormat(format))
+            imageOps = std::make_shared<GrayProcess>();
+        else if (isRAWFormat(format))
+            imageOps = std::make_shared<RawProcess>();
+        else
+            std::cout << format << " format not supported" << std::endl;
+        ret = imageOps->rotateImage(ppBuffer.rotateBuffer);
     }
-    if(ppBuffer.processType & IMAGE_PROCESS_DENOISE)
+    if (ppBuffer.processType & IMAGE_PROCESS_DENOISE)
     {
-        ret= imageOps->denoiseImage(ppBuffer.denoiseBuffer);
+        ImgFormat format = ppBuffer.denoiseBuffer.format;
+        std::shared_ptr<ImageOperations> imageOps=NULL;
+        if (isYUVFormat(format))
+            imageOps = std::make_shared<YUVProcess>();
+        else if (isRGBFormat(format))
+            imageOps = std::make_shared<RGBProcess>();
+        else if (isGRAYFormat(format))
+            imageOps = std::make_shared<GrayProcess>();
+        else if (isRAWFormat(format))
+            imageOps = std::make_shared<RawProcess>();
+        else
+            std::cout << format << " format not supported" << std::endl;
+        ret = imageOps->denoiseImage(ppBuffer.denoiseBuffer);
     }
-    if(ppBuffer.processType & IMAGE_PROCESS_SHARPEN)
+    if (ppBuffer.processType & IMAGE_PROCESS_SHARPEN)
     {
-        ret= imageOps->sharpenImage(ppBuffer.sharpenBuffer);
+        ImgFormat format = ppBuffer.sharpenBuffer.format;
+        std::shared_ptr<ImageOperations> imageOps=NULL;
+        if (isYUVFormat(format))
+            imageOps = std::make_shared<YUVProcess>();
+        else if (isRGBFormat(format))
+            imageOps = std::make_shared<RGBProcess>();
+        else if (isGRAYFormat(format))
+            imageOps = std::make_shared<GrayProcess>();
+        else if (isRAWFormat(format))
+            imageOps = std::make_shared<RawProcess>();
+        else
+            std::cout << format << " format not supported" << std::endl;
+        ret = imageOps->sharpenImage(ppBuffer.sharpenBuffer);
     }
     return ret;
 }
-
 
 __attribute__((constructor)) void init(void) {
     // LOGI("export or set LOG_LEVEL=X to confirm log level");
