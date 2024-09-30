@@ -31,6 +31,9 @@ int rgb_to_rgb(unsigned char* src,int rgb_format,unsigned char* dst,int dst_form
 DECLARE_TRANSTR_ALGORITHM_CALL(rgb,raw)
 int rgb_to_raw(unsigned char* src,int src_format,unsigned char* dst,int dst_format,unsigned int width,unsigned int height);
 
+DECLARE_TRANSTR_ALGORITHM_CALL(raw,rgb)
+int raw_to_rgb(unsigned char* src,int src_format,unsigned char* dst,int dst_format,unsigned int width,unsigned int height);
+
 /***************rgb to others data format************************/
 
 /***************yuv to others data format************************/
