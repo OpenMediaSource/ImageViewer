@@ -34,7 +34,7 @@ int ImageHander::ProcessImage(ProcessParamsBuffer ppBuffer)
     }
     if (ppBuffer.processType & IMAGE_PROCESS_SCALE)
     {
-        ImgFormat format = ppBuffer.scaleBuffer.format;
+        ImgFormat format = ppBuffer.scaleBuffer.srcFormat;
         std::shared_ptr<ImageOperations> imageOps=NULL;
         if (isYUVFormat(format))
             imageOps = std::make_shared<YUVProcess>();
@@ -50,7 +50,7 @@ int ImageHander::ProcessImage(ProcessParamsBuffer ppBuffer)
     }
     if (ppBuffer.processType & IMAGE_PROCESS_ROTATE)
     {
-        ImgFormat format = ppBuffer.rotateBuffer.format;
+        ImgFormat format = ppBuffer.rotateBuffer.srcFormat;
         std::shared_ptr<ImageOperations> imageOps=NULL;
         if (isYUVFormat(format))
             imageOps = std::make_shared<YUVProcess>();
@@ -66,7 +66,7 @@ int ImageHander::ProcessImage(ProcessParamsBuffer ppBuffer)
     }
     if (ppBuffer.processType & IMAGE_PROCESS_DENOISE)
     {
-        ImgFormat format = ppBuffer.denoiseBuffer.format;
+        ImgFormat format = ppBuffer.denoiseBuffer.srcFormat;
         std::shared_ptr<ImageOperations> imageOps=NULL;
         if (isYUVFormat(format))
             imageOps = std::make_shared<YUVProcess>();
@@ -82,7 +82,7 @@ int ImageHander::ProcessImage(ProcessParamsBuffer ppBuffer)
     }
     if (ppBuffer.processType & IMAGE_PROCESS_SHARPEN)
     {
-        ImgFormat format = ppBuffer.sharpenBuffer.format;
+        ImgFormat format = ppBuffer.sharpenBuffer.srcFormat;
         std::shared_ptr<ImageOperations> imageOps=NULL;
         if (isYUVFormat(format))
             imageOps = std::make_shared<YUVProcess>();

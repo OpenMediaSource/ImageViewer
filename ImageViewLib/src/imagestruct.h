@@ -116,62 +116,72 @@ typedef struct __PixPos{
     unsigned int y;
 }PixPos;
 
-class __TransferParamsBuffer
+class __BaseParamsBuffer
 {
 public:
     unsigned char* srcData;
     unsigned int width;
     unsigned int height;
     ImgFormat srcFormat;
+    int opsAlgorithm;
+};
+using BaseParamsBuffer = class __BaseParamsBuffer;
+
+typedef enum _TransferAlgorithm
+{
+    TransferAlgorithmDefault=0,
+    TransferAlgorithmMax
+}TransferAlgorithm;
+
+class __TransferParamsBuffer:public BaseParamsBuffer
+{
+public:
     unsigned char* dstData;
     ImgFormat dstFormat;
 };
 using TransferParamsBuffer = class __TransferParamsBuffer;
-class __ScaleParamsBuffer
+
+typedef enum _ScaleAlgorithm
+{
+    ScaleAlgorithmDefault=0,
+    ScaleAlgorithmMax
+}ScaleAlgorithm;
+
+class __ScaleParamsBuffer:public BaseParamsBuffer
 {
 public:
-    unsigned char* srcData;
-    unsigned int srcWidth;
-    unsigned int srcHeight;
     unsigned char* dstData;
     unsigned int dstWidth;
     unsigned int dstHeight;
-    ImgFormat format;
 };
 using ScaleParamsBuffer = class __ScaleParamsBuffer;
 
-class __RotateParamsBuffer
+typedef enum _RotateAlgorithm
+{
+    RotateAlgorithmDefault=0,
+    RotateAlgorithmMax
+}RotateAlgorithm;
+
+class __RotateParamsBuffer:public BaseParamsBuffer
 {
 public:
-    unsigned char* srcData;
-    unsigned int width;
-    unsigned int height;
-    ImgFormat format;
     unsigned char* dstData;
     //[1,4] for [90,270]
     unsigned int rotation;
 };
 using RotateParamsBuffer = class __RotateParamsBuffer;
 
-class __DenoiseParamsBuffer
+class __DenoiseParamsBuffer:public BaseParamsBuffer
 {
 public:
-    unsigned char* srcData;
-    unsigned int width;
-    unsigned int height;
-    ImgFormat format;
     unsigned char* dstData;
     float denoiseFactor;
 };
 using DenoiseParamsBuffer = class __DenoiseParamsBuffer;
 
-class __SharpenParamsBuffer
+class __SharpenParamsBuffer:public BaseParamsBuffer
 {
 public:
-    unsigned char* srcData;
-    unsigned int width;
-    unsigned int height;
-    ImgFormat format;
     unsigned char* dstData;
     float sharpenFactor;
 };
