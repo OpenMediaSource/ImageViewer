@@ -159,7 +159,7 @@ int main(int argc, char **argv)
         unsigned char* dstImage=(unsigned char*)malloc(dstSize);
         p_buffer.transBuffer.dstData=dstImage;
 
-        ImageHander ihander((ImgFormat)sformat);
+        ImageHander ihander();
         ihander.ProcessImage(p_buffer);
         readMemToFile(ctx->dst_file.c_str(),dstSize,dstImage);
         free(srcImage);
