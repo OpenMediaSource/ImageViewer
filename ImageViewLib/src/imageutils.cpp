@@ -1034,7 +1034,7 @@ int getRGBValueByFormat(unsigned char *src, unsigned int width, unsigned int hei
     }
     return 0;
 }
-void ClearBorders(uint8_t *rgb, int sx, int sy, int w)
+static void ClearBorders(uint8_t *rgb, int sx, int sy, int w)
 {
     int i, j;
     // black edges are added with a width w:
@@ -1058,18 +1058,10 @@ void ClearBorders(uint8_t *rgb, int sx, int sy, int w)
         i -= (sx - 2 * w) * 3;
     }
 }
-typedef enum _TYPE_COLOR_FILTER
+
+int bayerBilinear(const uint8_t *bayer, uint8_t *rgb, int sx, int sy, int tile)
 {
-    TYPE_COLOR_FILTER_INVALID = -1,
-    TYPE_COLOR_FILTER_BGGR = 0,
-    TYPE_COLOR_FILTER_GBRG,
-    TYPE_COLOR_FILTER_BGRB,
-    TYPE_COLOR_FILTER_RGGB,
-    TYPE_COLOR_FILTER_GRBG,
-    TYPE_COLOR_FILTER_MAX,
-} TYPE_COLOR_FILTER;
-int bayer_Bilinear(const uint8_t *bayer, uint8_t *rgb, int sx, int sy, int tile)
-{
+    assert(isRAWFormat(tile));
     const int bayerStep = sx;
     const int rgbStep = 3 * sx;
     int width = sx;
@@ -1079,18 +1071,15 @@ int bayer_Bilinear(const uint8_t *bayer, uint8_t *rgb, int sx, int sy, int tile)
        the 4th and 3rd letters from the blinky name,
        and we also have to switch R and B (OpenCV is BGR)
 
-       CV_BayerBG2BGR <-> TYPE_COLOR_FILTER_BGGR
-       CV_BayerGB2BGR <-> TYPE_COLOR_FILTER_GBRG
-       CV_BayerGR2BGR <-> TYPE_COLOR_FILTER_GRBG
+       CV_BayerBG2BGR <-> IMAGE_FORMAT_BGGR
+       CV_BayerGB2BGR <-> IMAGE_FORMAT_GBRG
+       CV_BayerGR2BGR <-> IMAGE_FORMAT_GRBG
 
        int blue = tile == CV_BayerBG2BGR || tile == CV_BayerGB2BGR ? -1 : 1;
        int start_with_green = tile == CV_BayerGB2BGR || tile == CV_BayerGR2BGR;
      */
-    int blue = tile == TYPE_COLOR_FILTER_BGGR || tile == TYPE_COLOR_FILTER_GBRG ? -1 : 1;
-    int start_with_green = tile == TYPE_COLOR_FILTER_GBRG || tile == TYPE_COLOR_FILTER_GRBG;
-
-    if ((tile > TYPE_COLOR_FILTER_MAX) || (tile < 0))
-        return TYPE_COLOR_FILTER_INVALID;
+    int blue = tile == IMAGE_FORMAT_RAW8_BGGR || tile == IMAGE_FORMAT_RAW8_GBRG ? -1 : 1;
+    int start_with_green = tile == IMAGE_FORMAT_RAW8_GBRG || tile == IMAGE_FORMAT_RAW8_GRBG;
 
     ClearBorders(rgb, sx, sy, 1);
     rgb += rgbStep + 3 + 1;
@@ -1188,14 +1177,14 @@ int bayer_Bilinear(const uint8_t *bayer, uint8_t *rgb, int sx, int sy, int tile)
     }
     return 0;
 }
-int raw_bayer_nearest(uint8_t *bayer, uint8_t *rgb888, int width, int height, int tile)
+int bayerNearest(uint8_t *bayer, uint8_t *rgb888, int width, int height, int tile)
 {
     int i, j;
     int bayerlineWidth = width;
     int rgblineWidth = width * 3;
     int rgbSize = width * height * 3;
-    int isStartGreen = (tile == TYPE_COLOR_FILTER_GBRG || tile == TYPE_COLOR_FILTER_GRBG) ? 1 : 0;
-    int isRedFirst = (tile == TYPE_COLOR_FILTER_RGGB || tile == TYPE_COLOR_FILTER_GRBG) ? 1 : 0;
+    int isStartGreen = (tile == IMAGE_FORMAT_RAW8_GBRG || tile == IMAGE_FORMAT_RAW8_GRBG) ? 1 : 0;
+    int isRedFirst = (tile == IMAGE_FORMAT_RAW8_RGGB || tile == IMAGE_FORMAT_RAW8_GRBG) ? 1 : 0;
     // add black border
 
     // left
@@ -1284,17 +1273,14 @@ int raw_bayer_nearest(uint8_t *bayer, uint8_t *rgb888, int width, int height, in
 
     return 0;
 }
-int bayer_HQLinear(const uint8_t *bayer, uint8_t *rgb, int sx, int sy, int tile)
+int bayerHQLinear(const uint8_t *bayer, uint8_t *rgb, int sx, int sy, int tile)
 {
     const int bayerStep = sx;
     const int rgbStep = 3 * sx;
     int width = sx;
     int height = sy;
-    int blue = tile == TYPE_COLOR_FILTER_BGGR || tile == TYPE_COLOR_FILTER_GBRG ? -1 : 1;
-    int start_with_green = tile == TYPE_COLOR_FILTER_GBRG || tile == TYPE_COLOR_FILTER_GRBG;
-
-    if ((tile > TYPE_COLOR_FILTER_MAX) || (tile < 0))
-        return TYPE_COLOR_FILTER_INVALID;
+    int blue = tile == IMAGE_FORMAT_RAW8_BGGR || tile == IMAGE_FORMAT_RAW8_GBRG ? -1 : 1;
+    int start_with_green = tile == IMAGE_FORMAT_RAW8_GBRG || tile == IMAGE_FORMAT_RAW8_GRBG;
 
     ClearBorders(rgb, sx, sy, 2);
     rgb += 2 * rgbStep + 6 + 1;
@@ -1449,7 +1435,7 @@ int bayer_HQLinear(const uint8_t *bayer, uint8_t *rgb, int sx, int sy, int tile)
 
     return 0;
 }
-int bayer_EdgeSense(const uint8_t * bayer, uint8_t * rgb, int sx, int sy, int tile)
+int bayerEdgeSense(const uint8_t * bayer, uint8_t * rgb, int sx, int sy, int tile)
 {
     uint8_t *outR, *outG, *outB;
     int i3, j3, base;
@@ -1461,26 +1447,26 @@ int bayer_EdgeSense(const uint8_t * bayer, uint8_t * rgb, int sx, int sy, int ti
     // sx and sy should be even
     switch (tile)
     {
-    case TYPE_COLOR_FILTER_GRBG:
-    case TYPE_COLOR_FILTER_BGGR:
+    case IMAGE_FORMAT_RAW8_GRBG:
+    case IMAGE_FORMAT_RAW8_BGGR:
         outR = &rgb[0];
         outG = &rgb[1];
         outB = &rgb[2];
         break;
-    case TYPE_COLOR_FILTER_GBRG:
-    case TYPE_COLOR_FILTER_RGGB:
+    case IMAGE_FORMAT_RAW8_GBRG:
+    case IMAGE_FORMAT_RAW8_RGGB:
         outR = &rgb[2];
         outG = &rgb[1];
         outB = &rgb[0];
         break;
     default:
-        return TYPE_COLOR_FILTER_INVALID;
+        return -1;
     }
 
     switch (tile)
     {
-    case TYPE_COLOR_FILTER_GRBG: //---------------------------------------------------------
-    case TYPE_COLOR_FILTER_GBRG:
+    case IMAGE_FORMAT_RAW8_GRBG: //---------------------------------------------------------
+    case IMAGE_FORMAT_RAW8_GBRG:
         // copy original RGB data to output images
         for (i = 0, i3 = 0; i < sy * sx; i += (sx << 1), i3 += (sx3 << 1))
         {
@@ -1624,8 +1610,8 @@ int bayer_EdgeSense(const uint8_t * bayer, uint8_t * rgb, int sx, int sy, int ti
         }
         break;
 
-    case TYPE_COLOR_FILTER_BGGR: //---------------------------------------------------------
-    case TYPE_COLOR_FILTER_RGGB:
+    case IMAGE_FORMAT_RAW8_BGGR: //---------------------------------------------------------
+    case IMAGE_FORMAT_RAW8_RGGB:
         // copy original RGB data to output images
         for (i = 0, i3 = 0; i < sy * sx; i += (sx << 1), i3 += (sx3 << 1))
         {

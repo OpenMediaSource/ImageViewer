@@ -58,5 +58,9 @@ bool isRAWFormat(ImgFormat format);
 int getPixValueByFormat(unsigned char* src,unsigned int width,unsigned int height,PixValue& p_value,PixPos& p_pos,int format);
 int setPixValueByFormat(unsigned char* src,unsigned int width,unsigned int height,PixValue& p_value,PixPos& p_pos,int format);
 std::vector<ImgFormat> querySupportFormats();
+int bayerBilinear(const uint8_t *bayer, uint8_t *rgb, int sx, int sy, int tile);
+int bayerHQLinear(const uint8_t *bayer, uint8_t *rgb, int sx, int sy, int tile);
+int bayerNearest(const uint8_t *bayer, uint8_t *rgb, int sx, int sy, int tile);
+int bayerEdgeSense(const uint8_t *bayer, uint8_t *rgb, int sx, int sy, int tile);
 
 #endif // IMAGEUTILS_H

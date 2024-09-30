@@ -1,6 +1,15 @@
 #include "imagetransfer.h"
 #include "log.h"
 
+#define DECLARE_TRANSTR_ALGORITHM_RUNC(a, b)   \
+    static int algoritm_##a##_to_##b = 0;        \
+    int set_##a##_to_##b##_algoritm(int algorithm) \
+    {                                          \
+        algoritm_##a##_to_##b = algorithm;       \
+        return 0;                              \
+    }
+
+#define TRANSFER_ALGORITHM_VALUE(a, b) algoritm_##a##_to_##b
 /*
 BT601
 Y = 0.257*R + 0.504*G + 0.098*B + 16;
@@ -53,6 +62,7 @@ void init_rgb_to_yuv_table()
         rgb_vb[i] = (73*i)>>10;
     }
 }
+DECLARE_TRANSTR_ALGORITHM_RUNC(rgb,yuv)
 int rgb_to_yuv(unsigned char* rgb,int rgb_format,unsigned char* yuv,int yuv_format,unsigned int width,unsigned int height)
 {
     unsigned char y, u, v, a;
@@ -85,6 +95,7 @@ int rgb_to_yuv(unsigned char* rgb,int rgb_format,unsigned char* yuv,int yuv_form
     return 0;
 }
 
+DECLARE_TRANSTR_ALGORITHM_RUNC(rgb,rgb)
 int rgb_to_rgb(unsigned char* src,int src_format,unsigned char* dst,int dst_format,unsigned int width,unsigned int height)
 {
     unsigned char r, g, b, a;
@@ -111,6 +122,8 @@ int rgb_to_rgb(unsigned char* src,int src_format,unsigned char* dst,int dst_form
         }
     return 0;
 }
+
+DECLARE_TRANSTR_ALGORITHM_RUNC(rgb,raw)
 int rgb_to_raw(unsigned char* src,int src_format,unsigned char* dst,int dst_format,unsigned int width,unsigned int height)
 {
     return rgb_to_rgb(src,src_format,dst,dst_format,width,height);
@@ -164,6 +177,7 @@ void init_yuv_to_rgb_table()
     }
 }
 
+DECLARE_TRANSTR_ALGORITHM_RUNC(yuv,rgb)
 int yuv_to_rgb(unsigned char* yuv,int yuv_format,unsigned char* rgb,int rgb_format, unsigned int width,unsigned int height)
 {
     unsigned char r, g, b, a;
@@ -201,6 +215,9 @@ int yuv_to_rgb(unsigned char* yuv,int yuv_format,unsigned char* rgb,int rgb_form
     LOGD("yuv to rgb process cost %lu us",stop_time-start_time);
     return 0;
 }
+
+
+DECLARE_TRANSTR_ALGORITHM_RUNC(yuv,yuv)
 int yuv_to_yuv(unsigned char* src,int src_format,unsigned char* dst,int dst_format,unsigned int width, unsigned int height)
 {
     unsigned char y, u, v, a;
@@ -228,11 +245,40 @@ int yuv_to_yuv(unsigned char* src,int src_format,unsigned char* dst,int dst_form
     return 0;
 }
 
-int raw_to_rgb(unsigned char* src,int src_format,unsigned char* dst,int dst_format,unsigned int width,unsigned int height)
+DECLARE_TRANSTR_ALGORITHM_RUNC(raw,rgb)
+int raw_to_rgb(unsigned char* src,int src_format,unsigned char* dst,unsigned int width,unsigned int height)
 {
-    return rgb_to_rgb(src,src_format,dst,dst_format,width,height);
+        if(isRAWFormat(src_format))
+        {
+            switch (TRANSFER_ALGORITHM_VALUE(raw,rgb))
+            {
+            case ALGORITHM_DEFAULT:
+            case ALGORITHM_RAW2RGB_BILIEANER:
+                bayerBilinear(src,dst,width,height,src_format);
+                break;
+           case ALGORITHM_RAW2RGB_NEAREST:
+                bayerNearest(src,dst,width,height,src_format);
+                break;
+          case ALGORITHM_RAW2RGB_HQLIEANER:
+                bayerHQLinear(src,dst,width,height,src_format);
+                break;
+          case ALGORITHM_RAW2RGB_EDGE_SENSE:
+                bayerEdgeSense(src,dst,width,height,src_format);
+                break;
+            default:
+                LOGE("not supporter algorithm value %d in raw to rgb",TRANSFER_ALGORITHM_VALUE(raw,rgb));
+                break;
+            }
+        }
+        else
+        {
+            LOGE("not supporter src format %s to rgb",mapFormatToString(src_format).c_str());
+        }
 }
+
+DECLARE_TRANSTR_ALGORITHM_RUNC(raw,raw)
 int raw_to_raw(unsigned char* src,int src_format,unsigned char* dst,int dst_format,unsigned int width,unsigned int height)
 {
-    return rgb_to_rgb(src,src_format,dst,dst_format,width,height);
+
+
 }
