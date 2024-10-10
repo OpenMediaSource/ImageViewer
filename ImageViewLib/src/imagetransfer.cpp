@@ -291,4 +291,5 @@ int raw_to_rgb(unsigned char *src, int src_format, unsigned char *dst, int dst_f
 DECLARE_TRANSTR_ALGORITHM_RUNC(raw, raw)
 int raw_to_raw(unsigned char *src, int src_format, unsigned char *dst, int dst_format, unsigned int width, unsigned int height)
 {
+    return 0;
 }
