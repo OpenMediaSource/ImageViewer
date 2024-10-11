@@ -3336,44 +3336,64 @@ int setPixValueByFormat(unsigned char *src, unsigned int width, unsigned int hei
 
     return 0;
 }
-#if 0
+#if 1
 // 从文件读取PPM图片
 int readPPMToMem(const char* filename,unsigned char *image,PPMHeader* header)
 {
-
+    assert(access(filename,F_OK)==0);
+    assert(image != NULL);
+    assert(header != NULL);
     return 0;
 }
  
 // 写ppm图像到文件
 int writePPMToFile(const char* filename,unsigned char *image,PPMHeader* header)
 {
-    
+    assert(filename!=NULL);
+    assert(image != NULL);
+    assert(header != NULL);
     return 0;
 }
 int readBMPToMem(const char* filename,unsigned char *image,BMPHeader* header)
 {
-    return 0;
+    assert(access(filename,F_OK)==0);
+    assert(image != NULL);
+    assert(header != NULL);
+    return readBmpFromFile(filename,&header->bmpFileHeader,&header->bmpInfoHeader,image);
 }
 int writeBMPToFile(const char* filename,unsigned char *image,BMPHeader* header)
 {
-    return 0;
+    assert(filename!=NULL);
+    assert(image != NULL);
+    assert(header != NULL);
+    return writeBmpDataToFile(image,header->bmpInfoHeader.biWidth,header->bmpInfoHeader.biHeight,3,filename,header->bmpInfoHeader.biCompression);
 }
 int readTIFFToMem(const char* filename,unsigned char *image,TIFFHeader* header)
 {
+    assert(access(filename,F_OK)==0);
+    assert(image != NULL);
+    assert(header != NULL);
     return 0;
-
 }
 int writeTIFFToFile(const char* filename,unsigned char *image,TIFFHeader* header)
 {
+    assert(filename!=NULL);
+    assert(image != NULL);
+    assert(header != NULL);
     return 0;
 }
 int readGIFToMem(const char* filename,unsigned char *image,GIFHeader* header)
 {
+    assert(access(filename,F_OK)==0);
+    assert(image != NULL);
+    assert(header != NULL);
     return 0;
-
 }
 int writeGIFToFile(const char* filename,unsigned char *image,GIFHeader* header)
 {
+    assert(filename!=NULL);
+    assert(image != NULL);
+    assert(header != NULL);
     return 0;
 }
 #endif

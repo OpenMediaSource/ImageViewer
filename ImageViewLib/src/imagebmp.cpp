@@ -5,6 +5,12 @@
 #include "imagedefines.h"
 
 #if 0
+typedef struct BMP_DATA_t
+{
+    BMP_FILE_HEADER bmpFileHeader;
+    BMP_INFO_HEADER bmpInfoHeader;
+    uint8_t*           dataPtr;
+}BMP_DATA;
 void saveBmpDataToFile_colorTBL(uint8_t * data_p,uint32_t pixelW,uint32_t pixelH,uint32_t pixelS,uint8_t * colorTbl,uint32_t colorTblSize,char * path)
 {
     if(colorTblSize==0) {printf("error! colorTblSize could not be zero!!!\n");return;};
@@ -87,7 +93,14 @@ void logBmpDataInfo(BMP_DATA * bmp_data_p)
     displayBmpHeader(&(bmp_data_p)->bmpFileHeader,&(bmp_data_p)->bmpInfoHeader);
 }
 #endif
-void readBmpFromFile(char *path, BMP_FILE_HEADER *bmpFileHeader_p, BMP_INFO_HEADER *bmpInfoHeader_p, uint8_t *&dataPtr)
+typedef struct BMP_COLOR_TBL_t
+{
+    uint8_t B;
+    uint8_t G;
+    uint8_t R;
+    uint8_t A;
+}BMP_COLOR_TBL;
+int readBmpFromFile(const char *path, BMP_FILE_HEADER *bmpFileHeader_p, BMP_INFO_HEADER *bmpInfoHeader_p, uint8_t *&dataPtr)
 {
     FILE *fp = fopen(path, "rb");
     uint16_t bfType;
@@ -158,9 +171,10 @@ void readBmpFromFile(char *path, BMP_FILE_HEADER *bmpFileHeader_p, BMP_INFO_HEAD
         }
     }
     fclose(fp);
+    return 0;
 }
 
-void writeBmpDataToFile(uint8_t *data_p, uint32_t pixelW, uint32_t pixelH, uint32_t pixelS, char *path, int compLevel)
+int writeBmpDataToFile(uint8_t *data_p, uint32_t pixelW, uint32_t pixelH, uint32_t pixelS, const char *path, int compLevel)
 {
     // s0 compute key parameters info
     uint32_t imageSize = pixelW * pixelH * pixelS;
@@ -199,4 +213,5 @@ void writeBmpDataToFile(uint8_t *data_p, uint32_t pixelW, uint32_t pixelH, uint3
         fwrite(data_p + (pixelH - i - 1) * (pixelW * pixelS), sizeof(uint8_t), pixelW * pixelS, fp);
     }
     fclose(fp);
+    return 0;
 }

@@ -13,7 +13,7 @@
 #include "imageppm.h"
 
 using namespace std;
-#if 0
+#if 1
 typedef struct _PPMHeader
 {
     PPM_INFO_HEADER ppmInfoHeader;

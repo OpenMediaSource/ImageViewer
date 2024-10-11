@@ -22,20 +22,8 @@ typedef struct BMP_INFO_HEADER_t
     uint32_t      biClrUsed;
     uint32_t      biClrImportant;
 }BMP_INFO_HEADER;//40 bytes
-typedef struct BMP_COLOR_TBL_t
-{
-    uint8_t B;
-    uint8_t G;
-    uint8_t R;
-    uint8_t A;
-}BMP_COLOR_TBL;
-typedef struct BMP_DATA_t
-{
-    BMP_FILE_HEADER bmpFileHeader;
-    BMP_INFO_HEADER bmpInfoHeader;
-    uint8_t*           dataPtr;
-}BMP_DATA;
 
-void writeBmpDataToFile(uint8_t * data_p,uint32_t pixelW,uint32_t pixelH,uint32_t pixelS,char * path,int compLevel);
-void readBmpFromFile(char* path,BMP_FILE_HEADER * bmpFileHeader_p,BMP_INFO_HEADER * bmpInfoHeader_p,uint8_t *& dataPtr);
+
+int writeBmpDataToFile(uint8_t * data_p,uint32_t pixelW,uint32_t pixelH,uint32_t pixelS,const char * path,int compLevel);
+int readBmpFromFile(const char* path,BMP_FILE_HEADER * bmpFileHeader_p,BMP_INFO_HEADER * bmpInfoHeader_p,uint8_t *& dataPtr);
 #endif //__BMP_H__
