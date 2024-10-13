@@ -2565,7 +2565,7 @@ int setRAWValueByFormat(unsigned char *src, unsigned int width, unsigned int hei
         LOGE("only support raw formats to set");
         return -1;
     }
-#if 0
+#if 1
     if(raw_format==IMAGE_FORMAT_RAW8_RGGB)
     {
         *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=p_value.x;
