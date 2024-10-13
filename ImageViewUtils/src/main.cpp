@@ -29,6 +29,7 @@ typedef struct _MainContext
 
 static int print_help(void)
 {
+    std::vector<ImgFormat> formatVec=querySupportFormats();
     printf("ImageViewUtils <options>\n");
     printf("   -i input file name\n");
     printf("   -c input config name\n");
@@ -38,21 +39,19 @@ static int print_help(void)
     printf("   --os output setting info,<width>x<height>@<format>\n");
     printf("   --bmp output bmp file\n");
     printf("<options values>\n");
-    printf(
-        "\tformat :\n"
-        "\t\tRGB24,RGBA,BGRA,ARGB,ABGR,RGBX,BGRX\n"
-        "\t\tXRGB,XBGR,RGBP,BGRP,BGR565,RGB565\n"
-        "\t\tARGB64,ABGR64,AR30,AB30,A1RGB5,X1RGB5,ARGB4,XRGB4\n"
-        "\t\tRAW8_RGGB,RAW8_GBGR,RAW8_BGGR,RAW8_GBRG\n"
-        "\t\tRAW10_RGGB,RAW10_GBGR,RAW10_BGGR,RAW12_GBRG\n"
-        "\t\tRAW12_RGGB,RAW12_GBGR,RAW12_BGGR,RAW12_GBRG\n"
-        "\t\tRAW16_RGGB,RAW16_GBGR,RAW16_BGGR,RAW16_GBRG\n"
-        "\t\tYUV,AYUV,444P,YV24,YV32,Y410,Y416,YUY2\n"
-        "\t\tVYUY,YVYU,P208,422H,Y210,Y216,YV16,P010\n"
-        "\t\tP016,NV12,NV21,YV12,I420,I010,422V,NV11\n"
-        "\t\t411P,411R\n");
+    printf( "\tformat :\n");
+    for (int i = 0; i < formatVec.size(); i++)
+    {
+#define ITERM_COUNT_LINE 8
+        if (i % ITERM_COUNT_LINE == 0)
+            printf("\t\t");
+        printf(" %12s ", mapFormatToString(formatVec[i]).c_str());
+        if (i % ITERM_COUNT_LINE == (ITERM_COUNT_LINE - 1))
+            printf("\n");
+    }
+    printf("\n");
     printf("<process type values>\n");
-    printf("\t\t transfer,rotate,sharpen,denoise \n");
+    printf("\t\t transfer(1),rotate(2),sharpen(4),denoise(8) \n");
     printf("<env values>\n");
     printf("export or set LOG_LEVEL=X to confirm log level \n");
     return 0;
