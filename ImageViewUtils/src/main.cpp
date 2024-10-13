@@ -32,7 +32,7 @@ static int print_help(void)
     printf("ImageViewUtils <options>\n");
     printf("   -i input file name\n");
     printf("   -c input config name\n");
-    printf("   -t process type\n");
+    printf("   -t process type, 1 for transfer only\n");
     printf("   --is input setting info,<width>x<height>@<format>\n");
     printf("   -o output file name\n");
     printf("   --os output setting info,<width>x<height>@<format>\n");
@@ -60,13 +60,13 @@ static int print_help(void)
 static int typeMap(const char *type)
 {
     int ret = 0;
-    if (strcasecmp(type, "transfer") == 0)
+    if (strcasecmp(type, "transfer") == 0 || atoi(type) == IMAGE_PROCESS_TRANFER)
         ret = IMAGE_PROCESS_TRANFER;
-    else if (strcasecmp(type, "rotate") == 0)
+    else if (strcasecmp(type, "rotate") == 0 || atoi(type) == IMAGE_PROCESS_ROTATE)
         ret = IMAGE_PROCESS_ROTATE;
-    else if (strcasecmp(type, "sharpen") == 0)
+    else if (strcasecmp(type, "sharpen") == 0 || atoi(type) == IMAGE_PROCESS_SHARPEN)
         ret = IMAGE_PROCESS_SHARPEN;
-    else if (strcasecmp(type, "denoise") == 0)
+    else if (strcasecmp(type, "denoise") == 0 || atoi(type) == IMAGE_PROCESS_DENOISE)
         ret = IMAGE_PROCESS_DENOISE;
     return ret;
 }
