@@ -74,7 +74,7 @@
 
 #### 编译教程
 本项目可以基于qmake或者cmake进行编译。
-需要在Windows或者Linux平台安装QT5.15的开发库，才可以进行编译,只需要需要将qt库的lib目录和bin目录加入PATH环境变量即可。
+需要在Windows平台安装QT5.15的开发库，或者需要需要将qt库的lib目录和bin目录加入PATH环境变量即可。
 windows 平台cmake编译：
 ```
 mkdir -p build && cd  build
@@ -87,6 +87,7 @@ qmake  ImageView.pro -o qbuild
 cd qbuild
 mingw32-make -j8
 ```
+需要在linux平台安装QT5.15的开发库，或者需要需要将qt库的lib目录和bin目录export到PATH环境变量即可。
 linux 平台cmake编译：
 ```
 mkdir -p build && cd  build
