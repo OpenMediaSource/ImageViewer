@@ -10,4 +10,10 @@ set(ImageViewAppDir ${PROJECT_SOURCE_DIR}/ImageViewApp)
 add_subdirectory(${ImageViewLibDir})
 add_subdirectory(${ImageViewUtilsDir})
 # add_subdirectory(${ImageViewTestDir})
-add_subdirectory(${ImageViewAppDir})
+# add_subdirectory(${ImageViewAppDir})
+
+set(ImageViewRes ${PROJECT_SOURCE_DIR}/resource/testImage)
+add_custom_target(TestTask
+  COMMAND ImageViewUtils/ImageViewUtils -i ${ImageViewRes}/test_rgb24.rgb --is 640x480@RGB24 --os 640x480@NV12 -o test_nv12.yuv
+  WORKING_DIRECTORY ${PROJECT_BINARY_DIR}
+)
