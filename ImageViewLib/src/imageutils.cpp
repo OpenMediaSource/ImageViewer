@@ -8,6 +8,9 @@
 #include "log.h"
 #include "imageutils.h"
 #include "imagetiff.h"
+#include "imagebmp.h"
+#include "imageppm.h"
+
 #define CLIP(x, y) \
     do             \
     {              \
@@ -3359,14 +3362,14 @@ int readBMPToMem(const char* filename,unsigned char *image,BMPHeader* header)
     assert(access(filename,F_OK)==0);
     assert(image != NULL);
     assert(header != NULL);
-    return readBmpFromFile(filename,&header->bmpFileHeader,&header->bmpInfoHeader,image);
+    return readBmpFromFile(filename,header->width,header->height,header->pixCount,image);
 }
 int writeBMPToFile(const char* filename,unsigned char *image,BMPHeader* header)
 {
     assert(filename!=NULL);
     assert(image != NULL);
     assert(header != NULL);
-    return writeBmpDataToFile(image,header->bmpInfoHeader.biWidth,header->bmpInfoHeader.biHeight,3,filename,header->bmpInfoHeader.biCompression);
+    return writeBmpDataToFile(image,header->width,header->height,header->pixCount,filename);
 }
 int readTIFFToMem(const char* filename,unsigned char *image,TIFFHeader* header)
 {

@@ -174,14 +174,12 @@ int main(int argc, char **argv)
         ImageHander ihander;
         ihander.ProcessImage(p_buffer);
         readMemToFile(ctx->dst_file.c_str(), dstSize, dstImage);
-        if(ctx->bmp_file.empty()==false && dformat==IMAGE_FORMAT_RGB24)
+        if(ctx->bmp_file.empty()==false && dformat==IMAGE_FORMAT_BGRA)
         {
             BMPHeader header;
-            header.bmpInfoHeader.biBitCount=8;
-            header.bmpInfoHeader.biWidth=width;
-            header.bmpInfoHeader.biHeight=height;
-            header.bmpInfoHeader.biPlanes=1;
-            header.bmpInfoHeader.biCompression=0;
+            header.pixCount=4;
+            header.width=width;
+            header.height=height;
             writeBMPToFile(ctx->bmp_file.c_str(),dstImage,&header);
         }
         free(srcImage);

@@ -68,29 +68,29 @@ void releaseBmpData(BMP_DATA * bmp_data_p)
     }
 }
 
-void displayBmpHeader(BMP_FILE_HEADER * bmpFileHeader_p,BMP_INFO_HEADER * bmpInfoHeader_p)
+static void displayBmpHeader(BMP_FILE_HEADER  bmpFileHeader_p,BMP_INFO_HEADER  bmpInfoHeader_p)
 {
-    // printf("bmpFileHeader_p->bfType=%d\n",bmpFileHeader_p->bfType);
-    printf("bmpFileHeader_p->bfSize=%d\n",bmpFileHeader_p->bfSize);
-    printf("bmpFileHeader_p->bfOffBits=%d\n",bmpFileHeader_p->bfOffBits);
-    printf("bmpFileHeader_p->bfReserved1=%d\n",bmpFileHeader_p->bfReserved1);
-    printf("bmpFileHeader_p->bfReserved2=%d\n",bmpFileHeader_p->bfReserved2);
+    // printf("bmpFileHeader_p.bfType=%d\n",bmpFileHeader_p.bfType);
+    printf("bmpFileHeader_p.bfSize=%d\n",bmpFileHeader_p.bfSize);
+    printf("bmpFileHeader_p.bfOffBits=%d\n",bmpFileHeader_p.bfOffBits);
+    printf("bmpFileHeader_p.bfReserved1=%d\n",bmpFileHeader_p.bfReserved1);
+    printf("bmpFileHeader_p.bfReserved2=%d\n",bmpFileHeader_p.bfReserved2);
     printf("\n");
-    printf("bmpInfoHeader_p->biSize=%d\n",bmpInfoHeader_p->biSize);
-    printf("bmpInfoHeader_p->biWidth=%d\n",bmpInfoHeader_p->biWidth);
-    printf("bmpInfoHeader_p->biHeight=%d\n",bmpInfoHeader_p->biHeight);
-    printf("bmpInfoHeader_p->biPlanes=%d\n",bmpInfoHeader_p->biPlanes);
-    printf("bmpInfoHeader_p->biBitCount=%d\n",bmpInfoHeader_p->biBitCount);
-    printf("bmpInfoHeader_p->biCompression=%d\n",bmpInfoHeader_p->biCompression);
-    printf("bmpInfoHeader_p->biSizeImage=%d\n",bmpInfoHeader_p->biSizeImage);
-    printf("bmpInfoHeader_p->biXPelsPerMeter=%d\n",bmpInfoHeader_p->biXPelsPerMeter);
-    printf("bmpInfoHeader_p->biYPelsPerMeter=%d\n",bmpInfoHeader_p->biYPelsPerMeter);
-    printf("bmpInfoHeader_p->biClrUsed=%d\n",bmpInfoHeader_p->biClrUsed);
-    printf("bmpInfoHeader_p->biClrImportant=%d\n",bmpInfoHeader_p->biClrImportant);
+    printf("bmpInfoHeader_p.biSize=%d\n",bmpInfoHeader_p.biSize);
+    printf("bmpInfoHeader_p.biWidth=%d\n",bmpInfoHeader_p.biWidth);
+    printf("bmpInfoHeader_p.biHeight=%d\n",bmpInfoHeader_p.biHeight);
+    printf("bmpInfoHeader_p.biPlanes=%d\n",bmpInfoHeader_p.biPlanes);
+    printf("bmpInfoHeader_p.biBitCount=%d\n",bmpInfoHeader_p.biBitCount);
+    printf("bmpInfoHeader_p.biCompression=%d\n",bmpInfoHeader_p.biCompression);
+    printf("bmpInfoHeader_p.biSizeImage=%d\n",bmpInfoHeader_p.biSizeImage);
+    printf("bmpInfoHeader_p.biXPelsPerMeter=%d\n",bmpInfoHeader_p.biXPelsPerMeter);
+    printf("bmpInfoHeader_p.biYPelsPerMeter=%d\n",bmpInfoHeader_p.biYPelsPerMeter);
+    printf("bmpInfoHeader_p.biClrUsed=%d\n",bmpInfoHeader_p.biClrUsed);
+    printf("bmpInfoHeader_p.biClrImportant=%d\n",bmpInfoHeader_p.biClrImportant);
 }
 void logBmpDataInfo(BMP_DATA * bmp_data_p)
 {
-    displayBmpHeader(&(bmp_data_p)->bmpFileHeader,&(bmp_data_p)->bmpInfoHeader);
+    displayBmpHeader((bmp_data_p)->bmpFileHeader,(bmp_data_p)->bmpInfoHeader);
 }
 #endif
 typedef struct BMP_COLOR_TBL_t
@@ -100,14 +100,16 @@ typedef struct BMP_COLOR_TBL_t
     uint8_t R;
     uint8_t A;
 }BMP_COLOR_TBL;
-int readBmpFromFile(const char *path, BMP_FILE_HEADER *bmpFileHeader_p, BMP_INFO_HEADER *bmpInfoHeader_p, uint8_t *&dataPtr)
+int readBmpFromFile(const char *path,uint32_t& pixelW,uint32_t& pixelH,uint32_t& pixelS, uint8_t *&dataPtr)
 {
     FILE *fp = fopen(path, "rb");
     uint16_t bfType;
+    BMP_FILE_HEADER bmpFileHeader_p={0};
+    BMP_INFO_HEADER bmpInfoHeader_p={0};
     fread(&bfType, sizeof(bfType), 1, fp);
-    fread(bmpFileHeader_p, sizeof(BMP_FILE_HEADER), 1, fp);
-    fread(bmpInfoHeader_p, sizeof(BMP_INFO_HEADER), 1, fp);
-    size_t colorTableSize = bmpFileHeader_p->bfSize - bmpInfoHeader_p->biSizeImage - 2 - sizeof(BMP_FILE_HEADER) - sizeof(BMP_INFO_HEADER);
+    fread(&bmpFileHeader_p, sizeof(BMP_FILE_HEADER), 1, fp);
+    fread(&bmpInfoHeader_p, sizeof(BMP_INFO_HEADER), 1, fp);
+    size_t colorTableSize = bmpFileHeader_p.bfSize - bmpInfoHeader_p.biSizeImage - 2 - sizeof(BMP_FILE_HEADER) - sizeof(BMP_INFO_HEADER);
     printf("colorTableSize=%d\n", colorTableSize);
     if (colorTableSize > 0)
     {
@@ -118,11 +120,11 @@ int readBmpFromFile(const char *path, BMP_FILE_HEADER *bmpFileHeader_p, BMP_INFO
         //     printf("colortable[%3d]: %3d\n",i,table[i]);
         // }
         printf("bfType: %d %d [%c%c] \n", bfType & 0xff, bfType >> 8, bfType & 0xff, bfType >> 8);
-        uint32_t channel = bmpInfoHeader_p->biBitCount >> 3;
-        uint32_t raw_dataSize = bmpInfoHeader_p->biSizeImage;
+        uint32_t channel = bmpInfoHeader_p.biBitCount >> 3;
+        uint32_t raw_dataSize = bmpInfoHeader_p.biSizeImage;
         uint32_t raw_channel = channel;
         channel = 3;
-        uint32_t dataSize = bmpInfoHeader_p->biWidth * bmpInfoHeader_p->biHeight * channel;
+        uint32_t dataSize = bmpInfoHeader_p.biWidth * bmpInfoHeader_p.biHeight * channel;
         int malloc_size = MALLOC_SIZE(dataPtr);
         if (malloc_size < dataSize)
         {
@@ -130,17 +132,17 @@ int readBmpFromFile(const char *path, BMP_FILE_HEADER *bmpFileHeader_p, BMP_INFO
         }
         uint8_t *raw = (uint8_t *)malloc(raw_dataSize);
         // fread(raw,sizeof(uint8_t),raw_dataSize,fp);
-        for (uint32_t i = 0; i < bmpInfoHeader_p->biHeight; i++)
+        for (uint32_t i = 0; i < bmpInfoHeader_p.biHeight; i++)
         {
-            fread((raw) + (bmpInfoHeader_p->biHeight - i - 1) * bmpInfoHeader_p->biWidth * raw_channel, sizeof(uint8_t), bmpInfoHeader_p->biWidth * raw_channel, fp);
+            fread((raw) + (bmpInfoHeader_p.biHeight - i - 1) * bmpInfoHeader_p.biWidth * raw_channel, sizeof(uint8_t), bmpInfoHeader_p.biWidth * raw_channel, fp);
         }
         BMP_COLOR_TBL *tbl_array = (BMP_COLOR_TBL *)table;
 
-        for (uint32_t i = 0; i < bmpInfoHeader_p->biHeight; i++)
+        for (uint32_t i = 0; i < bmpInfoHeader_p.biHeight; i++)
         {
-            uint8_t *write_line_ptr = (dataPtr) + (bmpInfoHeader_p->biHeight - i - 1) * bmpInfoHeader_p->biWidth * channel;
-            uint8_t *raw_line_ptr = (raw) + (bmpInfoHeader_p->biHeight - i - 1) * bmpInfoHeader_p->biWidth * raw_channel;
-            for (uint32_t j = 0; j < bmpInfoHeader_p->biWidth; j++)
+            uint8_t *write_line_ptr = (dataPtr) + (bmpInfoHeader_p.biHeight - i - 1) * bmpInfoHeader_p.biWidth * channel;
+            uint8_t *raw_line_ptr = (raw) + (bmpInfoHeader_p.biHeight - i - 1) * bmpInfoHeader_p.biWidth * raw_channel;
+            for (uint32_t j = 0; j < bmpInfoHeader_p.biWidth; j++)
             {
                 uint8_t v = raw_line_ptr[j];
                 BMP_COLOR_TBL tbl_array_ = tbl_array[v];
@@ -148,33 +150,36 @@ int readBmpFromFile(const char *path, BMP_FILE_HEADER *bmpFileHeader_p, BMP_INFO
                 write_line_ptr[j * channel + 1] = tbl_array_.G;
                 write_line_ptr[j * channel + 2] = tbl_array_.R;
             }
-            // fread((*dataPtr) + (bmpInfoHeader_p->biHeight-i-1)*bmpInfoHeader_p->biWidth*channel,sizeof(uint8_t),bmpInfoHeader_p->biWidth*channel,fp);
+            // fread((*dataPtr) + (bmpInfoHeader_p.biHeight-i-1)*bmpInfoHeader_p.biWidth*channel,sizeof(uint8_t),bmpInfoHeader_p.biWidth*channel,fp);
         }
         free(raw);
-        bmpInfoHeader_p->biBitCount = channel << 3;
-        bmpInfoHeader_p->biSizeImage = bmpInfoHeader_p->biWidth * bmpInfoHeader_p->biHeight * channel;
+        bmpInfoHeader_p.biBitCount = channel << 3;
+        bmpInfoHeader_p.biSizeImage = bmpInfoHeader_p.biWidth * bmpInfoHeader_p.biHeight * channel;
         free(table);
     }
     else
     {
         printf("bfType: %d %d [%c%c] \n", bfType & 0xff, bfType >> 8, bfType & 0xff, bfType >> 8);
-        uint32_t channel = bmpInfoHeader_p->biBitCount >> 3;
-        uint32_t dataSize = bmpInfoHeader_p->biSizeImage;
+        uint32_t channel = bmpInfoHeader_p.biBitCount >> 3;
+        uint32_t dataSize = bmpInfoHeader_p.biSizeImage;
         int malloc_size = MALLOC_SIZE(dataPtr);
         if (malloc_size < dataSize)
         {
             dataPtr = (uint8_t *)realloc(dataPtr, dataSize);
         }
-        for (uint32_t i = 0; i < bmpInfoHeader_p->biHeight; i++)
+        for (uint32_t i = 0; i < bmpInfoHeader_p.biHeight; i++)
         {
-            fread(dataPtr + (bmpInfoHeader_p->biHeight - i - 1) * bmpInfoHeader_p->biWidth * channel, sizeof(uint8_t), bmpInfoHeader_p->biWidth * channel, fp);
+            fread(dataPtr + (bmpInfoHeader_p.biHeight - i - 1) * bmpInfoHeader_p.biWidth * channel, sizeof(uint8_t), bmpInfoHeader_p.biWidth * channel, fp);
         }
     }
     fclose(fp);
+    pixelW=bmpInfoHeader_p.biWidth;
+    pixelH=bmpInfoHeader_p.biHeight;
+    pixelS=bmpInfoHeader_p.biBitCount/8;
     return 0;
 }
 
-int writeBmpDataToFile(uint8_t *data_p, uint32_t pixelW, uint32_t pixelH, uint32_t pixelS, const char *path, int compLevel)
+int writeBmpDataToFile(uint8_t *data_p, uint32_t pixelW, uint32_t pixelH, uint32_t pixelS, const char *path)
 {
     // s0 compute key parameters info
     uint32_t imageSize = pixelW * pixelH * pixelS;

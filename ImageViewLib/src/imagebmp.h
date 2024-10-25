@@ -24,6 +24,6 @@ typedef struct BMP_INFO_HEADER_t
 }BMP_INFO_HEADER;//40 bytes
 
 
-int writeBmpDataToFile(uint8_t * data_p,uint32_t pixelW,uint32_t pixelH,uint32_t pixelS,const char * path,int compLevel);
-int readBmpFromFile(const char* path,BMP_FILE_HEADER * bmpFileHeader_p,BMP_INFO_HEADER * bmpInfoHeader_p,uint8_t *& dataPtr);
+int writeBmpDataToFile(uint8_t * data_p,uint32_t pixelW,uint32_t pixelH,uint32_t pixelS,const char * path);
+int readBmpFromFile(const char* path,uint32_t& pixelW,uint32_t& pixelH,uint32_t& pixelS,uint8_t *& dataPtr);
 #endif //__BMP_H__

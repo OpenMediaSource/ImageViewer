@@ -8,27 +8,28 @@
 #include <strings.h>
 #include <unistd.h>
 #include "imagestruct.h"
-#include "imagetiff.h"
-#include "imagebmp.h"
-#include "imageppm.h"
 
 using namespace std;
 #if 1
-typedef struct _PPMHeader
+typedef struct _BaseHeader
 {
-    PPM_INFO_HEADER ppmInfoHeader;
+
+}BaseHeader;
+typedef struct _PPMHeader:BaseHeader
+{
+
 }PPMHeader;
-typedef struct _BMPHeader
+typedef struct _BMPHeader:BaseHeader
 {
-    BMP_FILE_HEADER bmpFileHeader;
-    BMP_INFO_HEADER bmpInfoHeader;
+    uint32_t width;
+    uint32_t height;
+    uint32_t pixCount;
 }BMPHeader;
-typedef struct _TIFFHeader
+typedef struct _TIFFHeader:BaseHeader
 {
-    IFH fileHeader;
-    IFD infoHeader;
+
 }TIFFHeader;
-typedef struct _GIFHeader
+typedef struct _GIFHeader:BaseHeader
 {
 
 }GIFHeader;
