@@ -45,7 +45,10 @@ int ImageHander::ProcessImage(ProcessParamsBuffer ppBuffer)
         else if (isRAWFormat(format))
             imageOps = std::make_shared<RawProcess>();
         else
+        {
             std::cout << format << " format not supported" << std::endl;
+            return -1;
+        }
         ret = imageOps->scaleImage(ppBuffer.scaleBuffer);
     }
     if (ppBuffer.processType & IMAGE_PROCESS_ROTATE)
@@ -61,7 +64,10 @@ int ImageHander::ProcessImage(ProcessParamsBuffer ppBuffer)
         else if (isRAWFormat(format))
             imageOps = std::make_shared<RawProcess>();
         else
+        {
             std::cout << format << " format not supported" << std::endl;
+            return -1;
+        }
         ret = imageOps->rotateImage(ppBuffer.rotateBuffer);
     }
     if (ppBuffer.processType & IMAGE_PROCESS_DENOISE)
@@ -77,7 +83,10 @@ int ImageHander::ProcessImage(ProcessParamsBuffer ppBuffer)
         else if (isRAWFormat(format))
             imageOps = std::make_shared<RawProcess>();
         else
+        {
             std::cout << format << " format not supported" << std::endl;
+            return -1;
+        }
         ret = imageOps->denoiseImage(ppBuffer.denoiseBuffer);
     }
     if (ppBuffer.processType & IMAGE_PROCESS_SHARPEN)
@@ -93,7 +102,10 @@ int ImageHander::ProcessImage(ProcessParamsBuffer ppBuffer)
         else if (isRAWFormat(format))
             imageOps = std::make_shared<RawProcess>();
         else
+        {
             std::cout << format << " format not supported" << std::endl;
+            return -1;
+        }
         ret = imageOps->sharpenImage(ppBuffer.sharpenBuffer);
     }
     return ret;

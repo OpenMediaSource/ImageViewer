@@ -13,7 +13,9 @@ using namespace std;
 #if 1
 typedef struct _BaseHeader
 {
-
+    uint32_t width;
+    uint32_t height;
+    uint32_t pixCount;
 }BaseHeader;
 typedef struct _PPMHeader:BaseHeader
 {
@@ -21,9 +23,7 @@ typedef struct _PPMHeader:BaseHeader
 }PPMHeader;
 typedef struct _BMPHeader:BaseHeader
 {
-    uint32_t width;
-    uint32_t height;
-    uint32_t pixCount;
+    uint32_t imageSize;
 }BMPHeader;
 typedef struct _TIFFHeader:BaseHeader
 {
@@ -33,20 +33,20 @@ typedef struct _GIFHeader:BaseHeader
 {
 
 }GIFHeader;
-int readPPMToMem(const char* filename,unsigned char *image,PPMHeader* header);
+int readPPMToMem(const char* filename,unsigned char *&image,PPMHeader* header);
 int writePPMToFile(const char* filename,unsigned char *image,PPMHeader* header);
-int readBMPToMem(const char* filename,unsigned char *image,BMPHeader* header);
+int readBMPToMem(const char* filename,unsigned char *&image,BMPHeader* header);
 int writeBMPToFile(const char* filename,unsigned char *image,BMPHeader* header);
-int readPPMToMem(const char* filename,unsigned char *image,PPMHeader* header);
+int readPPMToMem(const char* filename,unsigned char *&image,PPMHeader* header);
 int writePPMToFile(const char* filename,unsigned char *image,PPMHeader* header);
-int readTIFFToMem(const char* filename,unsigned char *image,TIFFHeader* header);
+int readTIFFToMem(const char* filename,unsigned char *&image,TIFFHeader* header);
 int writeTIFFToFile(const char* filename,unsigned char *image,TIFFHeader* header);
-int readGIFToMem(const char* filename,unsigned char *image,GIFHeader* header);
+int readGIFToMem(const char* filename,unsigned char *&image,GIFHeader* header);
 int writeGIFToFile(const char* filename,unsigned char *image,GIFHeader* header);
 #endif
 unsigned int caculateImageSize(unsigned int width,unsigned int height,int format);
 unsigned int getImageBitsPerPix(int format);
-int readMemToFile(const char* filename,int size,unsigned char *image);
+int writeMemToFile(const char* filename,int size,unsigned char *image);
 int readFileToMem(const char* filename,int size,unsigned char *image);
 int mapStringToFormat(string value);
 string mapFormatToString(int value);

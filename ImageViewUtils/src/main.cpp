@@ -29,7 +29,7 @@ typedef struct _MainContext
 
 static int print_help(void)
 {
-    std::vector<ImgFormat> formatVec=querySupportFormats();
+    std::vector<ImgFormat> formatVec = querySupportFormats();
     printf("ImageViewUtils <options>\n");
     printf("   -i input file name\n");
     printf("   -c input config name\n");
@@ -39,7 +39,7 @@ static int print_help(void)
     printf("   --os output setting info,<width>x<height>@<format>\n");
     printf("   --bmp output bmp file\n");
     printf("<options values>\n");
-    printf( "\tformat :\n");
+    printf("\tformat :\n");
     for (int i = 0; i < formatVec.size(); i++)
     {
 #define ITERM_COUNT_LINE 8
@@ -162,28 +162,51 @@ int main(int argc, char **argv)
 
         int sformat = p_buffer.transBuffer.srcFormat = (ImgFormat)ctx->src_format;
         int dformat = p_buffer.transBuffer.dstFormat = (ImgFormat)ctx->dst_format;
-
-        unsigned int srcSize = caculateImageSize(width, height, sformat);
-        unsigned char *srcImage = (unsigned char *)malloc(srcSize);
-        readFileToMem(ctx->src_file.c_str(), srcSize, srcImage);
-        p_buffer.transBuffer.srcData = srcImage;
-        unsigned int dstSize = caculateImageSize(width, height, dformat);
-        unsigned char *dstImage = (unsigned char *)malloc(dstSize);
-        p_buffer.transBuffer.dstData = dstImage;
-
-        ImageHander ihander;
-        ihander.ProcessImage(p_buffer);
-        readMemToFile(ctx->dst_file.c_str(), dstSize, dstImage);
-        if(ctx->bmp_file.empty()==false && dformat==IMAGE_FORMAT_BGRA)
+        if (isNormalFormat((ImgFormat)sformat))
         {
-            BMPHeader header;
-            header.pixCount=4;
-            header.width=width;
-            header.height=height;
-            writeBMPToFile(ctx->bmp_file.c_str(),dstImage,&header);
+            if(sformat==IMAGE_FORMAT_BMP && (dformat==IMAGE_FORMAT_BGRA||
+            dformat==IMAGE_FORMAT_BGRX||
+            dformat==IMAGE_FORMAT_RGB24||
+            dformat==IMAGE_FORMAT_BGR24
+            ))
+            {
+                unsigned int srcSize = caculateImageSize(width, height, sformat);
+                unsigned char *srcImage = (unsigned char *)malloc(srcSize);
+                BMPHeader header = {};
+                readBMPToMem(ctx->src_file.c_str(),srcImage,&header);
+                writeMemToFile(ctx->dst_file.c_str(), srcSize, srcImage);
+                free(srcImage);
+            }
+            else
+            {
+                printf("transfer not supported from %s to %s \n",mapFormatToString(sformat).c_str(),mapFormatToString(dformat).c_str());
+                return 0;
+            }
         }
-        free(srcImage);
-        free(dstImage);
+        else
+        {
+            unsigned int srcSize = caculateImageSize(width, height, sformat);
+            unsigned char *srcImage = (unsigned char *)malloc(srcSize);
+            readFileToMem(ctx->src_file.c_str(), srcSize, srcImage);
+            p_buffer.transBuffer.srcData = srcImage;
+            unsigned int dstSize = caculateImageSize(width, height, dformat);
+            unsigned char *dstImage = (unsigned char *)malloc(dstSize);
+            p_buffer.transBuffer.dstData = dstImage;
+
+            ImageHander ihander;
+            ihander.ProcessImage(p_buffer);
+            writeMemToFile(ctx->dst_file.c_str(), dstSize, dstImage);
+            if (ctx->bmp_file.empty() == false && dformat == IMAGE_FORMAT_BGRA)
+            {
+                BMPHeader header;
+                header.pixCount = 4;
+                header.width = width;
+                header.height = height;
+                writeBMPToFile(ctx->bmp_file.c_str(), dstImage, &header);
+            }
+            free(srcImage);
+            free(dstImage);
+        }
     }
     if (p_buffer.processType & IMAGE_PROCESS_SCALE)
     {

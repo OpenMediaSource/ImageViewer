@@ -400,7 +400,7 @@ int readFileToMem(const char *filename, int size, unsigned char *image)
     fclose(fd);
     return 0;
 }
-int readMemToFile(const char *filename, int size, unsigned char *image)
+int writeMemToFile(const char *filename, int size, unsigned char *image)
 {
     if (image == nullptr)
     {
@@ -3341,7 +3341,7 @@ int setPixValueByFormat(unsigned char *src, unsigned int width, unsigned int hei
 }
 #if 1
 // 从文件读取PPM图片
-int readPPMToMem(const char* filename,unsigned char *image,PPMHeader* header)
+int readPPMToMem(const char* filename,unsigned char *&image,PPMHeader* header)
 {
     assert(access(filename,F_OK)==0);
     assert(image != NULL);
@@ -3357,12 +3357,14 @@ int writePPMToFile(const char* filename,unsigned char *image,PPMHeader* header)
     assert(header != NULL);
     return 0;
 }
-int readBMPToMem(const char* filename,unsigned char *image,BMPHeader* header)
+int readBMPToMem(const char* filename,unsigned char *&image,BMPHeader* header)
 {
-    assert(access(filename,F_OK)==0);
+    assert(access(filename, F_OK) == 0);
     assert(image != NULL);
     assert(header != NULL);
-    return readBmpFromFile(filename,header->width,header->height,header->pixCount,image);
+    int ret = readBmpFromFile(filename, header->width, header->height, header->pixCount, image);
+    header->imageSize = header->width * header->height * header->pixCount;
+    return ret;
 }
 int writeBMPToFile(const char* filename,unsigned char *image,BMPHeader* header)
 {
@@ -3371,7 +3373,7 @@ int writeBMPToFile(const char* filename,unsigned char *image,BMPHeader* header)
     assert(header != NULL);
     return writeBmpDataToFile(image,header->width,header->height,header->pixCount,filename);
 }
-int readTIFFToMem(const char* filename,unsigned char *image,TIFFHeader* header)
+int readTIFFToMem(const char* filename,unsigned char *&image,TIFFHeader* header)
 {
     assert(access(filename,F_OK)==0);
     assert(image != NULL);
@@ -3385,7 +3387,7 @@ int writeTIFFToFile(const char* filename,unsigned char *image,TIFFHeader* header
     assert(header != NULL);
     return 0;
 }
-int readGIFToMem(const char* filename,unsigned char *image,GIFHeader* header)
+int readGIFToMem(const char* filename,unsigned char *&image,GIFHeader* header)
 {
     assert(access(filename,F_OK)==0);
     assert(image != NULL);
