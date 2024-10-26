@@ -170,12 +170,12 @@ int main(int argc, char **argv)
             dformat==IMAGE_FORMAT_BGR24
             ))
             {
-                unsigned int srcSize = caculateImageSize(width, height, sformat);
-                unsigned char *srcImage = (unsigned char *)malloc(srcSize);
+                unsigned int imgSize = caculateImageSize(width, height, dformat);
+                unsigned char *image = (unsigned char *)malloc(imgSize);
                 BMPHeader header = {};
-                readBMPToMem(ctx->src_file.c_str(),srcImage,&header);
-                writeMemToFile(ctx->dst_file.c_str(), srcSize, srcImage);
-                free(srcImage);
+                readBMPToMem(ctx->src_file.c_str(),image,&header);
+                writeMemToFile(ctx->dst_file.c_str(), imgSize, image);
+                free(image);
             }
             else
             {
