@@ -101,7 +101,7 @@ typedef struct BMP_COLOR_TBL_t
     uint8_t A;
 }BMP_COLOR_TBL;
 
-int readBmpFromFile(const char *path,uint32_t& pixelW,uint32_t& pixelH,uint32_t& pixelS, uint8_t *&dataPtr)
+int readBmpDataFromFile(const char *path,uint32_t& pixelW,uint32_t& pixelH,uint32_t& pixelS, uint8_t *&dataPtr)
 {
     FILE *fp = fopen(path, "rb");
     uint16_t bfType;

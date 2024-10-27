@@ -19,7 +19,7 @@ typedef struct _BaseHeader
 }BaseHeader;
 typedef struct _PPMHeader:BaseHeader
 {
-
+    int type;// [0,5] for [P1,P2,P3,P4,P5,P6]
 }PPMHeader;
 typedef struct _BMPHeader:BaseHeader
 {

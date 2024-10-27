@@ -3,9 +3,11 @@
 #include <stdint.h>
 typedef struct _PPM_INFO_HEADER
 {
-    char type[16];
+    int type;
     int width;
     int height;
     int maxValue;
 }PPM_INFO_HEADER;
+int readPPMDataFromFile(const char* filename,unsigned char* &image,PPM_INFO_HEADER* header);
+int writePPMDataToFile(const char* filename,unsigned char *image,PPM_INFO_HEADER* header);
 #endif

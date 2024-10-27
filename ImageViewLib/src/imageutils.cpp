@@ -845,7 +845,7 @@ int getRGBValueByFormat(unsigned char *src, unsigned int width, unsigned int hei
     {
         int pix_stride = 3;
         unsigned char *pix_ptr = src + (p_pos.y * width + p_pos.x) * pix_stride;
-        p_value.x = *(pix_ptr+2);
+        p_value.x = *(pix_ptr + 2);
         p_value.y = *(pix_ptr + 1);
         p_value.z = *(pix_ptr);
         p_value.a = 0xff;
@@ -1449,7 +1449,7 @@ int bayerHQLinear(const uint8_t *bayer, uint8_t *rgb, int sx, int sy, int tile)
 
     return 0;
 }
-int bayerEdgeSense(const uint8_t * bayer, uint8_t * rgb, int sx, int sy, int tile)
+int bayerEdgeSense(const uint8_t *bayer, uint8_t *rgb, int sx, int sy, int tile)
 {
     uint8_t *outR, *outG, *outB;
     int i3, j3, base;
@@ -2580,169 +2580,169 @@ int setRAWValueByFormat(unsigned char *src, unsigned int width, unsigned int hei
         return -1;
     }
 #if 1
-    if(raw_format==IMAGE_FORMAT_RAW8_RGGB)
+    if (raw_format == IMAGE_FORMAT_RAW8_RGGB)
     {
-        *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=p_value.x;
-        *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=p_value.y;
-        *(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=p_value.y;
-        *(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=p_value.z;
+        *(src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = p_value.x;
+        *(src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = p_value.y;
+        *(src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = p_value.y;
+        *(src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = p_value.z;
     }
-    else if(raw_format==IMAGE_FORMAT_RAW8_GRBG)
+    else if (raw_format == IMAGE_FORMAT_RAW8_GRBG)
     {
-        *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=p_value.y;
-        *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=p_value.x;
-        *(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=p_value.z;
-        *(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=p_value.y;
+        *(src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = p_value.y;
+        *(src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = p_value.x;
+        *(src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = p_value.z;
+        *(src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = p_value.y;
     }
-    else if(raw_format==IMAGE_FORMAT_RAW8_BGGR)
+    else if (raw_format == IMAGE_FORMAT_RAW8_BGGR)
     {
-        *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=p_value.z;
-        *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=p_value.y;
-        *(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=p_value.y;
-        *(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=p_value.x;
+        *(src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = p_value.z;
+        *(src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = p_value.y;
+        *(src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = p_value.y;
+        *(src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = p_value.x;
     }
-    else if(raw_format==IMAGE_FORMAT_RAW8_GBRG)
+    else if (raw_format == IMAGE_FORMAT_RAW8_GBRG)
     {
-        *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=p_value.y;
-        *(src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=p_value.z;
-        *(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=p_value.x;
-        *(src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=p_value.y;
+        *(src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = p_value.y;
+        *(src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = p_value.z;
+        *(src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = p_value.x;
+        *(src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = p_value.y;
     }
-    else if(raw_format==IMAGE_FORMAT_RAW10_RGGB)
+    else if (raw_format == IMAGE_FORMAT_RAW10_RGGB)
     {
-        unsigned short* short_src=(unsigned short*)src;
-        unsigned short r=p_value.x;
-        unsigned short g=p_value.y;
-        unsigned short b=p_value.z;
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(r<<2)|(r>>6);
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(g<<2)|(g>>6);
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(g<<2)|(g>>6);
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(b<<2)|(b>>6);
+        unsigned short *short_src = (unsigned short *)src;
+        unsigned short r = p_value.x;
+        unsigned short g = p_value.y;
+        unsigned short b = p_value.z;
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (r << 2) | (r >> 6);
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (g << 2) | (g >> 6);
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (g << 2) | (g >> 6);
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (b << 2) | (b >> 6);
     }
-    else if(raw_format==IMAGE_FORMAT_RAW10_GRBG)
+    else if (raw_format == IMAGE_FORMAT_RAW10_GRBG)
     {
-        unsigned short* short_src=(unsigned short*)src;
-        unsigned short r=p_value.x;
-        unsigned short g=p_value.y;
-        unsigned short b=p_value.z;
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(g<<2)|(g>>6);
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(r<<2)|(r>>6);
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(b<<2)|(b>>6);
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(g<<2)|(g>>6);
+        unsigned short *short_src = (unsigned short *)src;
+        unsigned short r = p_value.x;
+        unsigned short g = p_value.y;
+        unsigned short b = p_value.z;
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (g << 2) | (g >> 6);
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (r << 2) | (r >> 6);
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (b << 2) | (b >> 6);
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (g << 2) | (g >> 6);
     }
-    else if(raw_format==IMAGE_FORMAT_RAW10_BGGR)
+    else if (raw_format == IMAGE_FORMAT_RAW10_BGGR)
     {
-        unsigned short* short_src=(unsigned short*)src;
-        unsigned short r=p_value.x;
-        unsigned short g=p_value.y;
-        unsigned short b=p_value.z;
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(b<<2)|(b>>6);
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(g<<2)|(g>>6);
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(g<<2)|(g>>6);
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(r<<2)|(r>>6);
+        unsigned short *short_src = (unsigned short *)src;
+        unsigned short r = p_value.x;
+        unsigned short g = p_value.y;
+        unsigned short b = p_value.z;
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (b << 2) | (b >> 6);
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (g << 2) | (g >> 6);
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (g << 2) | (g >> 6);
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (r << 2) | (r >> 6);
     }
-    else if(raw_format==IMAGE_FORMAT_RAW10_GBRG)
+    else if (raw_format == IMAGE_FORMAT_RAW10_GBRG)
     {
-        unsigned short* short_src=(unsigned short*)src;
-        unsigned short r=p_value.x;
-        unsigned short g=p_value.y;
-        unsigned short b=p_value.z;
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(g<<2)|(g>>6);
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(b<<2)|(b>>6);
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(r<<2)|(r>>6);
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(g<<2)|(g>>6);
+        unsigned short *short_src = (unsigned short *)src;
+        unsigned short r = p_value.x;
+        unsigned short g = p_value.y;
+        unsigned short b = p_value.z;
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (g << 2) | (g >> 6);
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (b << 2) | (b >> 6);
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (r << 2) | (r >> 6);
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (g << 2) | (g >> 6);
     }
-    else if(raw_format==IMAGE_FORMAT_RAW12_RGGB)
+    else if (raw_format == IMAGE_FORMAT_RAW12_RGGB)
     {
-        unsigned short* short_src=(unsigned short*)src;
-        unsigned short r=p_value.x;
-        unsigned short g=p_value.y;
-        unsigned short b=p_value.z;
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(r<<4)|(r>>4);
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(g<<4)|(g>>4);
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(g<<4)|(g>>4);
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(b<<4)|(b>>4);
+        unsigned short *short_src = (unsigned short *)src;
+        unsigned short r = p_value.x;
+        unsigned short g = p_value.y;
+        unsigned short b = p_value.z;
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (r << 4) | (r >> 4);
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (g << 4) | (g >> 4);
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (g << 4) | (g >> 4);
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (b << 4) | (b >> 4);
     }
-    else if(raw_format==IMAGE_FORMAT_RAW12_GRBG)
+    else if (raw_format == IMAGE_FORMAT_RAW12_GRBG)
     {
-        unsigned short* short_src=(unsigned short*)src;
-        unsigned short r=p_value.x;
-        unsigned short g=p_value.y;
-        unsigned short b=p_value.z;
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(g<<4)|(g>>4);
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(r<<4)|(r>>4);
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(b<<4)|(b>>4);
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(g<<4)|(g>>4);
+        unsigned short *short_src = (unsigned short *)src;
+        unsigned short r = p_value.x;
+        unsigned short g = p_value.y;
+        unsigned short b = p_value.z;
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (g << 4) | (g >> 4);
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (r << 4) | (r >> 4);
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (b << 4) | (b >> 4);
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (g << 4) | (g >> 4);
     }
-    else if(raw_format==IMAGE_FORMAT_RAW12_BGGR)
+    else if (raw_format == IMAGE_FORMAT_RAW12_BGGR)
     {
-        unsigned short* short_src=(unsigned short*)src;
-        unsigned short r=p_value.x;
-        unsigned short g=p_value.y;
-        unsigned short b=p_value.z;
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(b<<4)|(b>>4);
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(g<<4)|(g>>4);
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(g<<4)|(g>>4);
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(r<<4)|(r>>4);
+        unsigned short *short_src = (unsigned short *)src;
+        unsigned short r = p_value.x;
+        unsigned short g = p_value.y;
+        unsigned short b = p_value.z;
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (b << 4) | (b >> 4);
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (g << 4) | (g >> 4);
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (g << 4) | (g >> 4);
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (r << 4) | (r >> 4);
     }
-    else if(raw_format==IMAGE_FORMAT_RAW12_GBRG)
+    else if (raw_format == IMAGE_FORMAT_RAW12_GBRG)
     {
-        unsigned short* short_src=(unsigned short*)src;
-        unsigned short r=p_value.x;
-        unsigned short g=p_value.y;
-        unsigned short b=p_value.z;
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(g<<4)|(g>>4);
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(b<<4)|(b>>4);
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(r<<4)|(r>>4);
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(g<<4)|(g>>4);
+        unsigned short *short_src = (unsigned short *)src;
+        unsigned short r = p_value.x;
+        unsigned short g = p_value.y;
+        unsigned short b = p_value.z;
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (g << 4) | (g >> 4);
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (b << 4) | (b >> 4);
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (r << 4) | (r >> 4);
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (g << 4) | (g >> 4);
     }
-    else if(raw_format==IMAGE_FORMAT_RAW16_RGGB)
+    else if (raw_format == IMAGE_FORMAT_RAW16_RGGB)
     {
-        unsigned short* short_src=(unsigned short*)src;
-        unsigned short r=p_value.x;
-        unsigned short g=p_value.y;
-        unsigned short b=p_value.z;
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(r<<8)|r;
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(g<<8)|g;
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(g<<8)|g;
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(b<<8)|b;
+        unsigned short *short_src = (unsigned short *)src;
+        unsigned short r = p_value.x;
+        unsigned short g = p_value.y;
+        unsigned short b = p_value.z;
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (r << 8) | r;
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (g << 8) | g;
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (g << 8) | g;
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (b << 8) | b;
     }
-    else if(raw_format==IMAGE_FORMAT_RAW16_GRBG)
+    else if (raw_format == IMAGE_FORMAT_RAW16_GRBG)
     {
-        unsigned short* short_src=(unsigned short*)src;
-        unsigned short r=p_value.x;
-        unsigned short g=p_value.y;
-        unsigned short b=p_value.z;
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(g<<8)|g;
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(r<<8)|r;
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(b<<8)|b;
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(g<<8)|g;
+        unsigned short *short_src = (unsigned short *)src;
+        unsigned short r = p_value.x;
+        unsigned short g = p_value.y;
+        unsigned short b = p_value.z;
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (g << 8) | g;
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (r << 8) | r;
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (b << 8) | b;
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (g << 8) | g;
     }
-    else if(raw_format==IMAGE_FORMAT_RAW16_BGGR)
+    else if (raw_format == IMAGE_FORMAT_RAW16_BGGR)
     {
-        unsigned short* short_src=(unsigned short*)src;
-        unsigned short r=p_value.x;
-        unsigned short g=p_value.y;
-        unsigned short b=p_value.z;
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(b<<8)|b;
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(g<<8)|g;
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(g<<8)|g;
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(r<<8)|r;
+        unsigned short *short_src = (unsigned short *)src;
+        unsigned short r = p_value.x;
+        unsigned short g = p_value.y;
+        unsigned short b = p_value.z;
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (b << 8) | b;
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (g << 8) | g;
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (g << 8) | g;
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (r << 8) | r;
     }
-    else if(raw_format==IMAGE_FORMAT_RAW16_GBRG)
+    else if (raw_format == IMAGE_FORMAT_RAW16_GBRG)
     {
-        unsigned short* short_src=(unsigned short*)src;
-        unsigned short r=p_value.x;
-        unsigned short g=p_value.y;
-        unsigned short b=p_value.z;
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2)=(g<<8)|g;
-        *(short_src+(p_pos.y/2)*2*width+(p_pos.x/2)*2+1)=(b<<8)|b;
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2)=(r<<8)|r;
-        *(short_src+((p_pos.y/2)*2+1)*width+(p_pos.x/2)*2+1)=(g<<8)|g;
+        unsigned short *short_src = (unsigned short *)src;
+        unsigned short r = p_value.x;
+        unsigned short g = p_value.y;
+        unsigned short b = p_value.z;
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (g << 8) | g;
+        *(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (b << 8) | b;
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (r << 8) | r;
+        *(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (g << 8) | g;
     }
     else
     {
-        LOGE("not supported raw format %d,%s ",raw_format,mapFormatToString(raw_format).c_str());
+        LOGE("not supported raw format %d,%s ", raw_format, mapFormatToString(raw_format).c_str());
         return -1;
     }
 #endif
@@ -3132,7 +3132,7 @@ int setRGBValueByFormat(unsigned char *src, unsigned int width, unsigned int hei
     {
         int pix_stride = 3;
         unsigned char *pix_ptr = src + (p_pos.y * width + p_pos.x) * pix_stride;
-        *(pix_ptr+2) = p_value.x;
+        *(pix_ptr + 2) = p_value.x;
         *(pix_ptr + 1) = p_value.y;
         *(pix_ptr) = p_value.z;
     }
@@ -3360,62 +3360,89 @@ int setPixValueByFormat(unsigned char *src, unsigned int width, unsigned int hei
 }
 #if 1
 // 从文件读取PPM图片
-int readPPMToMem(const char* filename,unsigned char *&image,PPMHeader* header)
-{
-    assert(access(filename,F_OK)==0);
-    assert(image != NULL);
-    assert(header != NULL);
-    return 0;
-}
- 
-// 写ppm图像到文件
-int writePPMToFile(const char* filename,unsigned char *image,PPMHeader* header)
-{
-    assert(filename!=NULL);
-    assert(image != NULL);
-    assert(header != NULL);
-    return 0;
-}
-int readBMPToMem(const char* filename,unsigned char *&image,BMPHeader* header)
+int readPPMToMem(const char *filename, unsigned char *&image, PPMHeader *header)
 {
     assert(access(filename, F_OK) == 0);
     assert(image != NULL);
     assert(header != NULL);
-    int ret = readBmpFromFile(filename, header->width, header->height, header->pixCount, image);
+    PPM_INFO_HEADER ppmHeader = {};
+    int ret = readPPMDataFromFile(filename, image, &ppmHeader);
+    header->width = ppmHeader.width;
+    header->height = ppmHeader.height;
+    if (strcasecmp(ppmHeader.type, "P1"))
+        header->type = 0;
+    else if (strcasecmp(ppmHeader.type, "P2"))
+        header->type = 1;
+    else if (strcasecmp(ppmHeader.type, "P3"))
+        header->type = 2;
+    else if (strcasecmp(ppmHeader.type, "P4"))
+        header->type = 3;
+    else if (strcasecmp(ppmHeader.type, "P5"))
+        header->type = 4;
+    else if (strcasecmp(ppmHeader.type, "P6"))
+        header->type = 5;
+    else
+    {
+        LOGE("unkown ppm format %s", ppmHeader.type);
+        ret = -1;
+    }
+    return ret;
+}
+
+// 写ppm图像到文件
+int writePPMToFile(const char *filename, unsigned char *image, PPMHeader *header)
+{
+    assert(filename != NULL);
+    assert(image != NULL);
+    assert(header != NULL);
+    PPM_INFO_HEADER ppmHeader = {};
+    ppmHeader.width = header->width;
+    ppmHeader.height = header->height;
+    ppmHeader.type = header->type;
+    int ret = writePPMDataToFile(filename, image, &ppmHeader);
+    return ret;
+}
+int readBMPToMem(const char *filename, unsigned char *&image, BMPHeader *header)
+{
+    assert(access(filename, F_OK) == 0);
+    assert(image != NULL);
+    assert(header != NULL);
+    int ret = readBmpDataFromFile(filename, header->width, header->height, header->pixCount, image);
     header->imageSize = header->width * header->height * header->pixCount;
     return ret;
 }
-int writeBMPToFile(const char* filename,unsigned char *image,BMPHeader* header)
+int writeBMPToFile(const char *filename, unsigned char *image, BMPHeader *header)
 {
-    assert(filename!=NULL);
+    assert(filename != NULL);
     assert(image != NULL);
     assert(header != NULL);
-    return writeBmpDataToFile(image,header->width,header->height,header->pixCount,filename);
+    int ret = writeBmpDataToFile(image, header->width, header->height, header->pixCount, filename);
+    return ret;
 }
-int readTIFFToMem(const char* filename,unsigned char *&image,TIFFHeader* header)
+int readTIFFToMem(const char *filename, unsigned char *&image, TIFFHeader *header)
 {
-    assert(access(filename,F_OK)==0);
-    assert(image != NULL);
-    assert(header != NULL);
-    return 0;
-}
-int writeTIFFToFile(const char* filename,unsigned char *image,TIFFHeader* header)
-{
-    assert(filename!=NULL);
+    assert(access(filename, F_OK) == 0);
     assert(image != NULL);
     assert(header != NULL);
     return 0;
 }
-int readGIFToMem(const char* filename,unsigned char *&image,GIFHeader* header)
+int writeTIFFToFile(const char *filename, unsigned char *image, TIFFHeader *header)
 {
-    assert(access(filename,F_OK)==0);
+    assert(filename != NULL);
     assert(image != NULL);
     assert(header != NULL);
     return 0;
 }
-int writeGIFToFile(const char* filename,unsigned char *image,GIFHeader* header)
+int readGIFToMem(const char *filename, unsigned char *&image, GIFHeader *header)
 {
-    assert(filename!=NULL);
+    assert(access(filename, F_OK) == 0);
+    assert(image != NULL);
+    assert(header != NULL);
+    return 0;
+}
+int writeGIFToFile(const char *filename, unsigned char *image, GIFHeader *header)
+{
+    assert(filename != NULL);
     assert(image != NULL);
     assert(header != NULL);
     return 0;
