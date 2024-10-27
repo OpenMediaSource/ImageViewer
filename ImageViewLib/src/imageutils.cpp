@@ -72,6 +72,7 @@ std::map<std::string, ImgFormat> formatStringMap = {
     ARGB4,XRGB4
     */
     {"RGB24", IMAGE_FORMAT_RGB24},
+    {"BGR24", IMAGE_FORMAT_BGR24},
     {"RGBA", IMAGE_FORMAT_RGBA},
     {"BGRA", IMAGE_FORMAT_BGRA},
     {"ARGB", IMAGE_FORMAT_ARGB},
@@ -310,6 +311,7 @@ unsigned int getImageBitsPerPix(int format)
     case IMAGE_FORMAT_RGBP:
     case IMAGE_FORMAT_BGRP:
     case IMAGE_FORMAT_RGB24:
+    case IMAGE_FORMAT_BGR24:
         bitsPerPix = 24;
         break;
     case IMAGE_FORMAT_BGR565:
@@ -837,6 +839,15 @@ int getRGBValueByFormat(unsigned char *src, unsigned int width, unsigned int hei
         p_value.x = *(pix_ptr);
         p_value.y = *(pix_ptr + 1);
         p_value.z = *(pix_ptr + 2);
+        p_value.a = 0xff;
+    }
+    else if (rgb_format == IMAGE_FORMAT_BGR24)
+    {
+        int pix_stride = 3;
+        unsigned char *pix_ptr = src + (p_pos.y * width + p_pos.x) * pix_stride;
+        p_value.x = *(pix_ptr+2);
+        p_value.y = *(pix_ptr + 1);
+        p_value.z = *(pix_ptr);
         p_value.a = 0xff;
     }
     else if (rgb_format == IMAGE_FORMAT_BGRA || rgb_format == IMAGE_FORMAT_BGRX)
@@ -3116,6 +3127,14 @@ int setRGBValueByFormat(unsigned char *src, unsigned int width, unsigned int hei
         *(pix_ptr) = p_value.x;
         *(pix_ptr + 1) = p_value.y;
         *(pix_ptr + 2) = p_value.z;
+    }
+    else if (rgb_format == IMAGE_FORMAT_BGR24)
+    {
+        int pix_stride = 3;
+        unsigned char *pix_ptr = src + (p_pos.y * width + p_pos.x) * pix_stride;
+        *(pix_ptr+2) = p_value.x;
+        *(pix_ptr + 1) = p_value.y;
+        *(pix_ptr) = p_value.z;
     }
     else if (rgb_format == IMAGE_FORMAT_BGRA || rgb_format == IMAGE_FORMAT_BGRX)
     {
