@@ -3369,23 +3369,7 @@ int readPPMToMem(const char *filename, unsigned char *&image, PPMHeader *header)
     int ret = readPPMDataFromFile(filename, image, &ppmHeader);
     header->width = ppmHeader.width;
     header->height = ppmHeader.height;
-    if (strcasecmp(ppmHeader.type, "P1"))
-        header->type = 0;
-    else if (strcasecmp(ppmHeader.type, "P2"))
-        header->type = 1;
-    else if (strcasecmp(ppmHeader.type, "P3"))
-        header->type = 2;
-    else if (strcasecmp(ppmHeader.type, "P4"))
-        header->type = 3;
-    else if (strcasecmp(ppmHeader.type, "P5"))
-        header->type = 4;
-    else if (strcasecmp(ppmHeader.type, "P6"))
-        header->type = 5;
-    else
-    {
-        LOGE("unkown ppm format %s", ppmHeader.type);
-        ret = -1;
-    }
+    header->type=ppmHeader.type;
     return ret;
 }
 

@@ -7,44 +7,52 @@
 #include "log.h"
 #include "imageppm.h"
 #include "imagedefines.h"
-int readP1DataFromFile(FILE *fp, unsigned char *&image, int width, int height, int bit)
+int readASCIIDataFromFile(FILE *fp, unsigned char *&image, int width, int height, int bit)
 {
     int ret = 0;
-    return ret;
-}
-
-int readP2DataFromFile(FILE *fp, unsigned char *&image, int width, int height, int bit)
-{
-    int ret = 0;
-    return ret;
-}
-int readP3DataFromFile(FILE *fp, unsigned char *&image, int width, int height, int bit)
-{
-    int ret = 0;
-    return ret;
-}
-int readP4DataFromFile(FILE *fp, unsigned char *&image, int width, int height, int bit)
-{
-    int ret = 0;
-    return ret;
-}
-int readP5DataFromFile(FILE *fp, unsigned char *&image, int width, int height, int bit)
-{
-    int ret = 0;
-    return ret;
-}
-int readP6DataFromFile(FILE *fp, unsigned char *&image, int width, int height, int bit)
-{
-    assert(fp != NULL);
-    assert(image != NULL);
-    int ret = 0;
-    int rgaSize = width * height * (bit / 8);
-    int malloc_size = MALLOC_SIZE(image);
-    if (malloc_size < rgaSize)
+    std::string str = "";
+    char c;
+    int cnt=0;
+    int pix_cnt=0;
+    char val[3]={};
+    int pix_stride=bit/8;
+    while (c = fgetc(fp))
     {
-        image = realloc(image, rgaSize);
+        if (c == ' ' || c == '\n')
+        {
+            sscanf(str.c_str(), "%d", &val[cnt]);
+            cnt++;
+            if(cnt==3)
+            {
+                if(pix_stride==3)
+                {
+                    *(image+pix_cnt*pix_stride)=val[0];
+                    *(image+pix_cnt*pix_stride+1)=val[1];
+                    *(image+pix_cnt*pix_stride+2)=val[2];
+                }
+                else if(pix_stride==1)
+                {
+                    *(image+pix_cnt*pix_stride)=val[0];
+                }
+                pix_cnt++;
+            }
+            str.clear();
+        }
+        else
+            str.push_back(c);
     }
-    fread(image, rgaSize, 1, fp);
+    return ret;
+}
+int readBinaryDataFromFile(FILE *fp, unsigned char *&image, int width, int height, int bit)
+{
+    int ret = 0;
+    int malloc_size = MALLOC_SIZE(image);
+    int bufSize = width * height * (bit / 8);
+    if (malloc_size < bufSize)
+    {
+        image = (unsigned char *)realloc(image, bufSize);
+    }
+    fread(image, bufSize, 1, fp);
     return ret;
 }
 int readPPMDataFromFile(const char *filename, unsigned char *&image, PPM_INFO_HEADER *header)
@@ -88,35 +96,35 @@ int readPPMDataFromFile(const char *filename, unsigned char *&image, PPM_INFO_HE
         else
             str.push_back(c);
     }
-    if (strcasecmp(ppm_type, "P1"))
+    if (!strcasecmp(ppm_type, "P1"))
     {
         header->type = 0;
-        ret=readP1DataFromFile(fp,image,header->width,header->height,8);
+        ret=readASCIIDataFromFile(fp,image,header->width,header->height,8);
     }
-    else if (strcasecmp(ppm_type, "P2"))
+    else if (!strcasecmp(ppm_type, "P2"))
     {
         header->type = 1;
-        ret=readP2DataFromFile(fp,image,header->width,header->height,8);
+        ret=readASCIIDataFromFile(fp,image,header->width,header->height,8);
     }
-    else if (strcasecmp(ppm_type, "P3"))
+    else if (!strcasecmp(ppm_type, "P3"))
     {
         header->type = 2;
-        ret=readP3DataFromFile(fp,image,header->width,header->height,8);
+        ret=readASCIIDataFromFile(fp,image,header->width,header->height,24);
     }
-    else if (strcasecmp(ppm_type, "P4"))
+    else if (!strcasecmp(ppm_type, "P4"))
     {
         header->type = 3;
-        ret=readP4DataFromFile(fp,image,header->width,header->height,8);
+        ret=readBinaryDataFromFile(fp,image,header->width,header->height,8);
     }
-    else if (strcasecmp(ppm_type, "P5"))
+    else if (!strcasecmp(ppm_type, "P5"))
     {
         header->type = 4;
-        ret=readP5DataFromFile(fp,image,header->width,header->height,8);
+        ret=readBinaryDataFromFile(fp,image,header->width,header->height,8);
     }
-    else if (strcasecmp(ppm_type, "P6"))
+    else if (!strcasecmp(ppm_type, "P6"))
     {
         header->type = 5;
-        ret=readP6DataFromFile(fp,image,header->width,header->height,8);
+        ret=readBinaryDataFromFile(fp,image,header->width,header->height,24);
     }
     else
     {
@@ -131,12 +139,42 @@ int readPPMDataFromFile(const char *filename, unsigned char *&image, PPM_INFO_HE
 int writePPMDataToFile(const char *filename, unsigned char *image, PPM_INFO_HEADER *header)
 {
     FILE *fp;
-    int size = header->width * header->height * 3;
     fp = fopen(filename, "wb");
     // 写图片格式、宽高、最大像素值
-    fprintf(fp, "P6\n%d %d\n255\n", header->width, header->height);
-    // 写RGB数据
-    fwrite(image, size, 1, fp);
+    if(header->type==0)
+    {
+
+    }
+    else if(header->type==1)
+    {
+        
+    }
+    else if(header->type==2)
+    {
+        
+    }
+    else if(header->type==3)
+    {
+        fprintf(fp, "P4\n%d %d\n1\n", header->width, header->height);
+        // 写RGB数据
+        int size = header->width * header->height;
+        fwrite(image, size, 1, fp);
+    }
+    else if(header->type==4)
+    {
+        fprintf(fp, "P5\n%d %d\n255\n", header->width, header->height);
+        // 写RGB数据
+        int size = header->width * header->height;
+        fwrite(image, size, 1, fp);
+    }
+    else if(header->type==5)
+    {
+        fprintf(fp, "P6\n%d %d\n255\n", header->width, header->height);
+        // 写RGB数据
+        int size = header->width * header->height * 3;
+        fwrite(image, size, 1, fp);
+    }
+
     fclose(fp);
     return 0;
 }
