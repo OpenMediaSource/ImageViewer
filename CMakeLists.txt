@@ -15,7 +15,8 @@ add_subdirectory(${ImageViewUtilsDir})
 set(ImageViewRes ${PROJECT_SOURCE_DIR}/resource/testImage)
 add_custom_target(TestTask
   COMMAND ImageViewUtils/ImageViewUtils -i ${ImageViewRes}/test_rgb24.rgb --is 640x480@RGB24 --os 640x480@NV12 -o test_nv12.yuv
-  COMMAND ImageViewUtils/ImageViewUtils -i ${ImageViewRes}/test_nv12.yuv --is 640x480@NV12 --os 640x480@BGRA  -o test_bgra.rgb --bmp test_bgra.bmp
+  COMMAND ImageViewUtils/ImageViewUtils -i ${ImageViewRes}/test_nv12.yuv --is 640x480@NV12 --os 640x480@BGRA  -o test_bgra.rgb --pic test_bgra.bmp
   COMMAND ImageViewUtils/ImageViewUtils -i ${ImageViewRes}/test_bmp.bmp --is 800x500@BMP --os 800x500@BGR24  -o test_bgr24.rgb
+  COMMAND ImageViewUtils/ImageViewUtils -i ${ImageViewRes}/test_nv12.yuv --is 640x480@NV12 --os 640x480@RGB24  -o test_rgb24.rgb --pic test_rgb24.ppm
   WORKING_DIRECTORY ${PROJECT_BINARY_DIR}
 )

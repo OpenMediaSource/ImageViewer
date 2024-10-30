@@ -11,6 +11,15 @@
 
 using namespace std;
 #if 1
+enum PPMType
+{
+    PPMType_FMT_P1,
+    PPMType_FMT_P2,
+    PPMType_FMT_P3,
+    PPMType_FMT_P4,
+    PPMType_FMT_P5,
+    PPMType_FMT_P6
+};
 typedef struct _BaseHeader
 {
     uint32_t width;

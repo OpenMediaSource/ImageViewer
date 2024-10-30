@@ -21,7 +21,7 @@ typedef struct _MainContext
     int dst_width;
     int dst_height;
     int dst_format;
-    string bmp_file;
+    string normal_file;
     string config_file;
     // 0 for compress, 1 for decompress
     int type;
@@ -37,7 +37,7 @@ static int print_help(void)
     printf("   --is input setting info,<width>x<height>@<format>\n");
     printf("   -o output file name\n");
     printf("   --os output setting info,<width>x<height>@<format>\n");
-    printf("   --bmp output bmp file\n");
+    printf("   --pic output normal picture file,such as bmp,ppm\n");
     printf("<options values>\n");
     printf("\tformat :\n");
     for (int i = 0; i < formatVec.size(); i++)
@@ -75,7 +75,8 @@ static MainContext *processCmdline(int argc, char *argv[])
     mainCtx.type = IMAGE_PROCESS_TRANFER;
     int c;
     const struct option long_opts[] = {
-        {"help", no_argument, NULL, 0}, {"is", required_argument, NULL, 1}, {"os", required_argument, NULL, 2}, {"bmp", required_argument, NULL, 3}, {NULL, no_argument, NULL, 0}};
+        {"help", no_argument, NULL, 0}, {"is", required_argument, NULL, 1}, {"os", required_argument, NULL, 2}, 
+        {"pic", required_argument, NULL, 3}, {NULL, no_argument, NULL, 0}};
     int long_index;
     int index = -1;
 
@@ -135,7 +136,7 @@ static MainContext *processCmdline(int argc, char *argv[])
         break;
         case 3:
         {
-            mainCtx.bmp_file = optarg;
+            mainCtx.normal_file = optarg;
         }
         break;
         case ':':
@@ -146,6 +147,11 @@ static MainContext *processCmdline(int argc, char *argv[])
         }
     }
     return &mainCtx;
+}
+ 
+std::string getSubfix(const std::string& filename) {
+    size_t pos = filename.find_last_of(".");
+    return filename.substr(pos,filename.size()-pos);
 }
 
 int main(int argc, char **argv)
@@ -196,13 +202,24 @@ int main(int argc, char **argv)
             ImageHander ihander;
             ihander.ProcessImage(p_buffer);
             writeMemToFile(ctx->dst_file.c_str(), dstSize, dstImage);
-            if (ctx->bmp_file.empty() == false && dformat == IMAGE_FORMAT_BGRA)
+            if (ctx->normal_file.empty() == false)
             {
-                BMPHeader header;
-                header.pixCount = 4;
-                header.width = width;
-                header.height = height;
-                writeBMPToFile(ctx->bmp_file.c_str(), dstImage, &header);
+                if(getSubfix(ctx->normal_file)=="bmp" && dformat == IMAGE_FORMAT_BGRA)
+                {
+                    BMPHeader header;
+                    header.pixCount = 4;
+                    header.width = width;
+                    header.height = height;
+                    writeBMPToFile(ctx->normal_file.c_str(), dstImage, &header);
+                }
+                if(getSubfix(ctx->normal_file)=="ppm" && dformat == IMAGE_FORMAT_RGB24)
+                {
+                    PPMHeader header;
+                    header.pixCount = 4;
+                    header.width = width;
+                    header.type = PPMType_FMT_P6;
+                    writePPMToFile(ctx->normal_file.c_str(), dstImage, &header);
+                }
             }
             free(srcImage);
             free(dstImage);
