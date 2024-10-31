@@ -192,7 +192,7 @@ std::vector<ImgFormat> querySupportFormats()
 }
 bool isNormalFormat(ImgFormat format)
 {
-    return (format >= IMAGE_FORMAT_PNG) && (format <= IMAGE_FORMAT_BMP);
+    return (format >= IMAGE_FORMAT_NONE) && (format <= IMAGE_FORMAT_NORMAL_MAX);
 }
 bool isYUVFormat(ImgFormat format)
 {

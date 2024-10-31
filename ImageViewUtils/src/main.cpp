@@ -170,22 +170,27 @@ int main(int argc, char **argv)
         int dformat = p_buffer.transBuffer.dstFormat = (ImgFormat)ctx->dst_format;
         if (isNormalFormat((ImgFormat)sformat))
         {
-            if(sformat==IMAGE_FORMAT_BMP && (dformat==IMAGE_FORMAT_BGRA||
-            dformat==IMAGE_FORMAT_BGRX||
-            dformat==IMAGE_FORMAT_RGB24||
-            dformat==IMAGE_FORMAT_BGR24
-            ))
+            if(sformat==IMAGE_FORMAT_BMP)
             {
-                unsigned int imgSize = caculateImageSize(width, height, dformat);
+                unsigned int imgSize = caculateImageSize(width, height, IMAGE_FORMAT_BGR24);
                 unsigned char *image = (unsigned char *)malloc(imgSize);
                 BMPHeader header = {};
                 readBMPToMem(ctx->src_file.c_str(),image,&header);
                 writeMemToFile(ctx->dst_file.c_str(), imgSize, image);
                 free(image);
             }
+            else if(sformat==IMAGE_FORMAT_PPM)
+            {
+                unsigned int imgSize = caculateImageSize(width, height, IMAGE_FORMAT_RGB24);
+                unsigned char *image = (unsigned char *)malloc(imgSize);
+                PPMHeader header = {};
+                readPPMToMem(ctx->src_file.c_str(),image,&header);
+                writeMemToFile(ctx->dst_file.c_str(), imgSize, image);
+                free(image);
+            }
             else
             {
-                printf("transfer not supported from %s to %s \n",mapFormatToString(sformat).c_str(),mapFormatToString(dformat).c_str());
+                printf("transfer not supported format %s \n",mapFormatToString(sformat).c_str());
                 return 0;
             }
         }
@@ -204,7 +209,9 @@ int main(int argc, char **argv)
             writeMemToFile(ctx->dst_file.c_str(), dstSize, dstImage);
             if (ctx->normal_file.empty() == false)
             {
-                if(getSubfix(ctx->normal_file)=="bmp" && dformat == IMAGE_FORMAT_BGRA)
+                string subfix=getSubfix(ctx->normal_file);
+                // printf("%s subfix %s \n",ctx->normal_file.c_str(),subfix.c_str());
+                if(getSubfix(ctx->normal_file)==".bmp" && dformat == IMAGE_FORMAT_BGRA)
                 {
                     BMPHeader header;
                     header.pixCount = 4;
@@ -212,10 +219,10 @@ int main(int argc, char **argv)
                     header.height = height;
                     writeBMPToFile(ctx->normal_file.c_str(), dstImage, &header);
                 }
-                if(getSubfix(ctx->normal_file)=="ppm" && dformat == IMAGE_FORMAT_RGB24)
+                if(getSubfix(ctx->normal_file)==".ppm" && dformat == IMAGE_FORMAT_RGB24)
                 {
                     PPMHeader header;
-                    header.pixCount = 4;
+                    header.height = height;
                     header.width = width;
                     header.type = PPMType_FMT_P6;
                     writePPMToFile(ctx->normal_file.c_str(), dstImage, &header);

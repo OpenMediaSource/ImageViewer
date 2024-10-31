@@ -69,7 +69,6 @@ int readPPMDataFromFile(const char *filename, unsigned char *&image, PPM_INFO_HE
     {
         if (c == '\n')
         {
-            break;
             switch (part)
             {
             case 0:
@@ -89,8 +88,7 @@ int readPPMDataFromFile(const char *filename, unsigned char *&image, PPM_INFO_HE
         }
         else if (c == '#')
         {
-            while ((c == getc(fp)) != '\n')
-                ;
+            while ((c == getc(fp)) != '\n');
             ungetc(c, fp);
         }
         else
