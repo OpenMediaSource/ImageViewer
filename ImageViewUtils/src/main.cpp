@@ -75,8 +75,7 @@ static MainContext *processCmdline(int argc, char *argv[])
     mainCtx.type = IMAGE_PROCESS_TRANFER;
     int c;
     const struct option long_opts[] = {
-        {"help", no_argument, NULL, 0}, {"is", required_argument, NULL, 1}, {"os", required_argument, NULL, 2}, 
-        {"pic", required_argument, NULL, 3}, {NULL, no_argument, NULL, 0}};
+        {"help", no_argument, NULL, 0}, {"is", required_argument, NULL, 1}, {"os", required_argument, NULL, 2}, {"pic", required_argument, NULL, 3}, {NULL, no_argument, NULL, 0}};
     int long_index;
     int index = -1;
 
@@ -148,10 +147,11 @@ static MainContext *processCmdline(int argc, char *argv[])
     }
     return &mainCtx;
 }
- 
-std::string getSubfix(const std::string& filename) {
+
+std::string getSubfix(const std::string &filename)
+{
     size_t pos = filename.find_last_of(".");
-    return filename.substr(pos,filename.size()-pos);
+    return filename.substr(pos, filename.size() - pos);
 }
 
 int main(int argc, char **argv)
@@ -170,27 +170,27 @@ int main(int argc, char **argv)
         int dformat = p_buffer.transBuffer.dstFormat = (ImgFormat)ctx->dst_format;
         if (isNormalFormat((ImgFormat)sformat))
         {
-            if(sformat==IMAGE_FORMAT_BMP)
+            if (sformat == IMAGE_FORMAT_BMP)
             {
                 unsigned int imgSize = caculateImageSize(width, height, IMAGE_FORMAT_BGR24);
                 unsigned char *image = (unsigned char *)malloc(imgSize);
                 BMPHeader header = {};
-                readBMPToMem(ctx->src_file.c_str(),image,&header);
+                readBMPToMem(ctx->src_file.c_str(), image, &header);
                 writeMemToFile(ctx->dst_file.c_str(), imgSize, image);
                 free(image);
             }
-            else if(sformat==IMAGE_FORMAT_PPM)
+            else if (sformat == IMAGE_FORMAT_PPM)
             {
                 unsigned int imgSize = caculateImageSize(width, height, IMAGE_FORMAT_RGB24);
                 unsigned char *image = (unsigned char *)malloc(imgSize);
                 PPMHeader header = {};
-                readPPMToMem(ctx->src_file.c_str(),image,&header);
+                readPPMToMem(ctx->src_file.c_str(), image, &header);
                 writeMemToFile(ctx->dst_file.c_str(), imgSize, image);
                 free(image);
             }
             else
             {
-                printf("transfer not supported format %s \n",mapFormatToString(sformat).c_str());
+                printf("transfer not supported format %s \n", mapFormatToString(sformat).c_str());
                 return 0;
             }
         }
@@ -209,23 +209,33 @@ int main(int argc, char **argv)
             writeMemToFile(ctx->dst_file.c_str(), dstSize, dstImage);
             if (ctx->normal_file.empty() == false)
             {
-                string subfix=getSubfix(ctx->normal_file);
+                string subfix = getSubfix(ctx->normal_file);
                 // printf("%s subfix %s \n",ctx->normal_file.c_str(),subfix.c_str());
-                if(getSubfix(ctx->normal_file)==".bmp" && dformat == IMAGE_FORMAT_BGRA)
+                if (subfix == ".bmp" && dformat == IMAGE_FORMAT_BGRA)
                 {
                     BMPHeader header;
-                    header.pixCount = 4;
+                    header.bitCount = 24;
                     header.width = width;
                     header.height = height;
                     writeBMPToFile(ctx->normal_file.c_str(), dstImage, &header);
                 }
-                if(getSubfix(ctx->normal_file)==".ppm" && dformat == IMAGE_FORMAT_RGB24)
+                if (subfix == ".ppm" && dformat == IMAGE_FORMAT_RGB24)
                 {
                     PPMHeader header;
                     header.height = height;
                     header.width = width;
                     header.type = PPMType_FMT_P6;
                     writePPMToFile(ctx->normal_file.c_str(), dstImage, &header);
+                }
+                if ((subfix == ".jpg" || subfix == ".jpeg") &&
+                    (dformat == IMAGE_FORMAT_RGB24 || dformat == IMAGE_FORMAT_RGBA || dformat == IMAGE_FORMAT_RGBX))
+                {
+                    JPGHeader header;
+                    header.height = height;
+                    header.width = width;
+                    header.bitCount = getImageBitsPerPix(dformat);
+                    header.quality = 1;
+                    writeJPGToFile(ctx->normal_file.c_str(), dstImage, &header);
                 }
             }
             free(srcImage);

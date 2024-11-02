@@ -1,9 +1,4 @@
-#ifdef __cplusplus
-extern "C"
-{
-#endif
-
-#include "imagejpeg.h"
+#include "imagejpg.h"
 
 #define tjei_min(a, b) ((a) < b) ? (a) : (b);
 #define tjei_max(a, b) ((a) < b) ? (b) : (a);
@@ -1392,8 +1387,4 @@ fval = (fval > 0) ? floorf(fval + 0.5f) : ceilf(fval - 0.5f);
 
 #if defined(__GNUC__) || defined(__clang__)
 #pragma GCC diagnostic pop
-#endif
-
-#ifdef __cplusplus
-} // extern C
 #endif

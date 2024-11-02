@@ -24,12 +24,16 @@ typedef struct _BaseHeader
 {
     uint32_t width;
     uint32_t height;
-    uint32_t pixCount;
+    uint32_t bitCount;
 }BaseHeader;
 typedef struct _PPMHeader:BaseHeader
 {
     int type;// [0,5] for [P1,P2,P3,P4,P5,P6]
 }PPMHeader;
+typedef struct _JPGHeader:BaseHeader
+{
+    int quality;
+}JPGHeader;
 typedef struct _BMPHeader:BaseHeader
 {
     uint32_t imageSize;
@@ -42,6 +46,8 @@ typedef struct _GIFHeader:BaseHeader
 {
 
 }GIFHeader;
+int readJPGToMem(const char* filename,unsigned char *&image,JPGHeader* header);
+int writeJPGToFile(const char* filename,unsigned char *image,JPGHeader* header);
 int readPPMToMem(const char* filename,unsigned char *&image,PPMHeader* header);
 int writePPMToFile(const char* filename,unsigned char *image,PPMHeader* header);
 int readBMPToMem(const char* filename,unsigned char *&image,BMPHeader* header);

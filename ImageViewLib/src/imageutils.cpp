@@ -10,6 +10,7 @@
 #include "imagetiff.h"
 #include "imagebmp.h"
 #include "imageppm.h"
+#include "imagejpg.h"
 
 #define CLIP(x, y) \
     do             \
@@ -3391,8 +3392,31 @@ int readBMPToMem(const char *filename, unsigned char *&image, BMPHeader *header)
     assert(access(filename, F_OK) == 0);
     assert(image != NULL);
     assert(header != NULL);
-    int ret = readBmpDataFromFile(filename, header->width, header->height, header->pixCount, image);
-    header->imageSize = header->width * header->height * header->pixCount;
+    unsigned int pixCnt=header->bitCount/8;
+    int ret = readBmpDataFromFile(filename, header->width, header->height, pixCnt, image);
+    header->imageSize = header->width * header->height * pixCnt;
+    return ret;
+}
+
+// 写ppm图像到文件
+int writeJPGToFile(const char *filename, unsigned char *image, JPGHeader *header)
+{
+    assert(filename != NULL);
+    assert(image != NULL);
+    assert(header != NULL);
+    int quality=header->quality;
+    int width=header->width;
+    int height=header->height;
+    int num_components=header->bitCount/8;
+    int ret = tje_encode_to_file_at_quality(filename,quality,width,height,num_components,image);
+    return ret;
+}
+int readJPGToMem(const char *filename, unsigned char *&image, JPGHeader *header)
+{
+    assert(access(filename, F_OK) == 0);
+    assert(image != NULL);
+    assert(header != NULL);
+    int ret = 0;
     return ret;
 }
 int writeBMPToFile(const char *filename, unsigned char *image, BMPHeader *header)
@@ -3400,7 +3424,7 @@ int writeBMPToFile(const char *filename, unsigned char *image, BMPHeader *header
     assert(filename != NULL);
     assert(image != NULL);
     assert(header != NULL);
-    int ret = writeBmpDataToFile(image, header->width, header->height, header->pixCount, filename);
+    int ret = writeBmpDataToFile(image, header->width, header->height, header->bitCount/8, filename);
     return ret;
 }
 int readTIFFToMem(const char *filename, unsigned char *&image, TIFFHeader *header)
