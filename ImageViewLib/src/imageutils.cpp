@@ -3417,6 +3417,7 @@ int readJPGToMem(const char *filename, unsigned char *&image, JPGHeader *header)
     assert(image != NULL);
     assert(header != NULL);
     int ret = 0;
+    LOGI("not support jpeg decode now");
     return ret;
 }
 int writeBMPToFile(const char *filename, unsigned char *image, BMPHeader *header)
