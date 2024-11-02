@@ -86,13 +86,18 @@ int readPPMDataFromFile(const char *filename, unsigned char *&image, PPM_INFO_HE
             str.clear();
             part++;
         }
-        else if (c == '#')
+        else
+            str.push_back(c);
+    }
+    while (c = fgetc(fp))
+    {
+        if (c == '#')
         {
             while ((c == getc(fp)) != '\n');
             ungetc(c, fp);
         }
         else
-            str.push_back(c);
+            break;
     }
     if (!strcasecmp(ppm_type, "P1"))
     {
