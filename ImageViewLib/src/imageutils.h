@@ -46,6 +46,12 @@ typedef struct _GIFHeader:BaseHeader
 {
 
 }GIFHeader;
+typedef struct _PNGHeader:BaseHeader
+{
+
+}PNGHeader;
+int readPNGToMem(const char* filename,unsigned char *&image,PNGHeader* header);
+int writePNGToFile(const char* filename,unsigned char *image,PNGHeader* header);
 int readJPGToMem(const char* filename,unsigned char *&image,JPGHeader* header);
 int writeJPGToFile(const char* filename,unsigned char *image,JPGHeader* header);
 int readPPMToMem(const char* filename,unsigned char *&image,PPMHeader* header);

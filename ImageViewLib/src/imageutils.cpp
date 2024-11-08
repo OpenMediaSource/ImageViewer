@@ -3404,11 +3404,16 @@ int writeJPGToFile(const char *filename, unsigned char *image, JPGHeader *header
     assert(filename != NULL);
     assert(image != NULL);
     assert(header != NULL);
+    int ret = 0;
+#if HAS_JPEG_LIB
+
+#else
     int quality=header->quality;
     int width=header->width;
     int height=header->height;
     int num_components=header->bitCount/8;
-    int ret = tje_encode_to_file_at_quality(filename,quality,width,height,num_components,image);
+    ret = tje_encode_to_file_at_quality(filename,quality,width,height,num_components,image);
+#endif
     return ret;
 }
 int readJPGToMem(const char *filename, unsigned char *&image, JPGHeader *header)
@@ -3417,7 +3422,35 @@ int readJPGToMem(const char *filename, unsigned char *&image, JPGHeader *header)
     assert(image != NULL);
     assert(header != NULL);
     int ret = 0;
+#if HAS_JPEG_LIB
     LOGI("not support jpeg decode now");
+#else
+
+#endif
+    return ret;
+}
+int readPNGToMem(const char *filename, unsigned char *&image, PNGHeader *header)
+{
+    assert(access(filename, F_OK) == 0);
+    assert(image != NULL);
+    assert(header != NULL);
+    int ret = 0;
+#if HAS_PNG_LIB
+#else
+#endif
+    return ret;
+}
+int writePNGToFile(const char *filename, unsigned char *image, PNGHeader *header)
+{
+    assert(access(filename, F_OK) == 0);
+    assert(image != NULL);
+    assert(header != NULL);
+    int ret = 0;
+#if HAS_PNG_LIB
+
+#else
+
+#endif
     return ret;
 }
 int writeBMPToFile(const char *filename, unsigned char *image, BMPHeader *header)
