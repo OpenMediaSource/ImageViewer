@@ -13,10 +13,10 @@ typedef struct _COMPLEX
 	double re;
 	double im;
 }COMPLEX;
-COMPLEX Sub(COMPLEX c1, COMPLEX c2);
-COMPLEX Mul(COMPLEX c1, COMPLEX c2);
-COMPLEX Add(COMPLEX c1, COMPLEX c2);
-COMPLEX Div(COMPLEX c1, COMPLEX c2);
+COMPLEX ComplexSub(COMPLEX c1, COMPLEX c2);
+COMPLEX ComplexMul(COMPLEX c1, COMPLEX c2);
+COMPLEX ComplexAdd(COMPLEX c1, COMPLEX c2);
+COMPLEX ComplexDiv(COMPLEX c1, COMPLEX c2);
 void FFT(COMPLEX * TD, COMPLEX * FD, int power);
 void IFFT(COMPLEX *FD, COMPLEX *TD, int power);
 void FFT2(COMPLEX * TD, long lWidth, long lHeight, COMPLEX  * FD);

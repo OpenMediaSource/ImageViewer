@@ -39,7 +39,7 @@ int convert2Dto1D(float **img, int image_w, int image_h, float *out)
     return 0;
 }
 /*复数加运算*/
-COMPLEX Add(COMPLEX c1, COMPLEX c2)
+COMPLEX ComplexAdd(COMPLEX c1, COMPLEX c2)
 {
 	COMPLEX c;
 	c.re = c1.re + c2.re;
@@ -47,7 +47,7 @@ COMPLEX Add(COMPLEX c1, COMPLEX c2)
 	return c;
 }
 /*复数减运算*/
-COMPLEX Sub(COMPLEX c1, COMPLEX c2)
+COMPLEX ComplexSub(COMPLEX c1, COMPLEX c2)
 {
 	COMPLEX c;
 	c.re = c1.re - c2.re;
@@ -55,14 +55,14 @@ COMPLEX Sub(COMPLEX c1, COMPLEX c2)
 	return c;
 }
 /*复数乘运算*/
-COMPLEX Mul(COMPLEX c1, COMPLEX c2)
+COMPLEX ComplexMul(COMPLEX c1, COMPLEX c2)
 {
 	COMPLEX c;
 	c.re = c1.re*c2.re - c1.im*c2.im;
 	c.im = c1.re*c2.im + c2.re*c1.im;
 	return c;
 }
-COMPLEX Div(COMPLEX c1, COMPLEX c2)
+COMPLEX ComplexDiv(COMPLEX c1, COMPLEX c2)
 {
 	COMPLEX c,tmp,mid;
     double div = c1.re * c2.re + c1.im * c2.im;
