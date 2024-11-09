@@ -13,12 +13,12 @@
         int set_##a_to_##b_algoritm(int algorithm);
 
 typedef enum _transfer_algoritm{
-        ALGORITHM_DEFAULT=0,
-        ALGORITHM_RAW2RGB_BILIEANER,
-        ALGORITHM_RAW2RGB_NEAREST,
-        ALGORITHM_RAW2RGB_HQLIEANER,
-        ALGORITHM_RAW2RGB_EDGE_SENSE,
-        ALGORITHM_MAX
+        TRANSFER_ALGRITHM_DEFAULT=0,
+        TRANSFER_ALGRITHM_RAW2RGB_BILIEANER,
+        TRANSFER_ALGRITHM_RAW2RGB_NEAREST,
+        TRANSFER_ALGRITHM_RAW2RGB_HQLIEANER,
+        TRANSFER_ALGRITHM_RAW2RGB_EDGE_SENSE,
+        TRANSFER_ALGRITHM_MAX
 }transfer_algoritm;
 
 /***************rgb to others data format************************/

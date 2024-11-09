@@ -2,8 +2,9 @@
 #ifndef IMAGE_MATH_H
 #define IMAGE_MATH_H
 
-int convolution2D(float** img,int image_w,int image_h,float** kernel,int kernel_w,int kernel_h,float** out);
-int convert2Dto1D(float **img, int image_w, int image_h, float *out);
+int convolution2D(unsigned char** img,int image_w,int image_h,double** kernel,int kernel_w,int kernel_h,unsigned char** out);
+int convert2Dto1D(unsigned char **img, int image_w, int image_h, unsigned char *out);
+int convert1Dto2D(unsigned char *img, int image_w, int image_h, unsigned char **out);
 
 #define pi (double)3.14159265359
 

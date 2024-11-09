@@ -1,11 +1,15 @@
 #include <math.h>
 #include <malloc.h>
 #include <string.h>
+#include <assert.h>
 #include <stdio.h>  
 #include "imagemath.h"
 //单通道单卷积
-int convolution2D(float** img,int image_w,int image_h,float** kernel,int kernel_w,int kernel_h,float** out)
+int convolution2D(unsigned char ** img,int image_w,int image_h,double** kernel,int kernel_w,int kernel_h,unsigned char ** out)
 {
+    assert(img != NULL);
+    assert(kernel != NULL);
+    assert(out != NULL);
     float tmp=0.0;
     for(int k=0;k<=image_h- kernel_h;k++)  //特征平面的行  列平移 行卷积
     {
@@ -26,14 +30,31 @@ int convolution2D(float** img,int image_w,int image_h,float** kernel,int kernel_
     return 0;
 }
 //实现多维转一维
-int convert2Dto1D(float **img, int image_w, int image_h, float *out)
+int convert2Dto1D(unsigned char **img, int image_w, int image_h, unsigned char *out)
 {
+    assert(img != NULL);
+    assert(out != NULL);
     // float *p = out;
     for(int k=0;k<image_h;k++)
     {
         for(int i=0;i<image_w;i++)
         {
-                out[k*image_w+i] = img[i][j];
+                out[k*image_w+i] = img[k][i];
+        }
+    }
+    return 0;
+}
+//实现多维转一维
+int convert1Dto2D(unsigned char *img, int image_w, int image_h, unsigned char **out)
+{
+    assert(img != NULL);
+    assert(out != NULL);
+    // float *p = out;
+    for(int k=0;k<image_h;k++)
+    {
+        for(int i=0;i<image_w;i++)
+        {
+                out[k][i]=img[k*image_w+i];
         }
     }
     return 0;
@@ -68,7 +89,7 @@ COMPLEX ComplexDiv(COMPLEX c1, COMPLEX c2)
     double div = c1.re * c2.re + c1.im * c2.im;
     tmp.re=c2.re;
     tmp.im=c2.im*(-1);
-    mid=Mul(c1,tmp);
+    mid=ComplexMul(c1,tmp);
     c.re = mid.re/div;
     c.im = mid.im/div;
 	return c;
@@ -106,8 +127,8 @@ void FFT(COMPLEX * TD, COMPLEX * FD, int power)
             for (i = 0; i<bfsize / 2; i++)
             {
                 p = j*bfsize;
-                X2[i + p] = Add(X1[i + p], X1[i + p + bfsize / 2]);
-                X2[i + p + bfsize / 2] = Mul(Sub(X1[i + p],X1[i + p + bfsize / 2]), W[i*(1 << k)]);
+                X2[i + p] = ComplexAdd(X1[i + p], X1[i + p + bfsize / 2]);
+                X2[i + p + bfsize / 2] = ComplexMul(ComplexSub(X1[i + p],X1[i + p + bfsize / 2]), W[i*(1 << k)]);
             }
         }
         X = X1;
