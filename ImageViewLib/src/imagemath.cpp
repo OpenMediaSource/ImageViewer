@@ -4,6 +4,51 @@
 #include <assert.h>
 #include <stdio.h>  
 #include "imagemath.h"
+int expandImageTo2DData(unsigned char* img,int src_w,int src_h,unsigned char** data,int dst_w,int dst_h)
+{
+    int edge_w=dst_w-src_w;
+    int edge_h=dst_h-src_h;
+    for (int i = 0; i < dst_h; i++)
+        for (int j = 0; j < dst_w; j++)
+        {
+            if (i < edge_h || i > dst_h - edge_h || j < edge_w || j > dst_w - edge_w)
+                data[i][j] == 0;
+            else
+                data[i][j] = *(img + (i - edge_h) * src_w + (j - edge_w));
+        }
+    return 0;
+}
+int shrink2DDataToImage(unsigned char** img,int src_w,int src_h,unsigned char* data,int dst_w,int dst_h)
+{
+    int edge_w = src_w - dst_w;
+    int edge_h = src_h - dst_h;
+    for (int i = 0; i < dst_h; i++)
+        for (int j = 0; j < dst_w; j++)
+        {
+            *(data + i * src_w + j) = img[i + edge_h][j + edge_w];
+        }
+    return 0;
+}
+unsigned char **alloc2DData(int w, int h)
+{
+    unsigned char **data = (unsigned char **)malloc(sizeof(unsigned char *) * h);
+    for (int i = 0; i < h; i++)
+    {
+        data[i] = (unsigned char *)malloc(sizeof(unsigned char) * w);
+    }
+    return data;
+}
+unsigned char **free2DData(unsigned char **data, int h)
+{
+    assert(data != NULL);
+    for (int i = 0; i < h; i++)
+    {
+        if (data[i])
+            free(data[i]);
+    }
+    if (data)
+        free(data);
+}
 //单通道单卷积
 int convolution2D(unsigned char ** img,int image_w,int image_h,double** kernel,int kernel_w,int kernel_h,unsigned char ** out)
 {
