@@ -29,6 +29,20 @@ int shrink2DDataToImage(unsigned char** img,int src_w,int src_h,unsigned char* d
         }
     return 0;
 }
+int convertImageToComplex(unsigned char * img,int w, int h,COMPLEX* data)
+{
+    assert(img!=NULL);
+    assert(data!=NULL);
+    for (int i = 0; i < h; i++)
+    for (int j = 0; j < w; j++)
+    {
+        COMPLEX *c_ptr = data + i * w + j;
+        c_ptr->re = *(img + i * w + j);
+        c_ptr->im = 0;
+    }
+    return 0;
+}
+
 unsigned char **alloc2DData(int w, int h)
 {
     unsigned char **data = (unsigned char **)malloc(sizeof(unsigned char *) * h);
