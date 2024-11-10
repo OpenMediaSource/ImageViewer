@@ -63,6 +63,29 @@ unsigned char **free2DData(unsigned char **data, int h)
     if (data)
         free(data);
 }
+//Matrix Mul
+int MatrixMul2D(unsigned char ** img,int image_w,int image_h,double** kernel,int kernel_w,int kernel_h,unsigned char ** out)
+{
+    assert(img != NULL);
+    assert(kernel != NULL);
+    assert(out != NULL);
+    assert(image_w == kernel_h);
+    int tmp=0;
+    int i = 0;                 // 行
+    int j = 0;                 // 列
+    int k = 0;                 // 行列中，第k个元素相乘
+    for (i = 0; i < image_h; i++) // 从第i行开始
+    {
+        for (j = 0; j < kernel_w; j++) // 从第j列开始
+        {
+            for (k = 0; k < kernel_h; k++) // i行元素和j列元素相乘，结果累加
+            {
+                out[i][j] += img[i][k] * kernel[k][j];
+            }
+        }
+    }
+    return 0;
+}
 //单通道单卷积
 int convolution2D(unsigned char ** img,int image_w,int image_h,double** kernel,int kernel_w,int kernel_h,unsigned char ** out)
 {
@@ -153,6 +176,7 @@ COMPLEX ComplexDiv(COMPLEX c1, COMPLEX c2)
     c.im = mid.im/div;
 	return c;
 }
+
 /*快速傅里叶变换
 TD为时域值,FD为频域值,power为2的幂数*/
 void FFT(COMPLEX * TD, COMPLEX * FD, int power)
@@ -469,5 +493,28 @@ void IFFT2(COMPLEX *TD, long lWidth, long lHeight, COMPLEX * FD)
     }
     }
     */
+}
+//Matrix Mul
+int MatrixMulComplex2D(COMPLEX ** img,int image_w,int image_h,COMPLEX** kernel,int kernel_w,int kernel_h,COMPLEX ** out)
+{
+    assert(img != NULL);
+    assert(kernel != NULL);
+    assert(out != NULL);
+    assert(image_w == kernel_h);
+    int tmp=0;
+    int i = 0;                 // 行
+    int j = 0;                 // 列
+    int k = 0;                 // 行列中，第k个元素相乘
+    for (i = 0; i < image_h; i++) // 从第i行开始
+    {
+        for (j = 0; j < kernel_w; j++) // 从第j列开始
+        {
+            for (k = 0; k < kernel_h; k++) // i行元素和j列元素相乘，结果累加
+            {
+                out[i][j]=ComplexAdd(out[i][j],ComplexMul(img[i][k], kernel[k][j]));
+            }
+        }
+    }
+    return 0;
 }
  
