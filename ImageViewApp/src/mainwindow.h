@@ -7,7 +7,8 @@
 #include <QMouseEvent>
 #include <QWheelEvent>
 #include <QPropertyAnimation>
-
+#include "filetoolbox.h"
+#include "imagetabwidget.h"
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
 QT_END_NAMESPACE
@@ -24,7 +25,6 @@ private:
     Ui::MainWindow *ui;
     QString curFilename;
     QString winTitleString;
-    void loadSupportedFormat();
 
 
 public slots:
@@ -33,10 +33,7 @@ public slots:
     void fileChanged(QAction * action);
     void colorFormatChanged(QString format);
     void noticeQString(QString text);
-    void freshCanvasWidth(int width);
-    void freshCanvasHeight(int height);
-    void freshCanvasFormat(int format);
-    void viewSettingFrame(bool checked);
+    // void viewSettingFrame(bool checked);
 signals:
     void updateCanvasPath(QString path);
     void clearCanvasPath(QString path);
@@ -53,5 +50,7 @@ private:
     // QPropertyAnimation *m_propertyAnimation;
     bool showSettingFrame;
     bool showDebugFrame;
+    FileToolBox *toolBox;
+    ImageTabWidget *imgTabWidget;
 };
 #endif // MAINWINDOW_H

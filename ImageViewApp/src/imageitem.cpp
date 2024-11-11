@@ -222,7 +222,7 @@ void ImageItem::saveImagePath(QString path)
                 unsigned int srcSize=caculateImageSize(imageWidth,imageHeight,imageFormat);
                 unsigned char* srcImage=(unsigned char*)malloc(srcSize);
                 readFileToMem(imagefile.toStdString().c_str(),srcSize,srcImage);
-                readMemToFile(path.toStdString().c_str(),srcSize,srcImage);
+                writeMemToFile(path.toStdString().c_str(),srcSize,srcImage);
             }
             else
             {
@@ -257,7 +257,7 @@ void ImageItem::saveImagePath(QString path)
                 unsigned char* imagePtr=(unsigned char*)malloc(dstSize);
                 pparms.transBuffer.dstData=imagePtr;
                 ihander.ProcessImage(pparms);
-                readMemToFile(path.toStdString().c_str(),dstSize,imagePtr);
+                writeMemToFile(path.toStdString().c_str(),dstSize,imagePtr);
                 if(imagePtr)
                     free(imagePtr);
             }
