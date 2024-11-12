@@ -12,6 +12,8 @@ MainWindow::MainWindow(QWidget *parent)
 
     toolBox=new FileToolBox(this);
     imgTabWidget=new ImageTabWidget(this);
+    ui->gridLayout->addWidget(toolBox,0,0,1,1);
+    ui->gridLayout->addWidget(imgTabWidget,0,1,1,6);
     connect(ui->menuFile,SIGNAL(triggered(QAction *)),this,SLOT(fileChanged(QAction *)));
 
     connect(toolBox->lineEditW, SIGNAL(editingFinished()), this, SLOT(widthTextChanged()));
@@ -34,6 +36,7 @@ MainWindow::MainWindow(QWidget *parent)
     winTitleString=windowTitle();
     curFilename="";
     showSettingFrame=false;
+
     // ui->frameNotice->installEventFilter(this);
     // ui->frameSetting->installEventFilter(this);
 }
