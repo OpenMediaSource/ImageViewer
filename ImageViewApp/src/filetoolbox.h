@@ -8,6 +8,7 @@
 #include <QLabel>
 #include <QHBoxLayout>
 #include <QLineEdit>
+#include <QDockWidget>
 #include <QMessageBox>
 
 class FileToolBox : public QToolBox

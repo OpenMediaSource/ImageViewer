@@ -2,6 +2,7 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
 #include "imageutils.h"
+#include <QDockWidget>
 
 
 MainWindow::MainWindow(QWidget *parent)
@@ -11,9 +12,17 @@ MainWindow::MainWindow(QWidget *parent)
     ui->setupUi(this);
 
     toolBox=new FileToolBox(this);
-    imgTabWidget=new ImageTabWidget(this);
-    ui->gridLayout->addWidget(toolBox,0,0,1,1);
-    ui->gridLayout->addWidget(imgTabWidget,0,1,1,6);
+    imgTabWidget = new ImageTabWidget(this);
+    QString str = QString("Dock %1").arg(0);
+    QDockWidget *dock = new QDockWidget(str, this);
+    dock->setMinimumWidth(60);
+    dock->setAllowedAreas(Qt::AllDockWidgetAreas);
+    dock->setWindowTitle ("Central");
+    dock->setFeatures (QDockWidget::NoDockWidgetFeatures);
+    dock->setWidget (toolBox);
+    addDockWidget(Qt::DockWidgetArea::LeftDockWidgetArea, dock);
+    // ui->gridLayout->addWidget(toolBox,0,0,1,1);
+    ui->gridLayout->addWidget(imgTabWidget,0,1,1,10);
     connect(ui->menuFile,SIGNAL(triggered(QAction *)),this,SLOT(fileChanged(QAction *)));
 
     connect(toolBox->lineEditW, SIGNAL(editingFinished()), this, SLOT(widthTextChanged()));

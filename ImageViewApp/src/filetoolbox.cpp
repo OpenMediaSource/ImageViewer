@@ -1,6 +1,6 @@
 #include "filetoolbox.h"
 #include "imageutils.h"
-
+#include <QStyledItemDelegate>
 
 FileToolBox ::FileToolBox(QWidget *parent = nullptr) : QToolBox(parent)
 {
@@ -83,20 +83,36 @@ void FileToolBox::setupUi()
     QLabel *imgWidthLable = new QLabel(tr("width"), imagePage);
     lineEditW = new QLineEdit(imagePage);
     lineEditW->setStyleSheet(styleSheet);
+    // QString comboxstyleSheet =
+    //     "QComboBox QAbstractItemView {\
+    //     max-height: 200px\
+    //     min-height: 200px;\
+    //     outline: 10px solid;\
+    //     border: 1px solid;\
+    //     color: blue;\
+    //     background-color: white;\
+    //     selection-background-color: yellow;\
+    //     }";
     QString comboxstyleSheet =
-        "QComboBox QAbstractItemView {"
-        "max-height: 200px;"
-        "min-height: 200px;"
-        "outline: 10px solid;" /*分割线*/
-        "border: 1px solid;"
-        "color: blue;"
-        "background-color: white;"
-        "selection-background-color: yellow;"
-        "}";
+        "QComboBox QAbstractItemView::item{\
+            height:36px;\
+            color:#666666;\
+            background-color:white;\
+        }\
+        QComboBox QAbstractItemView::item:hover{ \
+            background-color: blue;\
+            color:#ffffff;\
+        }\
+        QComboBox QAbstractItemView::item:selected{\
+            background-color: green;\
+            color:#ffffff;\
+        }";
     QLabel *imgFormatLable = new QLabel(tr("format"), imagePage);
     comboBoxCFormat = new QComboBox(imagePage);
     comboBoxCFormat->setStyleSheet(comboxstyleSheet);
     comboBoxCFormat->setMaxVisibleItems(10);
+    QStyledItemDelegate* itemDelegate = new QStyledItemDelegate();
+    comboBoxCFormat->setItemDelegate(itemDelegate);
     loadSupportedFormat();
     gridlayout->setRowStretch(0,1);
     gridlayout->setRowStretch(1,5);
