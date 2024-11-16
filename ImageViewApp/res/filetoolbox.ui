@@ -19,7 +19,7 @@
      <x>0</x>
      <y>0</y>
      <width>272</width>
-     <height>171</height>
+     <height>191</height>
     </rect>
    </property>
    <attribute name="label">
@@ -59,7 +59,8 @@
        </font>
       </property>
       <property name="styleSheet">
-       <string notr="true">background-color: rgba(255, 255, 255, 100);</string>
+       <string notr="true">background-color: rgba(255, 255, 255, 100);
+selection-background-color: rgb(75, 255, 126);</string>
       </property>
       <property name="iconSize">
        <size>
@@ -85,7 +86,11 @@
        </font>
       </property>
       <property name="styleSheet">
-       <string notr="true">background-color: rgba(255, 255, 255, 100);</string>
+       <string notr="true">QLineEdit{background-color: rgba(255, 255, 255, 100);
+border: 1px solid #000000;
+border-radius: 4px;}
+QLineEdit::hover{border: 1px solid #0000FF;}
+QLineEdit::focus{border: 2px solid #FF0000;}</string>
       </property>
       <property name="text">
        <string extracomment="image width">640</string>
@@ -121,7 +126,11 @@
        </font>
       </property>
       <property name="styleSheet">
-       <string notr="true">background-color: rgba(255, 255, 255, 100);</string>
+       <string notr="true">QLineEdit{background-color: rgba(255, 255, 255, 100);
+border: 1px solid #000000;
+border-radius: 4px;}
+QLineEdit::hover{border: 1px solid #0000FF;}
+QLineEdit::focus{border: 2px solid #FF0000;}</string>
       </property>
       <property name="text">
        <string extracomment="image height">480</string>
@@ -162,7 +171,7 @@
      <x>0</x>
      <y>0</y>
      <width>272</width>
-     <height>171</height>
+     <height>191</height>
     </rect>
    </property>
    <attribute name="label">
@@ -195,7 +204,11 @@
        </font>
       </property>
       <property name="styleSheet">
-       <string notr="true">background-color: rgba(255, 255, 255, 100);</string>
+       <string notr="true">QLineEdit{background-color: rgba(255, 255, 255, 100);
+border: 1px solid #000000;
+border-radius: 4px;}
+QLineEdit::hover{border: 1px solid #0000FF;}
+QLineEdit::focus{border: 2px solid #FF0000;}</string>
       </property>
       <property name="text">
        <string extracomment="image width">filesize</string>
