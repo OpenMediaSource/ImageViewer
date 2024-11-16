@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
 <class>ImageTabWidget</class>
-<widget class="QTabWidget" name="imageTabWidget">
+<widget class="QTabWidget" name="ImageTabWidget">
       <widget class="ImageCanvas" name="imgcavs">
        <attribute name="title">
         <string>Tab 1</string>
