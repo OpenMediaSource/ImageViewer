@@ -8,19 +8,22 @@
 #include <QLabel>
 #include <QHBoxLayout>
 #include <QLineEdit>
-#include <QDockWidget>
 #include <QMessageBox>
 
+QT_BEGIN_NAMESPACE
+namespace Ui { class FileToolBox; }
+QT_END_NAMESPACE
 class FileToolBox : public QToolBox
 {
     Q_OBJECT
 public:
-    QLineEdit *fileSizeEditLine;
-    QLineEdit *lineEditW;
-    QLineEdit *lineEditH;
-    QComboBox *comboBoxCFormat;
+    // QLineEdit *fileSizeEditLine;
+    // QLineEdit *lineEditW;
+    // QLineEdit *lineEditH;
+    // QComboBox *comboBoxCFormat;
+    Ui::FileToolBox *ui;
     FileToolBox(QWidget *parent);
-private slots:
+public slots:
     void freshCanvasWidth(int width);
     void freshCanvasHeight(int height);
     void freshCanvasFormat(int format);
@@ -30,7 +33,7 @@ private slots:
     void freshFileSize(int bytes);
 
 private:
-    void setupUi();
+    // void setupUi();
     void loadSupportedFormat();
 };
 #endif

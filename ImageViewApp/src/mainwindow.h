@@ -23,6 +23,8 @@ public:
 
 private:
     Ui::MainWindow *ui;
+    Ui::FileToolBox *fileToolBox_ui;
+    Ui::ImageTabWidget *imageTabWidget_ui;
     QString curFilename;
     QString winTitleString;
 
@@ -50,7 +52,7 @@ private:
     // QPropertyAnimation *m_propertyAnimation;
     bool showSettingFrame;
     bool showDebugFrame;
-    FileToolBox *toolBox;
-    ImageTabWidget *imgTabWidget;
+    // FileToolBox *toolBox;
+    // ImageTabWidget *imgTabWidget;
 };
 #endif // MAINWINDOW_H

@@ -34,7 +34,14 @@
    <property name="mouseTracking">
     <bool>true</bool>
    </property>
-   <layout class="QGridLayout" name="gridLayout"/>
+   <layout class="QHBoxLayout" name="hLayout" stretch="1,4">
+    <item>
+      <widget class="FileToolBox" name="fileToolBox"/>
+    </item>
+    <item>
+      <widget class="ImageTabWidget" name="imageTabWidget"/>
+    </item>
+   </layout>
   </widget>
   <widget class="QMenuBar" name="menubar">
    <property name="geometry">
@@ -108,6 +115,14 @@
    </property>
   </action>
  </widget>
+ <customwidgets>
+  <customwidget>
+   <class>ImageCanvas</class>
+   <extends>QWidget</extends>
+   <header>imagecanvas.h</header>
+   <container>1</container>
+  </customwidget>
+ </customwidgets>
  <resources/>
  <connections/>
 </ui>

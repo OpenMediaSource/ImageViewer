@@ -5,13 +5,17 @@
 #include "imageutils.h"
 #include "imagecanvas.h"
 
+QT_BEGIN_NAMESPACE
+namespace Ui { class ImageTabWidget; }
+QT_END_NAMESPACE
 class ImageTabWidget : public QTabWidget
 {
     Q_OBJECT
 public:
-    ImageCanvas *imgCanvas;
+    Ui::ImageTabWidget *ui;
     ImageTabWidget(QWidget *parent);
 private:
     void setupUi();
+
 };
 #endif

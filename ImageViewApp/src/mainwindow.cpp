@@ -1,6 +1,8 @@
 #include <QDebug>
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
+#include "ui_filetoolbox.h"
+#include "ui_imagetabwidget.h"
 #include "imageutils.h"
 #include <QDockWidget>
 
@@ -10,38 +12,39 @@ MainWindow::MainWindow(QWidget *parent)
     , ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
-
-    toolBox=new FileToolBox(this);
-    imgTabWidget = new ImageTabWidget(this);
-    QString str = QString("Dock %1").arg(0);
-    QDockWidget *dock = new QDockWidget(str, this);
-    dock->setMinimumWidth(60);
-    dock->setAllowedAreas(Qt::AllDockWidgetAreas);
-    dock->setWindowTitle ("Central");
-    dock->setFeatures (QDockWidget::NoDockWidgetFeatures);
-    dock->setWidget (toolBox);
-    addDockWidget(Qt::DockWidgetArea::LeftDockWidgetArea, dock);
-    // ui->gridLayout->addWidget(toolBox,0,0,1,1);
-    ui->gridLayout->addWidget(imgTabWidget,0,1,1,10);
+    fileToolBox_ui = ui->fileToolBox->ui;
+    imageTabWidget_ui = ui->imageTabWidget->ui;
+    // toolBox=new FileToolBox(this);
+    // imgTabWidget = new ImageTabWidget(this);
+    // QString str = QString("Dock %1").arg(0);
+    // QDockWidget *dock = new QDockWidget(str, this);
+    // dock->setMinimumWidth(60);
+    // dock->setAllowedAreas(Qt::AllDockWidgetAreas);
+    // dock->setWindowTitle ("Central");
+    // dock->setFeatures (QDockWidget::NoDockWidgetFeatures);
+    // dock->setWidget (toolBox);
+    // addDockWidget(Qt::DockWidgetArea::LeftDockWidgetArea, dock);
+    // // ui->gridLayout->addWidget(toolBox,0,0,1,1);
+    // ui->gridLayout->addWidget(imgTabWidget,0,1,1,10);
     connect(ui->menuFile,SIGNAL(triggered(QAction *)),this,SLOT(fileChanged(QAction *)));
 
-    connect(toolBox->lineEditW, SIGNAL(editingFinished()), this, SLOT(widthTextChanged()));
-    connect(toolBox->lineEditW, SIGNAL(returnPressed()), this, SLOT(widthTextChanged()));
-    connect(toolBox->lineEditH, SIGNAL(editingFinished()), this, SLOT(heightTextChanged()));
-    connect(toolBox->lineEditH, SIGNAL(returnPressed()), this, SLOT(heightTextChanged()));
-    connect(toolBox->comboBoxCFormat,SIGNAL(currentTextChanged(QString)),this,SLOT(colorFormatChanged(QString)));
-    connect(imgTabWidget->imgCanvas,SIGNAL(updateCanvasNotice(QString)),this,SLOT(noticeQString(QString)));
+    connect(fileToolBox_ui->lineEditW, SIGNAL(editingFinished()), this, SLOT(widthTextChanged()));
+    connect(fileToolBox_ui->lineEditW, SIGNAL(returnPressed()), this, SLOT(widthTextChanged()));
+    connect(fileToolBox_ui->lineEditH, SIGNAL(editingFinished()), this, SLOT(heightTextChanged()));
+    connect(fileToolBox_ui->lineEditH, SIGNAL(returnPressed()), this, SLOT(heightTextChanged()));
+    connect(fileToolBox_ui->comboBoxCFormat,SIGNAL(currentTextChanged(QString)),this,SLOT(colorFormatChanged(QString)));
+    connect(imageTabWidget_ui->imgcavs,SIGNAL(updateCanvasNotice(QString)),this,SLOT(noticeQString(QString)));
 
-    connect(this,SIGNAL(saveCanvasImage(QString)),imgTabWidget->imgCanvas,SLOT(saveImagePath(QString)));
-    connect(this,SIGNAL(updateCanvasPath(QString)),imgTabWidget->imgCanvas,SLOT(updateImagePath(QString)));
-    connect(this,SIGNAL(clearCanvasPath(QString)),imgTabWidget->imgCanvas,SLOT(clearImagePath(QString)));
-    connect(this,SIGNAL(updateCanvasWidth(int)),imgTabWidget->imgCanvas,SLOT(updateImageWidth(int)));
-    connect(this,SIGNAL(updateCanvasHeight(int)),imgTabWidget->imgCanvas,SLOT(updateImageHeight(int)));
-    connect(this,SIGNAL(updateCanvasFormat(int)),imgTabWidget->imgCanvas,SLOT(updateImageFormat(int)));
-    connect(this,SIGNAL(updateCanvasScale(float)),imgTabWidget->imgCanvas,SLOT(updateImageScale(float)));
-    connect(imgTabWidget->imgCanvas,SIGNAL(freshImageWidth(int)),toolBox,SLOT(freshCanvasWidth(int)));
-    connect(imgTabWidget->imgCanvas,SIGNAL(freshImageHeight(int)),toolBox,SLOT(freshCanvasHeight(int)));
-    connect(imgTabWidget->imgCanvas,SIGNAL(freshImageFormat(int)),toolBox,SLOT(freshCanvasFormat(int)));
+    connect(this,SIGNAL(saveCanvasImage(QString)),imageTabWidget_ui->imgcavs,SLOT(saveImagePath(QString)));
+    connect(this,SIGNAL(updateCanvasPath(QString)),imageTabWidget_ui->imgcavs,SLOT(updateImagePath(QString)));
+    connect(this,SIGNAL(clearCanvasPath(QString)),imageTabWidget_ui->imgcavs,SLOT(clearImagePath(QString)));
+    connect(this,SIGNAL(updateCanvasWidth(int)),imageTabWidget_ui->imgcavs,SLOT(updateImageWidth(int)));
+    connect(this,SIGNAL(updateCanvasHeight(int)),imageTabWidget_ui->imgcavs,SLOT(updateImageHeight(int)));
+    connect(this,SIGNAL(updateCanvasFormat(int)),imageTabWidget_ui->imgcavs,SLOT(updateImageFormat(int)));
+    connect(this,SIGNAL(updateCanvasScale(float)),imageTabWidget_ui->imgcavs,SLOT(updateImageScale(float)));
+    connect(imageTabWidget_ui->imgcavs,SIGNAL(freshImageWidth(int)),ui->fileToolBox,SLOT(freshCanvasWidth(int)));
+    connect(imageTabWidget_ui->imgcavs,SIGNAL(freshImageHeight(int)),ui->fileToolBox,SLOT(freshCanvasHeight(int)));
+    connect(imageTabWidget_ui->imgcavs,SIGNAL(freshImageFormat(int)),ui->fileToolBox,SLOT(freshCanvasFormat(int)));
     winTitleString=windowTitle();
     curFilename="";
     showSettingFrame=false;
@@ -53,10 +56,10 @@ MainWindow::MainWindow(QWidget *parent)
 MainWindow::~MainWindow()
 {
     disconnect(ui->menuFile,0,0,0);
-    disconnect(toolBox->lineEditW,0,0,0);
-    disconnect(toolBox->lineEditH,0,0,0);
-    disconnect(toolBox->comboBoxCFormat,0,0,0);
-    disconnect(imgTabWidget->imgCanvas,0,0,0);
+    disconnect(fileToolBox_ui->lineEditW,0,0,0);
+    disconnect(fileToolBox_ui->lineEditH,0,0,0);
+    disconnect(fileToolBox_ui->comboBoxCFormat,0,0,0);
+    disconnect(imageTabWidget_ui->imgcavs,0,0,0);
     delete ui;
 }
 void MainWindow::noticeQString(QString text)
@@ -66,13 +69,13 @@ void MainWindow::noticeQString(QString text)
 void MainWindow::widthTextChanged()
 {
     qDebug()<<"width txt changed ";
-    QString width=toolBox->lineEditW->text();
+    QString width=fileToolBox_ui->lineEditW->text();
     emit updateCanvasWidth(width.toInt());
 }
 void MainWindow::heightTextChanged()
 {
     qDebug()<<"height txt changed ";
-    QString height=toolBox->lineEditH->text();
+    QString height=fileToolBox_ui->lineEditH->text();
     emit updateCanvasHeight(height.toInt());
 }
 void MainWindow::colorFormatChanged(QString format)
