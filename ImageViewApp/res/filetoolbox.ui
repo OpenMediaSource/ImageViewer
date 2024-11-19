@@ -19,7 +19,7 @@
      <x>0</x>
      <y>0</y>
      <width>272</width>
-     <height>191</height>
+     <height>171</height>
     </rect>
    </property>
    <attribute name="label">
@@ -42,7 +42,7 @@
        <bool>true</bool>
       </property>
       <property name="sizePolicy">
-       <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
+       <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
         <horstretch>4</horstretch>
         <verstretch>2</verstretch>
        </sizepolicy>
@@ -73,7 +73,7 @@ selection-background-color: rgb(75, 255, 126);</string>
     <item row="0" column="1">
      <widget class="QLineEdit" name="lineEditW">
       <property name="sizePolicy">
-       <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+       <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
         <horstretch>0</horstretch>
         <verstretch>0</verstretch>
        </sizepolicy>
@@ -113,7 +113,7 @@ QLineEdit::focus{border: 2px solid #FF0000;}</string>
     <item row="1" column="1">
      <widget class="QLineEdit" name="lineEditH">
       <property name="sizePolicy">
-       <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+       <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
         <horstretch>0</horstretch>
         <verstretch>0</verstretch>
        </sizepolicy>
@@ -171,7 +171,7 @@ QLineEdit::focus{border: 2px solid #FF0000;}</string>
      <x>0</x>
      <y>0</y>
      <width>272</width>
-     <height>191</height>
+     <height>171</height>
     </rect>
    </property>
    <attribute name="label">
