@@ -3,7 +3,7 @@
 #include "ui_filetoolbox.h"
 #include <QStyledItemDelegate>
 
-FileToolBox ::FileToolBox(QWidget *parent = nullptr) : QToolBox(parent), ui(new Ui::FileToolBox)
+FileToolBox ::FileToolBox(QWidget *parent) : QWidget(parent), ui(new Ui::FileToolBox)
 {
     // 初始化UI
     // setupUi();

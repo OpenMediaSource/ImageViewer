@@ -13,7 +13,7 @@
 QT_BEGIN_NAMESPACE
 namespace Ui { class FileToolBox; }
 QT_END_NAMESPACE
-class FileToolBox : public QToolBox
+class FileToolBox : public QWidget
 {
     Q_OBJECT
 public:
@@ -22,7 +22,7 @@ public:
     // QLineEdit *lineEditH;
     // QComboBox *comboBoxCFormat;
     Ui::FileToolBox *ui;
-    FileToolBox(QWidget *parent);
+    FileToolBox(QWidget *parent = nullptr);
 public slots:
     void freshCanvasWidth(int width);
     void freshCanvasHeight(int height);
