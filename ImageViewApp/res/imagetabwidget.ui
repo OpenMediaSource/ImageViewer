@@ -4,12 +4,12 @@
 <widget class="QTabWidget" name="ImageTabWidget">
       <widget class="ImageCanvas" name="imgcavs">
        <attribute name="title">
-        <string>Tab 1</string>
+        <string>Image</string>
        </attribute>
       </widget>
-      <widget class="QWidget" name="tab_2">
+      <widget class="HexWidget" name="hexwidget">
        <attribute name="title">
-        <string>Tab 2</string>
+        <string>HexString</string>
        </attribute>
       </widget>
 </widget>
@@ -18,6 +18,9 @@
    <class>ImageCanvas</class>
    <extends>QWidget</extends>
    <header>imagecanvas.h</header>
+   <class>HexWidget</class>
+   <extends>QWidget</extends>
+   <header>hexwidget.h</header>
    <container>1</container>
   </customwidget>
  </customwidgets>
