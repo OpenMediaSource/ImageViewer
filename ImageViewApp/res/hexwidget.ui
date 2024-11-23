@@ -6,11 +6,11 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>268</width>
-    <height>204</height>
+    <width>415</width>
+    <height>285</height>
    </rect>
   </property>
-  <layout class="QVBoxLayout" name="vLayout" stretch="1,8">
+  <layout class="QVBoxLayout" name="vLayout" stretch="1,10">
    <item>
     <widget class="QGroupBox" name="groupBoxImage">
      <property name="sizePolicy">
@@ -38,12 +38,6 @@
       </item>
       <item>
        <widget class="QTextEdit" name="searchInput">
-        <property name="sizePolicy">
-         <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
-          <horstretch>0</horstretch>
-          <verstretch>0</verstretch>
-         </sizepolicy>
-        </property>
         <property name="font">
          <font>
           <family>Arial</family>
@@ -59,6 +53,9 @@
           <verstretch>0</verstretch>
          </sizepolicy>
         </property>
+        <property name="text">
+         <string>search</string>
+        </property>
        </widget>
       </item>
       <item>
@@ -69,6 +66,9 @@
           <verstretch>0</verstretch>
          </sizepolicy>
         </property>
+        <property name="text">
+         <string>next</string>
+        </property>
        </widget>
       </item>
       <item>
@@ -78,6 +78,9 @@
           <horstretch>0</horstretch>
           <verstretch>0</verstretch>
          </sizepolicy>
+        </property>
+        <property name="text">
+         <string>priv</string>
         </property>
        </widget>
       </item>
