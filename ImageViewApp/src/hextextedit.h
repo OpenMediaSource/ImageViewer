@@ -40,10 +40,8 @@ public:
     // 行号颜色设置
     void setLineNumBgColor(QColor color)   { m_lineNumBgColor   = color; };
     void setLineNumTextColor(QColor color) { m_lineNumTextColor = color; };
- 
     // 设置Hex文本数据
     void setData(QByteArray data);
- 
     //
     void setThumbnailAreaTextColor(QColor color) { m_thumbnailAreaTextColor = color; };
  
