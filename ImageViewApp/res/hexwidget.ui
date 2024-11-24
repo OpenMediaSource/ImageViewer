@@ -88,10 +88,17 @@
     </widget>
    </item>
    <item>
-    <widget class="QTextEdit" name="displayArea"/>
+    <widget class="HexTextEdit" name="displayArea"/>
    </item>
   </layout>
  </widget>
+ <customwidgets>
+    <customwidget>
+     <class>HexTextEdit</class>
+     <extends>QPlainTextEdit</extends>
+     <header>hextextedit.h</header>
+    </customwidget>
+   </customwidgets>
  <resources/>
  <connections/>
 </ui>
