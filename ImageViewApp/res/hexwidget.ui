@@ -37,7 +37,7 @@
        </widget>
       </item>
       <item>
-       <widget class="QTextEdit" name="searchInput">
+       <widget class="QLineEdit" name="searchInput">
         <property name="font">
          <font>
           <family>Arial</family>
