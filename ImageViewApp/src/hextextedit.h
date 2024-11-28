@@ -4,7 +4,8 @@
 #include <QPlainTextEdit>
 #include <QObject>
 #include <QWidget>
- 
+#include <QDebug>
+
 QT_BEGIN_NAMESPACE
 class QPaintEvent;
 class QResizeEvent;
@@ -24,6 +25,7 @@ public:
     ~HexTextEdit();
  
     int lineNumberAreaWidth();
+    int lineThumbnailAreaWidth();
     // 处理行号区域鼠标点击事件
     void lineNumberAreaMouseEvent(QMouseEvent *event);
     // 处理行号区重绘事件
@@ -122,7 +124,7 @@ public:
  
     QSize sizeHint() const override
     {
-        return QSize(0, 0); //QSize(m_hexEditor->lineNumberAreaWidth(), 0);
+        return QSize(m_hexEditor->lineThumbnailAreaWidth(), 0); //QSize(m_hexEditor->lineNumberAreaWidth(), 0);
     }
 protected:
     void paintEvent(QPaintEvent *event) override

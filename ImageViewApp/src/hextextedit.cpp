@@ -35,24 +35,26 @@ void HexTextEdit::updateLineNumberAreaWidth(int newBlockCount)
     // PlainEdit 默认视口Margin为0，0，0，0，表示滚动区边缘到左、顶、右、底的距离
     // 左侧设置为行号区域宽度，则左侧行号区等同于从视口滚动区剥离，
     // 主体文字将不会显示在左侧被剥离的区域。
-    // 每行显示输出 16 * 3 Hex数字
-    QString strMaxLine(48, QChar('F'));
-    QRect lineRect = fontMetrics().boundingRect(strMaxLine);
- 
     int vScrollBarWidth = verticalScrollBar()->isVisible() ? verticalScrollBar()->rect().width() : 0;
-    int rightMargin = m_hasThumbnail ? (contentsRect().width() - lineRect.width() - lineNumberAreaWidth() - vScrollBarWidth - 2) : 0;
- 
+    int rightMargin = lineThumbnailAreaWidth()+vScrollBarWidth;
     setViewportMargins(lineNumberAreaWidth(), 0, rightMargin, 0);
- 
+    QRect cr = contentsRect();
     // 右侧视口margin改变后会导致textEdit横向滚动条无法出现，设置一下滚动条最大宽度
     if (m_hasThumbnail)
-        viewport()->setMaximumWidth(lineRect.width() + rightMargin);
+        viewport()->setMaximumWidth(cr.width() - lineThumbnailAreaWidth() - vScrollBarWidth);
 }
  
 int HexTextEdit::lineNumberAreaWidth()
 {
     return m_lineAreaPaddingLeft + m_lineAreaPaddingRight +
                 fontMetrics().horizontalAdvance(QLatin1Char('9')) * 8;
+}
+int HexTextEdit::lineThumbnailAreaWidth()
+{
+    // 缩略图显示输出 16 Hex数字
+    QString strMaxLine(16, QChar('F'));
+    QRect lineRect = fontMetrics().boundingRect(strMaxLine);
+    return (m_hasThumbnail ? lineRect.width() : 0);
 }
  
 // updateReqest信号触发本函数
@@ -68,6 +70,7 @@ void HexTextEdit::updateLineNumberArea(const QRect &rect, int dy)
     }
     else
     {
+        qDebug()<<"update number and thumbnail area ";
         m_lineNumberArea->update(0, rect.y(), m_lineNumberArea->width(), rect.height());
         if (m_hasThumbnail)
             m_thumbnailArea->update(0, rect.y(), m_lineNumberArea->width() + viewport()->rect().width() + m_thumbnailArea->width(), rect.height());
@@ -126,21 +129,24 @@ void HexTextEdit::resizeEvent(QResizeEvent *e)
     QString strMaxLine(48, QChar('F'));
     QRect lineRect = fontMetrics().boundingRect(strMaxLine);
     QRect cr = contentsRect();
- 
     // 设定行号区大小
     m_lineNumberArea->setGeometry(QRect(cr.left(), cr.top(), lineNumberAreaWidth(), cr.height()));
+    qDebug()<<"resize number area rect:"<<QString("%1 %2 %3 %4").arg(m_lineNumberArea->rect().x()).arg(m_lineNumberArea->rect().y()).arg(m_lineNumberArea->rect().width()).arg(m_lineNumberArea->rect().height());
     // viewPort 同时设置左右两侧区域时，似乎有bug（仅设置左侧行号区域无问题）
     // 因此resize这里增加重新设置viewPort Margin，但重设viewPort Margin，又会引起resize事件
     // 会引起循环，加入一些保护条件
     // 设定缩略图区大小
     if (m_hasThumbnail)
+    {
         m_thumbnailArea->setGeometry(
             QRect(cr.left() + lineNumberAreaWidth() + viewport()->width(),
                   cr.top(),
                   (cr.width() - lineNumberAreaWidth() - viewport()->rect().width()),
                   cr.height()));
+        qDebug() << "resize thumbnail area rect:" << QString("%1 %2 %3 %4").arg(m_thumbnailArea->rect().x()).arg(m_thumbnailArea->rect().y()).arg(m_thumbnailArea->rect().width()).arg(m_thumbnailArea->rect().height());
+    }
     static bool lastVScrollBarVisiableFlag = verticalScrollBar()->isVisible();
- 
+
     if (verticalScrollBar()->isVisible() == false)
     {
         updateLineNumberAreaWidth(0);
@@ -169,7 +175,7 @@ void HexTextEdit::lineNumberAreaPaintEvent(QPaintEvent *event)
  
     // 绘制行号默认背景
     painter.fillRect(event->rect(), m_lineNumBgColor);
- 
+    qDebug()<<"update number area rect:"<<QString("%1 %2 %3 %4").arg(event->rect().x()).arg(event->rect().y()).arg(event->rect().width()).arg(event->rect().height());
     QTextBlock block = firstVisibleBlock();
     int blockNumber = block.blockNumber();
     int top    = qRound(blockBoundingGeometry(block).translated(contentOffset()).top());
@@ -214,10 +220,7 @@ void HexTextEdit::thumbnailAreaPaintEvent(QPaintEvent *event)
 {
     if (!m_hasThumbnail)
         return;
- 
-    if (!m_data.size())
-        return;
- 
+
     QPainter painter(m_thumbnailArea);
     painter.setRenderHint(QPainter::Antialiasing, true);
  
@@ -225,6 +228,7 @@ void HexTextEdit::thumbnailAreaPaintEvent(QPaintEvent *event)
     // painter.fillRect(event->rect(), palette().brush(QPalette::Base).color());
     painter.fillRect(event->rect(), m_thumbnailBgColor);
     painter.setPen(m_thumbnailAreaTextColor);
+    qDebug()<<"update thumbnail area rect:"<<QString("%1 %2 %3 %4").arg(event->rect().x()).arg(event->rect().y()).arg(event->rect().width()).arg(event->rect().height());
  
     QTextBlock block = firstVisibleBlock();
     int blockNumber = block.blockNumber();
