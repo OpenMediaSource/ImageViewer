@@ -24,7 +24,10 @@ SOURCES += $$files(src/*.cpp, true)
 HEADERS += $$files(src/*.h, true)
 
 FORMS += \
-    res/mainwindow.ui
+    res/mainwindow.ui \
+    res/filetoolbox.ui \
+    res/hexwidget.ui \
+    res/imagetabwidget.ui \
 
 DISTFILES += \
     res/app.ico \

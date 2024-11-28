@@ -9,7 +9,7 @@ HexTextEdit::HexTextEdit(QWidget *parent) : QPlainTextEdit(parent)
     // 创建行号区对象
     m_lineNumberArea = new LineNumberArea(this);
     m_lineNumberArea->setCursor(Qt::ArrowCursor);
- 
+    m_hasThumbnail=true;
     // 创建缩略图对象
     m_thumbnailArea = new ThumbnailArea(this);
     m_thumbnailArea->setCursor(Qt::OpenHandCursor);
@@ -35,7 +35,6 @@ void HexTextEdit::updateLineNumberAreaWidth(int newBlockCount)
     // PlainEdit 默认视口Margin为0，0，0，0，表示滚动区边缘到左、顶、右、底的距离
     // 左侧设置为行号区域宽度，则左侧行号区等同于从视口滚动区剥离，
     // 主体文字将不会显示在左侧被剥离的区域。
- 
     // 每行显示输出 16 * 3 Hex数字
     QString strMaxLine(48, QChar('F'));
     QRect lineRect = fontMetrics().boundingRect(strMaxLine);
@@ -71,7 +70,7 @@ void HexTextEdit::updateLineNumberArea(const QRect &rect, int dy)
     {
         m_lineNumberArea->update(0, rect.y(), m_lineNumberArea->width(), rect.height());
         if (m_hasThumbnail)
-            m_thumbnailArea->update();//0, rect.y(), 300, rect.height());
+            m_thumbnailArea->update(0, rect.y(), m_lineNumberArea->width() + viewport()->rect().width() + m_thumbnailArea->width(), rect.height());
     }
  
     if (rect.contains(viewport()->rect()))
@@ -101,7 +100,7 @@ void HexTextEdit::paintEvent(QPaintEvent *event)
  
     if (!m_hasThumbnail)
         return;
- 
+ #if 0
     QPainter dc(viewport());
  
     // 开启反锯齿
@@ -117,8 +116,8 @@ void HexTextEdit::paintEvent(QPaintEvent *event)
     //dc.drawLine(verticalLineX, contentsRect().top(), verticalLineX, contentsRect().bottom());
     // 绘制右侧提示线
     dc.drawLine(splitLineY, contentsRect().top(), splitLineY, contentsRect().bottom());
+#endif
 }
- 
 // PlainEdit大小变化时，同步更新行号区域大小
 void HexTextEdit::resizeEvent(QResizeEvent *e)
 {
@@ -130,23 +129,22 @@ void HexTextEdit::resizeEvent(QResizeEvent *e)
  
     // 设定行号区大小
     m_lineNumberArea->setGeometry(QRect(cr.left(), cr.top(), lineNumberAreaWidth(), cr.height()));
- 
     // viewPort 同时设置左右两侧区域时，似乎有bug（仅设置左侧行号区域无问题）
     // 因此resize这里增加重新设置viewPort Margin，但重设viewPort Margin，又会引起resize事件
     // 会引起循环，加入一些保护条件
+    // 设定缩略图区大小
+    if (m_hasThumbnail)
+        m_thumbnailArea->setGeometry(
+            QRect(cr.left() + lineNumberAreaWidth() + viewport()->width(),
+                  cr.top(),
+                  (cr.width() - lineNumberAreaWidth() - viewport()->rect().width()),
+                  cr.height()));
     static bool lastVScrollBarVisiableFlag = verticalScrollBar()->isVisible();
  
     if (verticalScrollBar()->isVisible() == false)
     {
         updateLineNumberAreaWidth(0);
         lastVScrollBarVisiableFlag = false;
- 
-        // 设定缩略图区大小
-        if (m_hasThumbnail)
-            m_thumbnailArea->setGeometry(
-                QRect(cr.left() + lineNumberAreaWidth() + viewport()->width(),
-                      cr.top(), (cr.width() - lineNumberAreaWidth() - viewport()->rect().width()),
-                      cr.height()));
     }
     else
     {
@@ -154,16 +152,9 @@ void HexTextEdit::resizeEvent(QResizeEvent *e)
         {
             updateLineNumberAreaWidth(0);
             lastVScrollBarVisiableFlag = verticalScrollBar()->isVisible();
- 
-            // 设定缩略图区大小
-            if (m_hasThumbnail)
-                m_thumbnailArea->setGeometry(
-                    QRect(cr.left() + lineNumberAreaWidth() + viewport()->width(),
-                          cr.top(),
-                          (cr.width() - lineNumberAreaWidth() - viewport()->rect().width()),
-                          cr.height()));
         }
     }
+
 }
  
 void HexTextEdit::lineNumberAreaMouseEvent(QMouseEvent *event)
@@ -184,31 +175,30 @@ void HexTextEdit::lineNumberAreaPaintEvent(QPaintEvent *event)
     int top    = qRound(blockBoundingGeometry(block).translated(contentOffset()).top());
     int height = qRound(blockBoundingRect(block).height());
     int bottom = top + height;
- 
+ #if 0
     int currLineNum = textCursor().blockNumber();
     while (block.isValid() && top <= event->rect().bottom()) {
         if (block.isVisible() && bottom >= event->rect().top()) {
             int lineNum = blockNumber + 1;
- 
             // 当前行号背景高亮与否
-            if (m_lineNumHighlightEnabled && blockNumber == currLineNum)
-            {
-                QRect highLightAreaRect(0, top, m_lineNumberArea->width(), fontMetrics().height() + 1);
-                painter.fillRect(highLightAreaRect, m_lineNumHighlightBgColor);
-            }
+            // if (m_lineNumHighlightEnabled && blockNumber == currLineNum)
+            // {
+            //     QRect highLightAreaRect(0, top, m_lineNumberArea->width(), fontMetrics().height() + 1);
+            //     painter.fillRect(highLightAreaRect, m_lineNumHighlightBgColor);
+            // }
  
-            // 当前行的行号字体加粗与否
-            if (m_lineNumHighlightBold && blockNumber == currLineNum)
-            {
-                QFont font = painter.font();
-                font.setBold(true);
-                painter.setFont(font);
-            }
+            // // 当前行的行号字体加粗与否
+            // if (m_lineNumHighlightBold && blockNumber == currLineNum)
+            // {
+            //     QFont font = painter.font();
+            //     font.setBold(true);
+            //     painter.setFont(font);
+            // }
  
-            painter.setPen(m_lineNumTextColor);
-            // 右对齐方式绘制行号
-            painter.drawText(0, top, m_lineNumberArea->width() - m_lineAreaPaddingRight, fontMetrics().height(),
-                             Qt::AlignRight, QString("%1").arg(blockNumber << 4, 8, 16, QChar('0')));
+            // painter.setPen(m_lineNumTextColor);
+            // // 右对齐方式绘制行号
+            // painter.drawText(0, top, m_lineNumberArea->width() - m_lineAreaPaddingRight, fontMetrics().height(),
+            //                  Qt::AlignRight, QString("%1").arg(blockNumber << 4, 8, 16, QChar('0')));
         }
  
         block = block.next();
@@ -217,6 +207,7 @@ void HexTextEdit::lineNumberAreaPaintEvent(QPaintEvent *event)
         bottom = top + height;
         ++blockNumber;
     }
+#endif
 }
  
 void HexTextEdit::thumbnailAreaPaintEvent(QPaintEvent *event)
@@ -231,7 +222,8 @@ void HexTextEdit::thumbnailAreaPaintEvent(QPaintEvent *event)
     painter.setRenderHint(QPainter::Antialiasing, true);
  
     // 绘制缩略图区默认背景
-    painter.fillRect(event->rect(), palette().brush(QPalette::Base).color());
+    // painter.fillRect(event->rect(), palette().brush(QPalette::Base).color());
+    painter.fillRect(event->rect(), m_thumbnailBgColor);
     painter.setPen(m_thumbnailAreaTextColor);
  
     QTextBlock block = firstVisibleBlock();
@@ -247,7 +239,7 @@ void HexTextEdit::thumbnailAreaPaintEvent(QPaintEvent *event)
  
             if ((blockNumber + 1) * 16 > m_dataSize)
                 loopFlag = m_dataSize % 16;
- 
+
             QString strChar;
             for (int i=0; i<loopFlag; i++)
             {

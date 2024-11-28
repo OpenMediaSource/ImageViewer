@@ -4,6 +4,9 @@ CONFIG += c++11
 CONFIG += staticlib
 #CONFIG += object_parallel_to_source
 
+QMAKE_CFLAGS = -fPIC -fpermissive
+QMAKE_CXXFLAGS = -fPIC -fpermissive
+
 TARGET = ImageView
 DESTDIR = lib
 

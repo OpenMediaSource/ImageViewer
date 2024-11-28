@@ -72,9 +72,11 @@ private:
     QColor m_currLineHighlightColor = QColor(0x30, 0x50, 0x80).lighter();
  
     // 行号区背景色
-    QColor m_lineNumBgColor = QColor(0x40, 0x40, 0x40); //QColor(0x60, 0x50, 0x60);
+    // QColor m_lineNumBgColor = QColor(0x40, 0x40, 0x40); //QColor(0x60, 0x50, 0x60);
+    QColor m_lineNumBgColor = QColor(Qt::green); //QColor(0x60, 0x50, 0x60);
     // 行号文本颜色
     QColor m_lineNumTextColor  = QColor(Qt::yellow).lighter();
+    QColor m_thumbnailBgColor  = QColor(Qt::blue);
     // 行号是否高亮
     bool m_lineNumHighlightEnabled = false;
     // 行号高亮颜色
