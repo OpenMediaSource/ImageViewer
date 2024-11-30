@@ -41,6 +41,7 @@ public:
  
     // 行号颜色设置
     void setLineNumBgColor(QColor color)   { m_lineNumBgColor   = color; };
+    void setLineThumbnailBgColor(QColor color)   { m_thumbnailBgColor   = color; };
     void setLineNumTextColor(QColor color) { m_lineNumTextColor = color; };
     // 设置Hex文本数据
     void setData(QByteArray data);
@@ -55,17 +56,13 @@ private slots:
     void updateLineNumberAreaWidth(int newBlockCount);
     void highlightCurrentLine();
     void updateLineNumberArea(const QRect &rect, int dy);
- 
+
 private:
     QWidget *m_lineNumberArea = nullptr;  // 行号区对象
     QWidget *m_thumbnailArea  = nullptr;   // 缩略图区对象
  
     QByteArray m_data;
     quint32 m_dataSize = 0;
- 
-    bool m_hasThumbnail = true;       //是否显示右侧缩略图
-    // 缩略图区文字颜色
-    QColor m_thumbnailAreaTextColor = QColor(0xc0, 0xc0, 0xc0);
  
     int m_lineAreaPaddingLeft  = 5;   //行号文字左侧留5像素画标记
     int m_lineAreaPaddingRight = 5;   //行号文字右侧留5像素画标记
@@ -74,17 +71,21 @@ private:
     QColor m_currLineHighlightColor = QColor(0x30, 0x50, 0x80).lighter();
  
     // 行号区背景色
-    // QColor m_lineNumBgColor = QColor(0x40, 0x40, 0x40); //QColor(0x60, 0x50, 0x60);
-    QColor m_lineNumBgColor = QColor(Qt::green); //QColor(0x60, 0x50, 0x60);
+    QColor m_lineNumBgColor = QColor(0x40, 0x40, 0x40); //QColor(0x60, 0x50, 0x60);
+    // QColor m_lineNumBgColor = QColor(Qt::green); //QColor(0x60, 0x50, 0x60);
     // 行号文本颜色
     QColor m_lineNumTextColor  = QColor(Qt::yellow).lighter();
-    QColor m_thumbnailBgColor  = QColor(Qt::blue);
     // 行号是否高亮
     bool m_lineNumHighlightEnabled = false;
     // 行号高亮颜色
     QColor m_lineNumHighlightBgColor = m_currLineHighlightColor; //Qt::blue;
     // 当前行行号是否加粗显示
     bool m_lineNumHighlightBold = false;
+
+    bool m_hasThumbnail = true;       //是否显示右侧缩略图
+    // 缩略图区文字颜色
+    QColor m_thumbnailAreaTextColor = QColor(0xc0, 0xc0, 0xc0);
+    QColor m_thumbnailBgColor  = QColor(Qt::lightGray);
 };
 
 class LineNumberArea : public QWidget

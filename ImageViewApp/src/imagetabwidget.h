@@ -16,6 +16,5 @@ public:
     ImageTabWidget(QWidget *parent);
 private:
     void setupUi();
-
 };
 #endif

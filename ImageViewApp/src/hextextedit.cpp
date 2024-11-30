@@ -181,30 +181,30 @@ void HexTextEdit::lineNumberAreaPaintEvent(QPaintEvent *event)
     int top    = qRound(blockBoundingGeometry(block).translated(contentOffset()).top());
     int height = qRound(blockBoundingRect(block).height());
     int bottom = top + height;
- #if 0
+ #if 1
     int currLineNum = textCursor().blockNumber();
     while (block.isValid() && top <= event->rect().bottom()) {
         if (block.isVisible() && bottom >= event->rect().top()) {
             int lineNum = blockNumber + 1;
             // 当前行号背景高亮与否
-            // if (m_lineNumHighlightEnabled && blockNumber == currLineNum)
-            // {
-            //     QRect highLightAreaRect(0, top, m_lineNumberArea->width(), fontMetrics().height() + 1);
-            //     painter.fillRect(highLightAreaRect, m_lineNumHighlightBgColor);
-            // }
+            if (m_lineNumHighlightEnabled && blockNumber == currLineNum)
+            {
+                QRect highLightAreaRect(0, top, m_lineNumberArea->width(), fontMetrics().height() + 1);
+                painter.fillRect(highLightAreaRect, m_lineNumHighlightBgColor);
+            }
  
             // // 当前行的行号字体加粗与否
-            // if (m_lineNumHighlightBold && blockNumber == currLineNum)
-            // {
-            //     QFont font = painter.font();
-            //     font.setBold(true);
-            //     painter.setFont(font);
-            // }
+            if (m_lineNumHighlightBold && blockNumber == currLineNum)
+            {
+                QFont font = painter.font();
+                font.setBold(true);
+                painter.setFont(font);
+            }
  
-            // painter.setPen(m_lineNumTextColor);
-            // // 右对齐方式绘制行号
-            // painter.drawText(0, top, m_lineNumberArea->width() - m_lineAreaPaddingRight, fontMetrics().height(),
-            //                  Qt::AlignRight, QString("%1").arg(blockNumber << 4, 8, 16, QChar('0')));
+            painter.setPen(m_lineNumTextColor);
+            // 右对齐方式绘制行号
+            painter.drawText(0, top, m_lineNumberArea->width() - m_lineAreaPaddingRight, fontMetrics().height(),
+                             Qt::AlignRight, QString("%1").arg(blockNumber << 4, 8, 16, QChar('0')));
         }
  
         block = block.next();
@@ -273,15 +273,17 @@ void HexTextEdit::thumbnailAreaPaintEvent(QPaintEvent *event)
  
 void HexTextEdit::setData(QByteArray data)
 {
-    m_data = data;
-    m_dataSize = data.size();
+    clear();
+    m_data=data;
+    m_dataSize = m_data.size();
     QString strData;
     for (int i=0; i<m_dataSize; i++)
     {
+        unsigned char byte=m_data[i];
         if ((i & 0xf) == 0xf)
-            strData += QString("%1\n").arg(data[i], 2, 16, QChar('0'));
+            strData += QString("%1\n").arg(byte, 2, 16, QChar('0'));
         else
-            strData += QString("%1 ").arg(data[i], 2, 16, QChar('0'));
+            strData += QString("%1 ").arg(byte, 2, 16, QChar('0'));
     }
     appendPlainText(strData);
     moveCursor(QTextCursor::Start);

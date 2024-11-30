@@ -15,11 +15,12 @@ class HexWidget : public QWidget
 
 public:
     HexWidget(QWidget *parent = nullptr);
+    ~HexWidget();
     Ui::HexWidget *ui;
     // ... 其他成员函数 ...
 private slots:
     void onOpenFile(QString fileName);
-    void onSearch(QString searchTerm);
+    void onSearch();
     void onNextMatch();
     void onPreviousMatch();
 

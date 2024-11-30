@@ -16,6 +16,15 @@ HexWidget::HexWidget(QWidget *parent) : QWidget(parent),ui(new Ui::HexWidget)
     ui->displayArea->setFont(QFont("JetBrains Mono", 12));
     ui->displayArea->setThumbnail(true);
     ui->displayArea->setReadOnly(true);
+    connect(ui->searchButton,SIGNAL(clicked()),ui->displayArea,SLOT(onSearch()));
+    connect(ui->prevButton,SIGNAL(clicked()),ui->displayArea,SLOT(onPreviousMatch()));
+    connect(ui->nextButton,SIGNAL(clicked()),ui->displayArea,SLOT(onNextMatch()));
+}
+HexWidget::~HexWidget()
+{
+    disconnect(ui->searchButton,0,0,0);
+    disconnect(ui->prevButton,0,0,0);
+    disconnect(ui->nextButton,0,0,0);
 }
 void HexWidget::onOpenFile(QString filePath)
 {
@@ -36,8 +45,9 @@ void HexWidget::onOpenFile(QString filePath)
         }
     }
 }
-void HexWidget::onSearch(QString searchTerm)
+void HexWidget::onSearch()
 {
+    QString searchTerm=ui->searchInput->text();
     if (!searchTerm.isEmpty())
     {
         searchAndHighlight(searchTerm);
@@ -63,7 +73,7 @@ void HexWidget::onPreviousMatch()
 }
 void HexWidget::displayFileContents()
 {
-    // ui->displayArea->clear();
+    ui->displayArea->clear();
     // QTextCursor cursor(ui->displayArea->document());
     // for (int i = 0; i < fileData.size(); ++i)
     // {
@@ -73,37 +83,37 @@ void HexWidget::displayFileContents()
 }
 void HexWidget::searchAndHighlight(const QString &searchTerm)
 {
-    // matchOffsets.clear();
-    // matchesList->clear();
-    // QTextCursor cursor(ui->displayArea->document());
-    // QString content = ui->displayArea->toPlainText();
-    // int index = 0;
-    // while ((index = content.indexOf(searchTerm, index)) != -1)
-    // {
-    //     matchOffsets.append(index);
-    //     matchesList->addItem(QString("0x%1").arg(index, 0, 16));
-    //     index += searchTerm.length();
-    // }
-    // if (!matchOffsets.isEmpty())
-    // {
-    //     currentMatchIndex = 0;
-    //     updateDisplayArea(matchOffsets[0]);
-    //     matchesList->setCurrentRow(0);
-    //     ui->nextButton->setEnabled(true);
-    //     ui->prevButton->setEnabled(true);
-    // }
-    // else
-    // {
-    //     currentMatchIndex = -1;
-    //     ui->nextButton->setEnabled(false);
-    //     ui->prevButton->setEnabled(false);
-    // }
+    matchOffsets.clear();
+    matchesList->clear();
+    QTextCursor cursor(ui->displayArea->document());
+    QString content = ui->displayArea->toPlainText();
+    int index = 0;
+    while ((index = content.indexOf(searchTerm, index)) != -1)
+    {
+        matchOffsets.append(index);
+        matchesList->addItem(QString("0x%1").arg(index, 0, 16));
+        index += searchTerm.length();
+    }
+    if (!matchOffsets.isEmpty())
+    {
+        currentMatchIndex = 0;
+        updateDisplayArea(matchOffsets[0]);
+        matchesList->setCurrentRow(0);
+        ui->nextButton->setEnabled(true);
+        ui->prevButton->setEnabled(true);
+    }
+    else
+    {
+        currentMatchIndex = -1;
+        ui->nextButton->setEnabled(false);
+        ui->prevButton->setEnabled(false);
+    }
 }
 void HexWidget::updateDisplayArea(int offset)
 {
-    // QTextCursor cursor(ui->displayArea->document());
-    // cursor.movePosition(QTextCursor::Start);
-    // cursor.movePosition(QTextCursor::NextCharacter, QTextCursor::MoveAnchor, offset);
-    // ui->displayArea->setTextCursor(cursor);
-    // ui->displayArea->ensureCursorVisible();
+    QTextCursor cursor(ui->displayArea->document());
+    cursor.movePosition(QTextCursor::Start);
+    cursor.movePosition(QTextCursor::NextCharacter, QTextCursor::MoveAnchor, offset);
+    ui->displayArea->setTextCursor(cursor);
+    ui->displayArea->ensureCursorVisible();
 }

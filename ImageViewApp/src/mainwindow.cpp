@@ -37,6 +37,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     connect(this,SIGNAL(saveCanvasImage(QString)),imageTabWidget_ui->imgcavs,SLOT(saveImagePath(QString)));
     connect(this,SIGNAL(updateCanvasPath(QString)),imageTabWidget_ui->imgcavs,SLOT(updateImagePath(QString)));
+    connect(this,SIGNAL(updateCanvasPath(QString)),imageTabWidget_ui->hexwidget,SLOT(onOpenFile(QString)));
     connect(this,SIGNAL(clearCanvasPath(QString)),imageTabWidget_ui->imgcavs,SLOT(clearImagePath(QString)));
     connect(this,SIGNAL(updateCanvasWidth(int)),imageTabWidget_ui->imgcavs,SLOT(updateImageWidth(int)));
     connect(this,SIGNAL(updateCanvasHeight(int)),imageTabWidget_ui->imgcavs,SLOT(updateImageHeight(int)));
