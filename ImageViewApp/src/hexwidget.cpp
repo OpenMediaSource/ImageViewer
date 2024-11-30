@@ -16,9 +16,9 @@ HexWidget::HexWidget(QWidget *parent) : QWidget(parent),ui(new Ui::HexWidget)
     ui->displayArea->setFont(QFont("JetBrains Mono", 12));
     ui->displayArea->setThumbnail(true);
     ui->displayArea->setReadOnly(true);
-    connect(ui->searchButton,SIGNAL(clicked()),ui->displayArea,SLOT(onSearch()));
-    connect(ui->prevButton,SIGNAL(clicked()),ui->displayArea,SLOT(onPreviousMatch()));
-    connect(ui->nextButton,SIGNAL(clicked()),ui->displayArea,SLOT(onNextMatch()));
+    connect(ui->searchButton,SIGNAL(clicked()),this,SLOT(onSearch()));
+    connect(ui->prevButton,SIGNAL(clicked()),this,SLOT(onPreviousMatch()));
+    connect(ui->nextButton,SIGNAL(clicked()),this,SLOT(onNextMatch()));
 }
 HexWidget::~HexWidget()
 {

@@ -42,7 +42,6 @@ MainWindow::MainWindow(QWidget *parent)
     connect(this,SIGNAL(updateCanvasWidth(int)),imageTabWidget_ui->imgcavs,SLOT(updateImageWidth(int)));
     connect(this,SIGNAL(updateCanvasHeight(int)),imageTabWidget_ui->imgcavs,SLOT(updateImageHeight(int)));
     connect(this,SIGNAL(updateCanvasFormat(int)),imageTabWidget_ui->imgcavs,SLOT(updateImageFormat(int)));
-    connect(this,SIGNAL(updateCanvasScale(float)),imageTabWidget_ui->imgcavs,SLOT(updateImageScale(float)));
     connect(imageTabWidget_ui->imgcavs,SIGNAL(freshImageWidth(int)),ui->fileToolBox,SLOT(freshCanvasWidth(int)));
     connect(imageTabWidget_ui->imgcavs,SIGNAL(freshImageHeight(int)),ui->fileToolBox,SLOT(freshCanvasHeight(int)));
     connect(imageTabWidget_ui->imgcavs,SIGNAL(freshImageFormat(int)),ui->fileToolBox,SLOT(freshCanvasFormat(int)));

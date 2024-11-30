@@ -25,7 +25,8 @@ public:
     ~HexTextEdit();
  
     int lineNumberAreaWidth();
-    int lineThumbnailAreaWidth();
+    int hexStringAreaWidth();
+    int thumbnailAreaWidth();
     // 处理行号区域鼠标点击事件
     void lineNumberAreaMouseEvent(QMouseEvent *event);
     // 处理行号区重绘事件
@@ -53,7 +54,7 @@ protected:
     void resizeEvent(QResizeEvent *event) override;
  
 private slots:
-    void updateLineNumberAreaWidth(int newBlockCount);
+    void updateAreaWidth(int newBlockCount=0);
     void highlightCurrentLine();
     void updateLineNumberArea(const QRect &rect, int dy);
 
@@ -84,7 +85,7 @@ private:
 
     bool m_hasThumbnail = true;       //是否显示右侧缩略图
     // 缩略图区文字颜色
-    QColor m_thumbnailAreaTextColor = QColor(0xc0, 0xc0, 0xc0);
+    QColor m_thumbnailAreaTextColor = QColor(Qt::yellow).lighter();
     QColor m_thumbnailBgColor  = QColor(Qt::lightGray);
 };
 
@@ -125,7 +126,7 @@ public:
  
     QSize sizeHint() const override
     {
-        return QSize(m_hexEditor->lineThumbnailAreaWidth(), 0); //QSize(m_hexEditor->lineNumberAreaWidth(), 0);
+        return QSize(m_hexEditor->thumbnailAreaWidth(), 0); //QSize(m_hexEditor->lineNumberAreaWidth(), 0);
     }
 protected:
     void paintEvent(QPaintEvent *event) override

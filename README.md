@@ -105,6 +105,7 @@ mingw32-make -j8
 ```
 windows 平台qmake编译：
 ```
+mkdir qbuild
 qmake  ImageView.pro -o qbuild
 cd qbuild
 mingw32-make -j8
