@@ -205,21 +205,18 @@ void HexTextEdit::lineNumberAreaPaintEvent(QPaintEvent *event)
                 QRect highLightAreaRect(0, top, lineNumberAreaWidth(), fontMetrics().height() + 1);
                 painter.fillRect(highLightAreaRect, m_lineNumHighlightBgColor);
             }
-
-            // // 当前行的行号字体加粗与否
+            //当前行的行号字体加粗与否
             if (m_lineNumHighlightBold && blockNumber == currLineNum)
             {
                 QFont font = painter.font();
                 font.setBold(true);
                 painter.setFont(font);
             }
-
             painter.setPen(m_lineNumTextColor);
-            // 右对齐方式绘制行号
+            //右对齐方式绘制行号
             painter.drawText(0, top, lineNumberAreaWidth() - m_lineAreaPaddingRight, fontMetrics().height(),
                              Qt::AlignRight, QString("%1").arg(blockNumber << 4, 8, 16, QChar('0')));
         }
-
         block = block.next();
         top = bottom;
         height = qRound(blockBoundingRect(block).height());
@@ -236,12 +233,10 @@ void HexTextEdit::thumbnailAreaPaintEvent(QPaintEvent *event)
 
     QPainter painter(m_thumbnailArea);
     painter.setRenderHint(QPainter::Antialiasing, true);
-
     // 绘制缩略图区默认背景
     // painter.fillRect(event->rect(), palette().brush(QPalette::Base).color());
     painter.fillRect(event->rect(), m_thumbnailBgColor);
     qDebug() << "update thumbnail area rect:" << QString("%1 %2 %3 %4").arg(event->rect().x()).arg(event->rect().y()).arg(event->rect().width()).arg(event->rect().height());
-
     QTextBlock block = firstVisibleBlock();
     int blockNumber = block.blockNumber();
     int top = qRound(blockBoundingGeometry(block).translated(contentOffset()).top());
@@ -257,17 +252,21 @@ void HexTextEdit::thumbnailAreaPaintEvent(QPaintEvent *event)
 
             if ((blockNumber + 1) * 16 > m_dataSize)
                 loopFlag = m_dataSize % 16;
-
             QString strChar;
+            strChar.clear();
             for (int i = 0; i < loopFlag; i++)
             {
                 if ((blockNumber * 16 + i) >= m_dataSize)
                     break;
-
                 if (m_data[blockNumber * 16 + i] < 32 || m_data[blockNumber * 16 + i] > 127)
+                {
                     strChar += QString(".");
+                }
                 else
-                    strChar += QString::asprintf("%c", m_data[blockNumber * 16 + i]);
+                {
+                    unsigned char ch = m_data[blockNumber * 16 + i];
+                    strChar += QString::asprintf("%c", ch);
+                }
             }
             painter.setPen(m_thumbnailAreaTextColor);
             // painter.drawText(lineNumberAreaWidth() + hexStringAreaWidth(),
@@ -281,7 +280,6 @@ void HexTextEdit::thumbnailAreaPaintEvent(QPaintEvent *event)
                              fontMetrics().height(),
                              Qt::AlignRight, strChar);
         }
-
         block = block.next();
         top = bottom;
         height = qRound(blockBoundingRect(block).height());

@@ -45,6 +45,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(imageTabWidget_ui->imgcavs,SIGNAL(freshImageWidth(int)),ui->fileToolBox,SLOT(freshCanvasWidth(int)));
     connect(imageTabWidget_ui->imgcavs,SIGNAL(freshImageHeight(int)),ui->fileToolBox,SLOT(freshCanvasHeight(int)));
     connect(imageTabWidget_ui->imgcavs,SIGNAL(freshImageFormat(int)),ui->fileToolBox,SLOT(freshCanvasFormat(int)));
+    connect(imageTabWidget_ui->hexwidget,SIGNAL(freshImageSize(int)),ui->fileToolBox,SLOT(freshFileSize(int)));
     winTitleString=windowTitle();
     curFilename="";
     showSettingFrame=false;

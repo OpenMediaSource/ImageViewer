@@ -23,7 +23,9 @@ private slots:
     void onSearch();
     void onNextMatch();
     void onPreviousMatch();
-
+signals:
+    void updateCanvasNotice(QString notice);
+    void freshImageSize(int size);
 private:
     void displayFileContents();
     void searchAndHighlight(const QString &searchTerm);

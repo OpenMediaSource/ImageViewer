@@ -36,6 +36,7 @@ void HexWidget::onOpenFile(QString filePath)
         if (file->open(QIODevice::ReadOnly))
         {
             fileData = file->readAll();
+            emit freshImageSize(fileData.size());
             displayFileContents();
             file->close();
         }
