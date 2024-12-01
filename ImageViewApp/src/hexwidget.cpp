@@ -30,8 +30,14 @@ void HexWidget::onOpenFile(QString filePath)
 {
     if (!filePath.isEmpty())
     {
-        if (file && file->isOpen())
-            file->close();
+        if (file)
+        {
+            if (file->isOpen())
+            {
+                file->close();
+            }
+            delete file;
+        }
         file = new QFile(filePath);
         if (file->open(QIODevice::ReadOnly))
         {
