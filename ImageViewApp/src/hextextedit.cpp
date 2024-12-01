@@ -98,13 +98,12 @@ void HexTextEdit::highlightCurrentLine()
 
     if (!isReadOnly())
     {
-        QTextEdit::ExtraSelection selection;
-
-        selection.format.setBackground(m_currLineHighlightColor);
-        selection.format.setProperty(QTextFormat::FullWidthSelection, true);
-        selection.cursor = textCursor();
-        selection.cursor.clearSelection();
-        extraSelections.append(selection);
+        // QTextEdit::ExtraSelection selection;
+        // selection.format.setBackground(m_currLineHighlightColor);
+        // selection.format.setProperty(QTextFormat::FullWidthSelection, true);
+        // selection.cursor = textCursor();
+        // selection.cursor.clearSelection();
+        // extraSelections.append(selection);
     }
 
     setExtraSelections(extraSelections);
@@ -242,7 +241,8 @@ void HexTextEdit::thumbnailAreaPaintEvent(QPaintEvent *event)
     int top = qRound(blockBoundingGeometry(block).translated(contentOffset()).top());
     int height = qRound(blockBoundingRect(block).height());
     int bottom = top + height;
-
+    int currLineNum = textCursor().blockNumber();
+    int currPosition = textCursor().position()%(48);
     while (block.isValid() && top <= event->rect().bottom())
     {
         if (block.isVisible() && bottom >= event->rect().top())
@@ -267,6 +267,14 @@ void HexTextEdit::thumbnailAreaPaintEvent(QPaintEvent *event)
                     unsigned char ch = m_data[blockNumber * 16 + i];
                     strChar += QString::asprintf("%c", ch);
                 }
+            }
+            // 当前行号背景高亮与否
+            if (m_thumbNailHighlightEnabled && blockNumber == currLineNum)
+            {
+                QRect highLightAreaRect(0, top, thumbnailAreaWidth(), fontMetrics().height() + 1);
+                painter.fillRect(highLightAreaRect, m_lineNumHighlightBgColor);
+                QRect highlightCharAreaRect(fontMetrics().horizontalAdvance('F') * currPosition, top,fontMetrics().horizontalAdvance('F'), fontMetrics().height() + 1);
+                painter.fillRect(highlightCharAreaRect, m_lineNumTextColor);
             }
             painter.setPen(m_thumbnailAreaTextColor);
             // painter.drawText(lineNumberAreaWidth() + hexStringAreaWidth(),

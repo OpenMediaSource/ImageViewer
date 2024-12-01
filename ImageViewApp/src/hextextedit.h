@@ -38,6 +38,7 @@ public:
     // 行号高亮设置
     void setLineNumHighlightBold(bool flag)        { m_lineNumHighlightBold = flag; };
     void setLineNumHighlightEnabled(bool flag)     { m_lineNumHighlightEnabled = flag; };
+    void setThumbNailHighlightEnabled(bool flag)     { m_thumbNailHighlightEnabled = flag; };
     void setLineNumHightlightBgColor(QColor color) { m_lineNumHighlightBgColor = color; };
  
     // 行号颜色设置
@@ -77,7 +78,8 @@ private:
     // 行号文本颜色
     QColor m_lineNumTextColor  = QColor(Qt::yellow).lighter();
     // 行号是否高亮
-    bool m_lineNumHighlightEnabled = false;
+    bool m_lineNumHighlightEnabled = true;
+    bool m_thumbNailHighlightEnabled = true;
     // 行号高亮颜色
     QColor m_lineNumHighlightBgColor = m_currLineHighlightColor; //Qt::blue;
     // 当前行行号是否加粗显示

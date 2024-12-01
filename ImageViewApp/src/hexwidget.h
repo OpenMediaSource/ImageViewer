@@ -21,6 +21,7 @@ public:
 private slots:
     void onOpenFile(QString fileName);
     void onSearch();
+    void onResetMatch();
     void onNextMatch();
     void onPreviousMatch();
 signals:
@@ -33,13 +34,13 @@ private:
 
     // ... 其他槽函数 ...
 private:
-    QListWidget *matchesList;
+    QList<QString> matchesList;
     QFile *file;
     QByteArray fileData;
     QList<int> matchOffsets;
+    int privMatchIndex;
+    int nextMatchIndex;
     int currentMatchIndex;
-    // ... 其他UI元素 ...
-
     // ... 私有成员函数 ...
 };
 

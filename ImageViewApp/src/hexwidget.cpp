@@ -6,7 +6,7 @@
 #include "ui_hexwidget.h"
 #include "hextextedit.h"
 
-HexWidget::HexWidget(QWidget *parent) : QWidget(parent),ui(new Ui::HexWidget)
+HexWidget::HexWidget(QWidget *parent) : QWidget(parent), ui(new Ui::HexWidget)
 {
     // 初始化UI
     ui->setupUi(this);
@@ -16,15 +16,16 @@ HexWidget::HexWidget(QWidget *parent) : QWidget(parent),ui(new Ui::HexWidget)
     ui->displayArea->setFont(QFont("JetBrains Mono", 12));
     ui->displayArea->setThumbnail(true);
     ui->displayArea->setReadOnly(true);
-    connect(ui->searchButton,SIGNAL(clicked()),this,SLOT(onSearch()));
-    connect(ui->prevButton,SIGNAL(clicked()),this,SLOT(onPreviousMatch()));
-    connect(ui->nextButton,SIGNAL(clicked()),this,SLOT(onNextMatch()));
+    connect(ui->searchButton, SIGNAL(clicked()), this, SLOT(onSearch()));
+    connect(ui->prevButton, SIGNAL(clicked()), this, SLOT(onPreviousMatch()));
+    connect(ui->nextButton, SIGNAL(clicked()), this, SLOT(onNextMatch()));
+    connect(ui->resetButton, SIGNAL(clicked()), this, SLOT(onResetMatch()));
 }
 HexWidget::~HexWidget()
 {
-    disconnect(ui->searchButton,0,0,0);
-    disconnect(ui->prevButton,0,0,0);
-    disconnect(ui->nextButton,0,0,0);
+    disconnect(ui->searchButton, 0, 0, 0);
+    disconnect(ui->prevButton, 0, 0, 0);
+    disconnect(ui->nextButton, 0, 0, 0);
 }
 void HexWidget::onOpenFile(QString filePath)
 {
@@ -54,7 +55,7 @@ void HexWidget::onOpenFile(QString filePath)
 }
 void HexWidget::onSearch()
 {
-    QString searchTerm=ui->searchInput->text();
+    QString searchTerm = ui->searchInput->text();
     if (!searchTerm.isEmpty())
     {
         searchAndHighlight(searchTerm);
@@ -64,19 +65,46 @@ void HexWidget::onNextMatch()
 {
     if (matchOffsets.isEmpty() || currentMatchIndex == -1)
         return;
-    int nextIndex = (currentMatchIndex + 1) % matchOffsets.size();
-    updateDisplayArea(matchOffsets[nextIndex]);
-    currentMatchIndex = nextIndex;
-    matchesList->setCurrentRow(nextIndex);
+    nextMatchIndex = (currentMatchIndex + 1) % matchOffsets.size();
+    updateDisplayArea(matchOffsets[nextMatchIndex]);
+    currentMatchIndex = nextMatchIndex;
+}
+void HexWidget::onResetMatch()
+{
+    QTextCursor cursor(ui->displayArea->document());
+    cursor.movePosition(QTextCursor::Start);
+#if 0
+    // cursor.movePosition(QTextCursor::End, QTextCursor::KeepAnchor); // 选择整个文档
+    QTextCharFormat format;
+    // format.setForeground(Qt::blue); // 设置前景色为蓝色
+    format.setBackground(Qt::white); // 设置background为蓝色
+    // format.setFontWeight(QFont::Bold); // 设置字体为粗体
+    cursor.mergeCharFormat(format); // 应用格式到选择区域
+    for (int i = 0; i < matchOffsets.count(); i++)
+    {
+        int offset = matchOffsets[i];
+        cursor.setPosition(offset); // 设置光标到文档开头
+        // cursor.movePosition(QTextCursor::Start);
+        // cursor.movePosition(QTextCursor::NextCharacter, QTextCursor::MoveAnchor, offset + 2);
+        cursor.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor, 2);
+        cursor.setCharFormat(format); // 应用格式到选择区域
+    }
+#endif
+    ui->displayArea->setTextCursor(cursor);
+    matchesList.clear();
+    matchOffsets.clear();
+    privMatchIndex = -1;
+    nextMatchIndex = -1;
+    currentMatchIndex = -1;
+    ui->searchInput->clear();
 }
 void HexWidget::onPreviousMatch()
 {
     if (matchOffsets.isEmpty() || currentMatchIndex == -1)
         return;
-    int prevIndex = (currentMatchIndex - 1 + matchOffsets.size()) % matchOffsets.size();
-    updateDisplayArea(matchOffsets[prevIndex]);
-    currentMatchIndex = prevIndex;
-    matchesList->setCurrentRow(prevIndex);
+    privMatchIndex = (currentMatchIndex - 1 + matchOffsets.size()) % matchOffsets.size();
+    updateDisplayArea(matchOffsets[privMatchIndex]);
+    currentMatchIndex = privMatchIndex;
 }
 void HexWidget::displayFileContents()
 {
@@ -91,21 +119,19 @@ void HexWidget::displayFileContents()
 void HexWidget::searchAndHighlight(const QString &searchTerm)
 {
     matchOffsets.clear();
-    matchesList->clear();
     QTextCursor cursor(ui->displayArea->document());
     QString content = ui->displayArea->toPlainText();
     int index = 0;
+#if 1
     while ((index = content.indexOf(searchTerm, index)) != -1)
     {
         matchOffsets.append(index);
-        matchesList->addItem(QString("0x%1").arg(index, 0, 16));
         index += searchTerm.length();
     }
     if (!matchOffsets.isEmpty())
     {
         currentMatchIndex = 0;
         updateDisplayArea(matchOffsets[0]);
-        matchesList->setCurrentRow(0);
         ui->nextButton->setEnabled(true);
         ui->prevButton->setEnabled(true);
     }
@@ -115,12 +141,22 @@ void HexWidget::searchAndHighlight(const QString &searchTerm)
         ui->nextButton->setEnabled(false);
         ui->prevButton->setEnabled(false);
     }
+#endif
 }
 void HexWidget::updateDisplayArea(int offset)
 {
     QTextCursor cursor(ui->displayArea->document());
-    cursor.movePosition(QTextCursor::Start);
-    cursor.movePosition(QTextCursor::NextCharacter, QTextCursor::MoveAnchor, offset);
+    // cursor.movePosition(QTextCursor::End, QTextCursor::KeepAnchor); // 选择整个文档
+    QTextCharFormat format;
+    // format.setForeground(Qt::blue); // 设置前景色为蓝色
+    format.setBackground(Qt::blue); // 设置background为蓝色
+    // format.setFontWeight(QFont::Bold); // 设置字体为粗体
+    cursor.mergeCharFormat(format); // 应用格式到选择区域
+    cursor.setPosition(offset);     // 设置光标到文档开头
+    // cursor.movePosition(QTextCursor::Start);
+    // cursor.movePosition(QTextCursor::NextCharacter, QTextCursor::MoveAnchor, offset + 2);
+    cursor.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor, 2);
+    // cursor.setCharFormat(format); // 应用格式到选择区域
     ui->displayArea->setTextCursor(cursor);
     ui->displayArea->ensureCursorVisible();
 }
