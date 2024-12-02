@@ -26,31 +26,40 @@ HexWidget::~HexWidget()
     disconnect(ui->searchButton, 0, 0, 0);
     disconnect(ui->prevButton, 0, 0, 0);
     disconnect(ui->nextButton, 0, 0, 0);
+    fileData.squeeze();
 }
 void HexWidget::onOpenFile(QString filePath)
 {
     if (!filePath.isEmpty())
     {
-        if (file)
+        curFileName=filePath;
+    }
+    //free last allocated memory
+    if(fileData.size())
+        fileData.squeeze();
+    //alloc image memory
+    QFileInfo info(filePath);
+    fileData.reserve(info.size());
+    if (file)
+    {
+        if (file->isOpen())
         {
-            if (file->isOpen())
-            {
-                file->close();
-            }
-            delete file;
-        }
-        file = new QFile(filePath);
-        if (file->open(QIODevice::ReadOnly))
-        {
-            fileData = file->readAll();
-            emit freshImageSize(fileData.size());
-            displayFileContents();
             file->close();
         }
-        else
-        {
-            QMessageBox::warning(this, "Error", "Cannot open file.");
-        }
+        delete file;
+    }
+    file = new QFile(filePath);
+    if (file->open(QIODevice::ReadOnly))
+    {
+        //read all somtimes corrupted,QByteArray need allocate memory previously
+        fileData = file->readAll();
+        emit freshImageSize(fileData.size());
+        displayFileContents();
+        file->close();
+    }
+    else
+    {
+        QMessageBox::warning(this, "Error", "Cannot open file.");
     }
 }
 void HexWidget::onSearch()

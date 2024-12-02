@@ -49,6 +49,7 @@ public:
     void setData(QByteArray data);
     //
     void setThumbnailAreaTextColor(QColor color) { m_thumbnailAreaTextColor = color; };
+    int countVisibleBlocks();
  
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -89,6 +90,7 @@ private:
     // 缩略图区文字颜色
     QColor m_thumbnailAreaTextColor = QColor(Qt::yellow).lighter();
     QColor m_thumbnailBgColor  = QColor(Qt::lightGray);
+    QColor m_thumbNailHighlightBgColor = m_currLineHighlightColor; //Qt::blue;
 };
 
 class LineNumberArea : public QWidget

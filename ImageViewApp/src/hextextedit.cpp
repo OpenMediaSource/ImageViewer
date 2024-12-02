@@ -224,7 +224,16 @@ void HexTextEdit::lineNumberAreaPaintEvent(QPaintEvent *event)
     }
 #endif
 }
-
+int HexTextEdit::countVisibleBlocks() 
+{
+    int visibleBlockCount = 0;
+    QTextBlock block = firstVisibleBlock();
+    while (block.isValid() && block.isVisible()) {
+        visibleBlockCount++;
+        block = block.next();
+    }
+    return visibleBlockCount;
+}
 void HexTextEdit::thumbnailAreaPaintEvent(QPaintEvent *event)
 {
     if (!m_hasThumbnail)
@@ -274,7 +283,7 @@ void HexTextEdit::thumbnailAreaPaintEvent(QPaintEvent *event)
                 QRect highLightAreaRect(0, top, thumbnailAreaWidth(), fontMetrics().height() + 1);
                 painter.fillRect(highLightAreaRect, m_lineNumHighlightBgColor);
                 QRect highlightCharAreaRect(fontMetrics().horizontalAdvance('F') * currPosition, top,fontMetrics().horizontalAdvance('F'), fontMetrics().height() + 1);
-                painter.fillRect(highlightCharAreaRect, m_lineNumTextColor);
+                painter.fillRect(highlightCharAreaRect, m_thumbNailHighlightBgColor);
             }
             painter.setPen(m_thumbnailAreaTextColor);
             // painter.drawText(lineNumberAreaWidth() + hexStringAreaWidth(),

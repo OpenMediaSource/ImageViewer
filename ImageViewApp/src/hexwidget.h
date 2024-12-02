@@ -41,6 +41,7 @@ private:
     int privMatchIndex;
     int nextMatchIndex;
     int currentMatchIndex;
+    QString curFileName;
     // ... 私有成员函数 ...
 };
 
