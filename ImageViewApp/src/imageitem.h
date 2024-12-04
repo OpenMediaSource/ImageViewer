@@ -16,7 +16,7 @@ public:
     QString getImagePath(){return imagefile;};
 public slots:
     void updateImagePath(const QString imagePath);
-    void clearImagePath(QString path);
+    void clearImagePath();
     void updateImageWidth(int width);
     void updateImageHeight(int height);
     void updateImageFormat(int format);

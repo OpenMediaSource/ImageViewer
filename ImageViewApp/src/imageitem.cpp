@@ -35,27 +35,22 @@ ImageItem::~ImageItem()
 }
 void ImageItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget)
 {
+    // 启用抗锯齿(反走样)
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    //创建画刷
+    QBrush brush(QColor(255, 255, 255), Qt::Dense4Pattern);
+    //使用画刷
+    painter->setBrush(brush);
     QRect rect=curImage.rect();
     painter->drawPixmap(-rect.width()/ 2, -rect.height() / 2, QPixmap::fromImage(curImage));
 }
 void ImageItem::transferCanvas()
 {
-    // 指定“绘图设备“为本窗口
-    QPainter painter;
-    // 启用抗锯齿(反走样)
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    //创建画刷
-    QBrush brush(QColor(255, 255, 255), Qt::Dense4Pattern);
-    //使用画刷
-    painter.setBrush(brush);
-    QRect rec={0,0,imageWidth, imageHeight};
-    painter.drawRect(rec);
     if(imagefile.isEmpty())
     {
         QColor color(Qt::blue); // 背景颜色
         curImage=QImage(imageWidth, imageHeight, QImage::Format_ARGB32);
         curImage.fill(color);
-        update();
     }
     else
     {
@@ -78,8 +73,6 @@ void ImageItem::transferCanvas()
             }
         }
     }
-    update();
-    // painter.drawImage({0,0,imageWidth,imageHeight},curImage);
 }
 void ImageItem::transferRGBCanvas()
 {
@@ -288,16 +281,19 @@ int ImageItem::checkImageSize()
 }
 void ImageItem::updateImagePath(QString path)
 {
-    if(path.isEmpty())
+    if (path.isEmpty())
+    {
+        clearImagePath();
         return;
-    if(imagefile.compare(path)!=0)
+    }
+    if (imagefile.compare(path) != 0)
     {
         transferCanvas();
         update();
         imagefile=path;
     }
 }
-void ImageItem::clearImagePath(QString path)
+void ImageItem::clearImagePath()
 {
     imagefile="";
     transferCanvas();
