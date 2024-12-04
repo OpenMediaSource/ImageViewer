@@ -6,6 +6,7 @@
 
 HexTextEdit::HexTextEdit(QWidget *parent) : QPlainTextEdit(parent)
 {
+    m_loadThread = new LoadThread(this);
     // 创建行号区对象
     m_lineNumberArea = new LineNumberArea(this);
     m_lineNumberArea->setCursor(Qt::ArrowCursor);
@@ -18,7 +19,6 @@ HexTextEdit::HexTextEdit(QWidget *parent) : QPlainTextEdit(parent)
     setCursorWidth(2);                             // 光标宽度
 
     updateAreaWidth();
-
     connect(this, &HexTextEdit::blockCountChanged, this, &HexTextEdit::updateAreaWidth);
     connect(this, &HexTextEdit::updateRequest, this, &HexTextEdit::updateLineNumberArea);
     connect(this, &HexTextEdit::cursorPositionChanged, this, &HexTextEdit::highlightCurrentLine);
@@ -309,6 +309,16 @@ void HexTextEdit::setData(QByteArray data)
 {
     m_data = data;
     m_dataSize = m_data.size();
+    if(m_loadThread->isRunning())
+    {
+        m_loadThread->quit();
+        m_loadThread->wait();
+    }
+    m_loadThread->start();
+}
+void HexTextEdit::LoadDataText()
+{
+    clear();
     QString strData;
     for (int i = 0; i < m_dataSize; i++)
     {

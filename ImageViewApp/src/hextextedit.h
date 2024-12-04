@@ -5,6 +5,7 @@
 #include <QObject>
 #include <QWidget>
 #include <QDebug>
+#include <QThread>
 
 QT_BEGIN_NAMESPACE
 class QPaintEvent;
@@ -16,6 +17,7 @@ QT_END_NAMESPACE
  
 class LineNumberArea;
 class ThumbnailArea;
+class LoadThread;
  
 class HexTextEdit : public QPlainTextEdit
 {
@@ -50,11 +52,11 @@ public:
     //
     void setThumbnailAreaTextColor(QColor color) { m_thumbnailAreaTextColor = color; };
     int countVisibleBlocks();
+    void LoadDataText();
  
 protected:
     void paintEvent(QPaintEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
- 
 private slots:
     void updateAreaWidth(int newBlockCount=0);
     void highlightCurrentLine();
@@ -63,9 +65,10 @@ private slots:
 private:
     QWidget *m_lineNumberArea = nullptr;  // 行号区对象
     QWidget *m_thumbnailArea  = nullptr;   // 缩略图区对象
- 
+    QThread *m_loadThread = nullptr;         // 加载数据
     QByteArray m_data;
     quint32 m_dataSize = 0;
+    quint32 m_holdSize = 0;
  
     int m_lineAreaPaddingLeft  = 5;   //行号文字左侧留5像素画标记
     int m_lineAreaPaddingRight = 5;   //行号文字右侧留5像素画标记
@@ -141,4 +144,24 @@ protected:
 private:
     HexTextEdit *m_hexEditor;
 };
+
+class LoadThread : public QThread
+{
+    Q_OBJECT
+public:
+    LoadThread(HexTextEdit* editor = nullptr):QThread(editor), m_hexEditor(editor){
+    }
+    ~LoadThread(){
+        quit();
+        wait();
+    }
+protected:
+    void run() override
+    {
+        m_hexEditor->LoadDataText();
+    }
+private:
+    HexTextEdit *m_hexEditor;
+};
+ 
 #endif // HEX_TEXT_EDITOR_H
