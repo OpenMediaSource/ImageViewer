@@ -2,6 +2,7 @@
 project(ImageViewLib)
 
 cmake_minimum_required(VERSION 3.10)
+include(${PROJECT_SOURCE_DIR}/../config.cmake)
 
 set(CMAKE_BUILD_TYPE Debug)
 set(CMAKE_VERBOSE_MAKEFILE 1)
@@ -26,6 +27,7 @@ endif()
 include_directories(
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     )
+include_directories(${PROJECT_SOURCE_DIR})
 
 add_library(ImageView STATIC ${SRC_FILE})
 # add_library(ImageView SHARED ${SRC_FILE})

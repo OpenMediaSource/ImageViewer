@@ -1,0 +1,28 @@
+# 设置变量以存储系统时间
+MACRO (SYSTEM_TIME_MARCO RESULT)
+    IF (WIN32)
+    EXECUTE_PROCESS(COMMAND "cmd" "/C date /T" OUTPUT_VARIABLE ${RESULT})
+    # EXECUTE_PROCESS(COMMAND "cmd" "/C time /T" OUTPUT_VARIABLE ${RESULT} ENCODING ANSI)
+    message(STATUS "RESULT2 Time: ${RESULT}")
+    ELSEIF(UNIX)
+        EXECUTE_PROCESS(COMMAND "date" "+%b %d, %Y" OUTPUT_VARIABLE ${RESULT})
+        string(REGEX REPLACE "(...) (..), (....).*" "\\1 \\2, \\3" ${RESULT} ${${RESULT}})
+    ELSE (WIN32)
+        MESSAGE(SEND_ERROR "date not implemented")
+        SET(${RESULT} 000000)
+    ENDIF (WIN32)
+    string(REPLACE "\n" "" ${RESULT} ${${RESULT}})
+ENDMACRO (SYSTEM_TIME_MARCO)
+SYSTEM_TIME_MARCO(SYSTEM_TIME)
+# 打印系统时间
+message(STATUS "System Time: ${SYSTEM_TIME}")
+MACRO (GEN_COFNIG_FILE)
+    set(FILENAME "config.h.in")
+    set(CONFIG_STRING "\#define SYSTEM_TIME  \"\@SYSTEM_TIME\@"\")
+    # string(APPEND CONFIG_STRING " ")
+    file(WRITE ${FILENAME} ${CONFIG_STRING})
+ENDMACRO (GEN_COFNIG_FILE)
+
+GEN_COFNIG_FILE()
+
+CONFIGURE_FILE(config.h.in config.h)

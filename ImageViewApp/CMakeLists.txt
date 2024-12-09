@@ -1,6 +1,7 @@
 ﻿cmake_minimum_required(VERSION 3.16)
 
 project(ImageViewApp VERSION 1.0.0 LANGUAGES CXX)
+include(${PROJECT_SOURCE_DIR}/../config.cmake)
 
 set(TARGET ImageViewApp)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
