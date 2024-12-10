@@ -40,22 +40,14 @@ void HexWidget::onOpenFile(QString filePath)
     //alloc image memory
     QFileInfo info(filePath);
     fileData.reserve(info.size());
-    if (file)
-    {
-        if (file->isOpen())
-        {
-            file->close();
-        }
-        delete file;
-    }
-    file = new QFile(filePath);
-    if (file->open(QIODevice::ReadOnly))
+    QFile file(filePath);
+    if (file.open(QIODevice::ReadOnly))
     {
         //read all somtimes corrupted,QByteArray need allocate memory previously
-        fileData = file->readAll();
+        fileData = file.readAll();
         emit freshImageSize(fileData.size());
         displayFileContents();
-        file->close();
+        file.close();
     }
     else
     {

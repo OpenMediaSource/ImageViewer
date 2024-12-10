@@ -35,7 +35,6 @@ private:
     // ... 其他槽函数 ...
 private:
     QList<QString> matchesList;
-    QFile *file;
     QByteArray fileData;
     QList<int> matchOffsets;
     int privMatchIndex;
