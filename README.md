@@ -118,6 +118,12 @@ cmake .. -G "Unix Makefiles"
 make -j8
 ```
 生成基于UI的ImageViewer工具和基于terminal的ImageUtils工具
+#### 调试教程
+windows或者Linux方法一致
+```
+cd 运行程序目录
+gdb --args 运行程序
+```
 #### 安装教程
 
 windows 平台：直接运行exe即可，无需安装。
