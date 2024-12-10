@@ -3,7 +3,7 @@
 
 #include <QTabWidget>
 #include "imageutils.h"
-#include "imagecanvas.h"
+#include "imageview.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class ImageTabWidget; }

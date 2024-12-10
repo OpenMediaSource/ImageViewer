@@ -1,18 +1,18 @@
-#ifndef IMAGECANVAS_H
-#define IMAGECANVAS_H
+#ifndef IMAGEVIEW_H
+#define IMAGEVIEW_H
 #include <QImage>
 #include <QSharedPointer>
 #include <QGraphicsView>
 #include <QKeyEvent>
 #include "imageitem.h"
 
-class ImageCanvas : public QGraphicsView
+class ImageView : public QGraphicsView
 {
     Q_OBJECT
 
 public:
-    explicit ImageCanvas(QWidget *parent = nullptr);
-    ~ImageCanvas();
+    explicit ImageView(QWidget *parent = nullptr);
+    ~ImageView();
 
     // 平移速度
     void setTranslateSpeed(qreal speed);

@@ -2,7 +2,7 @@
 <ui version="4.0">
 <class>ImageTabWidget</class>
 <widget class="QTabWidget" name="ImageTabWidget">
-      <widget class="ImageCanvas" name="imgcavs">
+      <widget class="ImageView" name="imgview">
        <attribute name="title">
         <string>Image</string>
        </attribute>
@@ -15,9 +15,9 @@
 </widget>
  <customwidgets>
   <customwidget>
-   <class>ImageCanvas</class>
+   <class>ImageView</class>
    <extends>QWidget</extends>
-   <header>imagecanvas.h</header>
+   <header>imageview.h</header>
    <class>HexWidget</class>
    <extends>QWidget</extends>
    <header>hexwidget.h</header>

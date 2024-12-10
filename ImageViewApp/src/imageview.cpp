@@ -9,7 +9,7 @@
 #include <QGraphicsScene>
 #include <QGraphicsItem>
 #include <QKeyEvent>
-#include "imagecanvas.h"
+#include "imageview.h"
 #include "imagehander.h"
 #include "imageutils.h"
 #if 0
@@ -25,7 +25,7 @@ PPM	Portable Pixmap	Read/write
 XBM	X11 Bitmap	Read/write
 XPM	X11 Pixmap	Read/write
 #endif
-ImageCanvas::ImageCanvas(QWidget *parent)
+ImageView::ImageView(QWidget *parent)
     : QGraphicsView(parent),
       m_translateButton(Qt::LeftButton),
       m_scale(1.0),
@@ -49,10 +49,10 @@ ImageCanvas::ImageCanvas(QWidget *parent)
     setScene(m_GraphScene);
     show();
 }
-ImageCanvas::~ImageCanvas()
+ImageView::~ImageView()
 {
 }
-void ImageCanvas::updateImagePath(QString path)
+void ImageView::updateImagePath(QString path)
 {
     QString notice=QString("update image path: %1").arg(path);
     emit updateCanvasNotice(notice);
@@ -158,29 +158,30 @@ QString file_path = fileinfo.absolutePath();
         emit freshImageHeight(height);
     }
 }
-void ImageCanvas::clearImagePath(QString path)
+void ImageView::clearImagePath(QString path)
 {
     updateImagePath("");
+    // m_GraphScene->removeItem(imageItem);
 }
-void ImageCanvas::updateImageWidth(int width)
+void ImageView::updateImageWidth(int width)
 {
     QString notice=QString("update image width is (%1)").arg(width);
     emit updateCanvasNotice(notice);
     imageItem->updateImageWidth(width);
 }
-void ImageCanvas::updateImageHeight(int height)
+void ImageView::updateImageHeight(int height)
 {
     QString notice=QString("update image height is (%1)").arg(height);
     emit updateCanvasNotice(notice);
     imageItem->updateImageHeight(height);
 }
-void ImageCanvas::updateImageFormat(int format)
+void ImageView::updateImageFormat(int format)
 {
     QString notice=QString("current image format is (%1)").arg(QString::fromStdString(mapFormatToString(format)));
     emit updateCanvasNotice(notice);
     imageItem->updateImageFormat(format);
 }
-void ImageCanvas::saveImagePath(QString path)
+void ImageView::saveImagePath(QString path)
 {
     if(path.isEmpty()==false)
         imageItem->saveImagePath(path);
@@ -191,35 +192,35 @@ void ImageCanvas::saveImagePath(QString path)
 #define VIEW_HEIGHT viewport()->rect().height()
  
 // 平移速度
-void ImageCanvas::setTranslateSpeed(qreal speed)
+void ImageView::setTranslateSpeed(qreal speed)
 {
     // 建议速度范围
     Q_ASSERT_X(speed >= 0.0 && speed <= 2.0,
-               "ImageCanvas::setTranslateSpeed", "Speed should be in range [0.0, 2.0].");
+               "ImageView::setTranslateSpeed", "Speed should be in range [0.0, 2.0].");
     m_translateSpeed = speed;
 }
  
-qreal ImageCanvas::translateSpeed() const
+qreal ImageView::translateSpeed() const
 {
     return m_translateSpeed;
 }
  
 // 缩放的增量
-void ImageCanvas::setZoomDelta(qreal delta)
+void ImageView::setZoomDelta(qreal delta)
 {
     // 建议增量范围
     Q_ASSERT_X(delta >= 0.0 && delta <= 1.0,
-               "ImageCanvas::setZoomDelta", "Delta should be in range [0.0, 1.0].");
+               "ImageView::setZoomDelta", "Delta should be in range [0.0, 1.0].");
     m_zoomDelta = delta;
 }
  
-qreal ImageCanvas::zoomDelta() const
+qreal ImageView::zoomDelta() const
 {
     return m_zoomDelta;
 }
  
 // 上/下/左/右键向各个方向移动、加/减键进行缩放、空格/回车键旋转
-void ImageCanvas::keyPressEvent(QKeyEvent *event)
+void ImageView::keyPressEvent(QKeyEvent *event)
 {
     switch (event->key()) {
     case Qt::Key_Up:
@@ -253,20 +254,20 @@ void ImageCanvas::keyPressEvent(QKeyEvent *event)
 }
  
 // 平移
-void ImageCanvas::mouseMoveEvent(QMouseEvent *event)
+void ImageView::mouseMoveEvent(QMouseEvent *event)
 {
     if (m_bMouseTranslate){
         QPointF mouseDelta = mapToScene(event->pos()) - mapToScene(m_lastMousePos);
         translate(mouseDelta);
     }
-    // QString notice=QString("mouseMoveEvent in ImageCanvas");
+    // QString notice=QString("mouseMoveEvent in ImageView");
     // emit updateCanvasNotice(notice);
     m_lastMousePos = event->pos();
  
     QGraphicsView::mouseMoveEvent(event);
 }
  
-void ImageCanvas::mousePressEvent(QMouseEvent *event)
+void ImageView::mousePressEvent(QMouseEvent *event)
 {
     if (event->button() == m_translateButton) {
         // 当光标底下没有 item 时，才能移动
@@ -274,29 +275,29 @@ void ImageCanvas::mousePressEvent(QMouseEvent *event)
         if (scene()->itemAt(point, transform()) == NULL)  {
             m_bMouseTranslate = true;
             m_lastMousePos = event->pos();
-            QString notice=QString("mousePressEvent in ImageCanvas");
+            QString notice=QString("mousePressEvent in ImageView");
             emit updateCanvasNotice(notice);
         }
     }
     QGraphicsView::mousePressEvent(event);
 }
-void ImageCanvas::mouseReleaseEvent(QMouseEvent *event)
+void ImageView::mouseReleaseEvent(QMouseEvent *event)
 {
     if (event->button() == m_translateButton)
         m_bMouseTranslate = false;
-    QString notice=QString("mouseReleaseEvent in ImageCanvas");
+    QString notice=QString("mouseReleaseEvent in ImageView");
     emit updateCanvasNotice(notice);
     QGraphicsView::mouseReleaseEvent(event);
 }
 // 放大/缩小
-void ImageCanvas::wheelEvent(QWheelEvent *event)
+void ImageView::wheelEvent(QWheelEvent *event)
 {
     // 滚轮的滚动量
     QPoint scrollAmount = event->angleDelta();
     // 正值表示滚轮远离使用者（放大），负值表示朝向使用者（缩小）
     scrollAmount.y() > 0 ? zoomIn() : zoomOut();
 }
-bool ImageCanvas::event(QEvent *event)
+bool ImageView::event(QEvent *event)
 {
     if (event->type() == QEvent::MouseMove) {
        // 处理子控件自己的逻辑
@@ -308,17 +309,17 @@ bool ImageCanvas::event(QEvent *event)
     return QWidget::event(event);
 }
 // 放大
-void ImageCanvas::zoomIn()
+void ImageView::zoomIn()
 {
     zoom(1 + m_zoomDelta);
 }
 // 缩小
-void ImageCanvas::zoomOut()
+void ImageView::zoomOut()
 {
     zoom(1 - m_zoomDelta);
 }
 // 缩放 - scaleFactor：缩放的比例因子
-void ImageCanvas::zoom(float scaleFactor)
+void ImageView::zoom(float scaleFactor)
 {
     // 防止过小或过大
     qreal factor = transform().scale(scaleFactor, scaleFactor).mapRect(QRectF(0, 0, 1, 1)).width();
@@ -330,7 +331,7 @@ void ImageCanvas::zoom(float scaleFactor)
 }
  
 // 平移
-void ImageCanvas::translate(QPointF delta)
+void ImageView::translate(QPointF delta)
 {
     // 根据当前 zoom 缩放平移数
     delta *= m_scale;

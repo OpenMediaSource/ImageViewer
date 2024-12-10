@@ -33,18 +33,18 @@ MainWindow::MainWindow(QWidget *parent)
     connect(fileToolBox_ui->lineEditH, SIGNAL(editingFinished()), this, SLOT(heightTextChanged()));
     connect(fileToolBox_ui->lineEditH, SIGNAL(returnPressed()), this, SLOT(heightTextChanged()));
     connect(fileToolBox_ui->comboBoxCFormat,SIGNAL(currentTextChanged(QString)),this,SLOT(colorFormatChanged(QString)));
-    connect(imageTabWidget_ui->imgcavs,SIGNAL(updateCanvasNotice(QString)),this,SLOT(noticeQString(QString)));
+    connect(imageTabWidget_ui->imgview,SIGNAL(updateCanvasNotice(QString)),this,SLOT(noticeQString(QString)));
 
-    connect(this,SIGNAL(saveCanvasImage(QString)),imageTabWidget_ui->imgcavs,SLOT(saveImagePath(QString)));
-    connect(this,SIGNAL(updateCanvasPath(QString)),imageTabWidget_ui->imgcavs,SLOT(updateImagePath(QString)));
+    connect(this,SIGNAL(saveCanvasImage(QString)),imageTabWidget_ui->imgview,SLOT(saveImagePath(QString)));
+    connect(this,SIGNAL(updateCanvasPath(QString)),imageTabWidget_ui->imgview,SLOT(updateImagePath(QString)));
     connect(this,SIGNAL(updateCanvasPath(QString)),imageTabWidget_ui->hexwidget,SLOT(onOpenFile(QString)));
-    connect(this,SIGNAL(clearCanvasPath(QString)),imageTabWidget_ui->imgcavs,SLOT(clearImagePath(QString)));
-    connect(this,SIGNAL(updateCanvasWidth(int)),imageTabWidget_ui->imgcavs,SLOT(updateImageWidth(int)));
-    connect(this,SIGNAL(updateCanvasHeight(int)),imageTabWidget_ui->imgcavs,SLOT(updateImageHeight(int)));
-    connect(this,SIGNAL(updateCanvasFormat(int)),imageTabWidget_ui->imgcavs,SLOT(updateImageFormat(int)));
-    connect(imageTabWidget_ui->imgcavs,SIGNAL(freshImageWidth(int)),ui->fileToolBox,SLOT(freshCanvasWidth(int)));
-    connect(imageTabWidget_ui->imgcavs,SIGNAL(freshImageHeight(int)),ui->fileToolBox,SLOT(freshCanvasHeight(int)));
-    connect(imageTabWidget_ui->imgcavs,SIGNAL(freshImageFormat(int)),ui->fileToolBox,SLOT(freshCanvasFormat(int)));
+    connect(this,SIGNAL(clearCanvasPath(QString)),imageTabWidget_ui->imgview,SLOT(clearImagePath(QString)));
+    connect(this,SIGNAL(updateCanvasWidth(int)),imageTabWidget_ui->imgview,SLOT(updateImageWidth(int)));
+    connect(this,SIGNAL(updateCanvasHeight(int)),imageTabWidget_ui->imgview,SLOT(updateImageHeight(int)));
+    connect(this,SIGNAL(updateCanvasFormat(int)),imageTabWidget_ui->imgview,SLOT(updateImageFormat(int)));
+    connect(imageTabWidget_ui->imgview,SIGNAL(freshImageWidth(int)),ui->fileToolBox,SLOT(freshCanvasWidth(int)));
+    connect(imageTabWidget_ui->imgview,SIGNAL(freshImageHeight(int)),ui->fileToolBox,SLOT(freshCanvasHeight(int)));
+    connect(imageTabWidget_ui->imgview,SIGNAL(freshImageFormat(int)),ui->fileToolBox,SLOT(freshCanvasFormat(int)));
     connect(imageTabWidget_ui->hexwidget,SIGNAL(freshImageSize(int)),ui->fileToolBox,SLOT(freshFileSize(int)));
     winTitleString=windowTitle();
     curFilename="";
@@ -60,7 +60,7 @@ MainWindow::~MainWindow()
     disconnect(fileToolBox_ui->lineEditW,0,0,0);
     disconnect(fileToolBox_ui->lineEditH,0,0,0);
     disconnect(fileToolBox_ui->comboBoxCFormat,0,0,0);
-    disconnect(imageTabWidget_ui->imgcavs,0,0,0);
+    disconnect(imageTabWidget_ui->imgview,0,0,0);
     delete ui;
 }
 void MainWindow::noticeQString(QString text)
