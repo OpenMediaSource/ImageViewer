@@ -31,6 +31,7 @@ std::map<std::string, ImgFormat> formatStringMap = {
     {"PBM", IMAGE_FORMAT_PBM},
     {"XBM", IMAGE_FORMAT_XBM},
     {"XPM", IMAGE_FORMAT_XPM},
+    {"ICO", IMAGE_FORMAT_ICO},
     // YUV series
     /*
     YUV,AYUV,444P,YV24,YV32,Y410,Y416,YUY2

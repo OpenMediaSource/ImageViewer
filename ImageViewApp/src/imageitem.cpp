@@ -187,7 +187,7 @@ void ImageItem::saveImagePath(QString path)
     }
     if(suffix=="png"||suffix=="jpg"
         ||suffix=="bmp"||suffix=="ppm"
-        ||suffix=="xbm"||suffix=="xpm")
+        ||suffix=="xbm"||suffix=="xpm"||suffix=="ico")
         {
             // QString notice=QString("save path : %1").arg(path);
             // emit updateCanvasNotice(notice);
@@ -288,15 +288,17 @@ void ImageItem::updateImagePath(QString path)
     }
     if (imagefile.compare(path) != 0)
     {
-        transferCanvas();
-        update();
         imagefile=path;
+        transferCanvas();
+        // setPixmap(QPixmap::fromImage(curImage));
+        update();
     }
 }
 void ImageItem::clearImagePath()
 {
     imagefile="";
     transferCanvas();
+    // setPixmap(QPixmap::fromImage(curImage));
     update();
 }
 void ImageItem::updateImageWidth(int width)
@@ -306,6 +308,7 @@ void ImageItem::updateImageWidth(int width)
     if(imageWidth!=width)
     {
         transferCanvas();
+        // setPixmap(QPixmap::fromImage(curImage));
         update();
         imageWidth=width;
     }
@@ -317,6 +320,7 @@ void ImageItem::updateImageHeight(int height)
     if(imageHeight!=height)
     {
         transferCanvas();
+        // setPixmap(QPixmap::fromImage(curImage));
         update();
         imageHeight=height;
     }
@@ -327,6 +331,7 @@ void ImageItem::updateImageFormat(int format)
     {
         imageFormat=format;
         transferCanvas();
+        // setPixmap(QPixmap::fromImage(curImage));
         update();
     }
 }
