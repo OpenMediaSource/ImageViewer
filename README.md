@@ -103,6 +103,11 @@ mkdir -p build && cd  build
 cmake .. -G "MinGW Makefiles"
 mingw32-make -j8
 ```
+or
+```
+cmake -S . -B build -G "MinGW Makefiles"
+cmake --build build --parallel 8
+```
 windows 平台qmake编译：
 ```
 mkdir qbuild
@@ -116,6 +121,11 @@ linux 平台cmake编译：
 mkdir -p build && cd  build
 cmake .. -G "Unix Makefiles"
 make -j8
+```
+or
+```
+cmake -S . -B build -G "Unix Makefiles"
+cmake --build build --parallel 8
 ```
 生成基于UI的ImageViewer工具和基于terminal的ImageUtils工具
 #### 调试教程

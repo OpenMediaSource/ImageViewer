@@ -8,9 +8,15 @@ set(ImageViewTestDir ${PROJECT_SOURCE_DIR}/ImageViewTest)
 set(ImageViewAppDir ${PROJECT_SOURCE_DIR}/ImageViewApp)
 
 add_subdirectory(${ImageViewLibDir})
-add_subdirectory(${ImageViewUtilsDir})
+if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+  add_subdirectory(${ImageViewAppDir})
+  add_subdirectory(${ImageViewUtilsDir})
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  add_subdirectory(${ImageViewUtilsDir})
+else()
+    message(STATUS "Other system")
+endif()
 # add_subdirectory(${ImageViewTestDir})
-# add_subdirectory(${ImageViewAppDir})
 
 set(ImageViewRes ${PROJECT_SOURCE_DIR}/resource/testImage)
 add_custom_target(TestTask

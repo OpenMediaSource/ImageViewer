@@ -8,7 +8,7 @@ class ImageItem : public QObject,public QGraphicsPixmapItem
 {
     Q_OBJECT
 public:
-    explicit ImageItem(QWidget *parent = nullptr);
+    explicit ImageItem(QObject *parent = nullptr);
     ~ImageItem();
     int getImageWidth(){return imageWidth;};
     int getImageHeight(){return imageHeight;};
@@ -39,9 +39,6 @@ private:
     int imageHeight;
     //image format
     int imageFormat;
-    QSharedPointer<char> srcSharePtr;
-    QSharedPointer<char> dstSharePtr;
-    
 };
 
 #endif // ImageItem_H

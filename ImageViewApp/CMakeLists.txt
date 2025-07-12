@@ -2,8 +2,8 @@
 
 project(ImageViewApp VERSION 1.0.0 LANGUAGES CXX)
 include(${PROJECT_SOURCE_DIR}/../config.cmake)
-set(CMAKE_BUILD_TYPE "Debug")
-# set(CMAKE_BUILD_TYPE "Release")
+#set(CMAKE_BUILD_TYPE "Debug")
+#set(CMAKE_BUILD_TYPE "Release")
 
 set(TARGET ImageViewApp)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)

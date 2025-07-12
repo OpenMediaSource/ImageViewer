@@ -5,6 +5,7 @@
 #include <QSize>
 #include <QFileInfo>
 #include <QPainter>
+#include <QGraphicsScene>
 #include "imageitem.h"
 #include "imagehander.h"
 #include "imageutils.h"
@@ -21,7 +22,7 @@ PPM	Portable Pixmap	Read/write
 XBM	X11 Bitmap	Read/write
 XPM	X11 Pixmap	Read/write
 #endif
-ImageItem::ImageItem(QWidget *parent)
+ImageItem::ImageItem(QObject *parent)
     : QGraphicsPixmapItem()
 {
     imagefile="";

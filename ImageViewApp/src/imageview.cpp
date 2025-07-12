@@ -31,7 +31,8 @@ ImageView::ImageView(QWidget *parent)
       m_scale(1.0),
       m_zoomDelta(0.1),
       m_translateSpeed(1.0),
-      m_bMouseTranslate(false)
+      m_bMouseTranslate(false),
+      imageItem(NULL)
 {
     // 去掉滚动条
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -42,10 +43,7 @@ ImageView::ImageView(QWidget *parent)
     centerOn(0, 0);
     int wWidth=width();
     int wHeight=height();
-    imageItem = new ImageItem(this);//有几率会崩 oeGraphicsPixmapItem
-    imageItem->setAcceptHoverEvents(true);//为图元QGraphicsPixmapItem设置鼠标不点击也捕捉鼠标移动事件
     m_GraphScene = new QGraphicsScene(this);
-    m_GraphScene->addItem(imageItem);
     setScene(m_GraphScene);
     show();
 }
@@ -56,7 +54,15 @@ void ImageView::updateImagePath(QString path)
 {
     QString notice=QString("update image path: %1").arg(path);
     emit updateCanvasNotice(notice);
+    if(imageItem)
+    {
+        m_GraphScene->removeItem(imageItem);
+        imageItem = NULL;
+    }
+    imageItem = new ImageItem(this);//有几率会崩 oeGraphicsPixmapItem
     imageItem->updateImagePath(path);
+    imageItem->setAcceptHoverEvents(true);//为图元QGraphicsPixmapItem设置鼠标不点击也捕捉鼠标移动事件
+    m_GraphScene->addItem(imageItem);
     // 指定要绘制的图片（将图片路径替换为有效的图片路径）
     QFileInfo fileinfo = QFileInfo(path);
 #if 0
@@ -157,11 +163,12 @@ QString file_path = fileinfo.absolutePath();
         emit freshImageWidth(width);
         emit freshImageHeight(height);
     }
+    update();
 }
 void ImageView::clearImagePath(QString path)
 {
     updateImagePath("");
-    // m_GraphScene->removeItem(imageItem);
+    qDebug()<<"remove image item";
 }
 void ImageView::updateImageWidth(int width)
 {

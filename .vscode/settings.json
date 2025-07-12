@@ -64,6 +64,7 @@
         "qmouseevent": "cpp",
         "qfileinfo": "cpp",
         "qgraphicsitem": "cpp",
-        "qgraphicsview": "cpp"
+        "qgraphicsview": "cpp",
+        "*.in": "cpp"
     }
 }
