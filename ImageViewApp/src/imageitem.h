@@ -1,6 +1,7 @@
 #ifndef IMAGEITEM_H
 #define IMAGEITEM_H
 #include <QImage>
+#include <QWidget>
 #include <QSharedPointer>
 #include <QGraphicsPixmapItem>
 
@@ -8,7 +9,7 @@ class ImageItem : public QObject,public QGraphicsPixmapItem
 {
     Q_OBJECT
 public:
-    explicit ImageItem(QObject *parent = nullptr);
+    explicit ImageItem(QWidget *parent = nullptr);
     ~ImageItem();
     int getImageWidth(){return imageWidth;};
     int getImageHeight(){return imageHeight;};
