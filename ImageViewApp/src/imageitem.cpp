@@ -41,23 +41,26 @@ void ImageItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *option,
     QBrush brush(QColor(255, 255, 255), Qt::Dense4Pattern);
     // 使用画刷
     painter->setBrush(brush);
-    QRect rect = curImage.rect();
-    painter->drawPixmap(-rect.width()/ 2, -rect.height() / 2, QPixmap::fromImage(curImage));
+    transferCanvas(painter);
+    // QRect rect = curImage.rect();
+    // painter->drawPixmap(-rect.width()/ 2, -rect.height() / 2, QPixmap::fromImage(curImage));
     // painter->drawImage(rect, image);
 }
-void ImageItem::transferCanvas()
+void ImageItem::transferCanvas(QPainter *painter)
 {
     if (imagefile.isEmpty())
     {
         QColor color(Qt::blue); // 背景颜色
         curImage = QImage(imageWidth, imageHeight, QImage::Format_ARGB32);
         curImage.fill(color);
+        // painter->drawPixmap(-rect.width()/ 2, -rect.height() / 2, QPixmap::fromImage(curImage));
+        painter->drawImage(curImage.rect(), curImage);
     }
     else
     {
         if (isNormalFormat((ImgFormat)imageFormat))
         {
-            transferNormalCanvas();
+            transferNormalCanvas(painter);
         }
         else
         {
@@ -66,16 +69,16 @@ void ImageItem::transferCanvas()
                 // QRect rect = chooseBestRect();
                 QRect rect = {};
                 if (isRGBFormat((ImgFormat)imageFormat))
-                    transferRGBCanvas();
+                    transferRGBCanvas(painter);
                 else if (isYUVFormat((ImgFormat)imageFormat))
-                    transferYUVCanvas();
+                    transferYUVCanvas(painter);
                 else if (isRAWFormat((ImgFormat)imageFormat))
-                    transferRAWCanvas();
+                    transferRAWCanvas(painter);
             }
         }
     }
 }
-void ImageItem::transferRGBCanvas()
+void ImageItem::transferRGBCanvas(QPainter *painter)
 {
     QSize iSize(imageWidth, imageHeight);
     QFile file(imagefile);
@@ -111,11 +114,11 @@ void ImageItem::transferRGBCanvas()
     // notice.asprintf("draw rgb rect (%d,%d,%d,%d)", rect.left(), rect.top(), rect.right(), rect.bottom());
     // qDebug() << notice;
     curImage = image;
-    // painter->drawImage(rect, image);
+    painter->drawImage(curImage.rect(), image);
     if (imagePtr)
         free(imagePtr);
 }
-void ImageItem::transferYUVCanvas()
+void ImageItem::transferYUVCanvas(QPainter *painter)
 {
     qDebug() << "start transfer yuv file ";
     ImageHander ihander;
@@ -139,12 +142,12 @@ void ImageItem::transferYUVCanvas()
     // notice.asprintf("transfer yuv rect (%d,%d,%d,%d)", rect.left(), rect.top(), rect.right(), rect.bottom());
     // qDebug() << notice;
     curImage = image;
-    // painter.drawImage(rect, image);
+    painter->drawImage(curImage.rect(), curImage);
     free(srcImage);
     free(dstImage);
 }
 
-void ImageItem::transferRAWCanvas()
+void ImageItem::transferRAWCanvas(QPainter *painter)
 {
     qDebug() << "start transfer yuv file ";
     ImageHander ihander;
@@ -169,17 +172,19 @@ void ImageItem::transferRAWCanvas()
     // qDebug() << notice;
     curImage = image;
     // painter.drawImage(rect, image);
+    painter->drawImage(curImage.rect(), curImage);
     free(srcImage);
     free(dstImage);
 }
-void ImageItem::transferNormalCanvas()
+void ImageItem::transferNormalCanvas(QPainter *painter)
 {
     QImage image(imagefile);
-    curImage = image;
     if (image.width())
         imageWidth = image.width();
     if (image.height())
         imageHeight = image.height();
+    curImage = image;
+    painter->drawImage(curImage.rect(), curImage);
 }
 void ImageItem::saveImagePath(QString path)
 {
@@ -290,7 +295,6 @@ void ImageItem::updateImagePath(QString path)
     if (imagefile.compare(path) != 0)
     {
         imagefile = path;
-        transferCanvas();
         // setPixmap(QPixmap::fromImage(curImage));
         update();
     }
@@ -298,7 +302,7 @@ void ImageItem::updateImagePath(QString path)
 void ImageItem::clearImagePath()
 {
     imagefile = "";
-    transferCanvas();
+    // transferCanvas();
     // setPixmap(QPixmap::fromImage(curImage));
     update();
 }
@@ -308,7 +312,7 @@ void ImageItem::updateImageWidth(int width)
         return;
     if (imageWidth != width)
     {
-        transferCanvas();
+        // transferCanvas();
         // setPixmap(QPixmap::fromImage(curImage));
         imageWidth = width;
         update();
@@ -320,7 +324,7 @@ void ImageItem::updateImageHeight(int height)
         return;
     if (imageHeight != height)
     {
-        transferCanvas();
+        // transferCanvas();
         // setPixmap(QPixmap::fromImage(curImage));
         imageHeight = height;
         update();
@@ -331,7 +335,7 @@ void ImageItem::updateImageFormat(int format)
     if (imageFormat != format)
     {
         imageFormat = format;
-        transferCanvas();
+        // transferCanvas();
         // setPixmap(QPixmap::fromImage(curImage));
         update();
     }

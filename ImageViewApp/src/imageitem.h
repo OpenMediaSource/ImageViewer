@@ -26,11 +26,11 @@ protected:
     // void paintEvent(QPaintEvent *) override;
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget) override;
 private:
-    void transferCanvas();
-    void transferRGBCanvas();
-    void transferYUVCanvas();
-    void transferRAWCanvas();
-    void transferNormalCanvas();
+    void transferCanvas(QPainter *painter);
+    void transferRGBCanvas(QPainter *painter);
+    void transferYUVCanvas(QPainter *painter);
+    void transferRAWCanvas(QPainter *painter);
+    void transferNormalCanvas(QPainter *painter);
 private:
     int checkImageSize();
     QString imagefile;
