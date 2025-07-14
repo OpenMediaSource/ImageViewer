@@ -29,7 +29,7 @@ ImageView::ImageView(QWidget *parent)
     : QGraphicsView(parent),
       m_translateButton(Qt::LeftButton),
       m_scale(1.0),
-      m_zoomDelta(0.1),
+      m_zoomDelta(0.01),
       m_translateSpeed(1.0),
       m_bMouseTranslate(false),
       imageItem(NULL)
@@ -243,10 +243,10 @@ void ImageView::keyPressEvent(QKeyEvent *event)
         translate(QPointF(2, 0));  // 右移
         break;
     case Qt::Key_Plus:  // 放大
-        zoomIn();
+        zoom(1 + m_zoomDelta);
         break;
     case Qt::Key_Minus:  // 缩小
-        zoomOut();
+        zoom(1 - m_zoomDelta);
         break;
     case Qt::Key_Space:  // 逆时针旋转
         rotate(-5);
@@ -282,7 +282,7 @@ void ImageView::mousePressEvent(QMouseEvent *event)
         if (scene()->itemAt(point, transform()) == NULL)  {
             m_bMouseTranslate = true;
             m_lastMousePos = event->pos();
-            QString notice=QString("mousePressEvent in ImageView");
+            QString notice = QString("mousePressEvent in ImageView");
             emit updateCanvasNotice(notice);
         }
     }
@@ -302,7 +302,7 @@ void ImageView::wheelEvent(QWheelEvent *event)
     // 滚轮的滚动量
     QPoint scrollAmount = event->angleDelta();
     // 正值表示滚轮远离使用者（放大），负值表示朝向使用者（缩小）
-    scrollAmount.y() > 0 ? zoomIn() : zoomOut();
+    scrollAmount.y() > 0 ? zoom(1 + m_zoomDelta) : zoom(1 - m_zoomDelta);
 }
 bool ImageView::event(QEvent *event)
 {
@@ -315,24 +315,14 @@ bool ImageView::event(QEvent *event)
    }
     return QWidget::event(event);
 }
-// 放大
-void ImageView::zoomIn()
-{
-    zoom(1 + m_zoomDelta);
-}
-// 缩小
-void ImageView::zoomOut()
-{
-    zoom(1 - m_zoomDelta);
-}
 // 缩放 - scaleFactor：缩放的比例因子
 void ImageView::zoom(float scaleFactor)
 {
-    // 防止过小或过大
-    qreal factor = transform().scale(scaleFactor, scaleFactor).mapRect(QRectF(0, 0, 1, 1)).width();
-    if (factor < 0.07 || factor > 100)
-        return;
- 
+    // // 防止过小或过大
+    // qreal factor = transform().scale(scaleFactor, scaleFactor).mapRect(QRectF(0, 0, 1, 1)).width();
+    // if (factor < 0.07 || factor > 100)
+    //     return;
+    
     scale(scaleFactor, scaleFactor);
     m_scale *= scaleFactor;
 }

@@ -28,8 +28,6 @@ public slots:
     void updateImageHeight(int height);
     void updateImageFormat(int format);
     void saveImagePath(QString path);
-    void zoomIn();  // 放大
-    void zoomOut();  // 缩小
     void zoom(float scaleFactor); // 缩放 - scaleFactor：缩放的比例因子
     void translate(QPointF delta);  // 平移
 signals:
