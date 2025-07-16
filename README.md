@@ -45,6 +45,11 @@ or
 cmake -S . -B build -G "Unix Makefiles"
 cmake --build build --parallel 8
 ```
+cmake 执行额外目标任务
+```
+cd build && make TestTask
+cd build && make DeliveryTask
+```
 # 参与贡献
 
 诚邀各个开发者进行共同开发。

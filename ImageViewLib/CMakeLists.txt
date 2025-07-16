@@ -13,9 +13,9 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fPIC -fpermissive")
 
 aux_source_directory(${CMAKE_CURRENT_SOURCE_DIR}/src SRC_FILE)
 
-find_library(HAS_PNG_LIB NAMES png)
-find_library(HAS_ZLIB_LIB NAMES zlib)
-find_library(HAS_JPEG_LIB NAMES jpeg)
+# find_library(HAS_PNG_LIB NAMES png)
+# find_library(HAS_ZLIB_LIB NAMES zlib)
+# find_library(HAS_JPEG_LIB NAMES jpeg)
 
 if(HAS_PNG_LIB)
     add_definitions(-DHAS_PNG_LIB)
