@@ -230,14 +230,14 @@ void ImageItem::saveImagePath(QString path)
                 ImgFormat srcFormat = IMAGE_FORMAT_RGBA;
                 QImage::Format imgFmt = curImage.format();
                 if (imgFmt == QImage::Format_RGB888)
-                    srcFormat == IMAGE_FORMAT_RGB24;
+                    srcFormat = IMAGE_FORMAT_RGB24;
                 else if (imgFmt == QImage::Format_RGBA8888 ||
                          imgFmt == QImage::Format_RGBA8888_Premultiplied ||
                          imgFmt == QImage::Format_RGBX8888 ||
                          imgFmt == QImage::Format_RGB32 ||
                          imgFmt == QImage::Format_ARGB32 ||
                          imgFmt == QImage::Format_ARGB32_Premultiplied)
-                    srcFormat == IMAGE_FORMAT_RGBA;
+                    srcFormat = IMAGE_FORMAT_RGBA;
                 else
                 {
                     LOGE("err current image format %d ", imgFmt);

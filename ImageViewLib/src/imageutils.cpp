@@ -419,9 +419,18 @@ int writeMemToFile(const char *filename, int size, unsigned char *image)
 }
 unsigned long getCurrentTime()
 {
-    struct timeval tv;
-    gettimeofday(&tv, NULL);
-    return tv.tv_sec * 1000000 + tv.tv_usec;
+#ifdef __linux__
+	struct timeval tv;
+	gettimeofday(&tv, NULL);
+	return tv.tv_sec * 1000000 + tv.tv_usec;
+#else
+	FILETIME file_time;
+	GetSystemTimeAsFileTime(&file_time);
+	ULARGE_INTEGER ularge;
+	ularge.LowPart = file_time.dwLowDateTime;
+	ularge.HighPart = file_time.dwHighDateTime;
+	return (ularge.QuadPart - 116444736000000000ULL) / 10000;
+#endif
 }
 extern int getRGBValueByFormat(unsigned char *src, unsigned int width, unsigned int height, PixValue &p_value, PixPos &p_pos, int format);
 extern int setRGBValueByFormat(unsigned char *src, unsigned int width, unsigned int height, PixValue &p_value, PixPos &p_pos, int format);

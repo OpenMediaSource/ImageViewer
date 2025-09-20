@@ -1,9 +1,12 @@
-#include <unistd.h>
-#include <string>
-#include <getopt.h>
+#ifdef __linux__ 
 #include <sys/time.h>
 #include <unistd.h>
+#else
+#include <io.h>
+#endif
 #include <stdio.h>
+#include <string>
+#include "xgetopt.h"
 #include "imagehander.h"
 #include "imageutils.h"
 #include "inireader.h"
@@ -74,29 +77,29 @@ static MainContext *processCmdline(int argc, char *argv[])
     static MainContext mainCtx;
     mainCtx.type = IMAGE_PROCESS_TRANFER;
     int c;
-    const struct option long_opts[] = {
-        {"help", no_argument, NULL, 0}, {"is", required_argument, NULL, 1}, {"os", required_argument, NULL, 2}, {"pic", required_argument, NULL, 3}, {NULL, no_argument, NULL, 0}};
+    const struct xoption long_opts[] = {
+        {"help", xno_argument, NULL, 0}, {"is", xrequired_argument, NULL, 1}, {"os", xrequired_argument, NULL, 2}, {"pic", xrequired_argument, NULL, 3}, {NULL, xno_argument, NULL, 0}};
     int long_index;
     int index = -1;
 
-    while ((c = getopt_long_only(argc, argv, "t:o:i:s:d::?", long_opts,
+    while ((c = xgetopt_long_only(argc, argv, "t:o:i:s:d::?", long_opts,
                                  &long_index)) != EOF)
     {
         switch (c)
         {
         case 'i':
-            mainCtx.src_file = optarg;
+            mainCtx.src_file = xoptarg;
             break;
         case 'o':
-            mainCtx.dst_file = optarg;
+            mainCtx.dst_file = xoptarg;
             break;
         case 't':
-            mainCtx.type = typeMap(optarg);
+            mainCtx.type = typeMap(xoptarg);
             break;
         case 'c':
         {
-            string configfile = optarg;
-            if (!access(configfile.c_str(), F_OK))
+            string configfile = xoptarg;
+            if (!access(configfile.c_str(), 0))
                 break;
             char keyvalue[256] = {};
             getToken(configfile, "TYPE", "process", keyvalue);
@@ -119,7 +122,7 @@ static MainContext *processCmdline(int argc, char *argv[])
         case 1:
         {
             char format[256] = {};
-            sscanf(optarg, "%dx%d@%s", &mainCtx.src_width,
+            sscanf(xoptarg, "%dx%d@%s", &mainCtx.src_width,
                    &mainCtx.src_height, format);
             mainCtx.src_format = mapStringToFormat(std::string(format));
         }
@@ -128,14 +131,14 @@ static MainContext *processCmdline(int argc, char *argv[])
         case 2:
         {
             char format[256] = {};
-            sscanf(optarg, "%dx%d@%s", &mainCtx.dst_width,
+            sscanf(xoptarg, "%dx%d@%s", &mainCtx.dst_width,
                    &mainCtx.dst_height, format);
             mainCtx.dst_format = mapStringToFormat(std::string(format));
         }
         break;
         case 3:
         {
-            mainCtx.normal_file = optarg;
+            mainCtx.normal_file = xoptarg;
         }
         break;
         case ':':

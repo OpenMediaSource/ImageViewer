@@ -7,6 +7,7 @@ QMAKE_CFLAGS = -fPIC -fpermissive
 QMAKE_CXXFLAGS = -fPIC -fpermissive
 
 SOURCES += $$files(src/*.cpp, true) \
+    src/xgetopt.c
 
 HEADERS += $$files(src/*.h, true) \
 

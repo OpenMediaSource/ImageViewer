@@ -3,7 +3,8 @@ QT += core gui widgets
 TARGET = ImageViewer
 TEMPLATE = app
 CONFIG += c++11
-
+QMAKE_CFLAGS = -fPIC -fpermissive -Wunused-value
+QMAKE_CXXFLAGS = -fPIC -fpermissive -Wunused-value
 # The following define makes your compiler emit warnings if you use
 # any Qt feature that has been marked deprecated (the exact warnings
 # depend on your compiler). Please consult the documentation of the
@@ -33,7 +34,7 @@ DISTFILES += \
     res/app.ico \
 
 CONFIG      += console
-CONFIG      += debug
+#CONFIG      += debug
 
 RC_ICONS = res/app.ico
 

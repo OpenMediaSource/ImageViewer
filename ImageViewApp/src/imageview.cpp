@@ -41,8 +41,8 @@ ImageView::ImageView(QWidget *parent)
     setRenderHint(QPainter::Antialiasing);
     setSceneRect(INT_MIN/2, INT_MIN/2, INT_MAX, INT_MAX);
     centerOn(0, 0);
-    int wWidth=width();
-    int wHeight=height();
+    // int wWidth=width();
+    // int wHeight=height();
     m_GraphScene = new QGraphicsScene(this);
     setScene(m_GraphScene);
     show();

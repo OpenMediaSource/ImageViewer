@@ -5,8 +5,13 @@
 #include <memory>
 #include <vector>
 #include <stdlib.h>
-#include <strings.h>
+#include <string.h>
+#ifdef __linux__
 #include <unistd.h>
+#else
+#include <io.h>
+#include <windows.h>
+#endif
 #include "imagestruct.h"
 
 using namespace std;

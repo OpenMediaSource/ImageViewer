@@ -29,7 +29,7 @@ FILE(GLOB ${PROJECT_NAME}_UI "./res/*.ui")
 FILE(GLOB ${PROJECT_NAME}_QRC "./qrc/*.qrc")
 
 # set(SRC_DIR   ${CMAKE_CURRENT_SOURCE_DIR}/src)
-set(QT6_INCLUDE_DIRS ${Qt6Core_INCLUDE_DIRS} ${Qt6Gui_INCLUDE_DIRS} ${Qt6Widgets_INCLUDE_DIRS})
+set(QT5_INCLUDE_DIRS ${Qt5Core_INCLUDE_DIRS} ${Qt5Gui_INCLUDE_DIRS} ${Qt5Widgets_INCLUDE_DIRS})
 set(ImageViewLibDir ${CMAKE_CURRENT_SOURCE_DIR}/../ImageViewLib)
 
 #将/include路径包含到查找头文件路径
