@@ -8,8 +8,16 @@ include(${PROJECT_SOURCE_DIR}/../config.cmake)
 set(CMAKE_VERBOSE_MAKEFILE 1)
 set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_SKIP_RPATH FALSE)
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC -fpermissive" )
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fPIC -fpermissive")
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+  
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC -fpermissive" )
+  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fPIC -fpermissive")
+else()
+  message(STATUS "Other system")
+endif()
+
 
 aux_source_directory(${CMAKE_CURRENT_SOURCE_DIR}/src SRC_FILE)
 

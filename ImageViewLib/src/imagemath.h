@@ -5,7 +5,7 @@
 int convolution2D(unsigned char** img,int image_w,int image_h,double** kernel,int kernel_w,int kernel_h,unsigned char** out);
 int convert2Dto1D(unsigned char **img, int image_w, int image_h, unsigned char *out);
 int convert1Dto2D(unsigned char *img, int image_w, int image_h, unsigned char **out);
-unsigned char **free2DData(unsigned char **data, int h);
+void free2DData(unsigned char **data, int h);
 unsigned char **alloc2DData(int w, int h);
 int shrink2DDataToImage(unsigned char** img,int src_w,int src_h,unsigned char* data,int dst_w,int dst_h);
 int expandImageTo2DData(unsigned char* img,int src_w,int src_h,unsigned char** data,int dst_w,int dst_h);

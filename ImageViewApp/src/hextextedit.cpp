@@ -252,6 +252,7 @@ void HexTextEdit::thumbnailAreaPaintEvent(QPaintEvent *event)
     int bottom = top + height;
     int currLineNum = textCursor().blockNumber();
     int currPosition = textCursor().position()%(48);
+    char* data = m_data.data();
     while (block.isValid() && top <= event->rect().bottom())
     {
         if (block.isVisible() && bottom >= event->rect().top())
@@ -267,13 +268,13 @@ void HexTextEdit::thumbnailAreaPaintEvent(QPaintEvent *event)
             {
                 if ((blockNumber * 16 + i) >= m_dataSize)
                     break;
-                if (m_data[blockNumber * 16 + i] < 32 || m_data[blockNumber * 16 + i] > 127)
+                if (data[blockNumber * 16 + i] < 32 || data[blockNumber * 16 + i] > 127)
                 {
                     strChar += QString(".");
                 }
                 else
                 {
-                    unsigned char ch = m_data[blockNumber * 16 + i];
+                    unsigned char ch = data[blockNumber * 16 + i];
                     strChar += QString::asprintf("%c", ch);
                 }
             }
@@ -320,9 +321,10 @@ void HexTextEdit::LoadDataText()
 {
     clear();
     QString strData;
+    char* data = m_data.data();
     for (int i = 0; i < m_dataSize; i++)
     {
-        unsigned char byte = m_data[i];
+        unsigned char byte = data[i];
         if ((i & 0xf) == 0xf)
             strData += QString("%1\n").arg(byte, 2, 16, QChar('0'));
         else

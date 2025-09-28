@@ -62,13 +62,13 @@ static int print_help(void)
 static int typeMap(const char *type)
 {
     int ret = 0;
-    if (strcasecmp(type, "transfer") == 0 || atoi(type) == IMAGE_PROCESS_TRANFER)
+    if (strcmp(type, "transfer") == 0 || atoi(type) == IMAGE_PROCESS_TRANFER)
         ret = IMAGE_PROCESS_TRANFER;
-    else if (strcasecmp(type, "rotate") == 0 || atoi(type) == IMAGE_PROCESS_ROTATE)
+    else if (strcmp(type, "rotate") == 0 || atoi(type) == IMAGE_PROCESS_ROTATE)
         ret = IMAGE_PROCESS_ROTATE;
-    else if (strcasecmp(type, "sharpen") == 0 || atoi(type) == IMAGE_PROCESS_SHARPEN)
+    else if (strcmp(type, "sharpen") == 0 || atoi(type) == IMAGE_PROCESS_SHARPEN)
         ret = IMAGE_PROCESS_SHARPEN;
-    else if (strcasecmp(type, "denoise") == 0 || atoi(type) == IMAGE_PROCESS_DENOISE)
+    else if (strcmp(type, "denoise") == 0 || atoi(type) == IMAGE_PROCESS_DENOISE)
         ret = IMAGE_PROCESS_DENOISE;
     return ret;
 }

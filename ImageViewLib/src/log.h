@@ -3,6 +3,9 @@
 
 #include <stdio.h>
 #include <stdarg.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -43,14 +46,15 @@ typedef enum {
 
 extern LOG_LEVEL defaultLevel;
 
-extern void slog(const char* tag, const char* msg, ...);
+extern void slog(const char* tag, char* file, int line, const char* msg, ...);
 
 extern void set_log_level(LOG_LEVEL level);
 
 
-#define SLOG(tag, msg, ...)     slog(tag, msg" [%s:%s@L%d]\n", ##__VA_ARGS__, __FILE__,__FUNCTION__, __LINE__)
-
-#define LOG(level, ...)         do{if(!LOG_NODEBUG && defaultLevel >= level)SLOG(LOG_TAG, __VA_ARGS__);}while(0)
+#define LOG(level, ...)         do{\
+    if(!LOG_NODEBUG && defaultLevel >= level)\
+        slog(LOG_TAG,__FILE__, __LINE__,__VA_ARGS__);\
+}while(0);
 
 #ifndef LOGV
 #define LOGV(...)   LOG(LOG_LEVEL_VERBOSE, __VA_ARGS__)
@@ -93,4 +97,4 @@ extern void set_log_level(LOG_LEVEL level);
 }
 #endif
 
-#endif // LOG_H
+#endif

@@ -15,7 +15,7 @@ ImageViewer是一个包含ImageView相关转换库和GUI程序的项目。
 # 编译步骤
 本项目可以基于qmake或者cmake进行编译。
 需要在Windows平台安装QT5.15的开发库，或者需要需要将qt库的lib目录和bin目录加入PATH环境变量即可。
-windows 平台cmake编译：
+windows 平台cmake编译(默认使用MinGW编译器)：
 ```
 mkdir -p build && cd  build
 cmake .. -G "MinGW Makefiles"
