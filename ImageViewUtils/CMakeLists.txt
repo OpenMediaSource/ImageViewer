@@ -9,14 +9,20 @@ set(CMAKE_BUILD_TYPE Release)
 set(CMAKE_VERBOSE_MAKEFILE 1)
 set(CMAKE_CXX_STANDARD 11)
 
-if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
-  #add_compile_options(/MT)
-  add_compile_options(/MD)
-elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC -fpermissive" )
-  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fPIC -fpermissive")
+
+cmake_minimum_required(VERSION 3.0)
+project(MyProject)
+
+
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    message(STATUS "GCC compiler")
+    add_compile_options(-Wall -Wextra -fPIC -fpermissive)
+elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+    message(STATUS "MSVC compiler")
+    add_compile_options(/W4 /WX)
+    add_compile_options(/MD)
 else()
-  message(STATUS "Other system")
+    message(STATUS "Other compiler")
 endif()
 
 set(TARGET ${PROJECT_NAME})
