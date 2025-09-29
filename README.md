@@ -24,7 +24,7 @@ mingw32-make -j8
 or
 ```
 cmake -S . -B build -G "MinGW Makefiles"
-cmake --build build --parallel 8
+cmake --build build --parallel 8 --config release
 ```
 windows平台qmake编译：
 ```
@@ -43,7 +43,7 @@ make -j8
 or
 ```
 cmake -S . -B build -G "Unix Makefiles"
-cmake --build build --parallel 8
+cmake --build build --parallel 8 --config release
 ```
 cmake 执行额外目标任务
 ```
