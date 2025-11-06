@@ -17,7 +17,6 @@ public:
     HexWidget(QWidget *parent = nullptr);
     ~HexWidget();
     Ui::HexWidget *ui;
-    // ... 其他成员函数 ...
 private slots:
     void onOpenFile(QString fileName);
     void onSearch();
@@ -32,7 +31,6 @@ private:
     void searchAndHighlight(const QString &searchTerm);
     void updateDisplayArea(int offset);  
 
-    // ... 其他槽函数 ...
 private:
     QList<QString> matchesList;
     QByteArray fileData;
@@ -41,7 +39,6 @@ private:
     int nextMatchIndex;
     int currentMatchIndex;
     QString curFileName;
-    // ... 私有成员函数 ...
 };
 
 #endif // HexWidget_H

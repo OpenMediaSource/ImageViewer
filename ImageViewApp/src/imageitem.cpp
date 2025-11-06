@@ -35,11 +35,8 @@ ImageItem::~ImageItem()
 }
 void ImageItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget)
 {
-    // 启用抗锯齿(反走样)
     painter->setRenderHint(QPainter::Antialiasing, true);
-    // 创建画刷
     QBrush brush(QColor(255, 255, 255), Qt::Dense4Pattern);
-    // 使用画刷
     painter->setBrush(brush);
     transferCanvas(painter);
     // QRect rect = curImage.rect();
@@ -50,7 +47,7 @@ void ImageItem::transferCanvas(QPainter *painter)
 {
     if (imagefile.isEmpty())
     {
-        QColor color(Qt::blue); // 背景颜色
+        QColor color(Qt::blue); 
         curImage = QImage(imageWidth, imageHeight, QImage::Format_ARGB32);
         curImage.fill(color);
         // painter->drawPixmap(-rect.width()/ 2, -rect.height() / 2, QPixmap::fromImage(curImage));
