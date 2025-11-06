@@ -56,23 +56,16 @@ typedef struct
 typedef struct
 {
 	// Huffman data.
-	// 霍夫曼表应该有四个，亮度的AC和DC，色度的AC和DC。
 	uint8_t ehuffsize[4][257];
 	uint16_t ehuffcode[4][256];
-	// HT位表16个字节：这16个数字值和小于等于256
-	// 如加起来是12(此处和段长度是相匹配的)，说明HT表有12个字节
 	uint8_t const* ht_bits[4];
-	// HT值表：n
 	uint8_t const* ht_vals[4];
 
 	// Cuantization tables.
-	// JPEG文件一般有２个DQT段，为Y值（亮度）定义１个, 为C值（色度）定义１个。
-	// JPEG的宏块划分为8*8的，故大小为64。
 	uint8_t qt_luma[64];   // Y
 	uint8_t qt_chroma[64]; // C
 
 	// fwrite by default. User-defined when using tje_encode_with_func.
-	// 写文件默认函数
 	TJEWriteContext write_context;
 
 	// Buffered output. Big performance win when using the usual stdlib implementations.
@@ -400,22 +393,13 @@ typedef struct
 {
 	uint16_t SOI; // 文件头FF D8
 	// JFIF header.
-	uint16_t APP0; // 图像识别信息 2个字节FF E0
-	// 段长度
+	uint16_t APP0; 
 	uint16_t jfif_len;
-	// 交换格式5个字节：4A 46 49 46 00 = > 此处代表‘JFIF’，
-	// 一般我们用的都是JFIF的jpeg交换格式，但是也有TFIF的jpeg交换格式
 	uint8_t jfif_id[5];
-	// 主版本好，次版本号。
 	uint16_t version;
-	// 密度单位      1字节         0＝无单位；1＝点数 / 英寸；2＝点数 / 厘米
 	uint8_t units;
-	// X像素密度     2                             水平方向的密度
-	// Y像素密度     2                             垂直方向的密度
 	uint16_t x_density;
 	uint16_t y_density;
-	// 缩略图X像素  1                           缩略图水平像素数目
-	// 缩略图Y像素  1                           缩略图垂直像素数目
 	uint8_t x_thumb;
 	uint8_t y_thumb;
 } TJEJPEGHeader;
@@ -515,32 +499,21 @@ static void tjei_write_DHT(TJEState* state,
 	TJEHuffmanTableClass ht_class,
 	uint8_t id)
 {
-
-	// 求和，霍夫曼表的长度和HT_bit位表的16个字节的和是相同的。并且要小于256
 	int num_values = 0;
 	for (int i = 0; i < 16; ++i)
 	{
 		num_values += matrix_len[i];
 	}
 	assert(num_values <= 0xffff);
-
-	// 霍夫曼表的段头是2个字节，值为0xffc4
 	uint16_t DHT = tjei_be_word(0xffc4);
-	// 段长度为(段长度2个字节+HT信息1个字节+HT位表16个字节)+HT表的字节数
-	//  HT信息1个字节： 0－3位：HT号
 	//  2(len) + 1(Tc|th) + 16 (num lengths) + ?? (num values)
 	uint16_t len = tjei_be_word(2 + 1 + 16 + (uint16_t)num_values);
 	assert(id < 4);
 	uint8_t tc_th = (uint8_t)((((uint8_t)ht_class) << 4) | id);
-	// HT表头
 	tjei_write(state, &DHT, sizeof(uint16_t), 1);
-	// 段长度
 	tjei_write(state, &len, sizeof(uint16_t), 1);
-	// HT信息
 	tjei_write(state, &tc_th, sizeof(uint8_t), 1);
-	// HT位表
 	tjei_write(state, matrix_len, sizeof(uint8_t), 16);
-	// HT值表 n个字节。等于HT位表的16个字节和
 	tjei_write(state, matrix_val, sizeof(uint8_t), (size_t)num_values);
 }
 // ============================================================
@@ -940,23 +913,14 @@ struct TJEProcessedQT
 // Set up huffman tables in state.
 static void tjei_huff_expand(TJEState* state)
 {
-	// assert函数参数是错误则停止运行。
 	assert(state);
 
 	/*
 	 */
-	 // ht_luma_dc  HT位表  16个字节，这16个字节加起来应该小于256，和与段长度相匹配，
-	 // 等于段长度-19(段长度2个字节+HT信息1个字节+HT位表16个字节)
-	 // 说明HT表有ht_bits和个字节数。
 	state->ht_bits[TJEI_LUMA_DC] = tjei_default_ht_luma_dc_len;
-	// HT位表，亮度的交流霍夫曼表。
 	state->ht_bits[TJEI_LUMA_AC] = tjei_default_ht_luma_ac_len;
-	// 色度的直流霍夫曼表初始化。
 	state->ht_bits[TJEI_CHROMA_DC] = tjei_default_ht_chroma_dc_len;
-	// 色度的交流霍夫曼表初始化。
 	state->ht_bits[TJEI_CHROMA_AC] = tjei_default_ht_chroma_ac_len;
-
-	// 四个HT表的初始化。
 	state->ht_vals[TJEI_LUMA_DC] = tjei_default_ht_luma_dc;
 	state->ht_vals[TJEI_LUMA_AC] = tjei_default_ht_luma_ac;
 	state->ht_vals[TJEI_CHROMA_DC] = tjei_default_ht_chroma_dc;
@@ -964,8 +928,6 @@ static void tjei_huff_expand(TJEState* state)
 
 	// How many codes in total for each of LUMA_(DC|AC) and CHROMA_(DC|AC)
 	int32_t spec_tables_len[4] = { 0 };
-
-	// 求出四个表都占用多少字节吗。HT位表和。
 	for (int i = 0; i < 4; ++i)
 	{
 		for (int k = 0; k < 16; ++k)
@@ -999,21 +961,11 @@ static int tjei_encode_main(TJEState* state,
 	const int width,
 	const int height,
 	const int src_num_components)
-	/*
-	* src_num_components 扫描行内组件数量 1  3必须≥1，≤4（否则错误），通常＝3
-	* 每个组件占用2个字节：
-	第一个字节是组件ID(1 = Y, 2 = Cb, 3 = Cr, 4 = I, 5 = Q)；
-	第二个字节0-3位AC表号，4-7位DC表号。表号的值是0-3。
-	01 00 => Y组件，AC表号是0，DC表号是0
-	02 11 => Cb组件，AC表号是1，DC表号是1
-	03 11 => Cr组件，AC表号是1，DC表号是1
-	*/
 {
 	if (src_num_components != 3 && src_num_components != 4)
 	{
 		return 0;
 	}
-	// 0xffff为65535
 	if (width > 0xffff || height > 0xffff)
 	{
 		return 0;
@@ -1050,18 +1002,18 @@ static int tjei_encode_main(TJEState* state,
 	{ // Write header
 		TJEJPEGHeader header;
 		// JFIF header.
-		header.SOI = tjei_be_word(0xffd8);  // Sequential DCT //文件头
-		header.APP0 = tjei_be_word(0xffe0); // APPO图像识别信息。
+		header.SOI = tjei_be_word(0xffd8);  // Sequential DCT
+		header.APP0 = tjei_be_word(0xffe0); 
 
 		uint16_t jfif_len = sizeof(TJEJPEGHeader) - 4 /*SOI & APP0 markers*/;
-		header.jfif_len = tjei_be_word(jfif_len); // 段长度。
+		header.jfif_len = tjei_be_word(jfif_len); 
 		memcpy(header.jfif_id, (void*)tjeik_jfif_id, 5);
 		header.version = tjei_be_word(0x0102);
 		header.units = 0x01;                     // Dots-per-inch
 		header.x_density = tjei_be_word(0x0060); // 96 DPI
 		header.y_density = tjei_be_word(0x0060); // 96 DPI
 		header.x_thumb = 0;
-		header.y_thumb = 0; // 无缩略图
+		header.y_thumb = 0; 
 		tjei_write(state, &header, sizeof(TJEJPEGHeader), 1);
 	}
 	{ // Write comment
@@ -1078,17 +1030,16 @@ static int tjei_encode_main(TJEState* state,
 	tjei_write_DQT(state, state->qt_luma, 0x00);
 	tjei_write_DQT(state, state->qt_chroma, 0x01);
 
-	// SOF （图像基本信息）
+	// SOF 
 	{ // Write the frame marker.
 		TJEFrameHeader header;
-		header.SOF = tjei_be_word(0xffc0); // 帧开始段
+		header.SOF = tjei_be_word(0xffc0); 
 		header.len = tjei_be_word(8 + 3 * 3);
-		header.precision = 8; // 样本精度
+		header.precision = 8;
 		assert(width <= 0xffff);
 		assert(height <= 0xffff);
-		header.width = tjei_be_word((uint16_t)width);   // 图片宽度
-		header.height = tjei_be_word((uint16_t)height); // 图片宽度
-		// 组件数量组件数量 1字节  1＝灰度图，3＝YCbCr/YIQ 彩色图，4＝CMYK 彩色图
+		header.width = tjei_be_word((uint16_t)width);  
+		header.height = tjei_be_word((uint16_t)height);
 		header.num_components = 3;
 
 		uint8_t tables[3] = {
@@ -1098,19 +1049,9 @@ static int tjei_encode_main(TJEState* state,
 		};
 		for (int i = 0; i < 3; ++i)
 		{
-			/*
-			每个组件占用3个字节：第一个字节是组件ID，第二个字节是采样系数，第三个字节是量化表号。
-			此处如：
-			01 22 00 => Y组件，垂直采样系数和水平采样系数都是2，量化表号是0
-			02 11 01 => Cb组件，垂直采样系数和水平采样系数都是1，量化表号是1
-			03 11 01 => Cr组件，垂直采样系数和水平采样系数都是1，量化表号是1
-			*/
 			TJEComponentSpec spec;
-			// 01 02 03 Y组件  Cb组件 Cr组件
 			spec.component_id = (uint8_t)(i + 1); // No particular reason. Just 1, 2, 3.
-			// 垂直采样系数和水平采样系数都是1.可知这里是逐点采样。
 			spec.sampling_factors = (uint8_t)0x11;
-			// 量话表号码。
 			spec.qt = tables[i];
 
 			header.component_spec[i] = spec;
@@ -1118,22 +1059,16 @@ static int tjei_encode_main(TJEState* state,
 		// Write to file.
 		tjei_write(state, &header, sizeof(TJEFrameHeader), 1);
 	}
-	// 往输出中写入四个霍夫曼表。
 	tjei_write_DHT(state, state->ht_bits[TJEI_LUMA_DC], state->ht_vals[TJEI_LUMA_DC], TJEI_DC, 0);
 	tjei_write_DHT(state, state->ht_bits[TJEI_LUMA_AC], state->ht_vals[TJEI_LUMA_AC], TJEI_AC, 0);
 	tjei_write_DHT(state, state->ht_bits[TJEI_CHROMA_DC], state->ht_vals[TJEI_CHROMA_DC], TJEI_DC, 1);
 	tjei_write_DHT(state, state->ht_bits[TJEI_CHROMA_AC], state->ht_vals[TJEI_CHROMA_AC], TJEI_AC, 1);
 
-	// SOS扫描行开始，紧接SOS段后的是压缩的图像数据（一个个扫描行），数据存放顺序是从左到右、从上到下。
 	//  Write start of scan
 	{
 		TJEScanHeader header;
-		// 扫描行头部标识
 		header.SOS = tjei_be_word(0xffda);
-		// 扫描行头部长度，其值＝6＋2×扫描行内组件数量
 		header.len = tjei_be_word((uint16_t)(6 + (sizeof(TJEFrameComponentSpec) * 3)));
-		// 扫描行组件数量。必须≥1，≤4（否则错误），通常＝3
-		// （每个组件占用２字节）
 		header.num_components = 3;
 
 		uint8_t tables[3] = {
@@ -1141,30 +1076,21 @@ static int tjei_encode_main(TJEState* state,
 			0x11,
 			0x11,
 		};
-		/*
-		 * 填充每个组件，每个组件占用2个字节
-		 * 组件ID  1字节      1 = Y, 2 = Cb, 3 = Cr, 4 = I, 5 = Q
-		 * Huffman表号 1字节  0－3位：HT表号 (其值＝0...3)
-		 */
 		for (int i = 0; i < 3; ++i)
 		{
 			TJEFrameComponentSpec cs;
 			// Must be equal to component_id from frame header above.
 			// id  1 = Y, 2 = Cb, 3 = Cr, 4 = I, 5 = Q
 			cs.component_id = (uint8_t)(i + 1);
-			// Huffman表号 1字节  0－3位：HT表号 (其值＝0...3)
 			cs.dc_ac = (uint8_t)tables[i];
-			// 赋值。
 			header.component_spec[i] = cs;
 		}
-		// 后面 三个字节用途不明，省略掉
 		header.first = 0;
 		header.last = 63;
 		header.ah_al = 0;
 		tjei_write(state, &header, sizeof(TJEScanHeader), 1);
 	}
 	// Write compressed data.
-	// SOS扫描行结束后就是图像数据了
 	float du_y[64]; // Y
 	float du_b[64]; // Cb
 	float du_r[64]; // Cr
@@ -1203,11 +1129,9 @@ static int tjei_encode_main(TJEState* state,
 						src_index -= (col - width + 1) * src_num_components;
 					}
 					assert(src_index < width * height * src_num_components);
-					// 才取出来三个像素值
 					uint8_t r = src_data[src_index + 0];
 					uint8_t g = src_data[src_index + 1];
 					uint8_t b = src_data[src_index + 2];
-					// rgb转化成YUV
 					float luma = 0.299f * r + 0.587f * g + 0.114f * b - 128;
 					float cb = -0.1687f * r - 0.3313f * g + 0.5f * b;
 					float cr = 0.5f * r - 0.4187f * g - 0.0813f * b;
@@ -1216,10 +1140,7 @@ static int tjei_encode_main(TJEState* state,
 					du_b[block_index] = cb;
 					du_r[block_index] = cr;
 				}
-			} // 这里正好是一个8*8的64个宏块的结束。du_y b r中存放着这个宏块的像素信息
-
-			// 拿到一个宏块后， 这里应该就是对宏块进行DCT，量化，霍夫曼编码的部分了。
-			// 编码并且写入Y
+			}
 			tjei_encode_and_write_MCU(state, du_y,
 #if TJE_USE_FAST_DCT
 				pqt.luma,
@@ -1229,7 +1150,6 @@ static int tjei_encode_main(TJEState* state,
 				state->ehuffsize[TJEI_LUMA_DC], state->ehuffcode[TJEI_LUMA_DC],
 				state->ehuffsize[TJEI_LUMA_AC], state->ehuffcode[TJEI_LUMA_AC],
 				&pred_y, &bitbuffer, &location);
-			// 编码并且写入Cb
 			tjei_encode_and_write_MCU(state, du_b,
 #if TJE_USE_FAST_DCT
 				pqt.chroma,
@@ -1239,7 +1159,6 @@ static int tjei_encode_main(TJEState* state,
 				state->ehuffsize[TJEI_CHROMA_DC], state->ehuffcode[TJEI_CHROMA_DC],
 				state->ehuffsize[TJEI_CHROMA_AC], state->ehuffcode[TJEI_CHROMA_AC],
 				&pred_b, &bitbuffer, &location);
-			// 编码并且写入Cr
 			tjei_encode_and_write_MCU(state, du_r,
 #if TJE_USE_FAST_DCT
 				pqt.chroma,
@@ -1258,7 +1177,6 @@ static int tjei_encode_main(TJEState* state,
 			tjei_write_bits(state, &bitbuffer, &location, (uint16_t)(8 - location), 0);
 		}
 	}
-	// 写文件尾部
 	uint16_t EOI = tjei_be_word(0xffd9);
 	tjei_write(state, &EOI, sizeof(uint16_t), 1);
 
@@ -1275,7 +1193,7 @@ int tje_encode_to_file(const char* dest_path,
 	const int width,
 	const int height,
 	const int num_components,
-	const unsigned char* src_data) // 图像数据
+	const unsigned char* src_data)
 {
 	int res = tje_encode_to_file_at_quality(dest_path, 1, width, height, num_components, src_data);
 	return res;
@@ -1295,14 +1213,13 @@ int tje_encode_to_file_at_quality(const char* dest_path,
 	const int num_components,
 	const unsigned char* src_data)
 {
-	// 打开输出文件
 	FILE* fd = fopen(dest_path, "wb");
 	if (!fd)
 	{
 		tje_log("Could not open file for writing.");
 		return 0;
 	}
-	// tjei_stdlib_func一个写文件函数的封装
+	// tjei_stdlib_func
 	int result = tje_encode_with_func(tjei_stdlib_func, fd,
 		quality, width, height, num_components, src_data);
 
@@ -1312,12 +1229,12 @@ int tje_encode_to_file_at_quality(const char* dest_path,
 }
 
 int tje_encode_with_func(tje_write_func* func,
-	void* context, // 文件句柄
+	void* context,
 	const int quality,
 	const int width,
 	const int height,
 	const int num_components,
-	const unsigned char* src_data) // 源图像数据
+	const unsigned char* src_data)
 {
 	if (quality < 1 || quality > 3)
 	{
@@ -1325,39 +1242,29 @@ int tje_encode_with_func(tje_write_func* func,
 		return 0;
 	}
 
-	// 存放了霍夫曼表、量化表、默认写文件函数、输出缓冲。
 	TJEState state = { 0 };
 
-	// 量化表因子。
 	uint8_t qt_factor = 10;
 	switch (quality)
 	{
 	case 3:
-		// 3级质量，说明质量高，所以把两个量化表都置为1，意思是把只省略掉浮点数后面的小数部分。
 		for (int i = 0; i < 64; ++i)
 		{
 			state.qt_luma[i] = 1;
 			state.qt_chroma[i] = 1;
 		}
 		break;
-		// 这里的2级质量和1级质量就没有做细致区分了。
 	case 2:
 		qt_factor = 10;
 		// don't break. fall through.
 	case 1:
-		// 这是低质量的量化表初始化，8*8=64，
-		// tjei_default_qt_luma_from_spec预置的量化表/qt_factor(10),量化表值越小，图片质量损失越少。
 		for (int i = 0; i < 64; ++i)
 		{
-			// tjei_default_qt_luma_from_spec 默认的亮度量化表。在除以10提高量化质量。
 			state.qt_luma[i] = tjei_default_qt_luma_from_spec[i] / qt_factor;
-			// 如果量化表为0了则把其置为1.
-			// luma是Y的量化表，chroma是uv的量化表。
 			if (state.qt_luma[i] == 0)
 			{
 				state.qt_luma[i] = 1;
 			}
-			// 色度的默认量化表/ qt_factor;
 			state.qt_chroma[i] = tjei_default_qt_chroma_from_paper[i] / qt_factor;
 			if (state.qt_chroma[i] == 0)
 			{
@@ -1374,7 +1281,6 @@ int tje_encode_with_func(tje_write_func* func,
 
 	wc.context = context;
 	wc.func = func;
-	// 添加写文件函数
 	state.write_context = wc;
 
 	// Set up huffman tables in state.

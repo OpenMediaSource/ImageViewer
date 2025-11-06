@@ -31,8 +31,8 @@ static char mashine_endian(void)
 char Tiff_read(unsigned char* Image, const char* Path)
 {
 	FILE* fd;
-	unsigned char tmp[2], buff, dev_endian = mashine_endian(), file_endian, TypeSize, Image_Start_TypeSize;
-	unsigned int DE_n = 0, i = 0, DE_val_size = 0, channel = 0, wid, hei, sum, row, clo, dep;
+	unsigned char buff, dev_endian = mashine_endian(), file_endian, TypeSize, Image_Start_TypeSize;
+	unsigned int DE_n = 0, i = 0, DE_val_size = 0, channel = 0, wid, hei, row, clo, dep;
 	unsigned long IFD_Start = 0, Image_Start;
 	size_t count;
 	IFH _IFH;
@@ -180,29 +180,29 @@ char Tiff_read(unsigned char* Image, const char* Path)
 		}
 		// printf("Tag Value:%d\n",(_IFD.p+i)->tag);
 		if (256 == (_IFD.p + i)->tag)
-		{ // 图像宽度存储位置
+		{
 			wid = (_IFD.p + i)->val_offset;
 			printf("DE-Width of Img-[Tag:%d Type:%d Size:%d Offset:%d]\n", (_IFD.p + i)->tag, (_IFD.p + i)->type, (_IFD.p + i)->size, (_IFD.p + i)->val_offset);
 			continue;
 		}
 		if (257 == (_IFD.p + i)->tag)
-		{ // 图像高度存储位置
+		{
 			hei = (_IFD.p + i)->val_offset;
 			printf("DE-Height of Img-[Tag:%d Type:%d Size:%d Offset:%d]\n", (_IFD.p + i)->tag, (_IFD.p + i)->type, (_IFD.p + i)->size, (_IFD.p + i)->val_offset);
 			continue;
 		}
 		if (258 == (_IFD.p + i)->tag)
-		{ // 图像每个通道灰度等级 eg:RGB[8,8,8]
+		{
 			printf("DE-BitsPerSample of Img-[Tag:%d Type:%d Size:%d Offset:%d]\n", (_IFD.p + i)->tag, (_IFD.p + i)->type, (_IFD.p + i)->size, (_IFD.p + i)->val_offset);
 			continue;
 		}
 		if (259 == (_IFD.p + i)->tag)
-		{ // 图像采用的压缩算法 1-NoCompression 2-CCITT ...
+		{
 			printf("DE-Compression of Img-[Tag:%d Type:%d Size:%d Offset:%d]\n", (_IFD.p + i)->tag, (_IFD.p + i)->type, (_IFD.p + i)->size, (_IFD.p + i)->val_offset);
 			continue;
 		}
 		if (262 == (_IFD.p + i)->tag)
-		{ // 表示图像的种类: 0-WhiteisZero 1-BlackisZero 2-RGBImg 3-PaletteColor ...
+		{
 			if ((_IFD.p + i)->val_offset == 2)
 			{
 				channel = 3;
@@ -215,41 +215,41 @@ char Tiff_read(unsigned char* Image, const char* Path)
 			continue;
 		}
 		if (273 == (_IFD.p + i)->tag)
-		{ // 图像数据起始地址存储位置相对于文件开始的位置val的保存位置
+		{
 			Image_Start = (_IFD.p + i)->val_offset;
 			Image_Start_TypeSize = TypeSize;
 			printf("DE-StripOffsets of Img-[Tag:%d Type:%d Size:%d Offset:%d]\n", (_IFD.p + i)->tag, (_IFD.p + i)->type, (_IFD.p + i)->size, (_IFD.p + i)->val_offset);
 			continue;
 		}
 		if (274 == (_IFD.p + i)->tag)
-		{ // 图像坐标系方式: 1[left top] 2[right top] 3[bottom right] ...
+		{
 			printf("DE-Orientation of Img-[Tag:%d Type:%d Size:%d Offset:%d]\n", (_IFD.p + i)->tag, (_IFD.p + i)->type, (_IFD.p + i)->size, (_IFD.p + i)->val_offset);
 			continue;
 		}
 		if (277 == (_IFD.p + i)->tag)
-		{ // 表示图像的格式为3[RGB]或1[bilevel,grayscale,palette-color] image
+		{
 			printf("DE-SamplePerPixel of Img-[Tag:%d Type:%d Size:%d Offset:%d]\n", (_IFD.p + i)->tag, (_IFD.p + i)->type, (_IFD.p + i)->size, (_IFD.p + i)->val_offset);
 			continue;
 		}
 		if (278 == (_IFD.p + i)->tag)
-		{ // 表示每一个Strip内包含的图像的行数 eg:Img[w][h][w] --> RowsPerStrip=1
+		{
 			printf("DE-RowsPerStrip of Img-[Tag:%d Type:%d Size:%d Offset:%d]\n", (_IFD.p + i)->tag, (_IFD.p + i)->type, (_IFD.p + i)->size, (_IFD.p + i)->val_offset);
 			continue;
 		}
 		if (279 == (_IFD.p + i)->tag)
-		{ // 表示每一个Strip的Bytes大小 eg:Img[w][h][d] --> StripByteCounts=w*d
+		{
 			printf("DE-StripByteCounts of Img-[Tag:%d Type:%d Size:%d Offset:%d]\n", (_IFD.p + i)->tag, (_IFD.p + i)->type, (_IFD.p + i)->size, (_IFD.p + i)->val_offset);
 			continue;
 		}
 		if (284 == (_IFD.p + i)->tag)
-		{ // 全彩图像每一个像素点排列方式: 1[RGB...RGB]-交叉 2[[R...R],[G...G],[B...B]]-平铺
+		{
 			printf("DE-PlanarConfiguration of Img-[Tag:%d Type:%d Size:%d Offset:%d]\n", (_IFD.p + i)->tag, (_IFD.p + i)->type, (_IFD.p + i)->size, (_IFD.p + i)->val_offset);
 			continue;
 		}
 	}
 
 	fseek(fd, Image_Start, SEEK_SET);
-	fread(&Image_Start, Image_Start_TypeSize, 1, fd); // Image_Start:图像数据起始地址存储位置相对于文件开始的位置
+	fread(&Image_Start, Image_Start_TypeSize, 1, fd);
 	if (Image_Start_TypeSize == 2 && file_endian != dev_endian)
 	{
 		Image_Start = MC_GET_SHORT(Image_Start);
@@ -398,15 +398,15 @@ char Tiff_write(unsigned char const* Image, unsigned int w, unsigned int h, unsi
 		}
 
 		fseek(fd, _IFH.ifd_offset, SEEK_SET);
-		fwrite(&(_IFD.n), short_size, 1, fd); // 写入DE目录的大小，一般为11个
+		fwrite(&(_IFD.n), short_size, 1, fd); //
 		for (i = 0; i < _IFD.n; i++)
-		{ // 依次写入文件的每个tag type size offset
+		{
 			fwrite(&((_IFD.p + i)->tag), short_size, 1, fd);
 			fwrite(&((_IFD.p + i)->type), short_size, 1, fd);
 			fwrite(&((_IFD.p + i)->size), ulong_size, 1, fd);
 			fwrite(&((_IFD.p + i)->val_offset), ulong_size, 1, fd);
 		}
-		fwrite(&(_IFD.next_ifd_offset), ulong_size, 1, fd); // 下一个图像文件的入口位置，一般对于单一文件，这里为0
+		fwrite(&(_IFD.next_ifd_offset), ulong_size, 1, fd);
 
 		fseek(fd, (_IFD.p + 5)->val_offset, SEEK_SET);
 		printf("%d-%d\n", (_IFD.p + 5)->val_offset, (_IFD.p + 5)->size); // 3004152-1000

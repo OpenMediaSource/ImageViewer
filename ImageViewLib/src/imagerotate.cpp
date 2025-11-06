@@ -1,6 +1,6 @@
 #include "imagerotate.h"
 
-static float a = -0.5;//BiCubic基函数
+static float a = -0.5;
 void getW_x(double w_x[4], double x) {
 	int X = (int)x;
 	double stemp_x[4];
@@ -39,10 +39,9 @@ int image_rotate(unsigned char* src, unsigned int srcwidth, unsigned int srcheig
 	LOG_CHECK_COND_RETURN((srcheight % 2), -1, "src data height is odd");
 	for (unsigned int i = 2; i < dstwidth - 4; i++) {
 		for (unsigned int j = 2; j < dstheight - 4; j++) {
-			//放大后的图像的像素位置相对于源图像的位置
 			double x = i * (srcwidth / dstwidth);
 			double y = j * (srcheight / dstheight);
-			double w_x[4], w_y[4];//行列方向的加权系数
+			double w_x[4], w_y[4];
 			getW_x(w_x, x);
 			getW_y(w_y, y);
 			PixValue src_value, dst_value;
@@ -67,25 +66,23 @@ int image_rotate(unsigned char* src, unsigned int srcwidth, unsigned int srcheig
 	unsigned char* dst, unsigned int dstwidth, unsigned int dstheight,
 	int format, double degree)
 {
-	double angle = degree * 3.1415926 / 180.;	//旋转角度
-	double co = cos(angle);	//余弦
-	double si = sin(angle);	//正弦
-	unsigned int rotateW, rotateH;	//旋转后图像的高宽
+	double angle = degree * 3.1415926 / 180.;
+	double co = cos(angle);	
+	double si = sin(angle);	
+	unsigned int rotateW, rotateH;
 	unsigned int x, y;
 	unsigned int xMin, xMax, yMin, yMax;
-	unsigned int xOff, yOff;	//偏移
+	unsigned int xOff, yOff;
 	double xSrc = 0.;
-	double ySrc = 0.;	//变换后图像的坐标在原图中的坐标
-	//计算旋转后的坐标范围
+	double ySrc = 0.;	
 	rotateH = srcwidth * fabs(si) + srcheight * fabs(co);
 	rotateW = srcwidth * fabs(co) + srcheight * fabs(si);
 
-	//计算偏移
 	xOff = dstwidth / 2;
 	yOff = dstheight / 2;
 
 	yMin = (dstheight - rotateH) / 2.;
-	yMax = yMin + rotateH + 1;	//加1
+	yMax = yMin + rotateH + 1;
 	xMin = (dstwidth - rotateW) / 2.;
 	xMax = xMin + rotateW + 1;
 	for (y = yMin;y <= yMax;y++)
@@ -94,13 +91,10 @@ int image_rotate(unsigned char* src, unsigned int srcwidth, unsigned int srcheig
 		{
 			PixValue dst_value = { 0,0,0,0 };
 			PixPos p_pos = { x,y };
-			//求取在原图中的坐标
 			ySrc = si * double(x - xOff) + co * double(y - yOff) + double(int(srcheight / 2));
 			xSrc = co * double(x - xOff) - si * double(y - yOff) + double(int(srcwidth / 2));
-			//如果在原图范围内
 			if (ySrc >= 0. && ySrc < srcwidth - 0.5 && xSrc >= 0. && xSrc < srcwidth - 0.5)
 			{
-				//插值
 				unsigned int xSmall = floor(xSrc);
 				unsigned int xBig = ceil(xSrc);
 				unsigned int ySmall = floor(ySrc);
@@ -141,7 +135,6 @@ int image_rotate(unsigned char* src, unsigned int srcwidth, unsigned int srcheig
 				};
 				double ux = xSrc - xSmall;
 				double uy = ySrc - ySmall;
-				//双线性插值
 				dst_value.x = (1 - ux) * (1 - uy) * temp_value[0].x + (1 - ux) * uy * temp_value[2].x + (1 - uy) * ux * temp_value[1].x + ux * uy * temp_value[3].x;
 				dst_value.y = (1 - ux) * (1 - uy) * temp_value[0].y + (1 - ux) * uy * temp_value[2].y + (1 - uy) * ux * temp_value[1].y + ux * uy * temp_value[3].y;
 				dst_value.z = (1 - ux) * (1 - uy) * temp_value[0].z + (1 - ux) * uy * temp_value[2].z + (1 - uy) * ux * temp_value[1].z + ux * uy * temp_value[3].z;

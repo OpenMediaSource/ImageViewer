@@ -162,7 +162,7 @@ int bayerBilinear(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int tile)
 }
 int bayerNearest(const uint8_t* bayer, uint8_t* rgb888, int width, int height, int tile)
 {
-	int i, j;
+	int i;
 	int bayerlineWidth = width;
 	int rgblineWidth = width * 3;
 	int rgbSize = width * height * 3;

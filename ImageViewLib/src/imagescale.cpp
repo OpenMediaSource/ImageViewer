@@ -1,6 +1,6 @@
 #include "imagescale.h"
 
-static float a = -0.5;//BiCubic基函数
+static float a = -0.5;
 void getW_x(float w_x[4], float x) {
 	int X = (int)x;
 	float stemp_x[4];
@@ -37,10 +37,9 @@ int image_scale(unsigned char* src, unsigned int srcwidth, unsigned int srcheigh
 	LOG_CHECK_COND_RETURN((srcheight % 2), -1, "src data height is odd");
 	for (unsigned int i = 2; i < dstwidth - 4; i++) {
 		for (unsigned int j = 2; j < dstheight - 4; j++) {
-			//放大后的图像的像素位置相对于源图像的位置
 			float x = i * (srcwidth / dstwidth);
 			float y = j * (srcheight / dstheight);
-			float w_x[4], w_y[4];//行列方向的加权系数
+			float w_x[4], w_y[4];
 			getW_x(w_x, x);
 			getW_y(w_y, y);
 			PixValue src_value, dst_value;

@@ -493,7 +493,6 @@ int setPixValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 	return 0;
 }
 #if 1
-// 从文件读取PPM图片
 int readPPMToMem(const char* filename, unsigned char*& image, PPMHeader* header)
 {
 	assert(access(filename, F_OK) == 0);
@@ -507,7 +506,6 @@ int readPPMToMem(const char* filename, unsigned char*& image, PPMHeader* header)
 	return ret;
 }
 
-// 写ppm图像到文件
 int writePPMToFile(const char* filename, unsigned char* image, PPMHeader* header)
 {
 	assert(filename != NULL);
@@ -531,7 +529,6 @@ int readBMPToMem(const char* filename, unsigned char*& image, BMPHeader* header)
 	return ret;
 }
 
-// 写ppm图像到文件
 #if HAS_JPEG_LIB
 int writeJPGToFile(const char* filename, unsigned char* image, JPGHeader* header)
 {

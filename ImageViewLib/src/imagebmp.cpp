@@ -114,8 +114,8 @@ int readBmpDataFromFile(const char* path, uint32_t& pixelW, uint32_t& pixelH, ui
 	uint32_t dataSize = bmpInfoHeader_p.biWidth * bmpInfoHeader_p.biHeight * channel;
 	uint32_t headerSize = sizeof(uint16_t) + sizeof(BMP_FILE_HEADER) + sizeof(BMP_INFO_HEADER);
 	uint32_t rawDataSize = (bmpFileHeader_p.bfSize - bmpFileHeader_p.bfOffBits);
-	size_t hasColorTable = (bmpFileHeader_p.bfOffBits == headerSize ? 0 : 1);
-	printf("hasColorTable=%d\n", hasColorTable);
+	int hasColorTable = (bmpFileHeader_p.bfOffBits == headerSize ? 0 : 1);
+	printf("hasColorTable=%ld\n", hasColorTable);
 	uint32_t colorTableSize = 0;
 	if (hasColorTable)
 	{

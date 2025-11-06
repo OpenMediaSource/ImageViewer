@@ -4,23 +4,21 @@
 #include <malloc.h>
 
   #ifdef _WIN32	
-  		//windows系统
+  		//windows
         #define MALLOC_SIZE(X) _msize(X)
   #elif __linux__
         #define MALLOC_SIZE(X) malloc_usable_size(X)
   		#ifdef __x86_64__
-  			//linux系统的x86架构64位
+  			//linux-64
   		#elif __i386__
-  			//linux系统的x86架构32位
+  			//linux-32
   		#elif __arm__
-  			//linux系统的arm架构	
+  			//linux arm
   		#elif __mips__
-  			//linux系统的mips架构
+  			//linux mips
   		#endif
   #elif __APPLE__
-  		//苹果系统
   #else
-  		//其他系统
   #endif
 
 #endif

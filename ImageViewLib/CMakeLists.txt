@@ -15,8 +15,12 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     add_compile_options(-Wall -Wextra -fPIC -fpermissive)
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     message(STATUS "MSVC compiler")
-    add_compile_options(/W4 /WX)
+    add_compile_options(/W3 /WX)
     add_compile_options(/MD)
+    #disable some msvc warinig
+    add_compile_options(/wd4018 /wd4244 /wd4806 /wd4996)
+    #disable unsafe function warning
+    add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
 else()
     message(STATUS "Other compiler")
 endif()

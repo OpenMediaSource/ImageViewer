@@ -20,7 +20,9 @@ int readASCIIDataFromFile(FILE* fp, unsigned char*& image, int width, int height
 	{
 		if (c == ' ' || c == '\n')
 		{
-			sscanf(str.c_str(), "%d", &val[cnt]);
+			char assci[32] = { 0 };
+			memcpy(assci, str.c_str(), str.size());
+			sscanf(assci, "%c", &val[cnt]);
 			cnt++;
 			if (cnt == 3)
 			{
@@ -46,7 +48,7 @@ int readASCIIDataFromFile(FILE* fp, unsigned char*& image, int width, int height
 int readBinaryDataFromFile(FILE* fp, unsigned char*& image, int width, int height, int bit)
 {
 	int ret = 0;
-	int malloc_size = MALLOC_SIZE(image);
+	int malloc_size = (int)MALLOC_SIZE(image);
 	int bufSize = width * height * (bit / 8);
 	if (malloc_size < bufSize)
 	{
@@ -62,7 +64,6 @@ int readPPMDataFromFile(const char* filename, unsigned char*& image, PPM_INFO_HE
 	char ppm_type[16] = { 0 };
 	std::string str = "";
 	fp = fopen(filename, "rb");
-	// 读取图片格式(例如:"P6"
 	char c;
 	int part = 0;
 	while (c = fgetc(fp))
@@ -138,12 +139,10 @@ int readPPMDataFromFile(const char* filename, unsigned char*& image, PPM_INFO_HE
 	return ret;
 }
 
-// 写ppm图像到文件
 int writePPMDataToFile(const char* filename, unsigned char* image, PPM_INFO_HEADER* header)
 {
 	FILE* fp;
 	fp = fopen(filename, "wb");
-	// 写图片格式、宽高、最大像素值
 	if (header->type == 0)
 	{
 
@@ -159,21 +158,18 @@ int writePPMDataToFile(const char* filename, unsigned char* image, PPM_INFO_HEAD
 	else if (header->type == 3)
 	{
 		fprintf(fp, "P4\n%d %d\n1\n", header->width, header->height);
-		// 写RGB数据
 		int size = header->width * header->height;
 		fwrite(image, size, 1, fp);
 	}
 	else if (header->type == 4)
 	{
 		fprintf(fp, "P5\n%d %d\n255\n", header->width, header->height);
-		// 写RGB数据
 		int size = header->width * header->height;
 		fwrite(image, size, 1, fp);
 	}
 	else if (header->type == 5)
 	{
 		fprintf(fp, "P6\n%d %d\n255\n", header->width, header->height);
-		// 写RGB数据
 		int size = header->width * header->height * 3;
 		fwrite(image, size, 1, fp);
 	}
