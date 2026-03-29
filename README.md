@@ -6,15 +6,25 @@ ImageViewer是一个包含ImageView相关转换库和GUI程序的项目。
 ## ImageViewer说明
     ImageViewerAPP是使用libImageView的基于QT5.15编的一个图片查看器。  
 
-## ImageViewUtils说明
-    基于terminal的的图片处理器。
+## ImageViewLib说明
+    实现各种Image格式的转换工作
+
 ## ImageViewerUtils
     ImageViewerUtils使用libImageView的基于命令行的编写的一个图片处理器。  
-    ## ImageViewerTest
+
+## ImageViewerTest
     ImageViewerTest是基于谷歌测试框架gtest的一个单元测试项目,目前未使用.
+
+## ThirdParty
+    eigen:基础的数学运算库，主要包括线性代数的矩阵运算
+
 # 编译步骤
 本项目可以基于qmake或者cmake进行编译。
-需要在Windows平台安装QT5.15的开发库，或者需要需要将qt库的lib目录和bin目录加入PATH环境变量即可。
+## Windows环境
+SDK Version:sdk 10.22621.xxx
+WDK Version:10.22621.xxx（可选）
+QT开发库：需要在Windows平台安装QT5.15的开发库，或者需要需要将qt库的lib目录和bin目录加入PATH环境变量即可。
+
 windows 平台cmake编译(默认使用MinGW编译器)：
 ```
 mkdir -p build && cd  build
@@ -33,7 +43,8 @@ qmake  ImageView.pro -o qbuild
 cd qbuild
 mingw32-make -j8
 ```
-需要在linux平台安装QT5.15的开发库，或者需要需要将qt库的lib目录和bin目录export到PATH环境变量即可。
+## Linux环境
+QT开发库：需要在Windows平台安装QT5.15的开发库，或者需要需要将qt库的lib目录和bin目录加入PATH环境变量即可。
 linux 平台cmake编译：
 ```
 mkdir -p build && cd  build
