@@ -1551,31 +1551,79 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 #if 1
 	if (raw_format == IMAGE_FORMAT_RAW8_RGGB)
 	{
-		*(src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = p_value.x;
-		*(src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = p_value.y;
-		*(src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = p_value.y;
-		*(src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = p_value.z;
+		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = p_value.x;
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = p_value.y;
+		}
+		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = p_value.y;
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = p_value.z;
+		}
 	}
 	else if (raw_format == IMAGE_FORMAT_RAW8_GRBG)
 	{
-		*(src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = p_value.y;
-		*(src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = p_value.x;
-		*(src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = p_value.z;
-		*(src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = p_value.y;
+		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = p_value.y;
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = p_value.x;
+		}
+		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = p_value.z;
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = p_value.y;
+		}
 	}
 	else if (raw_format == IMAGE_FORMAT_RAW8_BGGR)
 	{
-		*(src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = p_value.z;
-		*(src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = p_value.y;
-		*(src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = p_value.y;
-		*(src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = p_value.x;
+		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = p_value.z;
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = p_value.y;
+		}
+		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = p_value.y;
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = p_value.x;
+		}
 	}
 	else if (raw_format == IMAGE_FORMAT_RAW8_GBRG)
 	{
-		*(src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = p_value.y;
-		*(src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = p_value.z;
-		*(src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = p_value.x;
-		*(src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = p_value.y;
+		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = p_value.y;
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = p_value.z;
+		}
+		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = p_value.x;
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = p_value.y;
+		}
 	}
 	else if (raw_format == IMAGE_FORMAT_RAW10_RGGB)
 	{
@@ -1583,10 +1631,22 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short r = p_value.x;
 		unsigned short g = p_value.y;
 		unsigned short b = p_value.z;
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (r << 2) | (r >> 6);
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (g << 2) | (g >> 6);
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (g << 2) | (g >> 6);
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (b << 2) | (b >> 6);
+		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (r << 2) | (r >> 6);
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 2) | (g >> 6);
+		}
+		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 2) | (g >> 6);
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (b << 2) | (b >> 6);
+		}
 	}
 	else if (raw_format == IMAGE_FORMAT_RAW10_GRBG)
 	{
@@ -1594,10 +1654,22 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short r = p_value.x;
 		unsigned short g = p_value.y;
 		unsigned short b = p_value.z;
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (g << 2) | (g >> 6);
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (r << 2) | (r >> 6);
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (b << 2) | (b >> 6);
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (g << 2) | (g >> 6);
+		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 2) | (g >> 6);
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (r << 2) | (r >> 6);
+		}
+		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (b << 2) | (b >> 6);
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (b << 2) | (b >> 6);
+		}
 	}
 	else if (raw_format == IMAGE_FORMAT_RAW10_BGGR)
 	{
@@ -1605,10 +1677,22 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short r = p_value.x;
 		unsigned short g = p_value.y;
 		unsigned short b = p_value.z;
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (b << 2) | (b >> 6);
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (g << 2) | (g >> 6);
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (g << 2) | (g >> 6);
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (r << 2) | (r >> 6);
+		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (b << 2) | (b >> 6);
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 2) | (g >> 6);
+		}
+		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 2) | (g >> 6);
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (r << 2) | (r >> 6);
+		}
 	}
 	else if (raw_format == IMAGE_FORMAT_RAW10_GBRG)
 	{
@@ -1616,10 +1700,22 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short r = p_value.x;
 		unsigned short g = p_value.y;
 		unsigned short b = p_value.z;
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (g << 2) | (g >> 6);
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (b << 2) | (b >> 6);
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (r << 2) | (r >> 6);
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (g << 2) | (g >> 6);
+		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 2) | (g >> 6);
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (b << 2) | (b >> 6);
+		}
+		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (r << 2) | (r >> 6);
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 2) | (g >> 6);
+		}
 	}
 	else if (raw_format == IMAGE_FORMAT_RAW12_RGGB)
 	{
@@ -1627,10 +1723,22 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short r = p_value.x;
 		unsigned short g = p_value.y;
 		unsigned short b = p_value.z;
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (r << 4) | (r >> 4);
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (g << 4) | (g >> 4);
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (g << 4) | (g >> 4);
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (b << 4) | (b >> 4);
+		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (r << 4) | (r >> 4);
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 4) | (g >> 4);
+		}
+		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 4) | (g >> 4);
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (b << 4) | (b >> 4);
+		}
 	}
 	else if (raw_format == IMAGE_FORMAT_RAW12_GRBG)
 	{
@@ -1638,10 +1746,22 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short r = p_value.x;
 		unsigned short g = p_value.y;
 		unsigned short b = p_value.z;
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (g << 4) | (g >> 4);
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (r << 4) | (r >> 4);
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (b << 4) | (b >> 4);
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (g << 4) | (g >> 4);
+		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 4) | (g >> 4);
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (r << 4) | (r >> 4);
+		}
+		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (b << 4) | (b >> 4);
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 4) | (g >> 4);
+		}
 	}
 	else if (raw_format == IMAGE_FORMAT_RAW12_BGGR)
 	{
@@ -1649,10 +1769,22 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short r = p_value.x;
 		unsigned short g = p_value.y;
 		unsigned short b = p_value.z;
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (b << 4) | (b >> 4);
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (g << 4) | (g >> 4);
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (g << 4) | (g >> 4);
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (r << 4) | (r >> 4);
+		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (b << 4) | (b >> 4);
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 4) | (g >> 4);
+		}
+		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 4) | (g >> 4);
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (r << 4) | (r >> 4);
+		}
 	}
 	else if (raw_format == IMAGE_FORMAT_RAW12_GBRG)
 	{
@@ -1660,10 +1792,22 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short r = p_value.x;
 		unsigned short g = p_value.y;
 		unsigned short b = p_value.z;
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (g << 4) | (g >> 4);
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (b << 4) | (b >> 4);
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (r << 4) | (r >> 4);
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (g << 4) | (g >> 4);
+		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 4) | (g >> 4);
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (b << 4) | (b >> 4);
+		}
+		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (r << 4) | (r >> 4);
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 4) | (g >> 4);
+		}
 	}
 	else if (raw_format == IMAGE_FORMAT_RAW16_RGGB)
 	{
@@ -1671,10 +1815,22 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short r = p_value.x;
 		unsigned short g = p_value.y;
 		unsigned short b = p_value.z;
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (r << 8) | r;
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (g << 8) | g;
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (g << 8) | g;
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (b << 8) | b;
+		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (r << 8) | r;
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 8) | g;
+		}
+		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 8) | g;
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (b << 8) | b;
+		}
 	}
 	else if (raw_format == IMAGE_FORMAT_RAW16_GRBG)
 	{
@@ -1682,10 +1838,22 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short r = p_value.x;
 		unsigned short g = p_value.y;
 		unsigned short b = p_value.z;
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (g << 8) | g;
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (r << 8) | r;
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (b << 8) | b;
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (g << 8) | g;
+		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 8) | g;
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (r << 8) | r;
+		}
+		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (b << 8) | b;
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 8) | g;
+		}
 	}
 	else if (raw_format == IMAGE_FORMAT_RAW16_BGGR)
 	{
@@ -1693,10 +1861,22 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short r = p_value.x;
 		unsigned short g = p_value.y;
 		unsigned short b = p_value.z;
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (b << 8) | b;
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (g << 8) | g;
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (g << 8) | g;
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (r << 8) | r;
+		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (b << 8) | b;
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 8) | g;
+		}
+		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 8) | g;
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (r << 8) | r;
+		}
 	}
 	else if (raw_format == IMAGE_FORMAT_RAW16_GBRG)
 	{
@@ -1704,10 +1884,22 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short r = p_value.x;
 		unsigned short g = p_value.y;
 		unsigned short b = p_value.z;
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2) = (g << 8) | g;
-		*(short_src + (p_pos.y / 2) * 2 * width + (p_pos.x / 2) * 2 + 1) = (b << 8) | b;
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2) = (r << 8) | r;
-		*(short_src + ((p_pos.y / 2) * 2 + 1) * width + (p_pos.x / 2) * 2 + 1) = (g << 8) | g;
+		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 8) | g;
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (b << 8) | b;
+		}
+		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (r << 8) | r;
+		}
+		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		{
+			*(src + p_pos.y * width + p_pos.x) = (g << 8) | g;
+		}
 	}
 	else
 	{
