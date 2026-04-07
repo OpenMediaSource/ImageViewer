@@ -24,6 +24,8 @@ ImageViewer是一个包含ImageView相关转换库和GUI程序的项目。
 SDK Version:sdk 10.22621.xxx
 WDK Version:10.22621.xxx（可选）
 QT开发库：需要在Windows平台安装QT5.15的开发库，或者需要需要将qt库的lib目录和bin目录加入PATH环境变量即可。
+## 编译
+编译QT的编译器需要和项目编译器一致
 
 windows 平台cmake编译(默认使用MinGW编译器)：
 ```
