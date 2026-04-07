@@ -2,13 +2,12 @@ cmake_minimum_required(VERSION 3.4.1)
 
 project(ImageViewer)
 #set(CMAKE_BUILD_TYPE "Debug")
-set(CMAKE_BUILD_TYPE Release)
+#set(CMAKE_BUILD_TYPE Release)
 
 set(ImageViewLibDir ${PROJECT_SOURCE_DIR}/ImageViewLib)
 set(ImageViewUtilsDir ${PROJECT_SOURCE_DIR}/ImageViewUtils)
 set(ImageViewTestDir ${PROJECT_SOURCE_DIR}/ImageViewTest)
 set(ImageViewAppDir ${PROJECT_SOURCE_DIR}/ImageViewApp)
-set(ThirdPartyDir ${PROJECT_SOURCE_DIR}/ThirdParty)
 
 #add_subdirectory(${ThirdPartyDir})
 add_subdirectory(${ImageViewLibDir})

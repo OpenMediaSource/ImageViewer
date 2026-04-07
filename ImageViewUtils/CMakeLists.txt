@@ -5,14 +5,9 @@ project(ImageViewUtils)
 include(${PROJECT_SOURCE_DIR}/../config.cmake)
 
 #set(CMAKE_BUILD_TYPE Debug)
-set(CMAKE_BUILD_TYPE Release)
+#set(CMAKE_BUILD_TYPE Release)
 set(CMAKE_VERBOSE_MAKEFILE 1)
 set(CMAKE_CXX_STANDARD 11)
-
-
-cmake_minimum_required(VERSION 3.0)
-project(MyProject)
-
 
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     message(STATUS "GCC compiler")

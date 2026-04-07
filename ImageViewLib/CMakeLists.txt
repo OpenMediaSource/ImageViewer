@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.10)
 include(${PROJECT_SOURCE_DIR}/../config.cmake)
 
 #set(CMAKE_BUILD_TYPE Debug)
-set(CMAKE_BUILD_TYPE Release)
+#set(CMAKE_BUILD_TYPE Release)
 set(CMAKE_VERBOSE_MAKEFILE 1)
 set(CMAKE_CXX_STANDARD 11)
 
@@ -40,9 +40,10 @@ if(HAS_JPEG_LIB)
 endif()
 
 include_directories(
+    ${PROJECT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/Eigen
     )
-include_directories(${PROJECT_SOURCE_DIR})
 
 add_library(ImageView STATIC ${SRC_FILE})
 # add_library(ImageView SHARED ${SRC_FILE})

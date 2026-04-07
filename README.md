@@ -36,6 +36,11 @@ or
 cmake -S . -B build -G "MinGW Makefiles"
 cmake --build build --parallel 8 --config release
 ```
+windows平台vs2022编译：
+```
+cmake -S . -B build -G "Visual Studio 17 2022"
+cmake --build build --parallel 8 --config release
+```
 windows平台qmake编译：
 ```
 mkdir qbuild
