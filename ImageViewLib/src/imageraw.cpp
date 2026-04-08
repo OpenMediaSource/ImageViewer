@@ -880,6 +880,54 @@ int getRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 
 			}
 		}
+		else if (p_pos.y == 0)
+		{
+				p_value.a = 255;
+				if (p_pos.x % 2 )
+				{
+					unsigned int rggb_r0 = *(src - 1);
+					unsigned int rggb_g0 = *src;
+					unsigned int rggb_g1 = *(src + width - 1);
+					unsigned int rggb_b0 = *(src + width);
+					p_value.x = rggb_r0;
+					p_value.y = (rggb_g1 + rggb_g0) / 2;
+					p_value.z = rggb_b0;
+				}
+				else
+				{
+					unsigned int rggb_r0 = *src;
+					unsigned int rggb_g0 = *(src+1);
+					unsigned int rggb_g1 = *(src + width);
+					unsigned int rggb_b0 = *(src + width+1);
+					p_value.x = rggb_r0;
+					p_value.y = (rggb_g1 + rggb_g0) / 2;
+					p_value.z = rggb_b0;
+				}
+		}
+		else if (p_pos.y == (height - 1))
+		{
+				p_value.a = 255;
+				if (p_pos.x % 2 )
+				{
+					unsigned int rggb_r0 = *(src - 1 - width);
+					unsigned int rggb_b0 = *src;
+					unsigned int rggb_g0 = *(src - width);
+					unsigned int rggb_g1 = *(src - 1);
+					p_value.x = rggb_r0;
+					p_value.y = (rggb_g1 + rggb_g0) / 2;
+					p_value.z = rggb_b0;
+				}
+				else
+				{
+					unsigned int rggb_g0 = *(src - width + 1);
+					unsigned int rggb_g1 = *src;
+					unsigned int rggb_r0 = *(src - width);
+					unsigned int rggb_b0 = *(src + 1);
+					p_value.x = rggb_r0;
+					p_value.y = (rggb_g1 + rggb_g0) / 2;
+					p_value.z = rggb_b0;
+				}
+		}
 		else
 		{
 			if ((p_pos.x % 2 == 0) && (p_pos.y % 2 == 0))
