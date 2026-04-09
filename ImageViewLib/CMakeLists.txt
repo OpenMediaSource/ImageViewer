@@ -25,8 +25,11 @@ else()
     message(STATUS "Other compiler")
 endif()
 
-
-aux_source_directory(${CMAKE_CURRENT_SOURCE_DIR}/src SRC_FILE)
+file(GLOB SRC_FILE 
+    ${CMAKE_CURRENT_SOURCE_DIR}/image/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/process/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/transfer/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/utils/*.cpp)
 
 # find_library(HAS_PNG_LIB NAMES png)
 # find_library(HAS_ZLIB_LIB NAMES zlib)
@@ -41,7 +44,11 @@ endif()
 
 include_directories(
     ${PROJECT_SOURCE_DIR}
-    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/image
+    ${CMAKE_CURRENT_SOURCE_DIR}/process
+    ${CMAKE_CURRENT_SOURCE_DIR}/transfer
+    ${CMAKE_CURRENT_SOURCE_DIR}/utils
+    ${CMAKE_CURRENT_SOURCE_DIR}/common
     ${CMAKE_CURRENT_SOURCE_DIR}/Eigen
     )
 
