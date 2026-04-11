@@ -13,7 +13,7 @@ namespace NsImage
         if (subfix.compare("jpg") == 0 || subfix.compare("jpeg") == 0)
         {
         }
-
+        return image;
     }
     void ImWrite(std::string path, Mat image, int flags)
     {

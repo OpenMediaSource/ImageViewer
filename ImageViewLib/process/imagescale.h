@@ -1,7 +1,6 @@
 #ifndef IMAGESCALE_H
 #define IMAGESCALE_H
 #include "imageutils.h"
-#include "imagestruct.h"
 #include "log.h"
 #include <math.h>
 using namespace std;

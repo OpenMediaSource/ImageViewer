@@ -21,7 +21,7 @@ int PNGRead(const char* filename,int& pixelW,int& pixelH,int& pixelS,uint8_t *& 
 int PNGWrite(uint8_t * image,int pixelW,int pixelH,int pixelS,const char * filename)
 {
 	int ret = 0;
-	if (ret = stbi_write_png(filename, pixelH, pixelH, pixelS, image)) {
+	if (ret = stbi_write_png(filename, pixelW, pixelH, pixelS, image, pixelW * pixelS)) {
 		std::cout << "Image saved successfully as 'output.jpg'" << std::endl;
 	}
 	return ret;

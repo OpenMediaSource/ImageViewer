@@ -1,4 +1,5 @@
 #include "imagerotate.h"
+#include "imagepixel.h"
 
 static float a = -0.5;
 void getW_x(double w_x[4], double x) {

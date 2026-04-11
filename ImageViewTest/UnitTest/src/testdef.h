@@ -4,7 +4,7 @@
 #include <iostream>
 #include <string>
 #include <vector>
-#include "imagestruct.h"
+#include "imageformat.h"
 
 typedef struct _TestTransferBuffer
 {

@@ -1,7 +1,6 @@
 
 #ifndef IMAGE_CAL_H
 #define IMAGE_CAL_H
-using namespace NsImage;
 namespace NsImageCal
 {
 #define pi (double)3.14159265359

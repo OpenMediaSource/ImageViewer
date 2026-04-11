@@ -1,7 +1,6 @@
 #ifndef IMAGEROTATE_H
 #define IMAGEROTATE_H
 #include "imageutils.h"
-#include "imagestruct.h"
 #include "log.h"
 #include <math.h>
 

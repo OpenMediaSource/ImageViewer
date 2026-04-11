@@ -60,7 +60,7 @@ const char* imageFuncStr(ImgFunction func)
 	return "<unknown func>";
 }
 
-int imageTraceProcessImage(ProcessParamsBuffer buffer) {
+int imageTraceProcessImage() {
 	if (imageTraceFlag | IMAGE_TRACE_FLAG_LOG)
 	{
 

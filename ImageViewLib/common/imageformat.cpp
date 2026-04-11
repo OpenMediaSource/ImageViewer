@@ -1,4 +1,5 @@
 #include <map>
+#include <vector>
 #include "imageformat.h"
 #include "log.h"
 
@@ -207,7 +208,7 @@ int mapStringToFormat(string value)
 	}
 	return -1;
 }
-string mapFormatToString(int value)
+std::string mapFormatToString(int value)
 {
 	std::map<std::string, ImgFormat>::iterator it;
 	for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)

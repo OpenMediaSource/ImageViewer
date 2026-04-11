@@ -6,9 +6,7 @@
 #include <stdint.h>
 #include <memory.h>
 #include<algorithm>
-#include "imagestruct.h"
 #include "imageutils.h"
-#include "imagemath.h"
 
 typedef enum _denoise_algoritm{
         DENOISE_ALGRITHM_DEFAULT=0,

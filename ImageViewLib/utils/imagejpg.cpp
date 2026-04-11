@@ -36,7 +36,7 @@ int JpegWrite(const char* filename, unsigned char* image, JPEG_INFO_HEADER* head
 	int width = header->width;
 	int height = header->height;
 	int num_components = header->channels;
-	int ret = tje_encode_to_file_at_quality(filename, quality, width, height, num_components, image);
+	ret = tje_encode_to_file_at_quality(filename, quality, width, height, num_components, image);
 #endif
 	return ret;
 }

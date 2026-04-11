@@ -4,8 +4,6 @@
 #include <iostream>
 #include <fstream>
 #include "log.h"
-#include "imagestruct.h"
-#include "imagehander.h"
 
 
 #ifdef LOG_TAG

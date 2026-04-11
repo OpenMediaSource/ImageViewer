@@ -1,4 +1,5 @@
 #include "imagescale.h"
+#include "imagepixel.h"
 
 static float a = -0.5;
 void getW_x(float w_x[4], float x) {

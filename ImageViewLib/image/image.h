@@ -8,6 +8,7 @@
 #include <cassert>
 #include <stdexcept>
 #include <iostream>
+#pragma once
 namespace NsImage
 {
     enum MatType {
@@ -194,22 +195,16 @@ namespace NsImage
             return static_cast<DataImpl<T>*>(data_ptr.get())->data;
         }
     };
-#ifdef __cplusplus
-    extern "C" {
-#endif
-        Mat ImRead(std::string path, int flags);
-        void ImWrite(std::string path, Mat image, int flags);
-        Mat ImCopy(Mat image);
-        Mat ImClip(Mat image, int width, int height);
-        Mat ImFlip(Mat image);
-        int ImSplit(Mat image, Mat& out, int channels);
-        Mat ImMerge(Mat image0, Mat image1);
-        Mat ImResize(Mat image, int width, int height, int algrithm);
-        Mat ImConvol(Mat image, Mat kernel);
-        Mat ImShrink(Mat image, int BorderSize);
-        Mat ImExpand(Mat image, int BorderSize);
-#ifdef __cplusplus
-    }
-#endif
+    Mat ImRead(std::string path, int flags);
+    void ImWrite(std::string path, Mat image, int flags);
+    Mat ImCopy(Mat image);
+    Mat ImClip(Mat image, int width, int height);
+    Mat ImFlip(Mat image);
+    int ImSplit(Mat image, Mat& out, int channels);
+    Mat ImMerge(Mat image0, Mat image1);
+    Mat ImResize(Mat image, int width, int height, int algrithm);
+    Mat ImConvol(Mat image, Mat kernel);
+    Mat ImShrink(Mat image, int BorderSize);
+    Mat ImExpand(Mat image, int BorderSize);
 }
 #endif
