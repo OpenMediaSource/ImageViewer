@@ -99,103 +99,14 @@ typedef enum {
     IMAGE_FORMAT_MAX
 }ImgFormat;
 
-typedef struct
-{
-    char name[256];
-    ImgFormat format;
-    float bytes_per_pix;
-}ImageDesc;
-
-typedef struct __PixValue{
-    unsigned char x;
-    unsigned char y;
-    unsigned char z;
-    unsigned char a;
-}PixValue;
-
-typedef struct __PixPos{
-    unsigned int x;
-    unsigned int y;
-}PixPos;
-
-class __BaseParamsBuffer
-{
-public:
-    unsigned char* srcData;
-    unsigned int width;
-    unsigned int height;
-    ImgFormat srcFormat;
-    int opsAlgorithm;
-};
-using BaseParamsBuffer = class __BaseParamsBuffer;
-
-typedef enum _TransferAlgorithm
-{
-    TransferAlgorithmDefault=0,
-    TransferAlgorithmMax
-}TransferAlgorithm;
-
-class __TransferParamsBuffer:public BaseParamsBuffer
-{
-public:
-    unsigned char* dstData;
-    ImgFormat dstFormat;
-};
-using TransferParamsBuffer = class __TransferParamsBuffer;
-
-typedef enum _ScaleAlgorithm
-{
-    ScaleAlgorithmDefault=0,
-    ScaleAlgorithmMax
-}ScaleAlgorithm;
-
-class __ScaleParamsBuffer:public BaseParamsBuffer
-{
-public:
-    unsigned char* dstData;
-    unsigned int dstWidth;
-    unsigned int dstHeight;
-};
-using ScaleParamsBuffer = class __ScaleParamsBuffer;
-
-typedef enum _RotateAlgorithm
-{
-    RotateAlgorithmDefault=0,
-    RotateAlgorithmMax
-}RotateAlgorithm;
-
-class __RotateParamsBuffer:public BaseParamsBuffer
-{
-public:
-    unsigned char* dstData;
-    //[1,4] for [90,270]
-    unsigned int rotation;
-};
-using RotateParamsBuffer = class __RotateParamsBuffer;
-
-class __DenoiseParamsBuffer:public BaseParamsBuffer
-{
-public:
-    unsigned char* dstData;
-    float denoiseFactor;
-};
-using DenoiseParamsBuffer = class __DenoiseParamsBuffer;
-
-class __SharpenParamsBuffer:public BaseParamsBuffer
-{
-public:
-    unsigned char* dstData;
-    float sharpenFactor;
-};
-using SharpenParamsBuffer = class __SharpenParamsBuffer;
-
-
-
-#ifndef MAX
-#define MAX(a, b) ((a) > (b) ? (a) : (b))
-#endif
-#ifndef MIN
-#define MIN(a, b) ((a) < (b) ? (a) : (b))
-#endif
-
+unsigned int caculateImageSize(unsigned int width,unsigned int height,int format);
+unsigned int getImageBitsPerPix(int format);
+int mapStringToFormat(string value);
+string mapFormatToString(int value);
+bool isNormalFormat(int format);
+bool isRGBFormat(int format);
+bool isYUVFormat(int format);
+bool isGRAYFormat(int format);
+bool isRAWFormat(int format);
+std::vector<ImgFormat> querySupportFormats();
 #endif // IMAGESTRUCT_H

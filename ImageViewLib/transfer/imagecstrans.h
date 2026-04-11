@@ -1,13 +1,5 @@
-#ifndef IMAGE_TRANSFER_H
-#define IMAGE_TRANSFER_H
-
-#include <stdlib.h>
-#include <stdio.h>
-#include <stdint.h>
-#include <memory.h>
-#include<algorithm>
-#include "imagestruct.h"
-#include "imageutils.h"
+#ifndef IMAGE_COLOR_H
+#define IMAGE_COLOR_H
 
 #define DECLARE_TRANSTR_ALGORITHM_CALL(a, b) \
         int set_##a_to_##b_algoritm(int algorithm);

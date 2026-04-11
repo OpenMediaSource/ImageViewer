@@ -6,7 +6,7 @@
 #include <string.h>
 
 #include "log.h"
-#include "imageutils.h"
+#include "imagepixel.h"
 
 #define CLIP(x, y) \
     do             \

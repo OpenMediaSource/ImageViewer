@@ -50,6 +50,7 @@ include_directories(
     ${CMAKE_CURRENT_SOURCE_DIR}/utils
     ${CMAKE_CURRENT_SOURCE_DIR}/common
     ${CMAKE_CURRENT_SOURCE_DIR}/Eigen
+    ${CMAKE_CURRENT_SOURCE_DIR}/stb
     )
 
 add_library(ImageView STATIC ${SRC_FILE})

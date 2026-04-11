@@ -1,4 +1,6 @@
-#include "imagetransfer.h"
+#include "imagecstrans.h"
+#include "imagepixel.h"
+#include "imagedefines.h"
 #include "log.h"
 
 #define DECLARE_TRANSTR_ALGORITHM_RUNC(a, b)       \

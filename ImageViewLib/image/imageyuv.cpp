@@ -6,7 +6,7 @@
 #include <string.h>
 
 #include "log.h"
-#include "imageutils.h"
+#include "imagepixel.h"
 
 int setYUVValueByFormat(unsigned char* src, unsigned int width, unsigned int height, PixValue& p_value, PixPos& p_pos, int yuv_format)
 {

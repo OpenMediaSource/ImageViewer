@@ -2,183 +2,214 @@
 #ifndef IMAGE_DEF_H
 #define IMAGE_DEF_H
 
-#include <iostream>
 #include <Eigen/Dense>
-#include <vector>
-#include <assert.h>
-#include <math.h>
-
-template<typename T>
-class Image {
-public:
-    Image() : rows_(0), cols_(0), channels_(0), data_() {}
-
-    Image(int rows, int cols, int channels)
-        : rows_(rows), cols_(cols), channels_(channels),
-          data_(rows, cols * channels) {
-        data_.setZero();
-    }
-
-    Image(int rows, int cols, int channels, const T* pixelData)
-        : rows_(rows), cols_(cols), channels_(channels),
-          data_(Eigen::Map<const Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>>(
-                  pixelData, rows, cols * channels)) {}
-
-    Image(const Image& other) = default;
-
-    Image& operator=(const Image& other) = default;
-
-    int rows() const { return rows_; }
-    int cols() const { return cols_; }
-    int channels() const { return channels_; }
-    int total() const { return rows_ * cols_; }
-    bool empty() const { return rows_ == 0 || cols_ == 0 || channels_ == 0; }
-
-    T& at(int row, int col, int channel = 0) {
-        assert(row >= 0 && row < rows_);
-        assert(col >= 0 && col < cols_);
-        assert(channel >= 0 && channel < channels_);
-        return data_(row, col * channels_ + channel);
-    }
-
-    const T& at(int row, int col, int channel = 0) const {
-        assert(row >= 0 && row < rows_);
-        assert(col >= 0 && col < cols_);
-        assert(channel >= 0 && channel < channels_);
-        return data_(row, col * channels_ + channel);
-    }
-
-    Eigen::Matrix<T, Eigen::Dynamic, 1> pixel(int row, int col) const {
-        assert(row >= 0 && row < rows_);
-        assert(col >= 0 && col < cols_);
-        Eigen::Matrix<T, Eigen::Dynamic, 1> pixel(channels_);
-        for (int c = 0; c < channels_; ++c)
-            pixel(c) = data_(row, col * channels_ + c);
-        return pixel;
-    }
-
-    void setPixel(int row, int col, const Eigen::Matrix<T, Eigen::Dynamic, 1>& pixel) {
-        assert(row >= 0 && row < rows_);
-        assert(col >= 0 && col < cols_);
-        assert(pixel.size() == channels_);
-        for (int c = 0; c < channels_; ++c)
-            data_(row, col * channels_ + c) = pixel(c);
-    }
-
-    Image clone() const {
-        Image result;
-        result.rows_ = rows_;
-        result.cols_ = cols_;
-        result.channels_ = channels_;
-        result.data_ = data_;
-        return result;
-    }
-    Image<T> convertToGray() const {
-        assert(channels_ >= 3);
-        Image<T> gray(rows_, cols_, 1);
-        for (int i = 0; i < rows_; ++i) {
-            for (int j = 0; j < cols_; ++j) {
-                T b = at(i, j, 0);
-                T g = at(i, j, 1);
-                T r = at(i, j, 2);
-                T grayVal = static_cast<T>(0.299 * r + 0.587 * g + 0.114 * b);
-                gray.at(i, j, 0) = grayVal;
-            }
+#include <memory>
+#include <cstring>
+#include <cassert>
+#include <stdexcept>
+#include <iostream>
+namespace NsImage
+{
+    enum MatType {
+        CV_8U = 0,   // uint8_t
+        CV_32S = 1,   // int32_t
+        CV_32F = 2,   // float
+        CV_64F = 3    // double
+    };
+    typedef struct _Rect
+    {
+        int x;
+        int y;
+        int w;
+        int h;
+    }Rect;
+    inline size_t MatTypeSize(int type) {
+        switch (type) {
+        case CV_8U:  return sizeof(uint8_t);
+        case CV_32S: return sizeof(int32_t);
+        case CV_32F: return sizeof(float);
+        case CV_64F: return sizeof(double);
+        default:     return 0;
         }
-        return gray;
     }
 
-    Image operator+(const Image& other) const {
-        assert(rows_ == other.rows_ && cols_ == other.cols_ && channels_ == other.channels_);
-        Image result;
-        result.rows_ = rows_;
-        result.cols_ = cols_;
-        result.channels_ = channels_;
-        result.data_ = data_ + other.data_;
-        return result;
-    }
+    class Mat {
+    private:
+        struct DataBase {
+            virtual ~DataBase() = default;
+            virtual DataBase* clone() const = 0;
+            virtual void* ptr() = 0;
+            virtual const void* ptr() const = 0;
+            virtual int type() const = 0;
+            virtual int rows() const = 0;
+            virtual int cols() const = 0;
+            virtual size_t typeSize() const = 0;
+        };
 
-    Image operator-(const Image& other) const {
-        assert(rows_ == other.rows_ && cols_ == other.cols_ && channels_ == other.channels_);
-        Image result;
-        result.rows_ = rows_;
-        result.cols_ = cols_;
-        result.channels_ = channels_;
-        result.data_ = data_ - other.data_;
-        return result;
-    }
+        template<typename T>
+        struct DataImpl : public DataBase {
+            Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> data;
+            DataImpl(int rows, int cols) : data(rows, cols) {
+                data.setZero();
+            }
+            DataImpl(const Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>& mat) : data(mat) {}
 
-    Image operator*(T scalar) const {
-        Image result;
-        result.rows_ = rows_;
-        result.cols_ = cols_;
-        result.channels_ = channels_;
-        result.data_ = data_ * scalar;
-        return result;
-    }
+            DataBase* clone() const override {
+                return new DataImpl<T>(data);
+            }
 
-    const Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>& matrix() const {
-        return data_;
-    }
+            void* ptr() override { return data.data(); }
+            const void* ptr() const override { return data.data(); }
 
-    void printInfo() const {
-        std::cout << "Image: " << rows_ << " x " << cols_
-                  << ", channels = " << channels_
-                  << ", total pixels = " << total()
-                  << ", data size = " << data_.size() << std::endl;
-    }
+            int type() const override {
+                if (std::is_same<T, uint8_t>::value) return CV_8U;
+                if (std::is_same<T, int32_t>::value) return CV_32S;
+                if (std::is_same<T, float>::value)   return CV_32F;
+                if (std::is_same<T, double>::value)  return CV_64F;
+                return -1;
+            }
 
-private:
-    int rows_, cols_, channels_;
-    Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> data_;
-};
-#if 0
-int main() {
-    // 创建 2x2 的RGB图像（3通道），初始化为0
-    Image<uint8_t> img(2, 2, 3);
+            int rows() const override { return static_cast<int>(data.rows()); }
+            int cols() const override { return static_cast<int>(data.cols()); }
+            size_t typeSize() const override { return sizeof(T); }
+        };
 
-    // 填充像素
-    img.at(0, 0, 0) = 255;  // B
-    img.at(0, 0, 1) = 0;    // G
-    img.at(0, 0, 2) = 0;    // R -> 红色
+        std::shared_ptr<DataBase> data_ptr;
+        int offset_rows;
+        int offset_cols;
+        int rows_;
+        int cols_;
+        int step_;
+    public:
+        Mat() : data_ptr(nullptr), offset_rows(0), offset_cols(0), rows_(0), cols_(0), step_(0) {}
 
-    img.at(0, 1, 0) = 0;
-    img.at(0, 1, 1) = 255;
-    img.at(0, 1, 2) = 0;    // 绿色
+        Mat(int rows, int cols, int type)
+            : offset_rows(0), offset_cols(0), rows_(rows), cols_(cols) {
+            if (type == CV_8U)
+                data_ptr = std::make_shared<DataImpl<uint8_t>>(rows, cols);
+            else if (type == CV_32S)
+                data_ptr = std::make_shared<DataImpl<int32_t>>(rows, cols);
+            else if (type == CV_32F)
+                data_ptr = std::make_shared<DataImpl<float>>(rows, cols);
+            else if (type == CV_64F)
+                data_ptr = std::make_shared<DataImpl<double>>(rows, cols);
+            else
+                throw std::runtime_error("Unsupported MatType");
+            step_ = cols * MatTypeSize(type);
+        }
 
-    img.at(1, 0, 0) = 0;
-    img.at(1, 0, 1) = 0;
-    img.at(1, 0, 2) = 255;  // 蓝色
+        Mat(const Mat& other) = default;
 
-    img.at(1, 1, 0) = 255;
-    img.at(1, 1, 1) = 255;
-    img.at(1, 1, 2) = 255;  // 白色
+        Mat(const Mat& parent, int row_start, int row_end, int col_start, int col_end)
+            : data_ptr(parent.data_ptr),
+            offset_rows(parent.offset_rows + row_start),
+            offset_cols(parent.offset_cols + col_start),
+            rows_(row_end - row_start),
+            cols_(col_end - col_start),
+            step_(parent.step_) {
+            assert(row_start >= 0 && row_end <= parent.rows_ &&
+                col_start >= 0 && col_end <= parent.cols_);
+        }
 
-    img.printInfo();
+        Mat& operator=(const Mat& other) = default;
 
-    // 获取某个像素的向量表示
-    auto pixel = img.pixel(0, 0);
-    std::cout << "Pixel(0,0): B=" << pixel(0) << " G=" << pixel(1) << " R=" << pixel(2) << std::endl;
+        Mat clone() const {
+            if (empty()) return Mat();
+            Mat result(rows_, cols_, type());
+            size_t elem_sz = elemSize();
+            const uint8_t* src_base = static_cast<const uint8_t*>(data_ptr->ptr());
+            uint8_t* dst_base = static_cast<uint8_t*>(result.data_ptr->ptr());
+            for (int i = 0; i < rows_; ++i) {
+                const uint8_t* src_row = src_base + (offset_rows + i) * step_ + offset_cols * elem_sz;
+                uint8_t* dst_row = dst_base + i * result.step_;
+                std::memcpy(dst_row, src_row, cols_ * elem_sz);
+            }
+            return result;
+        }
 
-    // 克隆并转换为灰度
-    auto gray = img.clone().convertToGray();
-    gray.printInfo();
-    std::cout << "Gray pixel(0,0) = " << (int)gray.at(0,0,0) << std::endl;
+        void copyTo(Mat& dst) const {
+            dst = clone();
+        }
 
-    // 图像加法（需要尺寸和通道相同）
-    auto img2 = img.clone();
-    auto added = img + img2;
-    added.printInfo();
-    std::cout << "Added pixel(0,0) B = " << (int)added.at(0,0,0) << std::endl; // 应该是 255+255=510 → 溢出uint8_t
-    // 注意：对于uint8_t，Eigen运算会自然截断模256，与OpenCV的饱和运算不同，但保持了Eigen原生行为。
+        void create(int rows, int cols, int type) {
+            if (!empty() && data_ptr.use_count() == 1 &&
+                rows_ == rows && cols_ == cols && this->type() == type &&
+                offset_rows == 0 && offset_cols == 0) {
+                return;
+            }
+            *this = Mat(rows, cols, type);
+        }
 
-    // 使用浮点类型避免溢出
-    Image<float> fimg(2,2,3);
-    fimg.at(0,0,0) = 255.0f;
-    auto fadded = fimg + fimg;
-    std::cout << "Float added: " << fadded.at(0,0,0) << std::endl; // 510.0
+        template<typename T>
+        T& at(int row, int col) {
+            assert(!empty());
+            assert(row >= 0 && row < rows_);
+            assert(col >= 0 && col < cols_);
+            assert((std::is_same<T, uint8_t>::value && type() == CV_8U) ||
+                (std::is_same<T, int32_t>::value && type() == CV_32S) ||
+                (std::is_same<T, float>::value && type() == CV_32F) ||
+                (std::is_same<T, double>::value && type() == CV_64F));
+            size_t elem_sz = elemSize();
+            uint8_t* base = static_cast<uint8_t*>(data_ptr->ptr());
+            uint8_t* addr = base + (offset_rows + row) * step_ + (offset_cols + col) * elem_sz;
+            return *reinterpret_cast<T*>(addr);
+        }
 
-    return 0;
-}
+        template<typename T>
+        const T& at(int row, int col) const {
+            return const_cast<Mat*>(this)->at<T>(row, col);
+        }
+
+        template<typename T>
+        T* ptr(int row) {
+            return &at<T>(row, 0);
+        }
+
+        template<typename T>
+        const T* ptr(int row) const {
+            return &at<T>(row, 0);
+        }
+
+        int rows() const { return rows_; }
+        int cols() const { return cols_; }
+        int type() const { return data_ptr ? data_ptr->type() : -1; }
+        int step() const { return step_; }
+        bool empty() const { return rows_ == 0 || cols_ == 0 || !data_ptr; }
+        int total() const { return rows_ * cols_; }
+        bool isContinuous() const {
+            return offset_rows == 0 && offset_cols == 0 &&
+                rows_ == (data_ptr ? data_ptr->rows() : 0) &&
+                cols_ == (data_ptr ? data_ptr->cols() : 0);
+        }
+        size_t elemSize() const { return data_ptr ? data_ptr->typeSize() : 0; }
+
+        template<typename T>
+        Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>& getEigenMatrix() {
+            assert(!empty());
+            assert((std::is_same<T, uint8_t>::value && type() == CV_8U) ||
+                (std::is_same<T, int32_t>::value && type() == CV_32S) ||
+                (std::is_same<T, float>::value && type() == CV_32F) ||
+                (std::is_same<T, double>::value && type() == CV_64F));
+            assert(isContinuous());
+            return static_cast<DataImpl<T>*>(data_ptr.get())->data;
+        }
+    };
+#ifdef __cplusplus
+    extern "C" {
 #endif
+        Mat ImRead(std::string path, int flags);
+        void ImWrite(std::string path, Mat image, int flags);
+        Mat ImCopy(Mat image);
+        Mat ImClip(Mat image, int width, int height);
+        Mat ImFlip(Mat image);
+        int ImSplit(Mat image, Mat& out, int channels);
+        Mat ImMerge(Mat image0, Mat image1);
+        Mat ImResize(Mat image, int width, int height, int algrithm);
+        Mat ImConvol(Mat image, Mat kernel);
+        Mat ImShrink(Mat image, int BorderSize);
+        Mat ImExpand(Mat image, int BorderSize);
+#ifdef __cplusplus
+    }
+#endif
+}
 #endif

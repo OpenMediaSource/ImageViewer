@@ -83,22 +83,4 @@ int imageTraceProcessImage(ProcessParamsBuffer buffer) {
 	}
 	return 0;
 }
-int imageTraceTransferImage(TransferParamsBuffer buffer) {
-
-	return 0;
-}
-int imageTraceScaleImage(ScaleParamsBuffer buffer) {
-	return 0;
-}
-int imageTraceRotateImage(RotateParamsBuffer buffer) {
-	return 0;
-
-}
-int imageTraceDenoiseImage(DenoiseParamsBuffer buffer) {
-	return 0;
-
-}
-int imageTraceSharpenImage(SharpenParamsBuffer buffer) {
-	return 0;
-}
 

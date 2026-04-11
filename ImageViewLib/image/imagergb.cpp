@@ -6,7 +6,7 @@
 #include <string.h>
 
 #include "log.h"
-#include "imageutils.h"
+#include "imagepixel.h"
 
 int getRGBValueByFormat(unsigned char* src, unsigned int width, unsigned int height, PixValue& p_value, PixPos& p_pos, int rgb_format)
 {

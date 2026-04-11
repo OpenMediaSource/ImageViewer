@@ -120,13 +120,6 @@ public:
 
 
 int imageTraceInit();
-int imageTraceProcessImage(ProcessParamsBuffer buffer);
-int imageTraceTransferImage(TransferParamsBuffer buffer);
-int imageTraceScaleImage(ScaleParamsBuffer buffer);
-int imageTraceRotateImage(RotateParamsBuffer buffer);
-int imageTraceDenoiseImage(DenoiseParamsBuffer buffer);
-int imageTraceSharpenImage(SharpenParamsBuffer buffer);
-int imageTraceFuncPerformance(FuncPerformance buffer);
 
 
 

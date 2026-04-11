@@ -56,7 +56,9 @@ add_executable(${TARGET}
           ${${PROJECT_NAME}_SOURCES}
           ${${PROJECT_NAME}_QRC}
           )       
-
+          
+#FILE(GLOB SRC_FILE "app/*.cpp")
+#add_executable(${TARGET} ${SRC_FILE} $<TARGET_OBJECTS:imgui>)       
 #和Qt的库进行链接
 target_link_libraries(${TARGET} Qt5::Core Qt5::Gui Qt5::Widgets ImageView)
 
