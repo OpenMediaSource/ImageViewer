@@ -57,7 +57,7 @@ int readBinaryDataFromFile(FILE* fp, unsigned char*& image, int width, int heigh
 	fread(image, bufSize, 1, fp);
 	return ret;
 }
-int readPPMDataFromFile(const char* filename, unsigned char*& image, PPM_INFO_HEADER* header)
+int PPMRead(const char* filename, unsigned char*& image, PPM_INFO_HEADER* header)
 {
 	FILE* fp = NULL;
 	int ret = 0;
@@ -102,33 +102,45 @@ int readPPMDataFromFile(const char* filename, unsigned char*& image, PPM_INFO_HE
 	}
 	if (!strcmp(ppm_type, "P1"))
 	{
-		header->type = 0;
+		header->type = (PPMType)0;
+		unsigned char* data = (unsigned char*)malloc(header->width * header->height);
 		ret = readASCIIDataFromFile(fp, image, header->width, header->height, 8);
+		image = data;
 	}
 	else if (!strcmp(ppm_type, "P2"))
 	{
-		header->type = 1;
+		header->type = (PPMType)1;
+		unsigned char* data = (unsigned char*)malloc(header->width * header->height);
 		ret = readASCIIDataFromFile(fp, image, header->width, header->height, 8);
+		image = data;
 	}
 	else if (!strcmp(ppm_type, "P3"))
 	{
-		header->type = 2;
+		header->type = (PPMType)2;
+		unsigned char* data = (unsigned char*)malloc(header->width * header->height * 3);
 		ret = readASCIIDataFromFile(fp, image, header->width, header->height, 24);
+		image = data;
 	}
 	else if (!strcmp(ppm_type, "P4"))
 	{
-		header->type = 3;
+		header->type = (PPMType)3;
+		unsigned char* data = (unsigned char*)malloc(header->width * header->height);
 		ret = readBinaryDataFromFile(fp, image, header->width, header->height, 8);
+		image = data;
 	}
 	else if (!strcmp(ppm_type, "P5"))
 	{
-		header->type = 4;
+		header->type = (PPMType)4;
+		unsigned char* data = (unsigned char*)malloc(header->width * header->height);
 		ret = readBinaryDataFromFile(fp, image, header->width, header->height, 8);
+		image = data;
 	}
 	else if (!strcmp(ppm_type, "P6"))
 	{
-		header->type = 5;
+		header->type = (PPMType)5;
+		unsigned char* data = (unsigned char*)malloc(header->width * header->height * 3);
 		ret = readBinaryDataFromFile(fp, image, header->width, header->height, 24);
+		image = data;
 	}
 	else
 	{
@@ -139,7 +151,7 @@ int readPPMDataFromFile(const char* filename, unsigned char*& image, PPM_INFO_HE
 	return ret;
 }
 
-int writePPMDataToFile(const char* filename, unsigned char* image, PPM_INFO_HEADER* header)
+int PPMWrite(const char* filename, unsigned char* image, PPM_INFO_HEADER* header)
 {
 	FILE* fp;
 	fp = fopen(filename, "wb");

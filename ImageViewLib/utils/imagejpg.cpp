@@ -6,13 +6,14 @@
 #include "stb_image.h"
 
 #include <iostream>
+#include <memory>
 
 #define USING_STD_JPG 0
 
 #if !USING_STD_JPG
 #include "tinyjpg.h"
 #endif
-
+static std::shared_ptr<char> shared_buf;
 int JpegRead(const char* filename, unsigned char*& image, JPEG_INFO_HEADER* header)
 {
 	unsigned char* img = stbi_load(filename, &header->width, &header->height, &header->channels, 0);
@@ -20,8 +21,10 @@ int JpegRead(const char* filename, unsigned char*& image, JPEG_INFO_HEADER* head
 		std::cerr << "Error: Failed to load image 'input.jpg'" << std::endl;
 		return -1;
 	}
-	memcpy(image, img, header->width * header->height * header->channels);
-	stbi_image_free(img);
+	shared_buf = std::make_shared<char>(img, [](char* p) {
+		stbi_image_free(p);
+		});
+	image = img;
 	return 0;
 }
 int JpegWrite(const char* filename, unsigned char* image, JPEG_INFO_HEADER* header)

@@ -18,11 +18,6 @@ namespace NsImage
         int w;
         int h;
     }Rect;
-#include <Eigen/Dense>
-#include <memory>
-#include <cstring>
-#include <cassert>
-#include <iostream>
 
     // Depth types (similar to OpenCV)
     enum MatDepth {
