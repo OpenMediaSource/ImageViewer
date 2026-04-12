@@ -12,6 +12,9 @@ namespace NsImage
         std::string subfix = getFileExtension(path);
         if (subfix.compare("jpg") == 0 || subfix.compare("jpeg") == 0)
         {
+            unsigned char* data=NULL;
+            JPEG_INFO_HEADER header={0};
+            JpegRead(path.c_str(),data,&header);
         }
         return image;
     }
