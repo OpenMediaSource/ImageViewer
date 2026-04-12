@@ -13,7 +13,7 @@
 #if !USING_STD_JPG
 #include "tinyjpg.h"
 #endif
-static std::shared_ptr<char> shared_buf;
+static std::shared_ptr<unsigned char> jpeg_shared_buf = nullptr;
 int JpegRead(const char* filename, unsigned char*& image, JPEG_INFO_HEADER* header)
 {
 	unsigned char* img = stbi_load(filename, &header->width, &header->height, &header->channels, 0);
@@ -21,9 +21,18 @@ int JpegRead(const char* filename, unsigned char*& image, JPEG_INFO_HEADER* head
 		std::cerr << "Error: Failed to load image 'input.jpg'" << std::endl;
 		return -1;
 	}
-	shared_buf = std::make_shared<char>(img, [](char* p) {
-		stbi_image_free(p);
-		});
+	if (jpeg_shared_buf == nullptr)
+	{
+		jpeg_shared_buf = std::make_shared<unsigned char>(img, [](char* p) {
+			stbi_image_free(p);
+			});
+	}
+	else
+	{
+		jpeg_shared_buf.reset(img, [](unsigned char* p) {
+			stbi_image_free(p);
+			});
+	}
 	image = img;
 	return 0;
 }

@@ -1,7 +1,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <memory>
 #include "imagetiff.h"
+#include "imagedefines.h"
 
 #define MC_GET_CHAR(__data__) __data__
 #define MC_GET_SHORT(__data__) ((__data__ & 0xFF) << 8) | (__data__ >> 8)
@@ -27,8 +29,9 @@ static char mashine_endian(void)
 		return 0; // big endian
 	}
 }
+static std::shared_ptr<unsigned char> tiff_shared_buf = nullptr;
 
-char Tiff_read(unsigned char* Image, const char* Path)
+char Tiff_read(unsigned char* image, const char* Path)
 {
 	FILE* fd;
 	unsigned char buff, dev_endian = mashine_endian(), file_endian, TypeSize, Image_Start_TypeSize;
@@ -260,6 +263,32 @@ char Tiff_read(unsigned char* Image, const char* Path)
 	}
 	printf("The image data start address:%d\n", Image_Start);
 	fseek(fd, Image_Start, SEEK_SET);
+	int dataSize = row * clo * dep;
+	if (image==NULL)
+	{
+		image = (unsigned char *)malloc(dataSize);
+	}
+	else
+	{
+		int malloc_size = MALLOC_SIZE(image);
+		if (malloc_size < dataSize)
+		{
+		    image = (uint8_t *)realloc(image, dataSize);
+		    printf("buffer remolloc=%p\n", image);
+		}
+	}
+	if (tiff_shared_buf == nullptr)
+	{
+		tiff_shared_buf = std::make_shared<unsigned char>(image, [](char* p) {
+			free(p);
+			});
+	}
+	else
+	{
+		tiff_shared_buf.reset(image, [](unsigned char* p) {
+			free(p);
+			});
+	}
 	for (row = 0; row < hei; row++)
 	{
 		for (clo = 0; clo < wid; clo++)
@@ -271,7 +300,7 @@ char Tiff_read(unsigned char* Image, const char* Path)
 				{
 					return -1;
 				}
-				*(Image + row * wid * channel + clo * channel + dep) = buff;
+				*(image + row * wid * channel + clo * channel + dep) = buff;
 			}
 		}
 	}

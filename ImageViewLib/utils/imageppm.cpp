@@ -2,6 +2,7 @@
 #include <string>
 #include <string.h>
 #include <malloc.h>
+#include <memory>
 #include <assert.h>
 #include <math.h>
 #include "log.h"
@@ -57,6 +58,7 @@ int readBinaryDataFromFile(FILE* fp, unsigned char*& image, int width, int heigh
 	fread(image, bufSize, 1, fp);
 	return ret;
 }
+static std::shared_ptr<unsigned char> ppm_shared_buf = nullptr;
 int PPMRead(const char* filename, unsigned char*& image, PPM_INFO_HEADER* header)
 {
 	FILE* fp = NULL;
@@ -103,49 +105,133 @@ int PPMRead(const char* filename, unsigned char*& image, PPM_INFO_HEADER* header
 	if (!strcmp(ppm_type, "P1"))
 	{
 		header->type = (PPMType)0;
-		unsigned char* data = (unsigned char*)malloc(header->width * header->height);
+		int dataSize = header->width * header->height;
+		if (image)
+		{
+			image = (uint8_t*)malloc(dataSize);
+		}
+		else
+		{
+			uint32_t malloc_size = MALLOC_SIZE(image);
+			if (malloc_size < dataSize)
+			{
+				image = (uint8_t*)realloc(image, dataSize);
+				printf("buffer remolloc=%p\n", image);
+			}
+		}
 		ret = readASCIIDataFromFile(fp, image, header->width, header->height, 8);
-		image = data;
 	}
 	else if (!strcmp(ppm_type, "P2"))
 	{
 		header->type = (PPMType)1;
-		unsigned char* data = (unsigned char*)malloc(header->width * header->height);
+		int dataSize = header->width * header->height;
+		if (image)
+		{
+			image = (uint8_t*)malloc(dataSize);
+		}
+		else
+		{
+			uint32_t malloc_size = MALLOC_SIZE(image);
+			if (malloc_size < dataSize)
+			{
+				image = (uint8_t*)realloc(image, dataSize);
+				printf("buffer remolloc=%p\n", image);
+			}
+		}
 		ret = readASCIIDataFromFile(fp, image, header->width, header->height, 8);
-		image = data;
 	}
 	else if (!strcmp(ppm_type, "P3"))
 	{
 		header->type = (PPMType)2;
-		unsigned char* data = (unsigned char*)malloc(header->width * header->height * 3);
+		int dataSize = header->width * header->height * 3;
+		if (image)
+		{
+			image = (uint8_t*)malloc(dataSize);
+		}
+		else
+		{
+			uint32_t malloc_size = MALLOC_SIZE(image);
+			if (malloc_size < dataSize)
+			{
+				image = (uint8_t*)realloc(image, dataSize);
+				printf("buffer remolloc=%p\n", image);
+			}
+		}
 		ret = readASCIIDataFromFile(fp, image, header->width, header->height, 24);
-		image = data;
 	}
 	else if (!strcmp(ppm_type, "P4"))
 	{
 		header->type = (PPMType)3;
-		unsigned char* data = (unsigned char*)malloc(header->width * header->height);
+		int dataSize = header->width * header->height;
+		if (image)
+		{
+			image = (uint8_t*)malloc(dataSize);
+		}
+		else
+		{
+			uint32_t malloc_size = MALLOC_SIZE(image);
+			if (malloc_size < dataSize)
+			{
+				image = (uint8_t*)realloc(image, dataSize);
+				printf("buffer remolloc=%p\n", image);
+			}
+		}
 		ret = readBinaryDataFromFile(fp, image, header->width, header->height, 8);
-		image = data;
 	}
 	else if (!strcmp(ppm_type, "P5"))
 	{
 		header->type = (PPMType)4;
-		unsigned char* data = (unsigned char*)malloc(header->width * header->height);
+		int dataSize = header->width * header->height;
+		if (image)
+		{
+			image = (uint8_t*)malloc(dataSize);
+		}
+		else
+		{
+			uint32_t malloc_size = MALLOC_SIZE(image);
+			if (malloc_size < dataSize)
+			{
+				image = (uint8_t*)realloc(image, dataSize);
+				printf("buffer remolloc=%p\n", image);
+			}
+		}
 		ret = readBinaryDataFromFile(fp, image, header->width, header->height, 8);
-		image = data;
 	}
 	else if (!strcmp(ppm_type, "P6"))
 	{
 		header->type = (PPMType)5;
-		unsigned char* data = (unsigned char*)malloc(header->width * header->height * 3);
+		int dataSize = header->width * header->height * 3;
+		if (image)
+		{
+			image = (uint8_t*)malloc(dataSize);
+		}
+		else
+		{
+			uint32_t malloc_size = MALLOC_SIZE(image);
+			if (malloc_size < dataSize)
+			{
+				image = (uint8_t*)realloc(image, dataSize);
+				printf("buffer remolloc=%p\n", image);
+			}
+		}
 		ret = readBinaryDataFromFile(fp, image, header->width, header->height, 24);
-		image = data;
 	}
 	else
 	{
 		LOGE("unkown ppm format %s", ppm_type);
 		ret = -1;
+	}
+	if (ppm_shared_buf == nullptr)
+	{
+		ppm_shared_buf = std::make_shared<unsigned char>(image, [](char* p) {
+			free(p);
+			});
+	}
+	else
+	{
+		ppm_shared_buf.reset(image, [](unsigned char* p) {
+			free(p);
+			});
 	}
 	fclose(fp);
 	return ret;
