@@ -196,7 +196,7 @@ bool isRAWFormat(int format)
 {
 	return (format > IMAGE_FORMAT_GRAY_MAX) && (format < IMAGE_FORMAT_RAW_MAX);
 }
-int mapStringToFormat(string value)
+int mapStringToFormat(std::string value)
 {
 	std::map<std::string, ImgFormat>::iterator it;
 	for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)

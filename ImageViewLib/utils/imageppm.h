@@ -16,6 +16,7 @@ typedef struct _PPM_INFO_HEADER
     PPMType type;
     int width;
     int height;
+    int channels;
     int maxValue;
 }PPM_INFO_HEADER;
 

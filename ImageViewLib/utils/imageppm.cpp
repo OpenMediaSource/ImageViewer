@@ -105,6 +105,7 @@ int PPMRead(const char* filename, unsigned char*& image, PPM_INFO_HEADER* header
 	if (!strcmp(ppm_type, "P1"))
 	{
 		header->type = (PPMType)0;
+		header->channels = 1;
 		int dataSize = header->width * header->height;
 		if (image)
 		{
@@ -124,6 +125,7 @@ int PPMRead(const char* filename, unsigned char*& image, PPM_INFO_HEADER* header
 	else if (!strcmp(ppm_type, "P2"))
 	{
 		header->type = (PPMType)1;
+		header->channels = 1;
 		int dataSize = header->width * header->height;
 		if (image)
 		{
@@ -143,6 +145,7 @@ int PPMRead(const char* filename, unsigned char*& image, PPM_INFO_HEADER* header
 	else if (!strcmp(ppm_type, "P3"))
 	{
 		header->type = (PPMType)2;
+		header->channels = 3;
 		int dataSize = header->width * header->height * 3;
 		if (image)
 		{
@@ -162,6 +165,7 @@ int PPMRead(const char* filename, unsigned char*& image, PPM_INFO_HEADER* header
 	else if (!strcmp(ppm_type, "P4"))
 	{
 		header->type = (PPMType)3;
+		header->channels = 1;
 		int dataSize = header->width * header->height;
 		if (image)
 		{
@@ -181,6 +185,7 @@ int PPMRead(const char* filename, unsigned char*& image, PPM_INFO_HEADER* header
 	else if (!strcmp(ppm_type, "P5"))
 	{
 		header->type = (PPMType)4;
+		header->channels = 1;
 		int dataSize = header->width * header->height;
 		if (image)
 		{
@@ -200,6 +205,7 @@ int PPMRead(const char* filename, unsigned char*& image, PPM_INFO_HEADER* header
 	else if (!strcmp(ppm_type, "P6"))
 	{
 		header->type = (PPMType)5;
+		header->channels = 3;
 		int dataSize = header->width * header->height * 3;
 		if (image)
 		{

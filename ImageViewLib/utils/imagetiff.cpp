@@ -5,6 +5,27 @@
 #include "imagetiff.h"
 #include "imagedefines.h"
 
+typedef struct
+{
+	short endian;
+	short magic;
+	unsigned long ifd_offset;
+} IFH;
+
+typedef struct
+{
+	short tag;
+	short type;
+	unsigned long size;
+	unsigned long val_offset;
+} DE;
+typedef struct
+{
+	short n;
+	DE* p;
+	unsigned long next_ifd_offset;
+} IFD;
+
 #define MC_GET_CHAR(__data__) __data__
 #define MC_GET_SHORT(__data__) ((__data__ & 0xFF) << 8) | (__data__ >> 8)
 #define MC_GET_LONG(__data__) ((__data__ & 0xFF) << 24) | ((__data__ & 0xFF00) << 8) | ((__data__ & 0xFF0000) >> 8) | ((__data__ & 0xFF000000) >> 24)
@@ -31,7 +52,7 @@ static char mashine_endian(void)
 }
 static std::shared_ptr<unsigned char> tiff_shared_buf = nullptr;
 
-char Tiff_read(unsigned char* image, const char* Path)
+int TiffRead(const char* filename, unsigned char* image, TIFF_INFO_HEADER* header)
 {
 	FILE* fd;
 	unsigned char buff, dev_endian = mashine_endian(), file_endian, TypeSize, Image_Start_TypeSize;
@@ -41,7 +62,7 @@ char Tiff_read(unsigned char* image, const char* Path)
 	IFH _IFH;
 	IFD _IFD;
 
-	fd = fopen(Path, "rb");
+	fd = fopen(filename, "rb");
 	count = fread(&(_IFH.endian), short_size, 1, fd);
 	if (count != 1)
 	{
@@ -304,18 +325,24 @@ char Tiff_read(unsigned char* image, const char* Path)
 			}
 		}
 	}
+	header->width = clo;
+	header->height = row;
+	header->channels = channel;
 	free(_IFD.p);
 	_IFD.p = NULL;
 	fclose(fd);
 	return 0;
 }
 
-char Tiff_write(unsigned char const* Image, unsigned int w, unsigned int h, unsigned char channel, const char* Path)
+int TiffWrite(const char* filename,unsigned char *image,TIFF_INFO_HEADER* header)
 {
+	int w = header->width;
+	int h = header->height;
+	int channel = header->channels;
 	IFH _IFH;
 	IFD _IFD;
 	FILE* fd;
-	fd = fopen(Path, "wb+");
+	fd = fopen(filename, "wb+");
 	unsigned long block_size = w * channel, sum = h * block_size;
 	unsigned long i, j, k;
 	/*********************************************
@@ -408,7 +435,7 @@ char Tiff_write(unsigned char const* Image, unsigned int w, unsigned int h, unsi
 			{
 				for (k = 0; k < channel; k++)
 				{
-					fwrite(Image + i * block_size + j * channel + k, uchar_szie, 1, fd);
+					fwrite(image + i * block_size + j * channel + k, uchar_szie, 1, fd);
 				}
 			}
 		}
@@ -464,7 +491,7 @@ char Tiff_write(unsigned char const* Image, unsigned int w, unsigned int h, unsi
 		{
 			for (j = 0; j < w; j++)
 			{
-				fwrite(Image + i * block_size + j, uchar_szie, 1, fd);
+				fwrite(image + i * block_size + j, uchar_szie, 1, fd);
 			}
 		}
 	}
