@@ -6,6 +6,8 @@
 #include "imagepixel.h"
 #include "imagestb.h"
 #include "imagedefines.h"
+#include "imagecstrans.h"
+#include "imagescale.h"
 #include "log.h"
 namespace NsImage
 {
@@ -98,13 +100,13 @@ namespace NsImage
                 }
                 });
         }
-        return readFileToMem(path.c_str(),requireSize,image);
+        return readFileToMem(path.c_str(), requireSize, image);
     }
     int ImWrite(std::string path, int width, int height, int format, unsigned char* image)
     {
         int requireSize = caculateImageSize(width, height, format);
         assert(requireSize != 0);
-        return writeMemToFile(path.c_str(),requireSize,image);
+        return writeMemToFile(path.c_str(), requireSize, image);
     }
     Mat ImRead(std::string path)
     {
@@ -144,26 +146,52 @@ namespace NsImage
     }
     void ImWrite(std::string path, Mat image)
     {
-
+        int size = image.rows() * image.cols() * image.channels();
+        writeMemToFile(path.c_str(), size, image.data());
     }
     Mat ImCopy(Mat image) {
-        Mat img;
-        return img;
+        return image.clone();
     }
     Mat ImClip(Mat image, Rect rect) {
-        Mat img;
+        Mat img(image, rect.x, rect.x + rect.w, rect.y, rect.y + rect.h);
         return img;
     }
-    Mat ImFlip(Mat image) {}
-    int ImSplit(Mat image, Mat& out, int channels) {
+    Mat ImFlip(Mat image) {
+
+    }
+    int ImSplit(Mat image, Mat& out, int chanel_idx) {
+        int width = image.rows();
+        int height = image.cols();
+        int chan = image.channels();
+        for (int i = 0;i < width;i++)
+            for (int j = 0;j < height;j++)
+                out.at<unsigned char>(i, j) = image.at<unsigned char>(i, j, chanel_idx);
         return 0;
     }
-    Mat ImMerge(Mat image0, Mat image1) {
-        Mat img;
+    Mat ImMerge(Mat src, Mat dst) {
+        int width = dst.rows();
+        int height = dst.cols();
+        int chan = dst.channels();
+        Mat img = dst.clone();
+        for (int i = 0;i < width;i++)
+            for (int j = 0;j < height;j++)
+                for (int k = 0;k < chan;k++)
+                {
+                    int dstVal = dst.at<unsigned char>(i, j, k);
+                    int srcVal = src.at<unsigned char>(i, j, k);
+                    int val = (srcVal + dstVal) / 2;
+                    dst.at<unsigned char>(i, j, k) = val;
+                }
         return img;
     }
     Mat ImResize(Mat image, Rect size, int algrithm) {
-        Mat img;
+        int width = image.rows();
+        int height = image.cols();
+        int chan = image.channels();
+        assert(chan == 3 || chan == 4);
+        int format = (chan == 4 ? IMAGE_FORMAT_RGBA : IMAGE_FORMAT_RGB24);
+        Mat img(size.w, size.h, chan);
+        image_scale(image.data(), width, height, img.data(), size.w, size.h, format);
         return img;
     }
     Mat ImShrink(Mat image, int BorderSize)
@@ -175,5 +203,75 @@ namespace NsImage
     {
         Mat img;
         return img;
+    }
+    int ImConvert(int width, int height, int srcFormat, unsigned char* src, int dstFormat, unsigned char* dst)
+    {
+        if (isYUVFormat(srcFormat) && isRGBFormat(dstFormat))
+        {
+            if (yuv_to_rgb(src, srcFormat, dst, dstFormat, width, height))
+            {
+                LOGE("yuv to rgb transfer failed");
+                return -1;
+            }
+        }
+        else if (isYUVFormat(srcFormat) && isYUVFormat(dstFormat))
+        {
+            if (yuv_to_yuv(src, srcFormat, dst, dstFormat, width, height))
+            {
+                LOGE("yuv to rgb transfer failed");
+                return -1;
+            }
+        }
+        else if (isRGBFormat(srcFormat) && isYUVFormat(dstFormat))
+        {
+            if (rgb_to_yuv(src, srcFormat, dst, dstFormat, width, height))
+            {
+                LOGE("yuv to rgb transfer failed");
+                return -1;
+            }
+        }
+        else if (isRGBFormat(srcFormat) && isRGBFormat(dstFormat))
+        {
+            if (rgb_to_rgb(src, srcFormat, dst, dstFormat, width, height))
+            {
+                LOGE("rgb to rgb transfer failed");
+                return -1;
+            }
+        }
+        else if (isRGBFormat(srcFormat) && isRAWFormat(dstFormat))
+        {
+            if (rgb_to_raw(src, srcFormat, dst, dstFormat, width, height))
+            {
+                LOGE("rgb to raw transfer failed");
+                return -1;
+            }
+        }
+        else if (isRAWFormat(srcFormat) && isRGBFormat(dstFormat))
+        {
+            if (raw_to_rgb(src, srcFormat, dst, dstFormat, width, height))
+            {
+                LOGE("rgb to rgb transfer failed");
+                return -1;
+            }
+        }
+        else if (isRAWFormat(srcFormat) && isRAWFormat(dstFormat))
+        {
+            if (raw_to_raw(src, srcFormat, dst, dstFormat, width, height))
+            {
+                LOGE("rgb to rgb transfer failed");
+                return -1;
+            }
+        }
+        else
+        {
+            LOGE("transfer src format %s to dst format %s not supported",
+                mapFormatToString(srcFormat).c_str(), mapFormatToString(dstFormat).c_str());
+            return -1;
+        }
+        return 0;
+    }
+    int ImScale(int srcW, int srcH, unsigned char* src, int dstW, int dstH, int format, unsigned char* dst)
+    {
+        return image_scale(src, srcW, srcH, dst, dstW, dstH, format);
     }
 };

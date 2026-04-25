@@ -137,7 +137,7 @@ namespace NsImage
         }
 
         // Create a new matrix with allocated memory
-        Mat(int rows, int cols, int channels, int depth)
+        Mat(int rows, int cols, int channels, int depth = CV_8U)
             : offset_row(0), offset_col(0), rows_(rows), cols_(cols), channels_(channels) {
             if (depth == CV_8U)
                 data_ptr = std::make_shared<DataImpl<uint8_t>>(rows, cols, channels);
@@ -273,7 +273,9 @@ namespace NsImage
         const T* ptr(int row) const {
             return &at<T>(row, 0, 0);
         }
-
+        unsigned char* data() {
+            return &at<unsigned char>(0, 0, 0);
+        }
         // ----- Properties -----
         int rows() const { return rows_; }
         int cols() const { return cols_; }
@@ -293,6 +295,7 @@ namespace NsImage
         template<typename T>
         Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>& getEigenMatrix();
     };
+    //for only image with some rgb format
     Mat ImRead(std::string path);
     void ImWrite(std::string path, Mat image);
     Mat ImCopy(Mat image);
@@ -300,11 +303,14 @@ namespace NsImage
     Mat ImFlip(Mat image);
     int ImSplit(Mat image, Mat& out, int channels);
     Mat ImMerge(Mat image0, Mat image1);
-    Mat ImResize(Mat image, int width, int height, int algrithm);
+    Mat ImResize(Mat image, int width, int height);
     Mat ImConvol(Mat image, Mat kernel);
     Mat ImShrink(Mat image, int BorderSize);
     Mat ImExpand(Mat image, int BorderSize);
+    //for all image with rgb or yuv format
     int ImRead(std::string path, int width, int height, int format,unsigned char* image);
     int ImWrite(std::string path, int width, int height, int format,unsigned char* image);
-}
+    int ImConvert(int srcW, int srcH, int srcFormat,unsigned char* src,int dstW, int dstH, int dstFormat,unsigned char* dst);
+    int ImScale(int srcW, int srcH,unsigned char* src,int dstW, int dstH, int format,unsigned char* dst);
+};
 #endif
