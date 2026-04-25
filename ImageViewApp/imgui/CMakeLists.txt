@@ -9,6 +9,10 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+#option(USE_WIN32_OPENGL "Use WIN32 Platform and OpenGL renderer" ON)
+#if(USE_WIN32_OPENGL)
+#FILE(GLOB SRC_FILE_BACKEND "backend/imgui_impl_win32.cpp""backend/imgui_impl_opengl3.cpp")
+#endif()
 FILE(GLOB_RECURSE SRC_FILE "*.cpp")
 
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/misc)
