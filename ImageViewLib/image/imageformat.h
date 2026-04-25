@@ -101,6 +101,7 @@ typedef enum {
 
 unsigned int caculateImageSize(unsigned int width,unsigned int height,int format);
 unsigned int getImageBitsPerPix(int format);
+unsigned int getImageStride(int format,int width,int alignment);
 int mapStringToFormat(std::string value);
 std::string mapFormatToString(int value);
 bool isNormalFormat(int format);

@@ -15,57 +15,6 @@
 #define F_OK 0
 #endif
 
-int readFileToMem(const char* filename, int size, unsigned char* image)
-{
-	if (image == nullptr)
-	{
-		LOGI("image ptr is null");
-		return -1;
-	}
-
-	if (access(filename, F_OK))
-	{
-		LOGE("file %s not exsist", filename);
-		return -1;
-	}
-	FILE* fd = fopen(filename, "rb");
-	if (fd == NULL)
-	{
-		LOGE("open failed!");
-		exit(1);
-	}
-	size_t read_size = fread(image, size, 1, fd);
-	if (read_size < 0)
-	{
-		LOGI("read file %s failed", filename);
-		return -2;
-	}
-	fclose(fd);
-	return 0;
-}
-int writeMemToFile(const char* filename, int size, unsigned char* image)
-{
-	if (image == nullptr)
-	{
-		LOGE("image ptr is null");
-		return -1;
-	}
-	FILE* fd = fopen(filename, "wb");
-	if (fd == NULL)
-	{
-		LOGE("open file %s failed!", filename);
-		exit(1);
-	}
-	size_t write_size = fwrite(image, size, 1, fd);
-	if (write_size < 0)
-	{
-		LOGE("write file %s failed", filename);
-		return -2;
-	}
-	fclose(fd);
-	return 0;
-}
-
 std::string getFileExtension(const std::string& filename) {
     size_t lastSlash = filename.find_last_of("/\\");
     size_t lastDot = filename.find_last_of('.');

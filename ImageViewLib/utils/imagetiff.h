@@ -10,6 +10,6 @@ typedef struct _TIFF_INFO_HEADER
     int channels;
 }TIFF_INFO_HEADER;
 
-int TiffRead(unsigned char* Image, const char* filename,TIFF_INFO_HEADER* header);
+int TiffRead(const char* filename,unsigned char *image,TIFF_INFO_HEADER* header);
 int TiffWrite(const char* filename,unsigned char *image,TIFF_INFO_HEADER* header);
 #endif

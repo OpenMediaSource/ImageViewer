@@ -348,6 +348,100 @@ unsigned int getImageBitsPerPix(int format)
 	}
 	return bitsPerPix;
 }
+#define ALIGN_UP(x, align) (((x) + (align) - 1) / (align) * (align))
+unsigned int getImageBitsPerPix(int format, int width, int alignemnt)
+{
+	unsigned int	stride = ALIGN_UP(width, alignemnt);
+	switch (format)
+	{
+		// YUV444 series
+	case IMAGE_FORMAT_YUV:
+	case IMAGE_FORMAT_RGB24:
+	case IMAGE_FORMAT_BGR24:
+		stride = ALIGN_UP(width * 3, alignemnt);
+		break;
+	case IMAGE_FORMAT_AYUV:
+		stride = ALIGN_UP(width * 4, alignemnt);
+		break;
+	case IMAGE_FORMAT_P208:
+	case IMAGE_FORMAT_422H:
+	case IMAGE_FORMAT_Y210:
+	case IMAGE_FORMAT_YV16:
+	case IMAGE_FORMAT_YV32:
+	case IMAGE_FORMAT_Y410:
+	case IMAGE_FORMAT_Y416:
+	case IMAGE_FORMAT_444P:
+	case IMAGE_FORMAT_YV24:
+	case IMAGE_FORMAT_Y216:
+	case IMAGE_FORMAT_NV12:
+	case IMAGE_FORMAT_NV21:
+	case IMAGE_FORMAT_YV12:
+	case IMAGE_FORMAT_I420:
+	case IMAGE_FORMAT_422V:
+	case IMAGE_FORMAT_NV11:
+	case IMAGE_FORMAT_411P:
+	case IMAGE_FORMAT_411R:
+	case IMAGE_FORMAT_RGBP:
+	case IMAGE_FORMAT_BGRP:
+	case IMAGE_FORMAT_Y8:
+	case IMAGE_FORMAT_Y800:
+	case IMAGE_FORMAT_RAW8_RGGB:
+	case IMAGE_FORMAT_RAW8_GBRG:
+	case IMAGE_FORMAT_RAW8_BGGR:
+	case IMAGE_FORMAT_RAW8_GRBG:
+	case IMAGE_FORMAT_AI44:
+
+		stride = ALIGN_UP(width, alignemnt);
+		break;
+	case IMAGE_FORMAT_YUY2:
+	case IMAGE_FORMAT_VYUY:
+	case IMAGE_FORMAT_YVYU:
+	case IMAGE_FORMAT_P010:
+	case IMAGE_FORMAT_P016:
+	case IMAGE_FORMAT_I010:
+	case IMAGE_FORMAT_BGR565:
+	case IMAGE_FORMAT_RGB565:
+	case IMAGE_FORMAT_ARGB4:
+	case IMAGE_FORMAT_XRGB4:
+	case IMAGE_FORMAT_X1RGB5:
+	case IMAGE_FORMAT_A1RGB5:
+	case IMAGE_FORMAT_Y16:
+	case IMAGE_FORMAT_RAW10_RGGB:
+	case IMAGE_FORMAT_RAW10_GBRG:
+	case IMAGE_FORMAT_RAW10_BGGR:
+	case IMAGE_FORMAT_RAW10_GRBG:
+	case IMAGE_FORMAT_RAW12_RGGB:
+	case IMAGE_FORMAT_RAW12_GBRG:
+	case IMAGE_FORMAT_RAW12_BGGR:
+	case IMAGE_FORMAT_RAW12_GRBG:
+	case IMAGE_FORMAT_RAW16_RGGB:
+	case IMAGE_FORMAT_RAW16_GBRG:
+	case IMAGE_FORMAT_RAW16_BGGR:
+	case IMAGE_FORMAT_RAW16_GRBG:
+		stride = ALIGN_UP(width * 2, alignemnt);
+		break;
+	case IMAGE_FORMAT_RGBA:
+	case IMAGE_FORMAT_BGRA:
+	case IMAGE_FORMAT_ARGB:
+	case IMAGE_FORMAT_ABGR:
+	case IMAGE_FORMAT_RGBX:
+	case IMAGE_FORMAT_BGRX:
+	case IMAGE_FORMAT_XRGB:
+	case IMAGE_FORMAT_XBGR:
+	case IMAGE_FORMAT_AR30:
+	case IMAGE_FORMAT_AB30:
+		stride = ALIGN_UP(width * 4, alignemnt);
+		break;
+	case IMAGE_FORMAT_ARGB64:
+	case IMAGE_FORMAT_ABGR64:
+		stride = ALIGN_UP(width * 8, alignemnt);
+		break;
+	default:
+		LOGI("unkown format");
+		break;
+	}
+	return stride;
+}
 unsigned int caculateImageSize(unsigned int width, unsigned int height, int format)
 {
 	unsigned int size = 0;

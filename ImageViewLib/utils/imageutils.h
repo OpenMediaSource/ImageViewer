@@ -16,7 +16,5 @@
 using namespace std;
 
 unsigned long getCurrentTime();
-int writeMemToFile(const char* filename,int size,unsigned char *image);
-int readFileToMem(const char* filename,int size,unsigned char *image);
 std::string getFileExtension(const std::string& filename);
 #endif // IMAGEUTILS_H

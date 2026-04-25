@@ -291,18 +291,10 @@ namespace NsImage
 
         // ----- Access underlying Eigen matrix (only if continuous and correct type) -----
         template<typename T>
-        Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>& getEigenMatrix() {
-            assert(!empty());
-            assert((std::is_same<T, uint8_t>::value && depth() == CV_8U) ||
-                (std::is_same<T, int32_t>::value && depth() == CV_32S) ||
-                (std::is_same<T, float>::value && depth() == CV_32F) ||
-                (std::is_same<T, double>::value && depth() == CV_64F));
-            assert(isContinuous());
-            return static_cast<DataImpl<T>*>(data_ptr.get())->data;
-        }
+        Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>& getEigenMatrix();
     };
-    Mat ImRead(std::string path, int flags);
-    void ImWrite(std::string path, Mat image, int flags);
+    Mat ImRead(std::string path);
+    void ImWrite(std::string path, Mat image);
     Mat ImCopy(Mat image);
     Mat ImClip(Mat image, int width, int height);
     Mat ImFlip(Mat image);
@@ -312,5 +304,7 @@ namespace NsImage
     Mat ImConvol(Mat image, Mat kernel);
     Mat ImShrink(Mat image, int BorderSize);
     Mat ImExpand(Mat image, int BorderSize);
+    int ImRead(std::string path, int width, int height, int format,unsigned char* image);
+    int ImWrite(std::string path, int width, int height, int format,unsigned char* image);
 }
 #endif
