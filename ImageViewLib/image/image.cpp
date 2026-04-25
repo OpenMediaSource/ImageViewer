@@ -184,11 +184,6 @@ namespace NsImage
                 }
         return img;
     }
-    Mat ImClip(Mat image, Rect rect)
-    {
-        Mat dst(image, rect.x, rect.x + rect.w, rect.y, rect.y + rect.h);
-        return dst;
-    }
     Mat ImShrink(Mat image, int BorderSize)
     {
         Mat img;
