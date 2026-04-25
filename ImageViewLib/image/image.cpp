@@ -184,15 +184,10 @@ namespace NsImage
                 }
         return img;
     }
-    Mat ImResize(Mat image, Rect size, int algrithm) {
-        int width = image.rows();
-        int height = image.cols();
-        int chan = image.channels();
-        assert(chan == 3 || chan == 4);
-        int format = (chan == 4 ? IMAGE_FORMAT_RGBA : IMAGE_FORMAT_RGB24);
-        Mat img(size.w, size.h, chan);
-        image_scale(image.data(), width, height, img.data(), size.w, size.h, format);
-        return img;
+    Mat ImClip(Mat image, Rect rect)
+    {
+        Mat dst(image, rect.x, rect.x + rect.w, rect.y, rect.y + rect.h);
+        return dst;
     }
     Mat ImShrink(Mat image, int BorderSize)
     {

@@ -299,11 +299,10 @@ namespace NsImage
     Mat ImRead(std::string path);
     void ImWrite(std::string path, Mat image);
     Mat ImCopy(Mat image);
-    Mat ImClip(Mat image, int width, int height);
+    Mat ImClip(Mat image, Rect rect);
     Mat ImFlip(Mat image);
     int ImSplit(Mat image, Mat& out, int channels);
     Mat ImMerge(Mat image0, Mat image1);
-    Mat ImResize(Mat image, int width, int height);
     Mat ImConvol(Mat image, Mat kernel);
     Mat ImShrink(Mat image, int BorderSize);
     Mat ImExpand(Mat image, int BorderSize);
