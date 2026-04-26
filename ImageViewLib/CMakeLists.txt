@@ -30,7 +30,7 @@ endif()
 file(GLOB SRC_FILE 
     ${CMAKE_CURRENT_SOURCE_DIR}/image/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/process/*.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/transfer/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/stb/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/utils/*.cpp)
 
 # find_library(HAS_PNG_LIB NAMES png)

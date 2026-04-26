@@ -1,4 +1,4 @@
-#include "imagejpg.h"
+#include "tinyjpg.h"
 
 #define tjei_min(a, b) ((a) < b) ? (a) : (b);
 #define tjei_max(a, b) ((a) < b) ? (b) : (a);

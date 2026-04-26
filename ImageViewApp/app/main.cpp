@@ -17,6 +17,7 @@
 #include <windows.h>
 #include <GL/gl.h>
 #include <tchar.h>
+#include "app.h"
 
 // Data stored per platform window
 struct WGL_WindowData { HDC hDC; };
@@ -128,7 +129,7 @@ int main(int, char**)
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplWin32_NewFrame();
         ImGui::NewFrame();
-
+#if 0
         // 1. Show the big demo window (Most of the sample code is in ImGui::ShowDemoWindow()! You can browse its code to learn more about Dear ImGui!).
         if (show_demo_window)
             ImGui::ShowDemoWindow(&show_demo_window);
@@ -165,7 +166,9 @@ int main(int, char**)
                 show_another_window = false;
             ImGui::End();
         }
-
+#else
+        Application::RenderUi();
+#endif
         // Rendering
         ImGui::Render();
         glViewport(0, 0, g_Width, g_Height);
