@@ -114,8 +114,24 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 namespace Application
 {
     static void RenderWindowMenuBarFileOption(AppContext* demo_data)
-
     {
+        if (ImGui::MenuItem("Open", "Ctrl+O"))
+        {
+#if 0
+            ImGuiFD::OpenDialog("Choose Dir",ImGuiFDMode_OpenDir, ".");
+            std::string path;
+            if (ImGuiFD::BeginDialog("Choose Dir")) {
+                if (ImGuiFD::ActionDone()) {
+                    if (ImGuiFD::SelectionMade()) {
+                        path = ImGuiFD::GetSelectionPathString(0);
+                    }
+                    ImGuiFD::CloseCurrentDialog();
+                }
+
+                ImGuiFD::EndDialog();
+            }
+#endif
+        }
         if (ImGui::MenuItem("Save", "Ctrl+S")) {}
         if (ImGui::MenuItem("Save As..")) {}
         ImGui::Separator();
@@ -124,19 +140,12 @@ namespace Application
             IMGUI_APP_MARKER("Examples/Menu/Options");
             static bool enabled = true;
             ImGui::MenuItem("Enabled", "", &enabled);
-            ImGui::BeginChild("child", ImVec2(0, 60), ImGuiChildFlags_Borders);
-            for (int i = 0; i < 10; i++)
-                ImGui::Text("Scrolling Text %d", i);
-            ImGui::EndChild();
-            static float f = 0.5f;
-            static int n = 0;
-            ImGui::SliderFloat("Value", &f, 0.0f, 1.0f);
-            ImGui::InputFloat("Input", &f, 0.1f);
-            ImGui::Combo("Combo", &n, "Yes\0No\0Maybe\0\0");
+            static bool b = true;
+            ImGui::Checkbox("SomeOption", &b);
             ImGui::EndMenu();
         }
 
-        if (ImGui::BeginMenu("Colors"))
+        if (ImGui::BeginMenu("Background"))
         {
             IMGUI_APP_MARKER("Examples/Menu/Colors");
             float sz = ImGui::GetTextLineHeight();
@@ -151,23 +160,6 @@ namespace Application
             }
             ImGui::EndMenu();
         }
-
-        // Here we demonstrate appending again to the "Options" menu (which we already created above)
-        // Of course in this demo it is a little bit silly that this function calls BeginMenu("Options") twice.
-        // In a real code-base using it would make senses to use this feature from very different code locations.
-        if (ImGui::BeginMenu("Options")) // <-- Append!
-        {
-            IMGUI_APP_MARKER("Examples/Menu/Append to an existing menu");
-            static bool b = true;
-            ImGui::Checkbox("SomeOption", &b);
-            ImGui::EndMenu();
-        }
-
-        if (ImGui::BeginMenu("Disabled", false)) // Disabled
-        {
-            IM_ASSERT(0);
-        }
-        if (ImGui::MenuItem("Checked", NULL, true)) {}
         ImGui::Separator();
         if (ImGui::MenuItem("Quit", "Alt+F4")) {}
     }
@@ -217,7 +209,6 @@ namespace Application
 
             ImGui::EndMenu();
         }
-        ImGui::EndMenuBar();
     }
     void RenderUi()
     {

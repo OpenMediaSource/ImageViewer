@@ -19,10 +19,12 @@ set(ImGuiLibDir ${CMAKE_CURRENT_SOURCE_DIR}/imgui)
 include_directories(${ImGuiLibDir})
 include_directories(${ImGuiLibDir}/misc)
 include_directories(${ImGuiLibDir}/backend)
+include_directories(${ImGuiLibDir}/plugins)
+
 link_directories(${ImageViewLibDir}/lib)
 
 add_subdirectory(${ImGuiLibDir})
 
 add_executable(${TARGET} ${SRC_FILE})
 target_link_libraries(${TARGET} ImageView opengl32 gdi32 dwmapi $<TARGET_OBJECTS:imgui>)
-
+set_target_properties(${TARGET} PROPERTIES WIN32_EXECUTABLE ON)

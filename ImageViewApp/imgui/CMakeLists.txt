@@ -17,6 +17,11 @@ FILE(GLOB_RECURSE SRC_FILE "*.cpp")
 
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/misc)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/backend)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugins/imgInspect)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugins/imGuiFD)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugins/memoryEditor)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugins/textEditor)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugins/zoomableImage)
 
 add_library(imgui OBJECT ${SRC_FILE})
 
