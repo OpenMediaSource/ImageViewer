@@ -203,9 +203,10 @@ namespace ds {
 		}
 	};
 
+	static const char null_char = '\0';
+
 	class string {
 	public:
-		static constexpr char null_char = '\0';
 		vector<char> data;
 		inline string() {
 			
