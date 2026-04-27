@@ -108,7 +108,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 
 #include "imgui.h"
 #include "app.h"
-#include "imGuiFD/ImGuiFD.h"
+#include "imGuiFileDialog/ImGuiFileDialog.h"
 
 #include <iostream>
 
@@ -116,9 +116,11 @@ namespace Application
 {
     static void RenderWindowMenuBarFileOption(AppContext* demo_data)
     {
-        if (ImGui::MenuItem("Open", "Ctrl+O"))
+        //if (ImGui::MenuItem("Open", "Ctrl+O"))
+        if (ImGui::Button("Open"))
         {
-            ImGuiFD::OpenDialog("Choose Dir",ImGuiFDMode_OpenDir, ".");
+#if 0
+            ImGuiFD::OpenDialog("Choose Dir", ImGuiFDMode_OpenDir, ".");
             std::string path;
             if (ImGuiFD::BeginDialog("Choose Dir")) {
                 if (ImGuiFD::ActionDone()) {
@@ -130,6 +132,22 @@ namespace Application
 
                 ImGuiFD::EndDialog();
             }
+#else
+        IGFD::FileDialogConfig config;
+        config.path = ".";
+        ImGuiFileDialog::Instance()->OpenDialog("ChooseFileDlgKey", "Choose File", ".cpp,.h,.hpp", config);
+        // display
+        if (ImGuiFileDialog::Instance()->Display("ChooseFileDlgKey")) {
+            if (ImGuiFileDialog::Instance()->IsOk()) { // action if OK
+                std::string filePathName = ImGuiFileDialog::Instance()->GetFilePathName();
+                std::string filePath = ImGuiFileDialog::Instance()->GetCurrentPath();
+                // action
+            }
+
+            // close
+            ImGuiFileDialog::Instance()->Close();
+        }
+#endif
         }
         if (ImGui::MenuItem("Save", "Ctrl+S")) {}
         if (ImGui::MenuItem("Save As..")) {}

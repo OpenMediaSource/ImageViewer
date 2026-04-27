@@ -22,6 +22,7 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugins/imGuiFD)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugins/memoryEditor)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugins/textEditor)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugins/zoomableImage)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugins/imGuiFileDialog)
 
 add_library(imgui OBJECT ${SRC_FILE})
 
