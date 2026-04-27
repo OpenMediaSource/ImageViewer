@@ -108,6 +108,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 
 #include "imgui.h"
 #include "app.h"
+#include "imGuiFD/ImGuiFD.h"
 
 #include <iostream>
 
@@ -117,7 +118,6 @@ namespace Application
     {
         if (ImGui::MenuItem("Open", "Ctrl+O"))
         {
-#if 0
             ImGuiFD::OpenDialog("Choose Dir",ImGuiFDMode_OpenDir, ".");
             std::string path;
             if (ImGuiFD::BeginDialog("Choose Dir")) {
@@ -130,24 +130,13 @@ namespace Application
 
                 ImGuiFD::EndDialog();
             }
-#endif
         }
         if (ImGui::MenuItem("Save", "Ctrl+S")) {}
         if (ImGui::MenuItem("Save As..")) {}
         ImGui::Separator();
-        if (ImGui::BeginMenu("Options"))
-        {
-            IMGUI_APP_MARKER("Examples/Menu/Options");
-            static bool enabled = true;
-            ImGui::MenuItem("Enabled", "", &enabled);
-            static bool b = true;
-            ImGui::Checkbox("SomeOption", &b);
-            ImGui::EndMenu();
-        }
-
         if (ImGui::BeginMenu("Background"))
         {
-            IMGUI_APP_MARKER("Examples/Menu/Colors");
+            IMGUI_APP_MARKER("Memu/Background");
             float sz = ImGui::GetTextLineHeight();
             for (int i = 0; i < ImGuiCol_COUNT; i++)
             {
