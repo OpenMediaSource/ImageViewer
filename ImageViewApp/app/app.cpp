@@ -425,6 +425,7 @@ namespace Application
             ImGui::End();
         }
         ImGui::End();
+        glDeleteTextures(1, &textureId);
     }
 
     void RenderUi()
