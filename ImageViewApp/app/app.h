@@ -1,6 +1,7 @@
 
 #ifndef IMGUI_APPLICATION
 #define IMGUI_APPLICATION
+#include <string>
 namespace Application
 {
     typedef struct _AppContext
@@ -12,7 +13,7 @@ namespace Application
         bool ShowAppCustomRendering = false;
         bool ShowAppDocuments = false;
         bool ShowAppDockSpace = false;
-        bool ShowAppLog = false;
+        bool ShowAppLog = true;
         bool ShowAppLayout = false;
         bool ShowAppPropertyEditor = false;
         bool ShowAppSimpleOverlay = false;
@@ -30,6 +31,7 @@ namespace Application
         bool ShowAbout = false;
         // Other data
         bool DisableSections = false;
+        std::string openPath;
     }AppContext;
     static void RenderWindowMenuBarFileOption(AppContext* APPCtx);
     static void RenderWindowMenuBar(AppContext* APPCtx);
