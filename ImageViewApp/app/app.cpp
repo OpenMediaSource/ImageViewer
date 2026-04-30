@@ -248,6 +248,7 @@ namespace Application
         AppLog log;
         bool imgWindowOpen;
         bool ctrlWindowOpen;
+        bool hexWindowOpen;
     }ImageContext;
     // Demonstrate creating a simple log window with basic filtering.
     static void RenderShowAppLog(AppContext* appCtx)
@@ -414,7 +415,8 @@ namespace Application
                 if (ImGui::BeginMenu("View"))
                 {
                     IMGUI_APP_MARKER("Menu/View");
-                    ImGui::MenuItem("ControlPanel", "", &imgCtx->ctrlWindowOpen);
+                    ImGui::MenuItem("CtrlPanel", "", &imgCtx->ctrlWindowOpen);
+                    ImGui::MenuItem("HexPanel", "", &imgCtx->hexWindowOpen);
                     ImGui::EndMenu();
                 }
                 ImGui::EndMenuBar();
@@ -449,6 +451,13 @@ namespace Application
                     1000.0f / io.Framerate, io.Framerate);
                 ImGui::End();
             }
+        }
+        if (imgCtx->hexWindowOpen)
+        {
+            static MemoryEditor mem_edit_1;
+            static char data[0x10000];
+            size_t data_size = 0x10000;
+            mem_edit_1.DrawWindow("Memory Editor", data, data_size);
         }
     }
     static AppContext appContext = {};
