@@ -4,37 +4,28 @@
 #include <string>
 namespace Application
 {
+    typedef enum _APPStatus
+    {
+        STATUS_UNKOWN,
+        STATUS_OK,
+        STATUS_QUIT,
+        STATUS_CRASH
+    }APPStatus;
     typedef struct _AppContext
     {
-        // Examples Apps (accessible from the "Examples" menu)
-        bool ShowMainMenuBar = false;
-        bool ShowAppAssetsBrowser = false;
-        bool ShowAppConsole = false;
-        bool ShowAppCustomRendering = false;
-        bool ShowAppDocuments = false;
-        bool ShowAppDockSpace = false;
-        bool ShowAppLog = true;
-        bool ShowAppLayout = false;
-        bool ShowAppPropertyEditor = false;
-        bool ShowAppSimpleOverlay = false;
-        bool ShowAppAutoResize = false;
-        bool ShowAppConstrainedResize = false;
-        bool ShowAppFullscreen = false;
-        bool ShowAppLongText = false;
-        bool ShowAppWindowTitles = false;
-
-        // Dear ImGui Tools (accessible from the "Tools" menu)
-        bool ShowMetrics = false;
-        bool ShowDebugLog = false;
-        bool ShowIDStackTool = false;
+        bool ShowAppLog = false;
+        APPStatus AppStatus = STATUS_OK;
         bool ShowStyleEditor = false;
         bool ShowAbout = false;
         // Other data
         bool DisableSections = false;
         std::string openPath;
+        void* ImageContext;
     }AppContext;
     static void RenderWindowMenuBarFileOption(AppContext* APPCtx);
     static void RenderWindowMenuBar(AppContext* APPCtx);
-    void RenderUi();
+    APPStatus RenderUi();
+    void CleanUp();
+    void Initial();
 }; //namespace 
 #endif

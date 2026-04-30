@@ -110,6 +110,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "app.h"
 #include "imGuiFileDialog/ImGuiFileDialog.h"
 #include "zoomableImage/imgui_zoomable_image.h"
+#include "memoryEditor/imgui_memory_editor.h"
 #include "imgui_impl_opengl3.h"
 
 #include <iostream>
@@ -238,16 +239,26 @@ namespace Application
             ImGui::End();
         }
     };
-
-    // Demonstrate creating a simple log window with basic filtering.
-    static void ShowAppLog(bool* p_open)
+    typedef struct _ImageContext
     {
-        static AppLog log;
+        int width = 320;
+        int height = 240;
+        ImGuiImage::State zoomState;
+        GLuint textureId;
+        AppLog log;
+        bool imgWindowOpen;
+        bool ctrlWindowOpen;
+    }ImageContext;
+    // Demonstrate creating a simple log window with basic filtering.
+    static void RenderShowAppLog(AppContext* appCtx)
+    {
+        ImageContext* imgCtx=static_cast<ImageContext*>(appCtx->ImageContext);
+        AppLog& log =imgCtx->log;
         // For the demo: add a debug button _BEFORE_ the normal log window contents
         // We take advantage of a rarely used feature: multiple calls to Begin()/End() are appending to the _same_ window.
         // Most of the contents of the window will be added by the log.Draw() call.
         ImGui::SetNextWindowSize(ImVec2(500, 400), ImGuiCond_FirstUseEver);
-        ImGui::Begin("Debug: Log", p_open);
+        ImGui::Begin("Debug: Log");
         IMGUI_APP_MARKER("Debug/Log");
         if (ImGui::SmallButton("[Debug] Add 5 entries"))
         {
@@ -266,7 +277,7 @@ namespace Application
         ImGui::End();
 
         // Actually call in the regular Log helper (which will Begin() into the same window as we just did)
-        log.Draw("Debug: Log", p_open);
+        log.Draw("Debug: Log");
     }
 
     static void RenderWindowMenuBar(AppContext* APPCtx)
@@ -286,7 +297,9 @@ namespace Application
                 if (ImGui::MenuItem("Save", "Ctrl+S")) {}
                 if (ImGui::MenuItem("Save As..")) {}
                 ImGui::Separator();
-                if (ImGui::MenuItem("Quit", "Alt+F4")) {}
+                if (ImGui::MenuItem("Quit", "Alt+F4")) {
+                    APPCtx->AppStatus = APPStatus::STATUS_QUIT;
+                }
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu("Settings"))
@@ -332,18 +345,17 @@ namespace Application
     }
     static void RenderImageWindow(AppContext* APPCtx)
     {
-        ImGui::Begin("Image Window");
-        IMGUI_APP_MARKER("Image");
+        ImageContext* imgCtx = static_cast<ImageContext*>(APPCtx->ImageContext);
         // Our state
         ImGuiIO& io = ImGui::GetIO(); (void)io;
-        io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;     // Enable Keyboard Controls
-        const size_t width = 320, height = 240;
-        ImGuiImage::State zoomState;
+        const size_t width = imgCtx->width, height = imgCtx->height;
+        ImGuiImage::State& zoomState = imgCtx->zoomState;
         zoomState.textureSize = ImVec2(width, height);
+        GLuint& textureId = imgCtx->textureId;
+
         ImVec4 clearColor{ 0.45f, 0.55f, 0.60f, 1.00f };
         ImVec2 displaySize{ 0, 0 };
         // Create an OpenGL texture
-        GLuint textureId = 0;
         {
             // Initialize OpenGL texture
             glGenTextures(1, &textureId);
@@ -394,43 +406,59 @@ namespace Application
         ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
         ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
         {
-            ImGui::Begin("Image Window");
+            ImGuiWindowFlags window_flags = ImGuiWindowFlags_MenuBar;
+            ImGui::Begin("Image Window",&imgCtx->imgWindowOpen,window_flags);
+            IMGUI_APP_MARKER("Image");
+            if (ImGui::BeginMenuBar())
+            {
+                if (ImGui::BeginMenu("View"))
+                {
+                    IMGUI_APP_MARKER("Menu/View");
+                    ImGui::MenuItem("ControlPanel", "", &imgCtx->ctrlWindowOpen);
+                    ImGui::EndMenu();
+                }
+                ImGui::EndMenuBar();
+            }
             displaySize = ImGui::GetContentRegionAvail();
             ImGuiImage::Zoomable(textureId, displaySize, &zoomState);
             ImGui::End();
         }
-
-        // Create a window displaying information about the test image
-        ImGui::SetNextWindowPos(controlsWindowPos, ImGuiCond_Once);
+        if (imgCtx->ctrlWindowOpen)
         {
-            ImGui::Begin("Controls Window");
-            ImGui::Checkbox("Enable Zoom/Pan", &zoomState.zoomPanEnabled);
-            ImGui::Checkbox("Maintain Aspect Ratio", &zoomState.maintainAspectRatio);
-            if (ImGui::Button("Reset Zoom/Pan"))
+            // Create a window displaying information about the test image
+            ImGui::SetNextWindowPos(controlsWindowPos, ImGuiCond_Once);
             {
-                zoomState.zoomLevel = 1.0f;
-                zoomState.panOffset = ImVec2(0.0f, 0.0f);
+                ImGui::Begin("Controls Window");
+                ImGui::Checkbox("Enable Zoom/Pan", &zoomState.zoomPanEnabled);
+                ImGui::Checkbox("Maintain Aspect Ratio", &zoomState.maintainAspectRatio);
+                if (ImGui::Button("Reset Zoom/Pan"))
+                {
+                    zoomState.zoomLevel = 1.0f;
+                    zoomState.panOffset = ImVec2(0.0f, 0.0f);
+                }
+                ImGui::Separator();
+                ImGui::Text("Texture Size: %zu x %zu", width, height);
+                ImGui::Text("Display Size: %.0f x %.0f", displaySize.x, displaySize.y);
+                ImGui::Text("Zoom Level: %.2f%%", zoomState.zoomLevel * 100.0f);
+                ImGui::Text("Pan Offset: (%.2f, %.2f)", zoomState.panOffset.x * width,
+                    zoomState.panOffset.y * height);
+                ImGui::Text("Mouse Pos: (%.2f, %.2f)", zoomState.mousePosition.x,
+                    zoomState.mousePosition.y);
+                ImGui::Separator();
+                ImGui::Text("Application average %.3f ms/frame (%.1f FPS)",
+                    1000.0f / io.Framerate, io.Framerate);
+                ImGui::End();
             }
-            ImGui::Separator();
-            ImGui::Text("Texture Size: %zu x %zu", width, height);
-            ImGui::Text("Display Size: %.0f x %.0f", displaySize.x, displaySize.y);
-            ImGui::Text("Zoom Level: %.2f%%", zoomState.zoomLevel * 100.0f);
-            ImGui::Text("Pan Offset: (%.2f, %.2f)", zoomState.panOffset.x * width,
-                zoomState.panOffset.y * height);
-            ImGui::Text("Mouse Pos: (%.2f, %.2f)", zoomState.mousePosition.x,
-                zoomState.mousePosition.y);
-            ImGui::Separator();
-            ImGui::Text("Application average %.3f ms/frame (%.1f FPS)",
-                1000.0f / io.Framerate, io.Framerate);
-            ImGui::End();
         }
-        ImGui::End();
-        glDeleteTextures(1, &textureId);
     }
-
-    void RenderUi()
+    static AppContext appContext = {};
+    void Initial()
     {
-        static AppContext appContext;
+        static ImageContext imageCtx = {};
+        appContext.ImageContext=&imageCtx;
+    }
+    APPStatus RenderUi()
+    {
         ImVec2 frameSize = ImGui::GetMainViewport()->Size;
         ImVec2 imageWindowPos = ImVec2(frameSize.x * 0.1f, frameSize.y * 0.1f);
         ImVec2 imageWindowSize = ImVec2(frameSize.x * 0.5f, frameSize.y * 0.5f);
@@ -440,8 +468,18 @@ namespace Application
         ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
         ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
         RenderWindowMenuBar(&appContext);
-        ShowAppLog(&appContext.ShowAppLog);
+        if (appContext.ShowAppLog)
+            RenderShowAppLog(&appContext);
         RenderImageWindow(&appContext);
+        return appContext.AppStatus;
     }
+    void CleanUp()
+    {
+        ImageContext* imgCtx=static_cast<ImageContext*>(appContext.ImageContext);
+        if(imgCtx->textureId)
+            glDeleteTextures(1, &imgCtx->textureId);
+
+    }
+
 }; //namespace 
 #endif
