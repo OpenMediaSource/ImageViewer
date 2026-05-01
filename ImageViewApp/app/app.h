@@ -14,6 +14,7 @@ namespace Application
     typedef struct _AppContext
     {
         bool ShowAppLog = false;
+        bool ShowAppNotice = false;
         APPStatus AppStatus = STATUS_OK;
         bool ShowStyleEditor = false;
         bool ShowAbout = false;

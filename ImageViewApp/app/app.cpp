@@ -242,6 +242,33 @@ namespace Application
             ImGui::End();
         }
     };
+    struct AppNotice
+    {
+        std::string noticeStr = "";
+        void Insert(const char* content)
+        {
+            noticeStr += std::string(content);
+        }
+        void Draw(const char* title, ImGuiToastType type, int duration)
+        {
+            if (noticeStr.empty())
+                return;
+            ImGui::SetNextWindowPos({ 50, 50 }, ImGuiCond_Once);
+            ImGui::SetNextWindowSize({ 550, 550 }, ImGuiCond_Once);
+            ImGuiToast toast(type, duration);
+            toast.set_title(title);
+            toast.set_content(noticeStr.c_str());
+            ImGui::InsertNotification(toast);
+            // Render toasts on top of everything, at the end of your code!
+            // You should push style vars here
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 5.f);
+            ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(43.f / 255.f, 43.f / 255.f, 43.f / 255.f, 100.f / 255.f));
+            ImGui::RenderNotifications();
+            ImGui::PopStyleVar(1); // Don't forget to Pop()
+            ImGui::PopStyleColor(1);
+            noticeStr.clear();
+        }
+    };
     typedef struct _ImageContext
     {
         int width = 320;
@@ -253,6 +280,9 @@ namespace Application
         bool ctrlWindowOpen;
         bool hexWindowOpen;
     }ImageContext;
+    static void ShowAppNotice(AppContext* APPCtx,const char* title,const char* content,ImGuiToastType type,int duration)
+    {
+    }
     // Demonstrate creating a simple log window with basic filtering.
     static void RenderShowAppLog(AppContext* appCtx)
     {
@@ -470,6 +500,9 @@ namespace Application
             static char data[0x10000];
             size_t data_size = 0x10000;
             mem_edit_1.DrawWindow("Memory Editor", data, data_size);
+            AppNotice notice;
+            notice.Insert("this is a test");
+            notice.Draw("Test",ImGuiToastType_Success,500);
         }
 #if 0
         ImRect rc = ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
@@ -481,105 +514,6 @@ namespace Application
             ImageInspect::inspect(width, height, data, mouseUVCoord, displaySize);
         }
 #endif
-    }
-
-    static void RenderAppNotice(AppContext* APPCtx)
-    {
-        ImGui::SetNextWindowPos({ 50, 50 }, ImGuiCond_Once);
-        ImGui::SetNextWindowSize({ 550, 550 }, ImGuiCond_Once);
-        ImGui::Begin("Hello World!", NULL, NULL);
-
-        if (ImGui::CollapsingHeader("Examples without title", ImGuiTreeNodeFlags_DefaultOpen))
-        {
-            if (ImGui::Button("Success"))
-            {
-                ImGui::InsertNotification({ ImGuiToastType_Success, 3000, "Hello World! This is a success! %s", "We can also format here:)" });
-            }
-
-            ImGui::SameLine();
-            if (ImGui::Button("Warning"))
-            {
-                ImGui::InsertNotification({ ImGuiToastType_Warning, 3000, "Hello World! This is a warning!" });
-            }
-
-            ImGui::SameLine();
-            if (ImGui::Button("Error"))
-            {
-                ImGui::InsertNotification({ ImGuiToastType_Error, 3000, "Hello World! This is an error!" });
-            }
-
-            ImGui::SameLine();
-            if (ImGui::Button("Info"))
-            {
-                ImGui::InsertNotification({ ImGuiToastType_Info, 3000, "Hello World! This is an info!" });
-            }
-
-            ImGui::SameLine();
-            if (ImGui::Button("Info long"))
-            {
-                ImGui::InsertNotification({ ImGuiToastType_Info, 3000, "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation" });
-            }
-        }
-
-        if (ImGui::CollapsingHeader("Do it yourself", ImGuiTreeNodeFlags_DefaultOpen))
-        {
-            static char title[4096] = "A wonderful quote!";
-            ImGui::InputTextMultiline("Title", title, sizeof(title));
-
-            static char content[4096] = "Ours is a friendship forged once in this life, and again in the next. Goodbye, my brother. \n- Dembe Zuma";
-            ImGui::InputTextMultiline("Content", content, sizeof(content));
-
-            static int duration = 5000; // 5 seconds
-            ImGui::InputInt("Duration (ms)", &duration, 100);
-            if (duration < 0) duration = 0; // Shouldn't be negative
-
-            static char* type_str[] = { "None", "Success", "Warning", "Error", "Info" };
-            static ImGuiToastType type = ImGuiToastType_Success;
-            IM_ASSERT(type < ImGuiToastType_COUNT);
-
-            if (ImGui::BeginCombo("Type", type_str[type]))
-            {
-                for (auto n = 0; n < IM_ARRAYSIZE(type_str); n++)
-                {
-                    const bool is_selected = (type == n);
-
-                    if (ImGui::Selectable(type_str[n], is_selected))
-                        type = n;
-
-                    if (is_selected)
-                        ImGui::SetItemDefaultFocus();
-                }
-
-                ImGui::EndCombo();
-            }
-
-            static bool enable_title = true, enable_content = true;
-            ImGui::Checkbox("Enable title", &enable_title);
-            ImGui::SameLine();
-            ImGui::Checkbox("Enable content", &enable_content);
-
-            if (ImGui::Button("Show"))
-            {
-                ImGuiToast toast(type, duration);
-
-                if (enable_title)
-                    toast.set_title(title);
-
-                if (enable_content)
-                    toast.set_content(content);
-
-                ImGui::InsertNotification(toast);
-            }
-        }
-
-        ImGui::End();
-        // Render toasts on top of everything, at the end of your code!
-        // You should push style vars here
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 5.f);
-        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(43.f / 255.f, 43.f / 255.f, 43.f / 255.f, 100.f / 255.f));
-        ImGui::RenderNotifications();
-        ImGui::PopStyleVar(1); // Don't forget to Pop()
-        ImGui::PopStyleColor(1);
     }
 
     static AppContext appContext = {};
