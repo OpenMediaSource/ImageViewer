@@ -14,25 +14,25 @@ typedef struct BMP_COLOR_TBL_t
 }BMP_COLOR_TBL;
 
 typedef struct BMP_FILE_HEADER_t
-{  
-    uint32_t bfSize; 
-    uint16_t bfReserved1; 
-    uint16_t bfReserved2; 
-    uint32_t bfOffBits;
+{
+	uint32_t bfSize;
+	uint16_t bfReserved1;
+	uint16_t bfReserved2;
+	uint32_t bfOffBits;
 }BMP_FILE_HEADER;//12 bytes
 typedef struct BMP_INFO_HEADER_t
 {
-    uint32_t      biSize;
-    int32_t       biWidth;
-    int32_t       biHeight;
-    uint16_t      biPlanes;
-    uint16_t      biBitCount;
-    uint32_t      biCompression;
-    uint32_t      biSizeImage;
-    int32_t       biXPelsPerMeter;
-    int32_t       biYPelsPerMeter;
-    uint32_t      biClrUsed;
-    uint32_t      biClrImportant;
+	uint32_t      biSize;
+	int32_t       biWidth;
+	int32_t       biHeight;
+	uint16_t      biPlanes;
+	uint16_t      biBitCount;
+	uint32_t      biCompression;
+	uint32_t      biSizeImage;
+	int32_t       biXPelsPerMeter;
+	int32_t       biYPelsPerMeter;
+	uint32_t      biClrUsed;
+	uint32_t      biClrImportant;
 }BMP_INFO_HEADER;//40 bytes
 
 static std::shared_ptr<unsigned char> bmp_shared_buf = nullptr;
@@ -58,15 +58,15 @@ int BmpRead(const char* path, uint32_t& pixelW, uint32_t& pixelH, uint32_t& pixe
 	}
 	if (dataPtr)
 	{
-		dataPtr = (uint8_t *)malloc(dataSize);
+		dataPtr = (uint8_t*)malloc(dataSize);
 	}
 	else
 	{
 		uint32_t malloc_size = MALLOC_SIZE(dataPtr);
 		if (malloc_size < dataSize)
 		{
-		    dataPtr = (uint8_t *)realloc(dataPtr, dataSize);
-		    printf("buffer remolloc=%p\n", dataPtr);
+			dataPtr = (uint8_t*)realloc(dataPtr, dataSize);
+			printf("buffer remolloc=%p\n", dataPtr);
 		}
 	}
 	if (bmp_shared_buf == nullptr)
@@ -126,7 +126,7 @@ int BmpRead(const char* path, uint32_t& pixelW, uint32_t& pixelH, uint32_t& pixe
 	return 0;
 }
 
-int BmpWrite(uint8_t* data_p, uint32_t pixelW, uint32_t pixelH, uint32_t pixelS, const char* path)
+int BmpWrite(const char* path, uint32_t pixelW, uint32_t pixelH, uint32_t pixelS, uint8_t* data_p)
 {
 	// s0 compute key parameters info
 	uint32_t imageSize = pixelW * pixelH * pixelS;

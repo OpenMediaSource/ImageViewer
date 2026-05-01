@@ -144,10 +144,109 @@ namespace NsImage
             return image;
         }
     }
+    static bool isSupportedFormat(int format)
+    {
+        return (
+            format == IMAGE_FORMAT_RGB24 ||
+            format == IMAGE_FORMAT_RGBA ||
+            format == IMAGE_FORMAT_AYUV ||
+            format == IMAGE_FORMAT_YUY2 ||
+            format == IMAGE_FORMAT_RAW8_RGGB ||
+            format == IMAGE_FORMAT_RAW8_RGGB ||
+            format == IMAGE_FORMAT_RAW8_GRBG ||
+            format == IMAGE_FORMAT_RAW8_BGGR ||
+            format == IMAGE_FORMAT_RAW8_GBRG
+            );
+    }
+    static int mapToMatFormat(int csformat)
+    {
+        MatFormat format = CV_FMT_RGBA;
+        switch (csformat)
+        {
+        case IMAGE_FORMAT_RGBA:
+            format = CV_FMT_RGBA;
+            break;
+        case IMAGE_FORMAT_RGB24:
+            format = CV_FMT_RGB24;
+            break;
+        case IMAGE_FORMAT_AYUV:
+            format = CV_FMT_AYUV;
+            break;
+        case IMAGE_FORMAT_YUY2:
+            format = CV_FMT_YUYV;
+            break;
+        case IMAGE_FORMAT_RAW8_RGGB:
+            format = CV_FMT_BAYER_RGGB;
+            break;
+        case IMAGE_FORMAT_RAW8_GRBG:
+            format = CV_FMT_BAYER_GRBG;
+            break;
+        case IMAGE_FORMAT_RAW8_GBRG:
+            format = CV_FMT_BAYER_GBRG;
+            break;
+        default:
+            LOGE("not supported format %s", mapFormatToString(format).c_str());
+            break;
+        }
+        return format;
+    }
+    Mat ImRead(std::string path, int width, int height, int format)
+    {
+        unsigned char* data = NULL;
+        //Only support some RGB format and YUV format
+        if (isSupportedFormat(format))
+        {
+            ImRead(path, width, height, format, data);
+            MatFormat matFormat = (MatFormat)mapToMatFormat(format);
+            Mat image(width, height, matFormat, data);
+            return image;
+        }
+        else
+        {
+            LOGE("not supported format %s", mapFormatToString(format).c_str());
+            return Mat(0, 0, 0);
+        }
+    }
     void ImWrite(std::string path, Mat image)
     {
-        int size = image.rows() * image.cols() * image.channels();
-        writeMemToFile(path.c_str(), size, image.data());
+        std::string subfix = getFileExtension(path);
+        unsigned char* data = image.data();
+        if (subfix.compare("jpg") == 0 || subfix.compare("jpeg") == 0)
+        {
+            JPEG_INFO_HEADER header = { 0 };
+            header.width = image.rows();
+            header.width = image.cols();
+            JpegWrite(path.c_str(), data, &header);
+        }
+        else if (subfix.compare("ppm") == 0 || subfix.compare("pgm") == 0 || subfix.compare("pbm") == 0)
+        {
+            PPM_INFO_HEADER header = {};
+            header.type = PPMType_FMT_P6;
+            header.width = image.rows();
+            header.height = image.cols();
+            PPMWrite(path.c_str(), data, &header);
+        }
+        else if (subfix.compare("bmp") == 0)
+        {
+            int width = image.rows();
+            int height = image.cols();
+            int channels = image.channels();
+            BmpWrite(path.c_str(), width, height, channels, data);
+        }
+        else if (subfix.compare("tiff") == 0)
+        {
+            unsigned char* data = NULL;
+            TIFF_INFO_HEADER header = {};
+            header.width = image.rows();
+            header.height = image.cols();
+            header.channels = image.channels();
+            TiffWrite(path.c_str(), data, &header);
+        }
+        else
+        {
+            int size = image.rows() * image.cols() * image.channels();
+            writeMemToFile(path.c_str(), size, image.data());
+        }
     }
     Mat ImCopy(Mat image) {
         return image.clone();
