@@ -2,9 +2,10 @@
 #define _CRT_SECURE_NO_WARNINGS
 #endif
 
+#define IMGUI_DEFINE_MATH_OPERATORS
 #include "imgui.h"
 #ifndef IMGUI_DISABLE
-
+#include "imgui_internal.h"
 // System includes
 #include <ctype.h>          // toupper
 #include <limits.h>         // INT_MIN, INT_MAX
@@ -105,13 +106,13 @@
 namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, const char* section); }
 #define IMGUI_APP_MARKER(section)  do { ImGui::DemoMarker("app.cpp", __LINE__, section); } while (0)
 #endif
-
-#include "imgui.h"
+#include "imgui_impl_opengl3.h"
 #include "app.h"
+
 #include "imGuiFileDialog/ImGuiFileDialog.h"
 #include "zoomableImage/imgui_zoomable_image.h"
 #include "memoryEditor/imgui_memory_editor.h"
-#include "imgui_impl_opengl3.h"
+#include "imgInspect/imgInspect.h"
 
 #include <iostream>
 
@@ -357,46 +358,45 @@ namespace Application
         ImVec4 clearColor{ 0.45f, 0.55f, 0.60f, 1.00f };
         ImVec2 displaySize{ 0, 0 };
         // Create an OpenGL texture
-        {
+
             // Initialize OpenGL texture
-            glGenTextures(1, &textureId);
-            glBindTexture(GL_TEXTURE_2D, textureId);
+        glGenTextures(1, &textureId);
+        glBindTexture(GL_TEXTURE_2D, textureId);
 
-            // Set texture parameters
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        // Set texture parameters
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
-            // make checkerboard pattern
-            const size_t checkerSize = 20;
-            std::vector<uint8_t> data(width * height * 4);
-            for (size_t y = 0; y < height; ++y)
+        // make checkerboard pattern
+        const size_t checkerSize = 20;
+        std::vector<uint8_t> data(width * height * 4);
+        for (size_t y = 0; y < height; ++y)
+        {
+            uint8_t* row = &data[y * width * 4];
+            for (size_t x = 0; x < width; ++x)
             {
-                uint8_t* row = &data[y * width * 4];
-                for (size_t x = 0; x < width; ++x)
-                {
-                    const bool isWhite = ((x / checkerSize) % 2) == ((y / checkerSize) % 2);
-                    row[x * 4 + 0] = isWhite ? 200 : 50;
-                    row[x * 4 + 1] = isWhite ? 200 : 50;
-                    row[x * 4 + 2] = isWhite ? 200 : 50;
-                    row[x * 4 + 3] = 255;
-                }
+                const bool isWhite = ((x / checkerSize) % 2) == ((y / checkerSize) % 2);
+                row[x * 4 + 0] = isWhite ? 200 : 50;
+                row[x * 4 + 1] = isWhite ? 200 : 50;
+                row[x * 4 + 2] = isWhite ? 200 : 50;
+                row[x * 4 + 3] = 255;
             }
-
-            // Upload image data to texture
-            glTexImage2D(
-                GL_TEXTURE_2D,
-                0,
-                GL_RGBA,
-                static_cast<GLsizei>(width),
-                static_cast<GLsizei>(height),
-                0,
-                GL_RGBA,
-                GL_UNSIGNED_BYTE,
-                data.data());
-
-            // Unbind texture
-            glBindTexture(GL_TEXTURE_2D, 0);
         }
+
+        // Upload image data to texture
+        glTexImage2D(
+            GL_TEXTURE_2D,
+            0,
+            GL_RGBA,
+            static_cast<GLsizei>(width),
+            static_cast<GLsizei>(height),
+            0,
+            GL_RGBA,
+            GL_UNSIGNED_BYTE,
+            data.data());
+
+        // Unbind texture
+        glBindTexture(GL_TEXTURE_2D, 0);
 
         ImVec2 frameSize = ImGui::GetMainViewport()->Size;
         ImVec2 imageWindowPos = ImVec2(frameSize.x * 0.1f, frameSize.y * 0.1f);
@@ -406,6 +406,7 @@ namespace Application
         // Create a window to display the test image
         ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
         ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
+        if(1)
         {
             ImGuiWindowFlags window_flags = ImGuiWindowFlags_MenuBar;
             ImGui::Begin("Image Window",&imgCtx->imgWindowOpen,window_flags);
@@ -423,6 +424,15 @@ namespace Application
             }
             displaySize = ImGui::GetContentRegionAvail();
             ImGuiImage::Zoomable(textureId, displaySize, &zoomState);
+#if 1
+            ImRect rc = ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
+            ImVec2 mouseUVCoord = (io.MousePos - rc.Min) / rc.GetSize();
+            mouseUVCoord.y = 1.f - mouseUVCoord.y;
+            if (io.KeyShift && io.MouseDown[0] && mouseUVCoord.x >= 0.f && mouseUVCoord.y >= 0.f)
+            {
+                ImageInspect::inspect(width, height, data.data(), mouseUVCoord, displaySize);
+            }
+#endif
             ImGui::End();
         }
         if (imgCtx->ctrlWindowOpen)
@@ -459,6 +469,16 @@ namespace Application
             size_t data_size = 0x10000;
             mem_edit_1.DrawWindow("Memory Editor", data, data_size);
         }
+#if 0
+        ImRect rc = ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
+        ImVec2 mouseUVCoord = (io.MousePos - rc.Min) / rc.GetSize();
+        mouseUVCoord.y = 1.f - mouseUVCoord.y;
+        if (io.KeyShift && io.MouseDown[0] && mouseUVCoord.x >= 0.f && mouseUVCoord.y >= 0.f)
+        {
+            static const unsigned char data[0x10000] = {};
+            ImageInspect::inspect(width, height, data, mouseUVCoord, displaySize);
+        }
+#endif
     }
     static AppContext appContext = {};
     void Initial()
