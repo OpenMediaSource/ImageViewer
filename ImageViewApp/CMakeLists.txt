@@ -21,7 +21,9 @@ include_directories(${ImGuiLibDir}/misc)
 include_directories(${ImGuiLibDir}/backend)
 include_directories(${ImGuiLibDir}/plugins)
 
-link_directories(${ImageViewLibDir}/lib)
+include_directories(${ImageViewLibDir}/image)
+include_directories(${ImageViewLibDir})
+link_directories(${ImageViewLibDir})
 
 add_subdirectory(${ImGuiLibDir})
 

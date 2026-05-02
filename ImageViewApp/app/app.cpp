@@ -109,6 +109,9 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "imgui_impl_opengl3.h"
 #include "app.h"
 
+#include "image.h"
+#include "imageformat.h"
+
 #include "imGuiFileDialog/ImGuiFileDialog.h"
 #include "zoomableImage/imgui_zoomable_image.h"
 #include "memoryEditor/imgui_memory_editor.h"
@@ -271,17 +274,28 @@ namespace Application
     };
     typedef struct _ImageContext
     {
+        std::string path;
         int width = 320;
         int height = 240;
+        int format = IMAGE_FORMAT_RGBA;
         ImGuiImage::State zoomState;
         GLuint textureId;
         AppLog log;
         bool imgWindowOpen;
         bool ctrlWindowOpen;
         bool hexWindowOpen;
+        bool noImageSettings;
     }ImageContext;
-    static void ShowAppNotice(AppContext* APPCtx,const char* title,const char* content,ImGuiToastType type,int duration)
+    static void HelpMarker(const char* desc)
     {
+        ImGui::TextDisabled("(?)");
+        if (ImGui::BeginItemTooltip())
+        {
+            ImGui::PushTextWrapPos(ImGui::GetFontSize() * 35.0f);
+            ImGui::TextUnformatted(desc);
+            ImGui::PopTextWrapPos();
+            ImGui::EndTooltip();
+        }
     }
     // Demonstrate creating a simple log window with basic filtering.
     static void RenderShowAppLog(AppContext* appCtx)
@@ -377,12 +391,138 @@ namespace Application
             ImGuiFileDialog::Instance()->Close();
         }
     }
+    static void RenderImageSettingWindow(AppContext* APPCtx)
+    {
+        ImageContext* imgCtx = static_cast<ImageContext*>(APPCtx->ImageContext);
+        ImGui::Begin("Settings Window");
+        IMGUI_APP_MARKER("Image/Settings");
+        static char w_str[128] = "";
+        static char h_str[128] = "";
+        if(!imgCtx->noImageSettings)
+        {
+            sprintf(w_str,"%d",imgCtx->width);
+            sprintf(h_str,"%d",imgCtx->height);
+        }
+        ImGui::InputTextWithHint("width", "enter width here", w_str, IM_COUNTOF(w_str));
+        ImGui::SameLine(); HelpMarker(
+            "image width here\n");
+        ImGui::InputTextWithHint("height", "enter height here", h_str, IM_COUNTOF(h_str));
+        ImGui::SameLine(); HelpMarker(
+            "image height here\n");
+        static ImGuiComboFlags flags = 0;
+        flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
+        std::vector<ImgFormat> items = querySupportFormats();
+        static int item_selected_idx = 0; // Here we store our selection data as an index.
+        // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
+        std::string combo_preview_value = mapFormatToString(items[item_selected_idx]);
+        if(!imgCtx->noImageSettings)
+        {
+            combo_preview_value = mapFormatToString(imgCtx->format);
+        }
+        {
+            ImGui::BeginCombo("format", combo_preview_value.c_str(), flags);
+            ImGui::SameLine(); HelpMarker("image format here\n");
+            for (int n = 0; n < items.size(); n++)
+            {
+                const bool is_selected = (item_selected_idx == n);
+                std::string str = mapFormatToString(items[n]);
+                if (ImGui::Selectable(str.c_str(), is_selected))
+                    item_selected_idx = n;
+
+                // Set the initial focus when opening the combo (scrolling + keyboard navigation focus)
+                if (is_selected)
+                    ImGui::SetItemDefaultFocus();
+            }
+            ImGui::EndCombo();
+        }
+        if (imgCtx->noImageSettings)
+        {
+            if (strlen(w_str))
+                imgCtx->width = atoi(w_str);
+            if (strlen(h_str))
+                imgCtx->height = atoi(h_str);
+            imgCtx->format = items[item_selected_idx];
+            imgCtx->noImageSettings = true;
+        }
+        ImGui::End();
+    }
+
+    static unsigned char* LoadImageData(ImageContext* imgCtx)
+    {
+        unsigned char* data = NULL;
+        if (!imgCtx->noImageSettings)
+        {
+            bool readSuccess = false;
+            NsImage::Mat mat = NsImage::ImRead(imgCtx->path);
+            if (mat.cols() == 0 || mat.rows() == 0)
+            {
+                readSuccess = false;
+            }
+            else
+            {
+                readSuccess = true;
+                imgCtx->width = mat.cols();
+                imgCtx->height = mat.rows();
+                data = mat.data();
+            }
+            if (readSuccess == false)
+            {
+                NsImage::Mat mat = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format);
+                if (mat.cols() == 0 || mat.rows() == 0)
+                {
+                    readSuccess = false;
+                }
+                else
+                {
+                    data = mat.data();
+                }
+            }
+            if (readSuccess == false)
+            {
+                imgCtx->noImageSettings = false;
+            }
+        }
+        if (imgCtx->noImageSettings)
+        {
+            NsImage::Mat mat = NsImage::ImRead(imgCtx->path);
+            if (mat.cols() == 0 || mat.rows() == 0)
+            {
+                imgCtx->noImageSettings = true;
+            }
+        }
+        return data;
+    }
     static void RenderImageWindow(AppContext* APPCtx)
     {
         ImageContext* imgCtx = static_cast<ImageContext*>(APPCtx->ImageContext);
+        RenderImageSettingWindow(APPCtx);
+        unsigned char* dataPtr = LoadImageData(imgCtx);
+        const size_t width = imgCtx->width, height = imgCtx->height;
+        if (imgCtx->noImageSettings)
+        {
+            // make checkerboard pattern
+            const size_t checkerSize = 20;
+            std::vector<uint8_t> data(width * height * 4);
+            for (size_t y = 0; y < height; ++y)
+            {
+                uint8_t* row = &data[y * width * 4];
+                for (size_t x = 0; x < width; ++x)
+                {
+                    const bool isWhite = ((x / checkerSize) % 2) == ((y / checkerSize) % 2);
+                    row[x * 4 + 0] = isWhite ? 200 : 50;
+                    row[x * 4 + 1] = isWhite ? 200 : 50;
+                    row[x * 4 + 2] = isWhite ? 200 : 50;
+                    row[x * 4 + 3] = 255;
+                }
+            }
+            dataPtr = data.data();
+        }
+        else
+        {
+
+        }
         // Our state
         ImGuiIO& io = ImGui::GetIO(); (void)io;
-        const size_t width = imgCtx->width, height = imgCtx->height;
         ImGuiImage::State& zoomState = imgCtx->zoomState;
         zoomState.textureSize = ImVec2(width, height);
         GLuint& textureId = imgCtx->textureId;
@@ -399,22 +539,6 @@ namespace Application
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
-        // make checkerboard pattern
-        const size_t checkerSize = 20;
-        std::vector<uint8_t> data(width * height * 4);
-        for (size_t y = 0; y < height; ++y)
-        {
-            uint8_t* row = &data[y * width * 4];
-            for (size_t x = 0; x < width; ++x)
-            {
-                const bool isWhite = ((x / checkerSize) % 2) == ((y / checkerSize) % 2);
-                row[x * 4 + 0] = isWhite ? 200 : 50;
-                row[x * 4 + 1] = isWhite ? 200 : 50;
-                row[x * 4 + 2] = isWhite ? 200 : 50;
-                row[x * 4 + 3] = 255;
-            }
-        }
-
         // Upload image data to texture
         glTexImage2D(
             GL_TEXTURE_2D,
@@ -425,7 +549,7 @@ namespace Application
             0,
             GL_RGBA,
             GL_UNSIGNED_BYTE,
-            data.data());
+           dataPtr);
 
         // Unbind texture
         glBindTexture(GL_TEXTURE_2D, 0);
@@ -462,7 +586,7 @@ namespace Application
             mouseUVCoord.y = 1.f - mouseUVCoord.y;
             if (io.KeyShift && io.MouseDown[0] && mouseUVCoord.x >= 0.f && mouseUVCoord.y >= 0.f)
             {
-                ImageInspect::inspect(width, height, data.data(), mouseUVCoord, displaySize);
+                ImageInspect::inspect(width, height, dataPtr, mouseUVCoord, displaySize);
             }
 #endif
             ImGui::End();
@@ -500,9 +624,11 @@ namespace Application
             static char data[0x10000];
             size_t data_size = 0x10000;
             mem_edit_1.DrawWindow("Memory Editor", data, data_size);
+#if 0
             AppNotice notice;
             notice.Insert("this is a test");
             notice.Draw("Test",ImGuiToastType_Success,500);
+#endif
         }
 #if 0
         ImRect rc = ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());

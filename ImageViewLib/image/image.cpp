@@ -143,6 +143,7 @@ namespace NsImage
             Mat image(header.width, header.height, header.channels, CV_8U, data);
             return image;
         }
+        return Mat(0,0,0);
     }
     static bool isSupportedFormat(int format)
     {
