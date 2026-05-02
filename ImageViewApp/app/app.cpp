@@ -120,9 +120,26 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "imGuiNotify/tahoma.h"
 
 #include <iostream>
-
+#include <utility> 
 namespace Application
 {
+    template<typename T>
+    class ValueRestorer {
+    public:
+        ValueRestorer(T& target, T new_value)
+            : target_(target), old_value_(std::exchange(target, std::move(new_value))) {
+        }
+
+        ~ValueRestorer() {
+            target_ = std::move(old_value_);
+        }
+
+        ValueRestorer(const ValueRestorer&) = delete;
+        ValueRestorer& operator=(const ValueRestorer&) = delete;
+    private:
+        T& target_;
+        T old_value_;
+    };
     struct AppLog
     {
         ImGuiTextBuffer     Buf;
@@ -245,33 +262,6 @@ namespace Application
             ImGui::End();
         }
     };
-    struct AppNotice
-    {
-        std::string noticeStr = "";
-        void Insert(const char* content)
-        {
-            noticeStr += std::string(content);
-        }
-        void Draw(const char* title, ImGuiToastType type, int duration)
-        {
-            if (noticeStr.empty())
-                return;
-            ImGui::SetNextWindowPos({ 50, 50 }, ImGuiCond_Once);
-            ImGui::SetNextWindowSize({ 550, 550 }, ImGuiCond_Once);
-            ImGuiToast toast(type, duration);
-            toast.set_title(title);
-            toast.set_content(noticeStr.c_str());
-            ImGui::InsertNotification(toast);
-            // Render toasts on top of everything, at the end of your code!
-            // You should push style vars here
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 5.f);
-            ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(43.f / 255.f, 43.f / 255.f, 43.f / 255.f, 100.f / 255.f));
-            ImGui::RenderNotifications();
-            ImGui::PopStyleVar(1); // Don't forget to Pop()
-            ImGui::PopStyleColor(1);
-            noticeStr.clear();
-        }
-    };
     typedef struct _ImageContext
     {
         std::string path;
@@ -284,8 +274,24 @@ namespace Application
         bool imgWindowOpen;
         bool ctrlWindowOpen;
         bool hexWindowOpen;
-        bool noImageSettings;
+        bool hasImageLoaded = false;
     }ImageContext;
+    static void AppNoticeMessage(const char* title, const char* content, ImGuiToastType type, int duration)
+    {
+        ImGui::SetNextWindowPos({ 50, 50 }, ImGuiCond_Once);
+        ImGui::SetNextWindowSize({ 550, 550 }, ImGuiCond_Once);
+        ImGuiToast toast(type, duration);
+        toast.set_title(title);
+        toast.set_content(content);
+        ImGui::InsertNotification(toast);
+        // Render toasts on top of everything, at the end of your code!
+        // You should push style vars here
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 5.f);
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(43.f / 255.f, 43.f / 255.f, 43.f / 255.f, 100.f / 255.f));
+        ImGui::RenderNotifications();
+        ImGui::PopStyleVar(1); // Don't forget to Pop()
+        ImGui::PopStyleColor(1);
+    }
     static void HelpMarker(const char* desc)
     {
         ImGui::TextDisabled("(?)");
@@ -300,8 +306,8 @@ namespace Application
     // Demonstrate creating a simple log window with basic filtering.
     static void RenderShowAppLog(AppContext* appCtx)
     {
-        ImageContext* imgCtx=static_cast<ImageContext*>(appCtx->ImageContext);
-        AppLog& log =imgCtx->log;
+        ImageContext* imgCtx = static_cast<ImageContext*>(appCtx->ImageContext);
+        AppLog& log = imgCtx->log;
         // For the demo: add a debug button _BEFORE_ the normal log window contents
         // We take advantage of a rarely used feature: multiple calls to Begin()/End() are appending to the _same_ window.
         // Most of the contents of the window will be added by the log.Draw() call.
@@ -356,7 +362,7 @@ namespace Application
                 //RenderWindowMenuBarFileOption(APPCtx);
                 if (ImGui::BeginMenu("DebugLog"))
                 {
-                    ImGui::MenuItem("Enable","", &APPCtx->ShowAppLog);
+                    ImGui::MenuItem("Enable", "", &APPCtx->ShowAppLog);
                     ImGui::EndMenu();
                 }
                 ImGui::Separator();
@@ -397,16 +403,15 @@ namespace Application
         ImGui::Begin("Settings Window");
         IMGUI_APP_MARKER("Image/Settings");
         static char w_str[128] = "";
+        static char w_hint[128] = "";
         static char h_str[128] = "";
-        if(!imgCtx->noImageSettings)
-        {
-            sprintf(w_str,"%d",imgCtx->width);
-            sprintf(h_str,"%d",imgCtx->height);
-        }
-        ImGui::InputTextWithHint("width", "enter width here", w_str, IM_COUNTOF(w_str));
+        static char h_hint[128] = "";
+        sprintf(w_hint, "%d", imgCtx->width);
+        sprintf(h_hint, "%d", imgCtx->height);
+        ImGui::InputTextWithHint("width", w_hint, w_str, IM_COUNTOF(w_str));
         ImGui::SameLine(); HelpMarker(
             "image width here\n");
-        ImGui::InputTextWithHint("height", "enter height here", h_str, IM_COUNTOF(h_str));
+        ImGui::InputTextWithHint("height", h_hint, h_str, IM_COUNTOF(h_str));
         ImGui::SameLine(); HelpMarker(
             "image height here\n");
         static ImGuiComboFlags flags = 0;
@@ -414,11 +419,8 @@ namespace Application
         std::vector<ImgFormat> items = querySupportFormats();
         static int item_selected_idx = 0; // Here we store our selection data as an index.
         // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
-        std::string combo_preview_value = mapFormatToString(items[item_selected_idx]);
-        if(!imgCtx->noImageSettings)
-        {
-            combo_preview_value = mapFormatToString(imgCtx->format);
-        }
+        std::string combo_preview_value = mapFormatToString(imgCtx->format);
+        if (0)
         {
             ImGui::BeginCombo("format", combo_preview_value.c_str(), flags);
             ImGui::SameLine(); HelpMarker("image format here\n");
@@ -435,22 +437,18 @@ namespace Application
             }
             ImGui::EndCombo();
         }
-        if (imgCtx->noImageSettings)
-        {
-            if (strlen(w_str))
-                imgCtx->width = atoi(w_str);
-            if (strlen(h_str))
-                imgCtx->height = atoi(h_str);
-            imgCtx->format = items[item_selected_idx];
-            imgCtx->noImageSettings = true;
-        }
+        if (strlen(w_str))
+            imgCtx->width = atoi(w_str);
+        if (strlen(h_str))
+            imgCtx->height = atoi(h_str);
+        imgCtx->format = items[item_selected_idx];
         ImGui::End();
     }
 
     static unsigned char* LoadImageData(ImageContext* imgCtx)
     {
         unsigned char* data = NULL;
-        if (!imgCtx->noImageSettings)
+        if (!imgCtx->path.empty() && imgCtx->hasImageLoaded == false)
         {
             bool readSuccess = false;
             NsImage::Mat mat = NsImage::ImRead(imgCtx->path);
@@ -464,6 +462,7 @@ namespace Application
                 imgCtx->width = mat.cols();
                 imgCtx->height = mat.rows();
                 data = mat.data();
+                imgCtx->hasImageLoaded = true;
             }
             if (readSuccess == false)
             {
@@ -475,19 +474,12 @@ namespace Application
                 else
                 {
                     data = mat.data();
+                    imgCtx->hasImageLoaded = true;
                 }
             }
-            if (readSuccess == false)
+            if (imgCtx->hasImageLoaded == false)
             {
-                imgCtx->noImageSettings = false;
-            }
-        }
-        if (imgCtx->noImageSettings)
-        {
-            NsImage::Mat mat = NsImage::ImRead(imgCtx->path);
-            if (mat.cols() == 0 || mat.rows() == 0)
-            {
-                imgCtx->noImageSettings = true;
+                AppNoticeMessage("Load Failed", "Load image failed", ImGuiToastType_Error, 500);
             }
         }
         return data;
@@ -495,32 +487,10 @@ namespace Application
     static void RenderImageWindow(AppContext* APPCtx)
     {
         ImageContext* imgCtx = static_cast<ImageContext*>(APPCtx->ImageContext);
-        RenderImageSettingWindow(APPCtx);
-        unsigned char* dataPtr = LoadImageData(imgCtx);
+        unsigned char* dataPtr = NULL;
+        //RenderImageSettingWindow(APPCtx);
+        //unsigned char* dataPtr = LoadImageData(imgCtx);
         const size_t width = imgCtx->width, height = imgCtx->height;
-        if (imgCtx->noImageSettings)
-        {
-            // make checkerboard pattern
-            const size_t checkerSize = 20;
-            std::vector<uint8_t> data(width * height * 4);
-            for (size_t y = 0; y < height; ++y)
-            {
-                uint8_t* row = &data[y * width * 4];
-                for (size_t x = 0; x < width; ++x)
-                {
-                    const bool isWhite = ((x / checkerSize) % 2) == ((y / checkerSize) % 2);
-                    row[x * 4 + 0] = isWhite ? 200 : 50;
-                    row[x * 4 + 1] = isWhite ? 200 : 50;
-                    row[x * 4 + 2] = isWhite ? 200 : 50;
-                    row[x * 4 + 3] = 255;
-                }
-            }
-            dataPtr = data.data();
-        }
-        else
-        {
-
-        }
         // Our state
         ImGuiIO& io = ImGui::GetIO(); (void)io;
         ImGuiImage::State& zoomState = imgCtx->zoomState;
@@ -538,7 +508,21 @@ namespace Application
         // Set texture parameters
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-
+        const size_t checkerSize = 20;
+        std::vector<uint8_t> data(width * height * 4);
+        for (size_t y = 0; y < height; ++y)
+        {
+            uint8_t* row = &data[y * width * 4];
+            for (size_t x = 0; x < width; ++x)
+            {
+                const bool isWhite = ((x / checkerSize) % 2) == ((y / checkerSize) % 2);
+                row[x * 4 + 0] = isWhite ? 200 : 50;
+                row[x * 4 + 1] = isWhite ? 200 : 50;
+                row[x * 4 + 2] = isWhite ? 200 : 50;
+                row[x * 4 + 3] = 255;
+            }
+        }
+        dataPtr = data.data();
         // Upload image data to texture
         glTexImage2D(
             GL_TEXTURE_2D,
@@ -549,7 +533,7 @@ namespace Application
             0,
             GL_RGBA,
             GL_UNSIGNED_BYTE,
-           dataPtr);
+            dataPtr);
 
         // Unbind texture
         glBindTexture(GL_TEXTURE_2D, 0);
@@ -562,10 +546,10 @@ namespace Application
         // Create a window to display the test image
         ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
         ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
-        if(1)
+        if (1)
         {
             ImGuiWindowFlags window_flags = ImGuiWindowFlags_MenuBar;
-            ImGui::Begin("Image Window",&imgCtx->imgWindowOpen,window_flags);
+            ImGui::Begin("Image Window", &imgCtx->imgWindowOpen, window_flags);
             IMGUI_APP_MARKER("Image");
             if (ImGui::BeginMenuBar())
             {
@@ -624,29 +608,14 @@ namespace Application
             static char data[0x10000];
             size_t data_size = 0x10000;
             mem_edit_1.DrawWindow("Memory Editor", data, data_size);
-#if 0
-            AppNotice notice;
-            notice.Insert("this is a test");
-            notice.Draw("Test",ImGuiToastType_Success,500);
-#endif
         }
-#if 0
-        ImRect rc = ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
-        ImVec2 mouseUVCoord = (io.MousePos - rc.Min) / rc.GetSize();
-        mouseUVCoord.y = 1.f - mouseUVCoord.y;
-        if (io.KeyShift && io.MouseDown[0] && mouseUVCoord.x >= 0.f && mouseUVCoord.y >= 0.f)
-        {
-            static const unsigned char data[0x10000] = {};
-            ImageInspect::inspect(width, height, data, mouseUVCoord, displaySize);
-        }
-#endif
     }
 
     static AppContext appContext = {};
     void Initial()
     {
         static ImageContext imageCtx = {};
-        appContext.ImageContext=&imageCtx;
+        appContext.ImageContext = &imageCtx;
 
         ImGuiIO* io = &ImGui::GetIO();
 
@@ -680,10 +649,9 @@ namespace Application
     }
     void CleanUp()
     {
-        ImageContext* imgCtx=static_cast<ImageContext*>(appContext.ImageContext);
-        if(imgCtx->textureId)
+        ImageContext* imgCtx = static_cast<ImageContext*>(appContext.ImageContext);
+        if (imgCtx->textureId)
             glDeleteTextures(1, &imgCtx->textureId);
-
     }
 
 }; //namespace 
