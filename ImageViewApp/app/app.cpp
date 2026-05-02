@@ -121,6 +121,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 
 #include <iostream>
 #include <utility> 
+#include <memory>
 namespace Application
 {
     template<typename T>
@@ -264,6 +265,7 @@ namespace Application
     };
     typedef struct _ImageContext
     {
+        std::shared_ptr<unsigned char> data;
         std::string path;
         int width = 320;
         int height = 240;
@@ -400,6 +402,13 @@ namespace Application
     static void RenderImageSettingWindow(AppContext* APPCtx)
     {
         ImageContext* imgCtx = static_cast<ImageContext*>(APPCtx->ImageContext);
+        ImVec2 frameSize = ImGui::GetMainViewport()->Size;
+        ImVec2 imageWindowPos = ImVec2(frameSize.x * 0.7f, frameSize.y * 0.1f);
+        ImVec2 imageWindowSize = ImVec2(frameSize.x * 0.3f, frameSize.y * 0.2f);
+        // Create a window to display the test image
+        ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
+        ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
+
         ImGui::Begin("Settings Window");
         IMGUI_APP_MARKER("Image/Settings");
         static char w_str[128] = "";
@@ -420,10 +429,8 @@ namespace Application
         static int item_selected_idx = 0; // Here we store our selection data as an index.
         // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
         std::string combo_preview_value = mapFormatToString(imgCtx->format);
-        if (0)
+        if (ImGui::BeginCombo("format", combo_preview_value.c_str(), flags))
         {
-            ImGui::BeginCombo("format", combo_preview_value.c_str(), flags);
-            ImGui::SameLine(); HelpMarker("image format here\n");
             for (int n = 0; n < items.size(); n++)
             {
                 const bool is_selected = (item_selected_idx == n);
@@ -437,6 +444,7 @@ namespace Application
             }
             ImGui::EndCombo();
         }
+        ImGui::SameLine(); HelpMarker("image format here\n");
         if (strlen(w_str))
             imgCtx->width = atoi(w_str);
         if (strlen(h_str))
@@ -488,7 +496,7 @@ namespace Application
     {
         ImageContext* imgCtx = static_cast<ImageContext*>(APPCtx->ImageContext);
         unsigned char* dataPtr = NULL;
-        //RenderImageSettingWindow(APPCtx);
+        RenderImageSettingWindow(APPCtx);
         //unsigned char* dataPtr = LoadImageData(imgCtx);
         const size_t width = imgCtx->width, height = imgCtx->height;
         // Our state
@@ -539,9 +547,10 @@ namespace Application
         glBindTexture(GL_TEXTURE_2D, 0);
 
         ImVec2 frameSize = ImGui::GetMainViewport()->Size;
-        ImVec2 imageWindowPos = ImVec2(frameSize.x * 0.1f, frameSize.y * 0.1f);
+        ImVec2 imageWindowPos = ImVec2(frameSize.x * 0.01f, frameSize.y * 0.1f);
         ImVec2 imageWindowSize = ImVec2(frameSize.x * 0.5f, frameSize.y * 0.5f);
-        ImVec2 controlsWindowPos = ImVec2(frameSize.x * 0.7f, frameSize.y * 0.1f);
+        ImVec2 controlsWindowPos = ImVec2(frameSize.x * 0.5f, frameSize.y * 0.1f);
+        ImVec2 controlsWindowSize = ImVec2(frameSize.x * 0.3f, frameSize.y * 0.4f);
 
         // Create a window to display the test image
         ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
@@ -579,6 +588,7 @@ namespace Application
         {
             // Create a window displaying information about the test image
             ImGui::SetNextWindowPos(controlsWindowPos, ImGuiCond_Once);
+            ImGui::SetNextWindowSize(controlsWindowSize, ImGuiCond_Once);
             {
                 ImGui::Begin("Controls Window");
                 ImGui::Checkbox("Enable Zoom/Pan", &zoomState.zoomPanEnabled);
