@@ -19,6 +19,7 @@ namespace Application
         bool ShowStyleEditor = false;
         bool ShowAbout = false;
         // Other data
+        float ShowFontSize = 14.0f;
         bool DisableSections = false;
         std::string openPath;
         void* ImageContext;
