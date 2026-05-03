@@ -19,9 +19,10 @@ namespace Application
         bool ShowStyleEditor = false;
         bool ShowAbout = false;
         // Other data
-        float ShowFontSize = 14.0f;
+        float ShowFontSize;
         bool DisableSections = false;
         std::string openPath;
+        std::string LogString;
         void* ImageContext;
     }AppContext;
     static void RenderWindowMenuBarFileOption(AppContext* APPCtx);

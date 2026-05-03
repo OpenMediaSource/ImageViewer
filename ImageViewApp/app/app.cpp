@@ -124,6 +124,10 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include <memory>
 namespace Application
 {
+////////////////MIROCAL DEFINES//////////////////////////
+#define DEFAULT_FONT_SIZE 14.0f
+////////////////MIROCAL DEFINES//////////////////////////
+
     template<typename T>
     class ValueRestorer {
     public:
@@ -272,7 +276,6 @@ namespace Application
         int format = IMAGE_FORMAT_RGBA;
         ImGuiImage::State zoomState;
         GLuint textureId;
-        AppLog log;
         bool imgWindowOpen;
         bool ctrlWindowOpen;
         bool hexWindowOpen;
@@ -309,13 +312,14 @@ namespace Application
     static void RenderShowAppLog(AppContext* appCtx)
     {
         ImageContext* imgCtx = static_cast<ImageContext*>(appCtx->ImageContext);
-        AppLog& log = imgCtx->log;
+        static AppLog log;
         // For the demo: add a debug button _BEFORE_ the normal log window contents
         // We take advantage of a rarely used feature: multiple calls to Begin()/End() are appending to the _same_ window.
         // Most of the contents of the window will be added by the log.Draw() call.
         ImGui::SetNextWindowSize(ImVec2(500, 400), ImGuiCond_FirstUseEver);
         ImGui::Begin("Debug: Log");
         IMGUI_APP_MARKER("Debug/Log");
+#if 0
         if (ImGui::SmallButton("[Debug] Add 5 entries"))
         {
             static int counter = 0;
@@ -330,8 +334,13 @@ namespace Application
                 counter++;
             }
         }
+#endif
+        if (appCtx->LogString.empty() == false)
+        {
+            log.AddLog("%s\n", appCtx->LogString.c_str());
+            appCtx->LogString.clear();
+        }
         ImGui::End();
-
         // Actually call in the regular Log helper (which will Begin() into the same window as we just did)
         log.Draw("Debug: Log");
     }
@@ -573,7 +582,6 @@ namespace Application
             if (ImGui::BeginMenu("Settings"))
             {
                 IMGUI_APP_MARKER("Menu/Settings");
-                //RenderWindowMenuBarFileOption(APPCtx);
                 if (ImGui::BeginMenu("Background"))
                 {
                     IMGUI_APP_MARKER("Memu/Background");
@@ -594,7 +602,7 @@ namespace Application
                     IMGUI_APP_MARKER("Memu/FontSize");
 #define MAX_FONT_SIZE_CNT 12
                     int sz[MAX_FONT_SIZE_CNT] = { 10,11,12,13,14,15,16,17,18,19,20,21 };
-                    float oldFontSize = ImGui::GetFontSize();
+                    float oldFontSize = APPCtx->ShowFontSize;
                     for (int i = 0; i < sizeof(sz) / sizeof(float); i++)
                     {
                         bool isSelected = (int(APPCtx->ShowFontSize) == sz[i]);
@@ -604,13 +612,19 @@ namespace Application
                         if (isSelected)
                             APPCtx->ShowFontSize = 1.0 * sz[i];
                     }
-                    if (oldFontSize != APPCtx->ShowFontSize)
+                    float fontScale = APPCtx->ShowFontSize / oldFontSize;
+                    if (fontScale != 1.0f)
                     {
+                        float factor = APPCtx->ShowFontSize / DEFAULT_FONT_SIZE;
                         ImGuiIO& io = ImGui::GetIO();
-                        io.FontGlobalScale = APPCtx->ShowFontSize / oldFontSize;
+                        io.FontGlobalScale = factor;
                         ImGuiStyle& style = ImGui::GetStyle();
-                        style.ScaleAllSizes(io.FontGlobalScale);
+                        style.ScaleAllSizes(factor);
+                        char logstr[256] = { 0 };
+                        sprintf(logstr, "[info] font size %.1f,show font size %.1f\n", ImGui::GetFontSize(), APPCtx->ShowFontSize);
+                        APPCtx->LogString.append(logstr);
                     }
+
                     ImGui::EndMenu();
                 }
                 ImGui::EndMenu();
@@ -876,9 +890,12 @@ namespace Application
         // since tahoma is defined as readonly and wasn't allocated with malloc()
         ImFontConfig font_cfg;
         font_cfg.FontDataOwnedByAtlas = false;
-        io->Fonts->AddFontFromMemoryTTF((void*)tahoma, sizeof(tahoma), appContext.ShowFontSize, &font_cfg);
+        io->Fonts->AddFontFromMemoryTTF((void*)tahoma, sizeof(tahoma), DEFAULT_FONT_SIZE, &font_cfg);
         // Initialize notify
         ImGui::MergeIconsWithLatestFont(16.f, false);
+        //reservered log buffer space
+        appContext.LogString.reserve(8192);
+        appContext.ShowFontSize = DEFAULT_FONT_SIZE;
     }
 
     static void RenderDefaultUI(AppContext* APPCtx)
