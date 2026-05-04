@@ -145,6 +145,7 @@ std::string getSubfix(const std::string& filename)
 
 int main(int argc, char** argv)
 {
+
     MainContext* ctx = processCmdline(argc, argv);
     int width = ctx->src_width;
     int height = ctx->src_height;

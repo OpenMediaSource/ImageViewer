@@ -20,17 +20,21 @@ else()
     message(STATUS "Other compiler")
 endif()
 
-set(TARGET ${PROJECT_NAME})
 set(ImageViewLibDir ${CMAKE_CURRENT_SOURCE_DIR}/../ImageViewLib)
 
-aux_source_directory(${CMAKE_CURRENT_SOURCE_DIR}/src SRC_FILE)
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src)
+aux_source_directory(${CMAKE_CURRENT_SOURCE_DIR}/common COMMON_FILE)
+set(FORMATTRANS_SRC_FILE ${COMMON_FILE})
+
+aux_source_directory(${CMAKE_CURRENT_SOURCE_DIR}/formattrans FORMATTRANS_FILE)
+
+list(APPEND FORMATTRANS_SRC_FILE ${FORMATTRANS_FILE})
+
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/common)
 
 include_directories(${ImageViewLibDir}/image)
 include_directories(${ImageViewLibDir}/utils)
 include_directories(${ImageViewLibDir})
 link_directories(${ImageViewLibDir})
 
-add_executable(${TARGET} ${SRC_FILE})
-
-target_link_libraries(${TARGET} ImageView)
+add_executable(formattrans ${FORMATTRANS_SRC_FILE})
+target_link_libraries(formattrans ImageView)
