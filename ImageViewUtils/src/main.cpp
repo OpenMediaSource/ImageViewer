@@ -32,11 +32,10 @@ static int print_help(void)
 {
     std::vector<ImgFormat> formatVec = querySupportFormats();
     printf("ImageViewUtils <options>\n");
-    printf("   -i input file name\n");
-    printf("   -c input config name\n");
-    printf("   -t process type, 1 for transfer only\n");
+    printf("   --in input file name\n");
+    printf("   --cfg input config name\n");
     printf("   --is input setting info,<width>x<height>@<format>\n");
-    printf("   -o output file name\n");
+    printf("   --o output file name\n");
     printf("   --os output setting info,<width>x<height>@<format>\n");
     printf("   --pic output normal picture file,such as bmp,ppm\n");
     printf("<options values>\n");
@@ -51,8 +50,6 @@ static int print_help(void)
             printf("\n");
     }
     printf("\n");
-    printf("<process type values>\n");
-    printf("\t\t transfer(1),rotate(2),sharpen(4),denoise(8) \n");
     printf("<env values>\n");
     printf("export or set LOG_LEVEL=X to confirm log level \n");
     return 0;
@@ -62,22 +59,54 @@ static MainContext* processCmdline(int argc, char* argv[])
     static MainContext mainCtx;
     int c;
     const struct xoption long_opts[] = {
-        {"help", xno_argument, NULL, 0}, {"is", xrequired_argument, NULL, 1}, {"os", xrequired_argument, NULL, 2}, {"pic", xrequired_argument, NULL, 3}, {NULL, xno_argument, NULL, 0} };
+        {"help", xno_argument, NULL, 0},
+        {"in", xrequired_argument, NULL, 1},
+        {"is", xrequired_argument, NULL, 2},
+        {"os", xrequired_argument, NULL, 3},
+        {"out", xrequired_argument, NULL, 4},
+        {"pic", xrequired_argument, NULL, 5},
+        {"cfg", xrequired_argument, NULL, 6},
+        {NULL, xno_argument, NULL, 0} };
     int long_index;
     int index = -1;
 
-    while ((c = xgetopt_long_only(argc, argv, "t:o:i:s:d::?", long_opts,
+    while ((c = xgetopt_long(argc, argv, "i:o:?", long_opts,
         &long_index)) != EOF)
     {
         switch (c)
         {
+        case 1:
         case 'i':
             mainCtx.src_file = xoptarg;
             break;
+        case 2:
+        {
+            char format[256] = {};
+            sscanf(xoptarg, "%dx%d@%s", &mainCtx.src_width,
+                &mainCtx.src_height, format);
+            mainCtx.src_format = mapStringToFormat(std::string(format));
+        }
+        break;
+        case 3:
+        {
+            char format[256] = {};
+            sscanf(xoptarg, "%dx%d@%s", &mainCtx.dst_width,
+                &mainCtx.dst_height, format);
+            mainCtx.dst_format = mapStringToFormat(std::string(format));
+        }
+        break;
+        case 4:
         case 'o':
+        {
             mainCtx.dst_file = xoptarg;
-            break;
-        case 'c':
+        }
+        break;
+        case 5:
+        {
+            mainCtx.normal_file = xoptarg;
+        }
+        break;
+        case 6:
         {
             string configfile = xoptarg;
             if (!access(configfile.c_str(), 0))
@@ -98,30 +127,8 @@ static MainContext* processCmdline(int argc, char* argv[])
             mainCtx.dst_file = std::string(keyvalue);
         }
         break;
-        case 1:
-        {
-            char format[256] = {};
-            sscanf(xoptarg, "%dx%d@%s", &mainCtx.src_width,
-                &mainCtx.src_height, format);
-            mainCtx.src_format = mapStringToFormat(std::string(format));
-        }
-
-        break;
-        case 2:
-        {
-            char format[256] = {};
-            sscanf(xoptarg, "%dx%d@%s", &mainCtx.dst_width,
-                &mainCtx.dst_height, format);
-            mainCtx.dst_format = mapStringToFormat(std::string(format));
-        }
-        break;
-        case 3:
-        {
-            mainCtx.normal_file = xoptarg;
-        }
-        break;
-        case ':':
         case 0:
+        case 'h':
         case '?':
             print_help();
             exit(0);
@@ -167,7 +174,7 @@ int main(int argc, char** argv)
     }
     unsigned int dstSize = caculateImageSize(width, height, dformat);
     dstImage = (unsigned char*)malloc(dstSize);
-    NsImage::ImConvert(width, height, sformat, srcImage,dformat, dstImage);
+    NsImage::ImConvert(width, height, sformat, srcImage, dformat, dstImage);
     NsImage::ImWrite(ctx->dst_file.c_str(), width, height, dformat, dstImage);
     if (ctx->normal_file.empty() == false)
     {
@@ -175,7 +182,7 @@ int main(int argc, char** argv)
         // printf("%s subfix %s \n",ctx->normal_file.c_str(),subfix.c_str());
         if (subfix == ".bmp" && dformat == IMAGE_FORMAT_BGRA)
         {
-            NsImage::Mat image(width, height, 4,NsImage::CV_8U, dstImage);
+            NsImage::Mat image(width, height, 4, NsImage::CV_8U, dstImage);
             NsImage::ImWrite(ctx->dst_file.c_str(), image, IMAGE_FORMAT_BMP);
         }
         if (subfix == ".ppm" && dformat == IMAGE_FORMAT_RGB24)
