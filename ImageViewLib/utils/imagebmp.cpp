@@ -36,7 +36,7 @@ typedef struct BMP_INFO_HEADER_t
 }BMP_INFO_HEADER;//40 bytes
 
 static std::shared_ptr<unsigned char> bmp_shared_buf = nullptr;
-int BmpRead(const char* path, uint32_t& pixelW, uint32_t& pixelH, uint32_t& pixelS, uint8_t*& dataPtr)
+int BmpRead(const char* path, int& pixelW, int& pixelH, int& pixelS, unsigned char*& dataPtr)
 {
 	FILE* fp = fopen(path, "rb");
 	uint16_t bfType;
@@ -56,7 +56,7 @@ int BmpRead(const char* path, uint32_t& pixelW, uint32_t& pixelH, uint32_t& pixe
 	{
 		colorTableSize = bmpFileHeader_p.bfOffBits - headerSize;
 	}
-	if (dataPtr)
+	if (dataPtr == NULL)
 	{
 		dataPtr = (uint8_t*)malloc(dataSize);
 	}
@@ -126,7 +126,7 @@ int BmpRead(const char* path, uint32_t& pixelW, uint32_t& pixelH, uint32_t& pixe
 	return 0;
 }
 
-int BmpWrite(const char* path, uint32_t pixelW, uint32_t pixelH, uint32_t pixelS, uint8_t* data_p)
+int BmpWrite(const char* path, int pixelW, int pixelH, int pixelS, unsigned char* data_p)
 {
 	// s0 compute key parameters info
 	uint32_t imageSize = pixelW * pixelH * pixelS;

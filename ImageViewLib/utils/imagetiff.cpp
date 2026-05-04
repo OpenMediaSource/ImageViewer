@@ -285,7 +285,7 @@ int TiffRead(const char* filename, unsigned char* image, TIFF_INFO_HEADER* heade
 	printf("The image data start address:%d\n", Image_Start);
 	fseek(fd, Image_Start, SEEK_SET);
 	int dataSize = row * clo * dep;
-	if (image==NULL)
+	if (image == NULL)
 	{
 		image = (unsigned char *)malloc(dataSize);
 	}

@@ -146,9 +146,9 @@ namespace NsImage
         else if (format == IMAGE_FORMAT_BMP || subfix.compare("bmp") == 0)
         {
             unsigned char* data = NULL;
-            PPM_INFO_HEADER header = {};
-            PPMRead(path.c_str(), data, &header);
-            Mat image(header.width, header.height, header.channels, CV_8U, data);
+            int width = 0, height = 0, channels = 0;
+            BmpRead(path.c_str(), width, height, channels, data);
+            Mat image(width, height, channels, CV_8U, data);
             return image;
         }
         else if (format == IMAGE_FORMAT_ICO || subfix.compare("tiff") == 0)

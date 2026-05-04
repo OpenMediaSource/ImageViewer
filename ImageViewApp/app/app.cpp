@@ -4,6 +4,12 @@
 
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include "imgui.h"
+#include "imgui_impl_opengl3_loader.h"
+#include "imgui_impl_opengl3.h"
+#include "imgui_impl_win32.h"
+//opengl standard GL format defination
+#define GL_RED	0x1903 
+#define GL_RGB	0x1907
 #ifndef IMGUI_DISABLE
 #include "imgui_internal.h"
 // System includes
@@ -106,7 +112,6 @@
 namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, const char* section); }
 #define IMGUI_APP_MARKER(section)  do { ImGui::DemoMarker("app.cpp", __LINE__, section); } while (0)
 #endif
-#include "imgui_impl_opengl3.h"
 #include "app.h"
 
 #include "image.h"
@@ -273,6 +278,7 @@ namespace Application
         std::string path;
         int width = 320;
         int height = 240;
+        int channels = 4;
         int format = IMAGE_FORMAT_RGBA;
         ImGuiImage::State zoomState;
         GLuint textureId;
@@ -280,6 +286,7 @@ namespace Application
         bool ctrlWindowOpen;
         bool hexWindowOpen;
         bool hasImageLoaded = false;
+        NsImage::Mat image;
     }ImageContext;
     static void AppNoticeMessage(const char* title, const char* content, ImGuiToastType type, int duration)
     {
@@ -722,18 +729,16 @@ namespace Application
         ImGui::End();
     }
 
-    static unsigned char* LoadImageData(AppContext* APPCtx)
+    static bool LoadImageData(AppContext* APPCtx)
     {
         ImageContext* imgCtx = static_cast<ImageContext*>(APPCtx->ImageContext);
         imgCtx->path = APPCtx->openPath;
-        unsigned char* data = NULL;
+        bool readSuccess = false;
         if (!imgCtx->path.empty() && imgCtx->hasImageLoaded == false)
         {
             char logstr[256] = { 0 };
             sprintf(logstr, "[info] image path %s\n", imgCtx->path.c_str());
             APPCtx->LogString.append(logstr);
-
-            bool readSuccess = false;
             NsImage::Mat mat = NsImage::ImRead(imgCtx->path, IMAGE_FORMAT_NONE);
             if (mat.cols() == 0 || mat.rows() == 0)
             {
@@ -742,10 +747,7 @@ namespace Application
             else
             {
                 readSuccess = true;
-                imgCtx->width = mat.cols();
-                imgCtx->height = mat.rows();
-                data = mat.data();
-                imgCtx->hasImageLoaded = true;
+                imgCtx->image = mat;
             }
             if (readSuccess == false)
             {
@@ -757,7 +759,7 @@ namespace Application
                 else
                 {
                     readSuccess = true;
-                    data = mat.data();
+                    imgCtx->image = mat;
                 }
             }
             if (readSuccess == false)
@@ -766,15 +768,22 @@ namespace Application
             }
             imgCtx->hasImageLoaded = true;
         }
-        return data;
+        return readSuccess;
     }
     static void RenderImageWindow(AppContext* APPCtx)
     {
         ImageContext* imgCtx = static_cast<ImageContext*>(APPCtx->ImageContext);
         unsigned char* dataPtr = NULL;
         RenderImageSettingWindow(APPCtx);
-        dataPtr = LoadImageData(APPCtx);
-        const size_t width = imgCtx->width, height = imgCtx->height;
+        if (LoadImageData(APPCtx))
+        {
+            NsImage::Mat mat = imgCtx->image;
+            imgCtx->height = mat.cols();
+            imgCtx->width = mat.rows();
+            imgCtx->channels = mat.channels();
+            dataPtr = mat.data();
+        }
+        const size_t width = imgCtx->width, height = imgCtx->height,channels = imgCtx->channels;
         // Our state
         ImGuiIO& io = ImGui::GetIO(); (void)io;
         ImGuiImage::State& zoomState = imgCtx->zoomState;
@@ -792,30 +801,34 @@ namespace Application
         // Set texture parameters
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        const size_t checkerSize = 20;
         std::vector<uint8_t> data(width * height * 4);
-        for (size_t y = 0; y < height; ++y)
+        if (dataPtr == NULL)
         {
-            uint8_t* row = &data[y * width * 4];
-            for (size_t x = 0; x < width; ++x)
+            const size_t checkerSize = 20;
+            for (size_t y = 0; y < height; ++y)
             {
-                const bool isWhite = ((x / checkerSize) % 2) == ((y / checkerSize) % 2);
-                row[x * 4 + 0] = isWhite ? 200 : 50;
-                row[x * 4 + 1] = isWhite ? 200 : 50;
-                row[x * 4 + 2] = isWhite ? 200 : 50;
-                row[x * 4 + 3] = 255;
+                uint8_t* row = &data[y * width * 4];
+                for (size_t x = 0; x < width; ++x)
+                {
+                    const bool isWhite = ((x / checkerSize) % 2) == ((y / checkerSize) % 2);
+                    row[x * 4 + 0] = isWhite ? 200 : 50;
+                    row[x * 4 + 1] = isWhite ? 200 : 50;
+                    row[x * 4 + 2] = isWhite ? 200 : 50;
+                    row[x * 4 + 3] = 255;
+                }
             }
+            dataPtr = data.data();
         }
-        dataPtr = data.data();
+        GLint format = (channels == 3 ? GL_RGB : GL_RGBA);
         // Upload image data to texture
         glTexImage2D(
             GL_TEXTURE_2D,
             0,
-            GL_RGBA,
+            format,
             static_cast<GLsizei>(width),
             static_cast<GLsizei>(height),
             0,
-            GL_RGBA,
+            format,
             GL_UNSIGNED_BYTE,
             dataPtr);
 

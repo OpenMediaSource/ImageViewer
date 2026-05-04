@@ -61,7 +61,7 @@ IMGUI_IMPL_API void     ImGui_ImplOpenGL3_UpdateTexture(ImTextureData* tex);
 #elif defined(__EMSCRIPTEN__) || defined(__amigaos4__)
 #define IMGUI_IMPL_OPENGL_ES2               // Emscripten    -> GL ES 2, "#version 100"
 #else
-#include "imgui_impl_opengl3_loader.h"
+// Otherwise imgui_impl_opengl3_loader.h will be used.
 #endif
 
 #endif
