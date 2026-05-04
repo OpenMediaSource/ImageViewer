@@ -384,9 +384,9 @@ namespace NsImage
         Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>& getEigenMatrix();
     };
     //for only image with some rgb format
-    Mat ImRead(std::string path);
+    Mat ImRead(std::string path,int format);
     Mat ImRead(std::string path, int width, int height, int format);
-    void ImWrite(std::string path, Mat image);
+    void ImWrite(std::string path, Mat image,int format);
     Mat ImCopy(Mat image);
     Mat ImClip(Mat image, Rect rect);
     Mat ImFlip(Mat image);
@@ -398,7 +398,7 @@ namespace NsImage
     //for all image with rgb or yuv format
     int ImRead(std::string path, int width, int height, int format,unsigned char*& image);
     int ImWrite(std::string path, int width, int height, int format,unsigned char* image);
-    int ImConvert(int srcW, int srcH, int srcFormat,unsigned char* src,int dstW, int dstH, int dstFormat,unsigned char* dst);
+    int ImConvert(int width, int height, int srcFormat,unsigned char* src,int dstFormat,unsigned char* dst);
     int ImScale(int srcW, int srcH,unsigned char* src,int dstW, int dstH, int format,unsigned char* dst);
 };
 #endif

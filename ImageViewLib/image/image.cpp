@@ -108,10 +108,10 @@ namespace NsImage
         assert(requireSize != 0);
         return writeMemToFile(path.c_str(), requireSize, image);
     }
-    Mat ImRead(std::string path)
+    Mat ImRead(std::string path, int format = IMAGE_FORMAT_NONE)
     {
         std::string subfix = getFileExtension(path);
-        if (subfix.compare("jpg") == 0 || subfix.compare("jpeg") == 0)
+        if (format == IMAGE_FORMAT_JPEG || subfix.compare("jpg") == 0 || subfix.compare("jpeg") == 0)
         {
             unsigned char* data = NULL;
             JPEG_INFO_HEADER header = { 0 };
@@ -119,7 +119,7 @@ namespace NsImage
             Mat image(header.width, header.height, header.channels, CV_8U, data);
             return image;
         }
-        else if (subfix.compare("ppm") == 0 || subfix.compare("pgm") == 0 || subfix.compare("pbm") == 0)
+        else if (format == IMAGE_FORMAT_PPM || subfix.compare("ppm") == 0)
         {
             unsigned char* data = NULL;
             PPM_INFO_HEADER header = {};
@@ -127,7 +127,7 @@ namespace NsImage
             Mat image(header.width, header.height, header.channels, CV_8U, data);
             return image;
         }
-        else if (subfix.compare("bmp") == 0)
+        else if (format == IMAGE_FORMAT_PGM || subfix.compare("pgm") == 0)
         {
             unsigned char* data = NULL;
             PPM_INFO_HEADER header = {};
@@ -135,7 +135,23 @@ namespace NsImage
             Mat image(header.width, header.height, header.channels, CV_8U, data);
             return image;
         }
-        else if (subfix.compare("tiff") == 0)
+        else if (format == IMAGE_FORMAT_PBM || subfix.compare("pbm") == 0)
+        {
+            unsigned char* data = NULL;
+            PPM_INFO_HEADER header = {};
+            PPMRead(path.c_str(), data, &header);
+            Mat image(header.width, header.height, header.channels, CV_8U, data);
+            return image;
+        }
+        else if (format == IMAGE_FORMAT_BMP || subfix.compare("bmp") == 0)
+        {
+            unsigned char* data = NULL;
+            PPM_INFO_HEADER header = {};
+            PPMRead(path.c_str(), data, &header);
+            Mat image(header.width, header.height, header.channels, CV_8U, data);
+            return image;
+        }
+        else if (format == IMAGE_FORMAT_ICO || subfix.compare("tiff") == 0)
         {
             unsigned char* data = NULL;
             TIFF_INFO_HEADER header = {};
@@ -143,7 +159,7 @@ namespace NsImage
             Mat image(header.width, header.height, header.channels, CV_8U, data);
             return image;
         }
-        return Mat(0,0,0);
+        return Mat(0, 0, 0);
     }
     static bool isSupportedFormat(int format)
     {
@@ -208,18 +224,23 @@ namespace NsImage
             return Mat(0, 0, 0);
         }
     }
-    void ImWrite(std::string path, Mat image)
+    void ImWrite(std::string path, Mat image, int format = IMAGE_FORMAT_NONE)
     {
         std::string subfix = getFileExtension(path);
         unsigned char* data = image.data();
-        if (subfix.compare("jpg") == 0 || subfix.compare("jpeg") == 0)
+        if (format == IMAGE_FORMAT_NONE)
+        {
+            int size = image.rows() * image.cols() * image.channels();
+            writeMemToFile(path.c_str(), size, data);
+        }
+        else if (format == IMAGE_FORMAT_JPEG || subfix.compare("jpg") == 0 || subfix.compare("jpeg") == 0)
         {
             JPEG_INFO_HEADER header = { 0 };
             header.width = image.rows();
             header.width = image.cols();
             JpegWrite(path.c_str(), data, &header);
         }
-        else if (subfix.compare("ppm") == 0 || subfix.compare("pgm") == 0 || subfix.compare("pbm") == 0)
+        else if (format == IMAGE_FORMAT_PPM || subfix.compare("ppm") == 0)
         {
             PPM_INFO_HEADER header = {};
             header.type = PPMType_FMT_P6;
@@ -227,14 +248,30 @@ namespace NsImage
             header.height = image.cols();
             PPMWrite(path.c_str(), data, &header);
         }
-        else if (subfix.compare("bmp") == 0)
+        else if (format == IMAGE_FORMAT_PGM || subfix.compare("pgm") == 0)
+        {
+            PPM_INFO_HEADER header = {};
+            header.type = PPMType_FMT_P5;
+            header.width = image.rows();
+            header.height = image.cols();
+            PPMWrite(path.c_str(), data, &header);
+        }
+        else if (format == IMAGE_FORMAT_PBM || subfix.compare("pbm") == 0)
+        {
+            PPM_INFO_HEADER header = {};
+            header.type = PPMType_FMT_P4;
+            header.width = image.rows();
+            header.height = image.cols();
+            PPMWrite(path.c_str(), data, &header);
+        }
+        else if (format == IMAGE_FORMAT_BMP || subfix.compare("bmp") == 0)
         {
             int width = image.rows();
             int height = image.cols();
             int channels = image.channels();
             BmpWrite(path.c_str(), width, height, channels, data);
         }
-        else if (subfix.compare("tiff") == 0)
+        else if (format == IMAGE_FORMAT_ICO || subfix.compare("tiff") == 0)
         {
             unsigned char* data = NULL;
             TIFF_INFO_HEADER header = {};
@@ -242,11 +279,6 @@ namespace NsImage
             header.height = image.cols();
             header.channels = image.channels();
             TiffWrite(path.c_str(), data, &header);
-        }
-        else
-        {
-            int size = image.rows() * image.cols() * image.channels();
-            writeMemToFile(path.c_str(), size, image.data());
         }
     }
     Mat ImCopy(Mat image) {

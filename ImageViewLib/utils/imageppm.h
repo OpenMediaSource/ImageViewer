@@ -1,7 +1,8 @@
 #ifndef __IMAGE_PPM_H__
 #define __IMAGE_PPM_H__
 #include <stdint.h>
-
+//Plain (ASCII)	P1 (PBM) / P2 (PGM) / P3 (PPM)
+//Raw (Binary)	P4 (PBM) / P5 (PGM) / P6 (PPM)
 typedef enum _PPMType
 {
     PPMType_FMT_P1,

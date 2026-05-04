@@ -569,7 +569,7 @@ namespace Application
                 {
                     IGFD::FileDialogConfig config;
                     config.path = ".";
-                    ImGuiFileDialog::Instance()->OpenDialog("ChooseFileDlgKey", "Choose File", ".cpp,.h,.hpp", config);
+                    ImGuiFileDialog::Instance()->OpenDialog("ChooseFileDlgKey", "Choose File",".*", config);
                 }
                 if (ImGui::MenuItem("Save", "Ctrl+S")) {}
                 if (ImGui::MenuItem("Save As..")) {}
@@ -648,7 +648,8 @@ namespace Application
             if (ImGuiFileDialog::Instance()->IsOk()) { // action if OK
                 std::string filePathName = ImGuiFileDialog::Instance()->GetFilePathName();
                 std::string filePath = ImGuiFileDialog::Instance()->GetCurrentPath();
-                APPCtx->openPath = filePathName + "\\" + filePath;
+                //APPCtx->openPath = filePathName + "\\" + filePath;
+                APPCtx->openPath = filePathName;
                 // action
             }
             // close
@@ -683,6 +684,7 @@ namespace Application
         flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
         std::vector<ImgFormat> items = querySupportFormats();
         static int item_selected_idx = 0; // Here we store our selection data as an index.
+        static int item_last_idx = 0;
         // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
         std::string combo_preview_value = mapFormatToString(imgCtx->format);
         if (ImGui::BeginCombo("format", combo_preview_value.c_str(), flags))
@@ -702,20 +704,37 @@ namespace Application
         }
         ImGui::SameLine(); HelpMarker("image format here\n");
         if (strlen(w_str))
+        {
             imgCtx->width = atoi(w_str);
+            imgCtx->hasImageLoaded = false;
+        }
         if (strlen(h_str))
+        {
             imgCtx->height = atoi(h_str);
+            imgCtx->hasImageLoaded = false;
+        }
+        if (item_selected_idx != item_last_idx)
+        {
+            imgCtx->hasImageLoaded = false;
+        }
+        item_last_idx = item_selected_idx;
         imgCtx->format = items[item_selected_idx];
         ImGui::End();
     }
 
-    static unsigned char* LoadImageData(ImageContext* imgCtx)
+    static unsigned char* LoadImageData(AppContext* APPCtx)
     {
+        ImageContext* imgCtx = static_cast<ImageContext*>(APPCtx->ImageContext);
+        imgCtx->path = APPCtx->openPath;
         unsigned char* data = NULL;
         if (!imgCtx->path.empty() && imgCtx->hasImageLoaded == false)
         {
+            char logstr[256] = { 0 };
+            sprintf(logstr, "[info] image path %s\n", imgCtx->path.c_str());
+            APPCtx->LogString.append(logstr);
+
             bool readSuccess = false;
-            NsImage::Mat mat = NsImage::ImRead(imgCtx->path);
+            NsImage::Mat mat = NsImage::ImRead(imgCtx->path, IMAGE_FORMAT_NONE);
             if (mat.cols() == 0 || mat.rows() == 0)
             {
                 readSuccess = false;
@@ -737,14 +756,15 @@ namespace Application
                 }
                 else
                 {
+                    readSuccess = true;
                     data = mat.data();
-                    imgCtx->hasImageLoaded = true;
                 }
             }
-            if (imgCtx->hasImageLoaded == false)
+            if (readSuccess == false)
             {
                 AppNoticeMessage("Load Failed", "Load image failed", ImGuiToastType_Error, 500);
             }
+            imgCtx->hasImageLoaded = true;
         }
         return data;
     }
@@ -753,7 +773,7 @@ namespace Application
         ImageContext* imgCtx = static_cast<ImageContext*>(APPCtx->ImageContext);
         unsigned char* dataPtr = NULL;
         RenderImageSettingWindow(APPCtx);
-        //unsigned char* dataPtr = LoadImageData(imgCtx);
+        dataPtr = LoadImageData(APPCtx);
         const size_t width = imgCtx->width, height = imgCtx->height;
         // Our state
         ImGuiIO& io = ImGui::GetIO(); (void)io;

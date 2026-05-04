@@ -6,11 +6,11 @@
 #endif
 #include <stdio.h>
 #include <string>
+#include <vector>
 #include "xgetopt.h"
-#include "imagehander.h"
-#include "imageutils.h"
+#include "image.h"
+#include "imageformat.h"
 #include "inireader.h"
-#include "log.h"
 
 using namespace std;
 
@@ -26,8 +26,6 @@ typedef struct _MainContext
     int dst_format;
     string normal_file;
     string config_file;
-    // 0 for compress, 1 for decompress
-    int type;
 } MainContext;
 
 static int print_help(void)
@@ -59,31 +57,17 @@ static int print_help(void)
     printf("export or set LOG_LEVEL=X to confirm log level \n");
     return 0;
 }
-static int typeMap(const char *type)
-{
-    int ret = 0;
-    if (strcmp(type, "transfer") == 0 || atoi(type) == IMAGE_PROCESS_TRANFER)
-        ret = IMAGE_PROCESS_TRANFER;
-    else if (strcmp(type, "rotate") == 0 || atoi(type) == IMAGE_PROCESS_ROTATE)
-        ret = IMAGE_PROCESS_ROTATE;
-    else if (strcmp(type, "sharpen") == 0 || atoi(type) == IMAGE_PROCESS_SHARPEN)
-        ret = IMAGE_PROCESS_SHARPEN;
-    else if (strcmp(type, "denoise") == 0 || atoi(type) == IMAGE_PROCESS_DENOISE)
-        ret = IMAGE_PROCESS_DENOISE;
-    return ret;
-}
-static MainContext *processCmdline(int argc, char *argv[])
+static MainContext* processCmdline(int argc, char* argv[])
 {
     static MainContext mainCtx;
-    mainCtx.type = IMAGE_PROCESS_TRANFER;
     int c;
     const struct xoption long_opts[] = {
-        {"help", xno_argument, NULL, 0}, {"is", xrequired_argument, NULL, 1}, {"os", xrequired_argument, NULL, 2}, {"pic", xrequired_argument, NULL, 3}, {NULL, xno_argument, NULL, 0}};
+        {"help", xno_argument, NULL, 0}, {"is", xrequired_argument, NULL, 1}, {"os", xrequired_argument, NULL, 2}, {"pic", xrequired_argument, NULL, 3}, {NULL, xno_argument, NULL, 0} };
     int long_index;
     int index = -1;
 
     while ((c = xgetopt_long_only(argc, argv, "t:o:i:s:d::?", long_opts,
-                                 &long_index)) != EOF)
+        &long_index)) != EOF)
     {
         switch (c)
         {
@@ -93,17 +77,12 @@ static MainContext *processCmdline(int argc, char *argv[])
         case 'o':
             mainCtx.dst_file = xoptarg;
             break;
-        case 't':
-            mainCtx.type = typeMap(xoptarg);
-            break;
         case 'c':
         {
             string configfile = xoptarg;
             if (!access(configfile.c_str(), 0))
                 break;
             char keyvalue[256] = {};
-            getToken(configfile, "TYPE", "process", keyvalue);
-            mainCtx.type = atoi(keyvalue);
             getToken(configfile, "TRANSFER", "width", keyvalue);
             mainCtx.src_width = mainCtx.dst_width = atoi(keyvalue);
             getToken(configfile, "TRANSFER", "height", keyvalue);
@@ -123,7 +102,7 @@ static MainContext *processCmdline(int argc, char *argv[])
         {
             char format[256] = {};
             sscanf(xoptarg, "%dx%d@%s", &mainCtx.src_width,
-                   &mainCtx.src_height, format);
+                &mainCtx.src_height, format);
             mainCtx.src_format = mapStringToFormat(std::string(format));
         }
 
@@ -132,7 +111,7 @@ static MainContext *processCmdline(int argc, char *argv[])
         {
             char format[256] = {};
             sscanf(xoptarg, "%dx%d@%s", &mainCtx.dst_width,
-                   &mainCtx.dst_height, format);
+                &mainCtx.dst_height, format);
             mainCtx.dst_format = mapStringToFormat(std::string(format));
         }
         break;
@@ -151,105 +130,77 @@ static MainContext *processCmdline(int argc, char *argv[])
     return &mainCtx;
 }
 
-std::string getSubfix(const std::string &filename)
+std::string getSubfix(const std::string& filename)
 {
     size_t pos = filename.find_last_of(".");
     return filename.substr(pos, filename.size() - pos);
 }
 
-int main(int argc, char **argv)
+int main(int argc, char** argv)
 {
-    ProcessParamsBuffer p_buffer;
-    MainContext *ctx = processCmdline(argc, argv);
-    p_buffer.processType = (ImageProcessType)ctx->type;
-
-    if (p_buffer.processType & IMAGE_PROCESS_TRANFER)
+    MainContext* ctx = processCmdline(argc, argv);
+    int width = ctx->src_width;
+    int height = ctx->src_height;
+    int sformat = (ImgFormat)ctx->src_format;
+    int dformat = (ImgFormat)ctx->dst_format;
+    unsigned char* srcImage = NULL;
+    unsigned char* dstImage = NULL;
+    if (isNormalFormat((ImgFormat)sformat))
     {
-
-        int width = p_buffer.transBuffer.width = ctx->src_width;
-        int height = p_buffer.transBuffer.height = ctx->src_height;
-
-        int sformat = p_buffer.transBuffer.srcFormat = (ImgFormat)ctx->src_format;
-        int dformat = p_buffer.transBuffer.dstFormat = (ImgFormat)ctx->dst_format;
-        if (isNormalFormat((ImgFormat)sformat))
+        if (sformat == IMAGE_FORMAT_BMP || sformat == IMAGE_FORMAT_PPM || sformat == IMAGE_FORMAT_JPEG)
         {
-            if (sformat == IMAGE_FORMAT_BMP)
-            {
-                unsigned int imgSize = caculateImageSize(width, height, IMAGE_FORMAT_BGR24);
-                unsigned char *image = (unsigned char *)malloc(imgSize);
-                BMPHeader header = {};
-                readBMPToMem(ctx->src_file.c_str(), image, &header);
-                writeMemToFile(ctx->dst_file.c_str(), imgSize, image);
-                free(image);
-            }
-            else if (sformat == IMAGE_FORMAT_PPM)
-            {
-                unsigned int imgSize = caculateImageSize(width, height, IMAGE_FORMAT_RGB24);
-                unsigned char *image = (unsigned char *)malloc(imgSize);
-                PPMHeader header = {};
-                readPPMToMem(ctx->src_file.c_str(), image, &header);
-                writeMemToFile(ctx->dst_file.c_str(), imgSize, image);
-                free(image);
-            }
-            else
-            {
-                printf("transfer not supported format %s \n", mapFormatToString(sformat).c_str());
-                return 0;
-            }
+            NsImage::Mat image = NsImage::ImRead(ctx->src_file, sformat);
+            srcImage = image.data();
         }
         else
         {
-            unsigned int srcSize = caculateImageSize(width, height, sformat);
-            unsigned char *srcImage = (unsigned char *)malloc(srcSize);
-            readFileToMem(ctx->src_file.c_str(), srcSize, srcImage);
-            p_buffer.transBuffer.srcData = srcImage;
-            unsigned int dstSize = caculateImageSize(width, height, dformat);
-            unsigned char *dstImage = (unsigned char *)malloc(dstSize);
-            p_buffer.transBuffer.dstData = dstImage;
-
-            ImageHander ihander;
-            ihander.ProcessImage(p_buffer);
-            writeMemToFile(ctx->dst_file.c_str(), dstSize, dstImage);
-            if (ctx->normal_file.empty() == false)
-            {
-                string subfix = getSubfix(ctx->normal_file);
-                // printf("%s subfix %s \n",ctx->normal_file.c_str(),subfix.c_str());
-                if (subfix == ".bmp" && dformat == IMAGE_FORMAT_BGRA)
-                {
-                    BMPHeader header;
-                    header.bitCount = 24;
-                    header.width = width;
-                    header.height = height;
-                    writeBMPToFile(ctx->normal_file.c_str(), dstImage, &header);
-                }
-                if (subfix == ".ppm" && dformat == IMAGE_FORMAT_RGB24)
-                {
-                    PPMHeader header;
-                    header.height = height;
-                    header.width = width;
-                    header.type = PPMType_FMT_P6;
-                    writePPMToFile(ctx->normal_file.c_str(), dstImage, &header);
-                }
-                if ((subfix == ".jpg" || subfix == ".jpeg") &&
-                    (dformat == IMAGE_FORMAT_RGB24 || dformat == IMAGE_FORMAT_RGBA || dformat == IMAGE_FORMAT_RGBX))
-                {
-                    JPGHeader header;
-                    header.height = height;
-                    header.width = width;
-                    header.bitCount = getImageBitsPerPix(dformat);
-                    header.quality = 1;
-                    writeJPGToFile(ctx->normal_file.c_str(), dstImage, &header);
-                }
-            }
-            free(srcImage);
-            free(dstImage);
+            printf("transfer not supported format %s \n", mapFormatToString(sformat).c_str());
+            return 0;
         }
     }
-    if (p_buffer.processType & IMAGE_PROCESS_SCALE)
+    else
     {
+        unsigned int srcSize = caculateImageSize(width, height, sformat);
+        srcImage = (unsigned char*)malloc(srcSize);
+        NsImage::ImRead(ctx->src_file, width, height, sformat, srcImage);
+
     }
-    if (p_buffer.processType & IMAGE_PROCESS_ROTATE)
+    unsigned int dstSize = caculateImageSize(width, height, dformat);
+    dstImage = (unsigned char*)malloc(dstSize);
+    NsImage::ImConvert(width, height, sformat, srcImage,dformat, dstImage);
+    NsImage::ImWrite(ctx->dst_file.c_str(), width, height, dformat, dstImage);
+    if (ctx->normal_file.empty() == false)
     {
+        string subfix = getSubfix(ctx->normal_file);
+        // printf("%s subfix %s \n",ctx->normal_file.c_str(),subfix.c_str());
+        if (subfix == ".bmp" && dformat == IMAGE_FORMAT_BGRA)
+        {
+            NsImage::Mat image(width, height, 4,NsImage::CV_8U, dstImage);
+            NsImage::ImWrite(ctx->dst_file.c_str(), image, IMAGE_FORMAT_BMP);
+        }
+        if (subfix == ".ppm" && dformat == IMAGE_FORMAT_RGB24)
+        {
+            NsImage::Mat image(width, height, 3, NsImage::CV_8U, dstImage);
+            NsImage::ImWrite(ctx->dst_file.c_str(), image, IMAGE_FORMAT_PPM);
+        }
+        if ((subfix == ".jpg" || subfix == ".jpeg") &&
+            (dformat == IMAGE_FORMAT_RGB24 || dformat == IMAGE_FORMAT_RGBA || dformat == IMAGE_FORMAT_RGBX))
+        {
+            if (dformat == IMAGE_FORMAT_RGB24)
+            {
+                NsImage::Mat image(width, height, 3, NsImage::CV_8U, dstImage);
+                NsImage::ImWrite(ctx->dst_file.c_str(), image, IMAGE_FORMAT_JPEG);
+            }
+            else
+            {
+                NsImage::Mat image(width, height, 4, NsImage::CV_8U, dstImage);
+                NsImage::ImWrite(ctx->dst_file.c_str(), image, IMAGE_FORMAT_JPEG);
+            }
+        }
     }
+    if (srcImage)
+        free(srcImage);
+    if (dstImage)
+        free(dstImage);
     return 0;
 }
