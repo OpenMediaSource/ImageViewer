@@ -1,5 +1,5 @@
-#ifndef IMAGE_COLOR_H
-#define IMAGE_COLOR_H
+#ifndef IMAGE_FORMAT_TRANS_H
+#define IMAGE_FORMAT_TRANS_H
 
 #define DECLARE_TRANSTR_ALGORITHM_CALL(a, b) \
         int set_##a_to_##b_algoritm(int algorithm);
