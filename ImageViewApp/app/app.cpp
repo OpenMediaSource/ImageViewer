@@ -319,7 +319,43 @@ namespace Application
             ImGui::EndTooltip();
         }
     }
-    // Demonstrate creating a simple log window with basic filtering.
+    static void RenderColorPicker(bool* isOpen)
+    {
+        ImVec2 frameSize = ImGui::GetMainViewport()->Size;
+        ImVec2 windowPos = ImVec2(frameSize.x * 0.5f, frameSize.y * 0.1f);
+        ImVec2 windowSize = ImVec2(frameSize.x * 0.2f, frameSize.y * 0.2f);
+        ImGui::SetNextWindowPos(windowPos, ImGuiCond_Once);
+        ImGui::SetNextWindowSize(windowSize, ImGuiCond_FirstUseEver);
+        static ImVec4 color = ImVec4(114.0f / 255.0f, 144.0f / 255.0f, 154.0f / 255.0f, 255.0f / 255.0f);
+        ImGui::Begin("ColorPicker",isOpen);
+        IMGUI_APP_MARKER("Tools/ColorPicker");
+        float w = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.y)*0.5f;
+        ImGui::SetNextItemWidth(w);
+        ImGui::ColorPicker3("##MyColor##1", (float*)&color,
+            ImGuiColorEditFlags_PickerHueBar | ImGuiColorEditFlags_NoSidePreview |
+            ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoAlpha);
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(w);
+        ImGui::ColorPicker3("##MyColor##2", (float*)&color,
+            ImGuiColorEditFlags_PickerHueWheel | ImGuiColorEditFlags_NoSidePreview |
+            ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoAlpha);
+        ImGui::Spacing();
+        ImGui::SetNextItemWidth(w*1.8f);
+        ImGui::ColorEdit4("HEX##0", (float*)&color,
+            ImGuiColorEditFlags_DisplayRGB | ImGuiColorEditFlags_InputRGB | ImGuiColorEditFlags_DisplayHex);
+        ImGui::SetNextItemWidth(w*1.8f);
+        ImGui::DragFloat4("RGB##1", (float*)&color, 0.01f, 0.0f, 1.0f,"%.3f", ImGuiSliderFlags_ColorMarkers);
+        static ImVec4 color_hsv(0.23f, 1.0f, 1.0f, 1.0f); // Stored as HSV!
+        ImGui::ColorConvertRGBtoHSV(
+            color.x, color.y, color.z,
+            color_hsv.x,color_hsv.y,color_hsv.z
+            );
+        ImGui::SetNextItemWidth(w*1.8f);
+        ImGui::ColorEdit4("HSV##1", (float*)&color_hsv,
+            ImGuiColorEditFlags_DisplayHSV | ImGuiColorEditFlags_InputHSV | ImGuiColorEditFlags_Float);
+        ImGui::End();
+    }
+   // Demonstrate creating a simple log window with basic filtering.
     static void RenderShowAppLog(AppContext* appCtx)
     {
         ImageContext* imgCtx = static_cast<ImageContext*>(appCtx->ImageContext);
@@ -644,6 +680,7 @@ namespace Application
             {
                 IMGUI_APP_MARKER("Help");
                 ImGui::MenuItem("DebugLog", "", &APPCtx->ShowAppLog);
+                ImGui::MenuItem("ColorPicker", "", &APPCtx->ShowAppColorPicker);
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu("Help"))
@@ -999,6 +1036,8 @@ namespace Application
         RenderWindowMenuBar(&appContext);
         if (appContext.ShowAbout) { RenderAboutWindow(&appContext.ShowAbout); }
         if (appContext.ShowAppLog) { RenderShowAppLog(&appContext); }
+        if (appContext.ShowAppColorPicker) { RenderColorPicker(&appContext.ShowAppColorPicker); }
+
 
         RenderImageWindow(&appContext);
         return appContext.AppStatus;

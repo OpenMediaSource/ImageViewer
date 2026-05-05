@@ -15,6 +15,7 @@ namespace Application
     {
         bool ShowAppLog = false;
         bool ShowAppNotice = false;
+        bool ShowAppColorPicker = false;
         APPStatus AppStatus = STATUS_OK;
         bool ShowStyleEditor = false;
         bool ShowAbout = false;
