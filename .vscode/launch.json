@@ -2,7 +2,32 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "C++ Debug",
+            "name": "C++ Debug Utils",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/ImageViewUtils/ImageViewUtils.exe",
+            "args": [
+                "-i" ,
+                "D:\\VScode\\sourcecode\\ImageViewer\\resource\\testImage\\test_rgb24.rgb",
+                 "--is", "640x480@RGB24", "--os", "640x480@NV12", "-o", "test_nv12.yuv"
+            ],
+            "stopAtEntry": false,
+            "cwd": "${workspaceFolder}",
+            "environment": [],
+            "externalConsole": true,
+            "MIMode": "gdb",
+            "miDebuggerPath": "gdb.exe",
+            "setupCommands": [
+                {
+                    "description": "print aliagn",
+                    "text": "-enable-pretty-printing",
+                    "ignoreFailures": true
+                }
+            ],
+            "preLaunchTask": ""
+        },
+        {
+            "name": "C++ Debug APP",
             "type": "cppdbg",
             "request": "launch",
             "program": "${workspaceFolder}/build/ImageViewApp/ImageViewApp.exe",

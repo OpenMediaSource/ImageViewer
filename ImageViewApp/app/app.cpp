@@ -10,6 +10,8 @@
 //opengl standard GL format defination
 #define GL_RED	0x1903 
 #define GL_RGB	0x1907
+#define GL_BGR	0x80E0
+#define GL_BGRA	0x80E1
 #ifndef IMGUI_DISABLE
 #include "imgui_internal.h"
 // System includes
@@ -129,7 +131,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include <memory>
 namespace Application
 {
-////////////////MIROCAL DEFINES//////////////////////////
+    ////////////////MIROCAL DEFINES//////////////////////////
 #define DEFAULT_FONT_SIZE 14.0f
 ////////////////MIROCAL DEFINES//////////////////////////
 
@@ -274,7 +276,6 @@ namespace Application
     };
     typedef struct _ImageContext
     {
-        std::shared_ptr<unsigned char> data;
         std::string path;
         int width = 320;
         int height = 240;
@@ -282,11 +283,14 @@ namespace Application
         int format = IMAGE_FORMAT_RGBA;
         ImGuiImage::State zoomState;
         GLuint textureId;
+        GLuint demoTextureId;
+        bool hasImageLoaded = false;
+        NsImage::Mat image;
+        unsigned char* dataPtr;//image data pointer,point to mat.data()
         bool imgWindowOpen;
         bool ctrlWindowOpen;
         bool hexWindowOpen;
-        bool hasImageLoaded = false;
-        NsImage::Mat image;
+
     }ImageContext;
     static void AppNoticeMessage(const char* title, const char* content, ImGuiToastType type, int duration)
     {
@@ -576,7 +580,7 @@ namespace Application
                 {
                     IGFD::FileDialogConfig config;
                     config.path = ".";
-                    ImGuiFileDialog::Instance()->OpenDialog("ChooseFileDlgKey", "Choose File",".*", config);
+                    ImGuiFileDialog::Instance()->OpenDialog("ChooseFileDlgKey", "Choose File", ".*", config);
                 }
                 if (ImGui::MenuItem("Save", "Ctrl+S")) {}
                 if (ImGui::MenuItem("Save As..")) {}
@@ -734,6 +738,10 @@ namespace Application
         ImageContext* imgCtx = static_cast<ImageContext*>(APPCtx->ImageContext);
         imgCtx->path = APPCtx->openPath;
         bool readSuccess = false;
+        if (imgCtx->image.empty() == false)
+        {
+            return true;
+        }
         if (!imgCtx->path.empty() && imgCtx->hasImageLoaded == false)
         {
             char logstr[256] = { 0 };
@@ -770,39 +778,26 @@ namespace Application
         }
         return readSuccess;
     }
-    static void RenderImageWindow(AppContext* APPCtx)
+    static void LoadDefaultImageToGL(AppContext* APPCtx)
     {
         ImageContext* imgCtx = static_cast<ImageContext*>(APPCtx->ImageContext);
         unsigned char* dataPtr = NULL;
-        RenderImageSettingWindow(APPCtx);
-        if (LoadImageData(APPCtx))
+        const size_t width = imgCtx->width, height = imgCtx->height;
+        GLuint& textureId = imgCtx->demoTextureId;
+        if (textureId == 0)
         {
-            NsImage::Mat mat = imgCtx->image;
-            imgCtx->height = mat.cols();
-            imgCtx->width = mat.rows();
-            imgCtx->channels = mat.channels();
-            dataPtr = mat.data();
-        }
-        const size_t width = imgCtx->width, height = imgCtx->height,channels = imgCtx->channels;
-        // Our state
-        ImGuiIO& io = ImGui::GetIO(); (void)io;
-        ImGuiImage::State& zoomState = imgCtx->zoomState;
-        zoomState.textureSize = ImVec2(width, height);
-        GLuint& textureId = imgCtx->textureId;
-
-        ImVec4 clearColor{ 0.45f, 0.55f, 0.60f, 1.00f };
-        ImVec2 displaySize{ 0, 0 };
-        // Create an OpenGL texture
-
+            // Create an OpenGL texture
             // Initialize OpenGL texture
-        glGenTextures(1, &textureId);
-        glBindTexture(GL_TEXTURE_2D, textureId);
+            glGenTextures(1, &textureId);
+            glBindTexture(GL_TEXTURE_2D, textureId);
 
-        // Set texture parameters
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        std::vector<uint8_t> data(width * height * 4);
-        if (dataPtr == NULL)
+            // Set texture parameters
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        }
+        static std::vector<uint8_t> data(width * height * 4);
+        static bool hasFillData = false;
+        if (hasFillData == false)
         {
             const size_t checkerSize = 20;
             for (size_t y = 0; y < height; ++y)
@@ -817,8 +812,43 @@ namespace Application
                     row[x * 4 + 3] = 255;
                 }
             }
-            dataPtr = data.data();
+            hasFillData = true;
         }
+        dataPtr = data.data();
+        // Upload image data to texture
+        glTexImage2D(
+            GL_TEXTURE_2D,
+            0,
+            GL_RGBA,
+            static_cast<GLsizei>(width),
+            static_cast<GLsizei>(height),
+            0,
+            GL_RGBA,
+            GL_UNSIGNED_BYTE,
+            dataPtr);
+        // Unbind texture
+        glBindTexture(GL_TEXTURE_2D, 0);
+        imgCtx->dataPtr = dataPtr;
+    }
+
+    static void LoadUserImageToGL(AppContext* APPCtx)
+    {
+        ImageContext* imgCtx = static_cast<ImageContext*>(APPCtx->ImageContext);
+        unsigned char* dataPtr = NULL;
+        const size_t width = imgCtx->width, height = imgCtx->height, channels = imgCtx->channels;
+        GLuint& textureId = imgCtx->textureId;
+        if (textureId == 0)
+        {
+            // Create an OpenGL texture
+            // Initialize OpenGL texture
+            glGenTextures(1, &textureId);
+            glBindTexture(GL_TEXTURE_2D, textureId);
+
+            // Set texture parameters
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        }
+        dataPtr = imgCtx->image.data();
         GLint format = (channels == 3 ? GL_RGB : GL_RGBA);
         // Upload image data to texture
         glTexImage2D(
@@ -834,7 +864,37 @@ namespace Application
 
         // Unbind texture
         glBindTexture(GL_TEXTURE_2D, 0);
+        imgCtx->dataPtr = dataPtr;
+    }
+    static void RenderImageWindow(AppContext* APPCtx)
+    {
+        ImageContext* imgCtx = static_cast<ImageContext*>(APPCtx->ImageContext);
+        GLuint textureId = 0;
+        RenderImageSettingWindow(APPCtx);
+        if (LoadImageData(APPCtx))
+        {
+            NsImage::Mat mat = imgCtx->image;
+            imgCtx->height = mat.cols();
+            imgCtx->width = mat.rows();
+            imgCtx->channels = mat.channels();
+            LoadUserImageToGL(APPCtx);
+            textureId = imgCtx->textureId;
 
+        }
+        else
+        {
+            LoadDefaultImageToGL(APPCtx);
+            textureId = imgCtx->demoTextureId;
+        }
+        unsigned char* dataPtr = imgCtx->dataPtr;
+        const size_t width = imgCtx->width, height = imgCtx->height, channels = imgCtx->channels;
+        // Our state
+        ImGuiIO& io = ImGui::GetIO(); (void)io;
+        ImGuiImage::State& zoomState = imgCtx->zoomState;
+        zoomState.textureSize = ImVec2(width, height);
+
+        ImVec4 clearColor{ 0.45f, 0.55f, 0.60f, 1.00f };
+        ImVec2 displaySize{ 0, 0 };
         ImVec2 frameSize = ImGui::GetMainViewport()->Size;
         ImVec2 imageWindowPos = ImVec2(frameSize.x * 0.01f, frameSize.y * 0.1f);
         ImVec2 imageWindowSize = ImVec2(frameSize.x * 0.5f, frameSize.y * 0.5f);
@@ -859,15 +919,13 @@ namespace Application
             }
             displaySize = ImGui::GetContentRegionAvail();
             ImGuiImage::Zoomable(textureId, displaySize, &zoomState);
-#if 1
             ImRect rc = ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
             ImVec2 mouseUVCoord = (io.MousePos - rc.Min) / rc.GetSize();
             mouseUVCoord.y = 1.f - mouseUVCoord.y;
             if (io.KeyShift && io.MouseDown[0] && mouseUVCoord.x >= 0.f && mouseUVCoord.y >= 0.f)
             {
-                ImageInspect::inspect(width, height, dataPtr, mouseUVCoord, displaySize);
+                ImageInspect::inspect(width, height,channels, dataPtr, mouseUVCoord, displaySize);
             }
-#endif
             ImGui::End();
         }
         if (imgCtx->ctrlWindowOpen)
@@ -903,10 +961,9 @@ namespace Application
         }
         if (imgCtx->hexWindowOpen)
         {
-            static MemoryEditor mem_edit_1;
-            static char data[0x10000];
-            size_t data_size = 0x10000;
-            mem_edit_1.DrawWindow("Memory Editor", data, data_size);
+            static MemoryEditor memEditor;
+            size_t dataSize = width * height * channels;
+            memEditor.DrawWindow("Memory Editor", dataPtr, dataSize);
         }
     }
 

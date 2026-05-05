@@ -29,7 +29,11 @@ ImGui::ImageButton(pickerImage.textureID, ImVec2(pickerImage.mWidth, pickerImage
 ImRect rc = ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
 ImVec2 mouseUVCoord = (io.MousePos - rc.Min) / rc.GetSize();
 mouseUVCoord.y = 1.f - mouseUVCoord.y;
-                        
+                        
+
+
+
+
 
 if (io.KeyShift && io.MouseDown[0] && mouseUVCoord.x >= 0.f && mouseUVCoord.y >= 0.f)
 {
@@ -43,7 +47,7 @@ if (io.KeyShift && io.MouseDown[0] && mouseUVCoord.x >= 0.f && mouseUVCoord.y >=
 
 namespace ImageInspect
 {
-    inline void histogram(const int width, const int height, const unsigned char* const bits)
+    inline void histogram(const int width, const int height,const int channels, const unsigned char* const bits)
     {
         unsigned int count[4][256] = {0};
 
@@ -55,7 +59,8 @@ namespace ImageInspect
             count[0][*ptrCols++]++;
             count[1][*ptrCols++]++;
             count[2][*ptrCols++]++;
-            count[3][*ptrCols++]++;
+            if (channels == 4)
+                count[3][*ptrCols++]++;
         }
 
         unsigned int maxv = count[0][0];
@@ -123,6 +128,7 @@ namespace ImageInspect
 
     inline void inspect(const int width,
                         const int height,
+                        const int channels,
                         const unsigned char* const bits,
                         ImVec2 mouseUVCoord,
                         ImVec2 displayedTextureSize)
@@ -145,7 +151,18 @@ namespace ImageInspect
         {
             for (int x = -zoomSize; x <= zoomSize; x++)
             {
-                uint32_t texel = ((uint32_t*)bits)[(basey - y) * width + x + basex];
+                uint32_t texel = 0;
+                if (channels == 3)
+                {
+                    uint8_t r = ((uint8_t*)bits)[(basey - y) * width + x + basex];
+                    uint8_t g = ((uint8_t*)bits)[(basey - y) * width + x + basex + 1];
+                    uint8_t b = ((uint8_t*)bits)[(basey - y) * width + x + basex + 2];
+                    texel = (255 << 24) | (b << 16) | (g << 8) | r;
+                }
+                else
+                {
+                    texel = ((uint32_t*)bits)[(basey - y) * width + x + basex];
+                }
                 ImVec2 pos = pickRc.Min + ImVec2(float(x + zoomSize), float(y + zoomSize)) * quadSize;
                 draw_list->AddRectFilled(pos, pos + quadSize, texel);
             }
@@ -163,7 +180,18 @@ namespace ImageInspect
         {
             for (int x = -zoomSize; x <= zoomSize; x++)
             {
-                uint32_t texel = ((uint32_t*)bits)[(basey - y) * width + x + basex];
+                uint32_t texel = 0;
+                if (channels == 3)
+                {
+                    uint8_t r = ((uint8_t*)bits)[(basey - y) * width + x + basex];
+                    uint8_t g = ((uint8_t*)bits)[(basey - y) * width + x + basex + 1];
+                    uint8_t b = ((uint8_t*)bits)[(basey - y) * width + x + basex + 2];
+                    texel = (255 << 24) | (b << 16) | (g << 8) | r;
+                }
+                else
+                {
+                    texel = ((uint32_t*)bits)[(basey - y) * width + x + basex];
+                }
                 const ImVec2 posQuad = normRc.Min + ImVec2(float(x + zoomSize), float(y + zoomSize)) * quadSize;
                 //draw_list->AddRectFilled(pos, pos + quadSize, texel);
                 const float nx = float(texel & 0xFF) / 128.f - 1.f;
@@ -172,13 +200,21 @@ namespace ImageInspect
                 drawNormal(draw_list, rc, nx, ny);
             }
         }
-
-
-
         ImGui::EndGroup();
         ImGui::SameLine();
         ImGui::BeginGroup();
-        uint32_t texel = ((uint32_t*)bits)[(basey - zoomSize * 2 - 1) * width + basex];
+        uint32_t texel = 0;
+        if (channels == 3)
+        {
+            uint8_t r = ((uint8_t*)bits)[(basey - zoomSize * 2 - 1) * width + basex];
+            uint8_t g = ((uint8_t*)bits)[(basey - zoomSize * 2 - 1) * width + basex + 1];
+            uint8_t b = ((uint8_t*)bits)[(basey - zoomSize * 2 - 1) * width + basex + 2];
+            texel = (255 << 24) | (b << 16) | (g << 8) | r;
+        }
+        else
+        {
+            texel = ((uint32_t*)bits)[(basey - zoomSize * 2 - 1) * width + basex];
+        }
         ImVec4 color = ImColor(texel);
         ImVec4 colHSV;
         ImGui::ColorConvertRGBtoHSV(color.x, color.y, color.z, colHSV.x, colHSV.y, colHSV.z);
@@ -197,7 +233,7 @@ namespace ImageInspect
         ImGui::Separator();
         ImGui::Text("Size %d, %d", int(displayedTextureSize.x), int(displayedTextureSize.y));
         ImGui::EndGroup();
-        histogram(width, height, bits);
+        histogram(width, height,channels, bits);
         ImGui::EndTooltip();
     }
 } // namespace ImageInspect
