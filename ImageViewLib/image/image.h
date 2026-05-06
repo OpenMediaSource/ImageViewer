@@ -39,6 +39,13 @@ namespace NsImage
         CV_FMT_BAYER_GRBG,
         CV_FMT_BAYER_GBRG,
     }MatFormat;
+
+    // Depth types
+    typedef enum _MatCsTransFlags {
+        CV_TRANS_UNKOWN = 0,
+        CV_TRANS_RGB_TO_XYZ ,
+        CV_TRANS_XYZ_TO_RGB
+    }MatCsTransFlags;
     // Helper: get size of one channel element
     inline size_t depthSize(int depth) {
         switch (depth) {
@@ -380,8 +387,17 @@ namespace NsImage
         size_t elemSize() const { return data_ptr ? data_ptr->elemSize() : 0; }
 
         // ----- Access underlying Eigen matrix (only if continuous and correct type) -----
-        template<typename T>
-        Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>& getEigenMatrix();
+        template <typename T>
+        Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> &getEigenMatrix()
+        {
+            assert(!empty());
+            assert((std::is_same<T, uint8_t>::value && depth() == CV_8U) ||
+                   (std::is_same<T, int32_t>::value && depth() == CV_32S) ||
+                   (std::is_same<T, float>::value && depth() == CV_32F) ||
+                   (std::is_same<T, double>::value && depth() == CV_64F));
+            assert(isContinuous());
+            return static_cast<DataImpl<T> *>(data_ptr.get())->data;
+        }
     };
     //for only image with some rgb format
     Mat ImRead(std::string path,int format);
@@ -395,6 +411,19 @@ namespace NsImage
     Mat ImConvol(Mat image, Mat kernel);
     Mat ImShrink(Mat image, int BorderSize);
     Mat ImExpand(Mat image, int BorderSize);
+    /**
+     * convert XYZ TO sRGB or  sRGB TO XYZ
+     * XYZ Image need using CS_32F or CS_64F
+     * as depth
+     * sRGB Image need using CS_U8
+     * as depth
+     * 
+     * @param component src Image
+     * @param component src Image
+     * @param component MatCsTransFlags
+     * @return 0 for succes, others not
+     */
+    int ImConvert(Mat src, Mat dst, MatCsTransFlags flags);
     //for all image with rgb or yuv format
     int ImRead(std::string path, int width, int height, int format,unsigned char*& image);
     int ImWrite(std::string path, int width, int height, int format,unsigned char* image);
