@@ -2,6 +2,7 @@
 #ifndef IMGUI_APPLICATION
 #define IMGUI_APPLICATION
 #include <string>
+#include <vector>
 namespace Application
 {
     typedef enum _APPStatus
@@ -24,7 +25,7 @@ namespace Application
         bool DisableSections = false;
         std::string openPath;
         std::string LogString;
-        void* ImageContext;
+        std::vector<void*> ImageContext;
     }AppContext;
     static void RenderWindowMenuBarFileOption(AppContext* APPCtx);
     static void RenderWindowMenuBar(AppContext* APPCtx);

@@ -290,7 +290,6 @@ namespace Application
         bool imgWindowOpen;
         bool ctrlWindowOpen;
         bool hexWindowOpen;
-
     }ImageContext;
     static void AppNoticeMessage(const char* title, const char* content, ImGuiToastType type, int duration)
     {
@@ -356,9 +355,8 @@ namespace Application
         ImGui::End();
     }
    // Demonstrate creating a simple log window with basic filtering.
-    static void RenderShowAppLog(AppContext* appCtx)
+    static void RenderShowAppLog(std::string logString)
     {
-        ImageContext* imgCtx = static_cast<ImageContext*>(appCtx->ImageContext);
         static AppLog log;
         // For the demo: add a debug button _BEFORE_ the normal log window contents
         // We take advantage of a rarely used feature: multiple calls to Begin()/End() are appending to the _same_ window.
@@ -382,11 +380,7 @@ namespace Application
             }
         }
 #endif
-        if (appCtx->LogString.empty() == false)
-        {
-            log.AddLog("%s\n", appCtx->LogString.c_str());
-            appCtx->LogString.clear();
-        }
+        log.AddLog("%s\n", logString.c_str());
         ImGui::End();
         // Actually call in the regular Log helper (which will Begin() into the same window as we just did)
         log.Draw("Debug: Log");
@@ -698,15 +692,17 @@ namespace Application
                 std::string filePath = ImGuiFileDialog::Instance()->GetCurrentPath();
                 //APPCtx->openPath = filePathName + "\\" + filePath;
                 APPCtx->openPath = filePathName;
+                ImageContext* ctx = new ImageContext();
+                ctx->path = filePathName;
+                APPCtx->ImageContext.push_back(static_cast<void*>(ctx));
                 // action
             }
             // close
             ImGuiFileDialog::Instance()->Close();
         }
     }
-    static void RenderImageSettingWindow(AppContext* APPCtx)
+    static void RenderImageSettingWindow(ImageContext* imgCtx)
     {
-        ImageContext* imgCtx = static_cast<ImageContext*>(APPCtx->ImageContext);
         ImVec2 frameSize = ImGui::GetMainViewport()->Size;
         ImVec2 imageWindowPos = ImVec2(frameSize.x * 0.7f, frameSize.y * 0.1f);
         ImVec2 imageWindowSize = ImVec2(frameSize.x * 0.3f, frameSize.y * 0.2f);
@@ -770,10 +766,8 @@ namespace Application
         ImGui::End();
     }
 
-    static bool LoadImageData(AppContext* APPCtx)
+    static bool LoadImageData(ImageContext* imgCtx)
     {
-        ImageContext* imgCtx = static_cast<ImageContext*>(APPCtx->ImageContext);
-        imgCtx->path = APPCtx->openPath;
         bool readSuccess = false;
         if (imgCtx->image.empty() == false)
         {
@@ -781,9 +775,6 @@ namespace Application
         }
         if (!imgCtx->path.empty() && imgCtx->hasImageLoaded == false)
         {
-            char logstr[256] = { 0 };
-            sprintf(logstr, "[info] image path %s\n", imgCtx->path.c_str());
-            APPCtx->LogString.append(logstr);
             NsImage::Mat mat = NsImage::ImRead(imgCtx->path, IMAGE_FORMAT_NONE);
             if (mat.cols() == 0 || mat.rows() == 0)
             {
@@ -815,9 +806,8 @@ namespace Application
         }
         return readSuccess;
     }
-    static void LoadDefaultImageToGL(AppContext* APPCtx)
+    static void LoadDefaultImageToGL(ImageContext* imgCtx)
     {
-        ImageContext* imgCtx = static_cast<ImageContext*>(APPCtx->ImageContext);
         unsigned char* dataPtr = NULL;
         const size_t width = imgCtx->width, height = imgCtx->height;
         GLuint& textureId = imgCtx->demoTextureId;
@@ -868,9 +858,8 @@ namespace Application
         imgCtx->dataPtr = dataPtr;
     }
 
-    static void LoadUserImageToGL(AppContext* APPCtx)
+    static void LoadUserImageToGL(ImageContext* imgCtx)
     {
-        ImageContext* imgCtx = static_cast<ImageContext*>(APPCtx->ImageContext);
         unsigned char* dataPtr = NULL;
         const size_t width = imgCtx->width, height = imgCtx->height, channels = imgCtx->channels;
         GLuint& textureId = imgCtx->textureId;
@@ -903,24 +892,23 @@ namespace Application
         glBindTexture(GL_TEXTURE_2D, 0);
         imgCtx->dataPtr = dataPtr;
     }
-    static void RenderImageWindow(AppContext* APPCtx)
+    static void RenderImageWindow(ImageContext* imgCtx)
     {
-        ImageContext* imgCtx = static_cast<ImageContext*>(APPCtx->ImageContext);
         GLuint textureId = 0;
-        RenderImageSettingWindow(APPCtx);
-        if (LoadImageData(APPCtx))
+        RenderImageSettingWindow(imgCtx);
+        if (LoadImageData(imgCtx))
         {
             NsImage::Mat mat = imgCtx->image;
             imgCtx->height = mat.cols();
             imgCtx->width = mat.rows();
             imgCtx->channels = mat.channels();
-            LoadUserImageToGL(APPCtx);
+            LoadUserImageToGL(imgCtx);
             textureId = imgCtx->textureId;
 
         }
         else
         {
-            LoadDefaultImageToGL(APPCtx);
+            LoadDefaultImageToGL(imgCtx);
             textureId = imgCtx->demoTextureId;
         }
         unsigned char* dataPtr = imgCtx->dataPtr;
@@ -1007,9 +995,6 @@ namespace Application
     static AppContext appContext = {};
     void Initial()
     {
-        static ImageContext imageCtx = {};
-        appContext.ImageContext = &imageCtx;
-
         ImGuiIO* io = &ImGui::GetIO();
         // We must load a font before loading notify, because we cannot merge font-awesome with default font
         // FontDataOwnedByAtlas = false is required (also in ImGui::MergeIconsWithLatestFont())
@@ -1022,6 +1007,7 @@ namespace Application
         ImGui::MergeIconsWithLatestFont(16.f, false);
         //reservered log buffer space
         appContext.LogString.reserve(8192);
+        appContext.ImageContext.reserve(32);
         appContext.ShowFontSize = DEFAULT_FONT_SIZE;
     }
 
@@ -1035,18 +1021,22 @@ namespace Application
         RenderDefaultUI(&appContext);
         RenderWindowMenuBar(&appContext);
         if (appContext.ShowAbout) { RenderAboutWindow(&appContext.ShowAbout); }
-        if (appContext.ShowAppLog) { RenderShowAppLog(&appContext); }
+        if (appContext.ShowAppLog) { RenderShowAppLog("unkown"); }
         if (appContext.ShowAppColorPicker) { RenderColorPicker(&appContext.ShowAppColorPicker); }
-
-
-        RenderImageWindow(&appContext);
+        for(auto ctx:appContext.ImageContext)
+        {
+            RenderImageWindow((ImageContext*)ctx);
+        }
         return appContext.AppStatus;
     }
     void CleanUp()
     {
-        ImageContext* imgCtx = static_cast<ImageContext*>(appContext.ImageContext);
-        if (imgCtx->textureId)
-            glDeleteTextures(1, &imgCtx->textureId);
+        for (auto ctx : appContext.ImageContext)
+        {
+            ImageContext *imgCtx = static_cast<ImageContext *>(ctx);
+            if (imgCtx->textureId)
+                glDeleteTextures(1, &imgCtx->textureId);
+        }
     }
 
 }; //namespace 
