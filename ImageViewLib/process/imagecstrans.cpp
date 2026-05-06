@@ -8,8 +8,8 @@ int main() {
     
     // Example 1: Single pixel conversion using Eigen vectors
     std::cout << "=== Example 1: Single Pixel Conversion ===" << std::endl;
-    Eigen::Vector3d rgb(0.5, 0.3, 0.8);
-    Eigen::Vector3d xyz = converter.rgbToXYZ(rgb);
+    Eigen::Eigen::Vector3d rgb(0.5, 0.3, 0.8);
+    Eigen::Eigen::Vector3d xyz = converter.rgbToXYZ(rgb);
     
     std::cout << "RGB: " << rgb.transpose() << std::endl;
     std::cout << "XYZ: " << xyz.transpose() << std::endl;
@@ -18,7 +18,7 @@ int main() {
     // Example 2: 8-bit integer input
     std::cout << "=== Example 2: 8-bit Integer Input ===" << std::endl;
     uint8_t r = 128, g = 76, b = 204;
-    Eigen::Vector3d xyz2 = converter.rgbToXYZ(r, g, b);
+    Eigen::Eigen::Vector3d xyz2 = converter.rgbToXYZ(r, g, b);
     std::cout << "RGB (" << (int)r << ", " << (int)g << ", " << (int)b << ")" << std::endl;
     std::cout << "XYZ: " << xyz2.transpose() << std::endl;
     std::cout << std::endl;
@@ -41,9 +41,9 @@ int main() {
     
     // Example 4: Round-trip conversion (RGB -> XYZ -> RGB)
     std::cout << "=== Example 4: Round-trip Conversion ===" << std::endl;
-    Eigen::Vector3d original(0.6, 0.4, 0.2);
-    Eigen::Vector3d converted = converter.rgbToXYZ(original);
-    Eigen::Vector3d recovered = converter.xyzToRGB(converted);
+    Eigen::Eigen::Vector3d original(0.6, 0.4, 0.2);
+    Eigen::Eigen::Vector3d converted = converter.rgbToXYZ(original);
+    Eigen::Eigen::Vector3d recovered = converter.xyzToRGB(converted);
     
     std::cout << "Original:  " << original.transpose() << std::endl;
     std::cout << "XYZ:       " << converted.transpose() << std::endl;
@@ -75,23 +75,18 @@ int main() {
     
     // Example 6: Using the transformation matrix directly
     std::cout << std::endl << "=== Example 6: Matrix Operations ===" << std::endl;
-    RGBToXYZConverter::Matrix3d transform = converter.getTransformMatrix();
+    RGBToXYZConverter::Eigen::Matrix3d transform = converter.getTransformMatrix();
     std::cout << "sRGB to XYZ Transformation Matrix:" << std::endl;
     std::cout << transform << std::endl;
     
     // Alternative: Direct matrix multiplication for linear RGB
-    Eigen::Vector3d linearRGB(0.5, 0.3, 0.8);
-    Eigen::Vector3d xyz_direct = transform * linearRGB;
+    Eigen::Eigen::Vector3d linearRGB(0.5, 0.3, 0.8);
+    Eigen::Eigen::Vector3d xyz_direct = transform * linearRGB;
     std::cout << "\nDirect XYZ calculation (no gamma): " << xyz_direct.transpose() << std::endl;
     
     return 0;
 }
 #endif
-// Type aliases for better readability
-using Vector3d = Eigen::Vector3d;
-using Matrix3d = Eigen::Matrix3d;
-using Vector3f = Eigen::Vector3f;
-using Matrix3f = Eigen::Matrix3f;
 RGBToXYZConverter::RGBToXYZConverter()
 {
 	// Transformation matrix: sRGB to XYZ (D65 white point)
@@ -147,10 +142,10 @@ double RGBToXYZConverter::gammaCorrection(double component) const
 	}
 }
 
-Vector3d RGBToXYZConverter::rgbToXYZ(const Vector3d &rgb) const
+Eigen::Vector3d RGBToXYZConverter::rgbToXYZ(const Eigen::Vector3d &rgb) const
 {
 	// Apply inverse gamma correction to each component
-	Vector3d linearRGB;
+	Eigen::Vector3d linearRGB;
 	linearRGB(0) = inverseGammaCorrection(rgb(0));
 	linearRGB(1) = inverseGammaCorrection(rgb(1));
 	linearRGB(2) = inverseGammaCorrection(rgb(2));
@@ -159,18 +154,18 @@ Vector3d RGBToXYZConverter::rgbToXYZ(const Vector3d &rgb) const
 	return sRGB_to_XYZ_ * linearRGB;
 }
 
-Vector3f RGBToXYZConverter::rgbToXYZ(const Vector3f &rgb) const
+Eigen::Vector3f RGBToXYZConverter::rgbToXYZ(const Eigen::Vector3f &rgb) const
 {
 	// Convert to double for gamma correction, then back to float
-	Vector3d rgb_d = rgb.cast<double>();
-	Vector3d result = rgbToXYZ(rgb_d);
+	Eigen::Vector3d rgb_d = rgb.cast<double>();
+	Eigen::Vector3d result = rgbToXYZ(rgb_d);
 	return result.cast<float>();
 }
 
-Vector3d RGBToXYZConverter::rgbToXYZ(uint8_t r, uint8_t g, uint8_t b) const
+Eigen::Vector3d RGBToXYZConverter::rgbToXYZ(uint8_t r, uint8_t g, uint8_t b) const
 {
 	// Normalize to [0, 1] range
-	Vector3d rgb;
+	Eigen::Vector3d rgb;
 	rgb << r / 255.0, g / 255.0, b / 255.0;
 	return rgbToXYZ(rgb);
 }
@@ -194,13 +189,13 @@ Eigen::MatrixXd RGBToXYZConverter::vecConvert(const Eigen::MatrixXd &rgbMatrix) 
 	return linearRGB * sRGB_to_XYZ_.transpose();
 }
 
-Vector3d RGBToXYZConverter::xyzToRGB(const Vector3d &xyz) const
+Eigen::Vector3d RGBToXYZConverter::xyzToRGB(const Eigen::Vector3d &xyz) const
 {
 	// Convert XYZ to linear RGB
-	Vector3d linearRGB = XYZ_to_sRGB_ * xyz;
+	Eigen::Vector3d linearRGB = XYZ_to_sRGB_ * xyz;
 
 	// Apply gamma correction
-	Vector3d rgb;
+	Eigen::Vector3d rgb;
 	rgb(0) = gammaCorrection(linearRGB(0));
 	rgb(1) = gammaCorrection(linearRGB(1));
 	rgb(2) = gammaCorrection(linearRGB(2));
@@ -209,7 +204,7 @@ Vector3d RGBToXYZConverter::xyzToRGB(const Vector3d &xyz) const
 	return rgb.cwiseMax(0.0).cwiseMin(1.0);
 }
 
-const Matrix3d &RGBToXYZConverter::getTransformMatrix() const
+const Eigen::Matrix3d &RGBToXYZConverter::getTransformMatrix() const
 {
 	return sRGB_to_XYZ_;
 }

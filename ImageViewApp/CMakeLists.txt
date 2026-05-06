@@ -29,4 +29,4 @@ add_subdirectory(${ImGuiLibDir})
 
 add_executable(${TARGET} ${SRC_FILE})
 target_link_libraries(${TARGET} ImageView opengl32 gdi32 dwmapi $<TARGET_OBJECTS:imgui>)
-#set_target_properties(${TARGET} PROPERTIES WIN32_EXECUTABLE ON)
+set_target_properties(${TARGET} PROPERTIES WIN32_EXECUTABLE ON)

@@ -41,17 +41,17 @@ public:
          * Convert RGB to XYZ using Eigen vectors (double precision)
          *
          * @param rgb RGB color vector with values in [0, 1]
-         * @return XYZ tristimulus values as Eigen Vector3d
+         * @return XYZ tristimulus values as Eigen Eigen::Vector3d
          */
-        Vector3d rgbToXYZ(const Vector3d &rgb) const;
+        Eigen::Vector3d rgbToXYZ(const Eigen::Vector3d &rgb) const;
 
         /**
          * Convert RGB to XYZ using Eigen vectors (single precision)
          *
          * @param rgb RGB color vector with values in [0, 1]
-         * @return XYZ tristimulus values as Eigen Vector3f
+         * @return XYZ tristimulus values as Eigen Eigen::Vector3f
          */
-        Vector3f rgbToXYZ(const Vector3f &rgb) const;
+        Eigen::Vector3f rgbToXYZ(const Eigen::Vector3f &rgb) const;
 
         /**
          * Convert RGB to XYZ with 8-bit integer components (0-255)
@@ -59,9 +59,9 @@ public:
          * @param r Red component (0-255)
          * @param g Green component (0-255)
          * @param b Blue component (0-255)
-         * @return XYZ tristimulus values as Eigen Vector3d
+         * @return XYZ tristimulus values as Eigen Eigen::Vector3d
          */
-        Vector3d rgbToXYZ(uint8_t r, uint8_t g, uint8_t b) const;
+        Eigen::Vector3d rgbToXYZ(uint8_t r, uint8_t g, uint8_t b) const;
         /**
          * Convert multiple RGB pixels to XYZ in image (matrix form)
          * Each row represents one pixel, columns are RGB channels
@@ -76,13 +76,13 @@ public:
          * @param xyz XYZ tristimulus values
          * @return RGB color values in [0, 1] range
          */
-        Vector3d xyzToRGB(const Vector3d &xyz) const;
+        Eigen::Vector3d xyzToRGB(const Eigen::Vector3d &xyz) const;
         /**
          * Get the transformation matrix (read-only)
          *
          * @return Constant reference to the sRGB->XYZ matrix
          */
-        const Matrix3d &getTransformMatrix() const;
+        const Eigen::Matrix3d &getTransformMatrix() const;
 
         /**
          * image convert using Eigen's array operations (optimized version)
@@ -94,8 +94,8 @@ public:
         void vecConvertOptimized(const float *rgb, size_t numPixels, float *xyz) const;
 
 private:
-        Matrix3d sRGB_to_XYZ_; // sRGB to XYZ transformation matrix
-        Matrix3d XYZ_to_sRGB_; // XYZ to sRGB inverse transformation
+        Eigen::Matrix3d sRGB_to_XYZ_; // sRGB to XYZ transformation matrix
+        Eigen::Matrix3d XYZ_to_sRGB_; // XYZ to sRGB inverse transformation
         // Gamma correction parameters
         double gamma_threshold_;
         double gamma_slope_;
