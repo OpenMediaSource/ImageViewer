@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""
+This script scans a folder, reads every file (text files assumed), and generates
+a C/C++ header file that contains a 'const char*' global variable for each file.
+The variable name is derived from the file's path (with extensions removed and
+non-alphanumeric characters replaced by underscores). The variable holds the
+entire content of the file as a string literal.
+"""
+
+import os
+import sys
+import re
+
+def sanitize_identifier(path: str) -> str:
+    """
+    Convert a file path (relative to the root folder) into a valid C identifier.
+    Steps:
+    1. Remove the file extension (last dot and everything after it).
+    2. Replace directory separators (os.sep) with underscores.
+    3. Replace any character that is not a letter, digit, or underscore with '_'.
+    4. Ensure the identifier does not start with a digit (prepend an underscore if needed).
+
+    Args:
+        path: File path (e.g., "subdir/example.txt" or "data.bin").
+
+    Returns:
+        A valid C identifier (e.g., "subdir_example" or "_data").
+    """
+    # Remove the file extension (everything after the last dot)
+    base = os.path.splitext(path)[0]
+
+    # Replace path separators with underscores (cross-platform)
+    base = base.replace(os.sep, '_')
+
+    # Replace any non-alphanumeric/underscore character with '_'
+    base = re.sub(r'[^a-zA-Z0-9_]', '_', base)
+
+    # If the first character is a digit, prepend an underscore to make it a valid identifier
+    if base and base[0].isdigit():
+        base = '_' + base
+
+    # If the identifier becomes empty (e.g., file named "_") use a fallback
+    if not base:
+        base = '_empty_name'
+
+    return base
+
+def escape_c_string(content: str) -> str:
+    """
+    Escape a string so that it can be used as a C string literal.
+    Handles newlines, quotes, backslashes, and other control characters.
+
+    Args:
+        content: The raw string to escape.
+
+    Returns:
+        The escaped string suitable for placing inside double quotes in C code.
+    """
+    # Escape backslash first to avoid double escaping
+    escaped = content.replace('\\', '\\\\')
+    # Escape double quote
+    escaped = escaped.replace('"', '\\"')
+    # Escape newline
+    escaped = escaped.replace('\n', '\\n')
+    # Escape carriage return
+    escaped = escaped.replace('\r', '\\r')
+    # Escape tab
+    escaped = escaped.replace('\t', '\\t')
+    # Additional control characters (optional, but good for robustness)
+    # For simplicity, we only cover the most common ones.
+    return escaped
+
+def generate_header_content(file_contents: dict) -> str:
+    """
+    Generate the complete header file content as a string.
+
+    Args:
+        file_contents: A dictionary mapping variable names (C identifiers) to
+                       the raw file content strings.
+
+    Returns:
+        A string containing the header guard, comments, and all const char* definitions.
+    """
+    header_lines = [
+        "#ifndef GENERATED_STRINGS_H",
+        "#define GENERATED_STRINGS_H",
+        "",
+        "/**",
+        " * @file shaders_string.h",
+        " * @brief Automatically generated header containing file contents as C strings.",
+        " * @note Do not edit manually. Regenerate with the Python script.",
+        " */",
+        "",
+        "#ifdef __cplusplus",
+        "extern \"C\" {",
+        "#endif",
+        ""
+    ]
+
+    for var_name, raw_content in file_contents.items():
+        # Escape the raw content for C string literal
+        escaped_content = escape_c_string(raw_content)
+        # Create a static const char* variable (static to avoid multiple definition errors)
+        header_lines.append(f"static const char* {var_name} = \"{escaped_content}\";")
+        header_lines.append("")  # empty line between variables
+
+    header_lines.extend([
+        "#ifdef __cplusplus",
+        "}",
+        "#endif",
+        "",
+        "#endif /* GENERATED_STRINGS_H */"
+    ])
+
+    return "\n".join(header_lines)
+
+def process_folder(input_folder: str, output_header: str) -> None:
+    """
+    Walk through the input folder, read all files, and generate a header file.
+
+    Args:
+        input_folder: Path to the folder containing source files.
+        output_header: Path where the generated header will be written.
+    """
+    if not os.path.isdir(input_folder):
+        print(f"Error: '{input_folder}' is not a valid directory.", file=sys.stderr)
+        sys.exit(1)
+
+    # Dictionary to store variable name -> raw file content
+    file_contents = {}
+
+    # Walk through all files recursively (including subdirectories)
+    for root, dirs, files in os.walk(input_folder):
+        # Determine the relative path from input_folder to the current root
+        rel_root = os.path.relpath(root, input_folder)
+        if rel_root == '.':
+            rel_root = ''
+
+        for filename in files:
+            file_path = os.path.join(root, filename)
+
+            # Build a relative path (without the input_folder prefix)
+            if rel_root:
+                relative_path = os.path.join(rel_root, filename)
+            else:
+                relative_path = filename
+
+            # Generate a valid C variable name from the relative path
+            var_name = sanitize_identifier(relative_path) + "_content"
+
+            # Read the file content (as text, assuming UTF-8 encoding)
+            try:
+                with open(file_path, 'r', encoding='utf-8') as f:
+                    raw_content = f.read()
+            except UnicodeDecodeError:
+                # If not UTF-8 text, skip the file (or handle as binary - here we skip)
+                print(f"Warning: Skipping non-text file '{relative_path}' (not UTF-8).")
+                continue
+            except Exception as e:
+                print(f"Warning: Could not read '{relative_path}': {e}")
+                continue
+
+            # Store the content
+            if var_name in file_contents:
+                # Duplicate variable name? This shouldn't happen with proper path conversion,
+                # but if it does, we rename to avoid collision.
+                orig_name = var_name
+                counter = 2
+                while var_name in file_contents:
+                    var_name = f"{orig_name}_{counter}"
+                    counter += 1
+                print(f"Note: Variable name collision for '{relative_path}', using '{var_name}' instead.")
+
+            file_contents[var_name] = raw_content
+            print(f"Processed: {relative_path} -> {var_name}")
+
+    if not file_contents:
+        print("No valid text files found. Header file will be empty (still created).")
+
+    # Generate the header content
+    header_code = generate_header_content(file_contents)
+
+    # Write the header file
+    try:
+        with open(output_header, 'w', encoding='utf-8') as f:
+            f.write(header_code)
+        print(f"\nHeader file successfully written to: {os.path.abspath(output_header)}")
+    except Exception as e:
+        print(f"Error writing to '{output_header}': {e}", file=sys.stderr)
+        sys.exit(1)
+
+def main():
+    """
+    Main entry point: parse command-line arguments and run the processing.
+    Usage: python script.py <input_folder> [output_header]
+    """
+    if len(sys.argv) < 2:
+        print("Usage: python script.py <input_folder> [output_header]", file=sys.stderr)
+        print("Example: python script.py ./my_files ./shaders_string.h", file=sys.stderr)
+        sys.exit(1)
+
+    input_folder = sys.argv[1]
+    if len(sys.argv) >= 3:
+        output_header = sys.argv[2]
+    else:
+        # Default output file name
+        output_header = "shaders_string.h"
+
+    print(f"Input folder: {os.path.abspath(input_folder)}")
+    print(f"Output header: {os.path.abspath(output_header)}")
+    process_folder(input_folder, output_header)
+    print("Done.")
+
+if __name__ == "__main__":
+    main()
