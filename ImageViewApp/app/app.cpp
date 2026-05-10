@@ -1023,10 +1023,19 @@ namespace Application
         if (appContext.ShowAbout) { RenderAboutWindow(&appContext.ShowAbout); }
         if (appContext.ShowAppLog) { RenderShowAppLog("unkown"); }
         if (appContext.ShowAppColorPicker) { RenderColorPicker(&appContext.ShowAppColorPicker); }
-        for(auto ctx:appContext.ImageContext)
+        if (!appContext.ImageContext.size())
         {
-            RenderImageWindow((ImageContext*)ctx);
+            ImageContext ctx;
+            RenderImageWindow((ImageContext*)&ctx);
         }
+        else
+        {
+            for (auto ctx : appContext.ImageContext)
+            {
+                RenderImageWindow((ImageContext*)ctx);
+            }
+        }
+
         return appContext.AppStatus;
     }
     void CleanUp()
