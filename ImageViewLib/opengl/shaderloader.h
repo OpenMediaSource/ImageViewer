@@ -7,8 +7,8 @@
 class ShaderLoader {
 public:
     // Constructor: reads and compiles vertex and fragment shaders from file paths
-    ShaderLoader(const std::string& vertexPath, const std::string& fragmentPath);
-    
+    ShaderLoader(const std::string vertexPath, const std::string fragmentPath);
+    ShaderLoader(const std::string vertexCode, const std::string fragmentCode);
     // Destructor: deletes the shader program
     ~ShaderLoader();
 

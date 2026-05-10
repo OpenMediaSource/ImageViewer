@@ -4,16 +4,12 @@
 #include <sstream>
 #include <iostream>
 
-ShaderLoader::ShaderLoader(const std::string& vertexPath, const std::string& fragmentPath) {
-    // 1. Read shader source code from files
-    std::string vertexCode = readFile(vertexPath);
-    std::string fragmentCode = readFile(fragmentPath);
-
-    // 2. Compile shaders
+ShaderLoader::ShaderLoader(const std::string vertexCode, const std::string fragmentCode) {
+    // Compile shaders
     unsigned int vertexShader = compileShader(GL_VERTEX_SHADER, vertexCode);
     unsigned int fragmentShader = compileShader(GL_FRAGMENT_SHADER, fragmentCode);
 
-    // 3. Link shaders into a program
+    // Link shaders into a program
     programID = glCreateProgram();
     glAttachShader(programID, vertexShader);
     glAttachShader(programID, fragmentShader);
@@ -31,6 +27,12 @@ ShaderLoader::ShaderLoader(const std::string& vertexPath, const std::string& fra
     // Delete shader objects after linking (they are no longer needed)
     glDeleteShader(vertexShader);
     glDeleteShader(fragmentShader);
+}
+ShaderLoader::ShaderLoader(const std::string& vertexPath, const std::string& fragmentPath) {
+    // 1. Read shader source code from files
+    std::string vertexCode = readFile(vertexPath);
+    std::string fragmentCode = readFile(fragmentPath);
+    ShaderLoader::ShaderLoader(vertexCode,fragmentCode);
 }
 
 ShaderLoader::~ShaderLoader() {

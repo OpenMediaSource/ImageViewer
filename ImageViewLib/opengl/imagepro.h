@@ -3,6 +3,7 @@
 typedef enum _GLImageProType
 {
     IMG_PRO_DEFAULT,
+    IMG_PRO_DEFAULT_CODE,
     IMG_PRO_CRT,
     IMG_PRO_GAUSSIAN_BLUR,
     IMG_PRO_BLOOM,
