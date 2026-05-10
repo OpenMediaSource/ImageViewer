@@ -4,6 +4,7 @@
 // Compile with appropriate flags (see CMakeLists.txt or manual instructions)
 
 #include "shaderloader.h"
+#include "shaders_string.h"
 
 // OpenGL loader and window management
 #include <glad/glad.h>
@@ -13,33 +14,33 @@
 #include <vector>
 
 static GLImageProDesc ImageProDesc = {
-    {IMG_PRO_DEFAULT              ,"default"},
-    {IMG_PRO_CRT                  ,"crt-screen"},
-    {IMG_PRO_GAUSSIAN_BLUR        ,"gaussian-blur"},
-    {IMG_PRO_BLOOM                ,"bloom"},
-    {IMG_PRO_GRAYSCALE            ,"grayscale"},
-    {IMG_PRO_BOX_BLUR             ,"box-blur"},
-    {IMG_PRO_CONVOLUTION          ,"convolution"},
-    {IMG_PRO_NOISE_REMOVER        ,"noise-remover"},
-    {IMG_PRO_RGBA                 ,"rgba"},
-    {IMG_PRO_CARTOON              ,"cartoon"},
-    {IMG_PRO_EMBOSS_WHITE         ,"emboss-white"},
-    {IMG_PRO_BUMP                 ,"bump"},
-    {IMG_PRO_MOTION_BLUR          ,"motion-blur"},
-    {IMG_PRO_RADIAL_BLUR          ,"radial-blur"},
-    {IMG_PRO_VIGNETTE             ,"vignette"},
-    {IMG_PRO_SEPIA                ,"sepia"},
-    {IMG_PRO_INVERSION            ,"inversion"},
-    {IMG_PRO_FISH_EYE             ,"fish-eye"},
-    {IMG_PRO_BARREL               ,"barrel"},
-    {IMG_PRO_ANTI_FISH_EYE        ,"anti-fish-eye"},
-    {IMG_PRO_OUTLINES_WHITE       ,"outlines_white"},
-    {IMG_PRO_COMIC                ,"comic"},
-    {IMG_PRO_SIMPLE_CARTOON       ,"simple_cartoon"},
-    {IMG_PRO_MONOCHROME_PALETTE   ,"monochrome-palette"},
-    {IMG_PRO_CGA_PALETTE          ,"cga-palette"},
-    {IMG_PRO_EGA_PALETTE          ,"ega-palette"},
-    {IMG_PRO_VGA_PALETTE          ,"vga-palette"}
+    {IMG_PRO_DEFAULT              ,"default-code",default_code_content},
+    {IMG_PRO_CRT                  ,"crt-screen",crt_screen_content},
+    {IMG_PRO_GAUSSIAN_BLUR        ,"gaussian-blur",gaussian_blur_content},
+    {IMG_PRO_BLOOM                ,"bloom",bloom_content},
+    {IMG_PRO_GRAYSCALE            ,"grayscale",grayscale_content},
+    {IMG_PRO_BOX_BLUR             ,"box-blur",box_blur_content},
+    {IMG_PRO_CONVOLUTION          ,"convolution",convolution_content},
+    {IMG_PRO_NOISE_REMOVER        ,"noise-remover",noise_remover_content},
+    {IMG_PRO_RGBA                 ,"rgba",rgba_content},
+    {IMG_PRO_CARTOON              ,"cartoon",cartoon_content},
+    {IMG_PRO_EMBOSS_WHITE         ,"emboss-white",emboss_white_content},
+    {IMG_PRO_BUMP                 ,"bump",bump_content},
+    {IMG_PRO_MOTION_BLUR          ,"motion-blur",motion_blur_content},
+    {IMG_PRO_RADIAL_BLUR          ,"radial-blur",radial_blur_content},
+    {IMG_PRO_VIGNETTE             ,"vignette",vignette_content},
+    {IMG_PRO_SEPIA                ,"sepia",sepia_content,
+    {IMG_PRO_INVERSION            ,"inversion",inversion_content},
+    {IMG_PRO_FISH_EYE             ,"fish-eye",fish_eye_content},
+    {IMG_PRO_BARREL               ,"barrel",barrel_content},
+    {IMG_PRO_ANTI_FISH_EYE        ,"anti-fish-eye",anti_fish_eye_content},
+    {IMG_PRO_OUTLINES_WHITE       ,"outlines_white",outlines_white_content},
+    {IMG_PRO_COMIC                ,"comic",comic_content},
+    {IMG_PRO_SIMPLE_CARTOON       ,"simple_cartoon",simple_cartoon_content},
+    {IMG_PRO_MONOCHROME_PALETTE   ,"monochrome-palette",monochrome_palette_content},
+    {IMG_PRO_CGA_PALETTE          ,"cga-palette",cga_palette_content},
+    {IMG_PRO_EGA_PALETTE          ,"ega-palette",ega_palette_content},
+    {IMG_PRO_VGA_PALETTE          ,"vga-palette",vga_palette_content}
 };
 
 

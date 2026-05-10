@@ -34,6 +34,7 @@ typedef enum _GLImageProType
 typedef struct GLImageProcess{
     GLImageProType proType;
     const char* desc;
+    char* fragString;
 }GLImageProDesc;
 /**
  * GLImageProcess only can process RGBA/RGB pixel data
