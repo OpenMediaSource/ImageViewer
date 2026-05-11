@@ -276,6 +276,7 @@ namespace Application
     };
     typedef struct _ImageContext
     {
+        int imageID;
         std::string path;
         int width = 320;
         int height = 240;
@@ -694,6 +695,7 @@ namespace Application
                 APPCtx->openPath = filePathName;
                 ImageContext* ctx = new ImageContext();
                 ctx->path = filePathName;
+                ctx->imageID=APPCtx->ImageContext.size();
                 APPCtx->ImageContext.push_back(static_cast<void*>(ctx));
                 // action
             }
@@ -929,7 +931,9 @@ namespace Application
         if (1)
         {
             ImGuiWindowFlags window_flags = ImGuiWindowFlags_MenuBar;
-            ImGui::Begin("Image Window", &imgCtx->imgWindowOpen, window_flags);
+            char windowTile[64]={};
+            sprintf(windowTile,"ImageID %d Window",imgCtx->imageID);
+            ImGui::Begin(windowTile, &imgCtx->imgWindowOpen, window_flags);
             IMGUI_APP_MARKER("Image");
             if (ImGui::BeginMenuBar())
             {
@@ -1023,17 +1027,9 @@ namespace Application
         if (appContext.ShowAbout) { RenderAboutWindow(&appContext.ShowAbout); }
         if (appContext.ShowAppLog) { RenderShowAppLog("unkown"); }
         if (appContext.ShowAppColorPicker) { RenderColorPicker(&appContext.ShowAppColorPicker); }
-        if (!appContext.ImageContext.size())
+        for (auto ctx : appContext.ImageContext)
         {
-            ImageContext ctx;
-            RenderImageWindow((ImageContext*)&ctx);
-        }
-        else
-        {
-            for (auto ctx : appContext.ImageContext)
-            {
-                RenderImageWindow((ImageContext*)ctx);
-            }
+            RenderImageWindow((ImageContext*)ctx);
         }
 
         return appContext.AppStatus;
