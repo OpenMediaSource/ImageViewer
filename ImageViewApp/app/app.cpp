@@ -946,6 +946,11 @@ namespace Application
                 }
                 ImGui::EndMenuBar();
             }
+            if (!imgCtx->imgWindowOpen)
+            {
+                imgCtx->ctrlWindowOpen = false;
+                imgCtx->hexWindowOpen = false;
+            }
             displaySize = ImGui::GetContentRegionAvail();
             ImGuiImage::Zoomable(textureId, displaySize, &zoomState);
             ImRect rc = ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
@@ -966,7 +971,9 @@ namespace Application
             ImGui::SetNextWindowPos(controlsWindowPos, ImGuiCond_Once);
             ImGui::SetNextWindowSize(controlsWindowSize, ImGuiCond_Once);
             {
-                ImGui::Begin("Controls Window");
+                char windowTile[64] = {};
+                sprintf(windowTile, "ImageID %d Controls", imgCtx->imageID);
+                ImGui::Begin(windowTile);
                 ImGui::Checkbox("Enable Zoom/Pan", &zoomState.zoomPanEnabled);
                 ImGui::Checkbox("Maintain Aspect Ratio", &zoomState.maintainAspectRatio);
                 if (ImGui::Button("Reset Zoom/Pan"))
@@ -992,7 +999,9 @@ namespace Application
         {
             static MemoryEditor memEditor;
             size_t dataSize = width * height * channels;
-            memEditor.DrawWindow("Memory Editor", dataPtr, dataSize);
+            char windowTile[64] = {};
+            sprintf(windowTile, "ImageID %d Memory Editor", imgCtx->imageID);
+            memEditor.DrawWindow(windowTile, dataPtr, dataSize);
         }
     }
 
