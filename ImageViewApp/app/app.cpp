@@ -928,12 +928,11 @@ namespace Application
         // Create a window to display the test image
         ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
         ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
-        if (1)
+        ImGuiWindowFlags window_flags = ImGuiWindowFlags_MenuBar;
+        char windowTile[64] = {};
+        sprintf(windowTile, "ImageID %d Window", imgCtx->imageID);
+        if (ImGui::Begin(windowTile, &imgCtx->imgWindowOpen, window_flags))
         {
-            ImGuiWindowFlags window_flags = ImGuiWindowFlags_MenuBar;
-            char windowTile[64]={};
-            sprintf(windowTile,"ImageID %d Window",imgCtx->imageID);
-            ImGui::Begin(windowTile, &imgCtx->imgWindowOpen, window_flags);
             IMGUI_APP_MARKER("Image");
             if (ImGui::BeginMenuBar())
             {
@@ -946,11 +945,6 @@ namespace Application
                 }
                 ImGui::EndMenuBar();
             }
-            if (!imgCtx->imgWindowOpen)
-            {
-                imgCtx->ctrlWindowOpen = false;
-                imgCtx->hexWindowOpen = false;
-            }
             displaySize = ImGui::GetContentRegionAvail();
             ImGuiImage::Zoomable(textureId, displaySize, &zoomState);
             ImRect rc = ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
@@ -960,8 +954,8 @@ namespace Application
             {
                 ImageInspect::inspect(width, height,channels, dataPtr, mouseUVCoord, displaySize);
             }
-            ImGui::End();
         }
+        ImGui::End();
         if (imgCtx->ctrlWindowOpen)
         {
             ImVec2 frameSize = ImGui::GetMainViewport()->Size;
