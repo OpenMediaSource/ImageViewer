@@ -615,6 +615,8 @@ namespace Application
                 }
                 if (ImGui::MenuItem("Save", "Ctrl+S")) {}
                 if (ImGui::MenuItem("Save As..")) {}
+                if (ImGui::MenuItem("Format Trans")) {}
+
                 ImGui::Separator();
                 if (ImGui::MenuItem("Quit", "Alt+F4")) {
                     APPCtx->AppStatus = APPStatus::STATUS_QUIT;
@@ -669,6 +671,10 @@ namespace Application
 
                     ImGui::EndMenu();
                 }
+                if (ImGui::MenuItem("Format Trans")) {
+                    APPCtx->ShowFormatTrans = true;
+                }
+
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu("Tools"))
@@ -768,6 +774,74 @@ namespace Application
         ImGui::End();
     }
 
+    static void RenderFmtTransSettingWindow(AppContext* ctx)
+    {
+        ImVec2 frameSize = ImGui::GetMainViewport()->Size;
+        ImVec2 imageWindowPos = ImVec2(frameSize.x * 0.7f, frameSize.y * 0.1f);
+        ImVec2 imageWindowSize = ImVec2(frameSize.x * 0.3f, frameSize.y * 0.2f);
+        // Create a window to display the test image
+        ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
+        ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
+        int width = 640, height = 480, format = IMAGE_FORMAT_RGBA;
+        ImGui::Begin("Format Trans Window");
+        IMGUI_APP_MARKER("Image/FormatTrans");
+        static char w_str[128] = "";
+        static char w_hint[128] = "";
+        static char h_str[128] = "";
+        static char h_hint[128] = "";
+        sprintf(w_hint, "%d", width);
+        sprintf(h_hint, "%d", height);
+        ImGui::InputTextWithHint("width", w_hint, w_str, IM_COUNTOF(w_str));
+        ImGui::SameLine(); HelpMarker(
+            "image width here\n");
+        ImGui::InputTextWithHint("height", h_hint, h_str, IM_COUNTOF(h_str));
+        ImGui::SameLine(); HelpMarker(
+            "image height here\n");
+        static ImGuiComboFlags flags = 0;
+        flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
+        std::vector<ImgFormat> items = querySupportFormats();
+        static int item_selected_idx = 0; // Here we store our selection data as an index.
+        static int item_last_idx = 0;
+        // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
+        std::string combo_preview_value = mapFormatToString(format);
+        if (ImGui::BeginCombo("format", combo_preview_value.c_str(), flags))
+        {
+            for (int n = 0; n < items.size(); n++)
+            {
+                const bool is_selected = (item_selected_idx == n);
+                std::string str = mapFormatToString(items[n]);
+                if (ImGui::Selectable(str.c_str(), is_selected))
+                    item_selected_idx = n;
+
+                // Set the initial focus when opening the combo (scrolling + keyboard navigation focus)
+                if (is_selected)
+                    ImGui::SetItemDefaultFocus();
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::SameLine(); HelpMarker("image format here\n");
+        if (strlen(w_str))
+        {
+            width = atoi(w_str);
+        }
+        if (strlen(h_str))
+        {
+            height = atoi(h_str);
+        }
+        item_last_idx = item_selected_idx;
+        format = items[item_selected_idx];
+        /**************
+         * 
+         * 
+         * 
+         * 
+         * 
+         * 
+         */
+
+
+        ImGui::End();
+    }
     static bool LoadImageData(ImageContext* imgCtx)
     {
         bool readSuccess = false;
@@ -1030,6 +1104,7 @@ namespace Application
         if (appContext.ShowAbout) { RenderAboutWindow(&appContext.ShowAbout); }
         if (appContext.ShowAppLog) { RenderShowAppLog("unkown"); }
         if (appContext.ShowAppColorPicker) { RenderColorPicker(&appContext.ShowAppColorPicker); }
+        if(appContext.ShowFormatTrans){RenderFmtTransSettingWindow(&appContext);}
         for (auto ctx : appContext.ImageContext)
         {
             RenderImageWindow((ImageContext*)ctx);

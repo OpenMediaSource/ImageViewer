@@ -20,6 +20,7 @@ namespace Application
         APPStatus AppStatus = STATUS_OK;
         bool ShowStyleEditor = false;
         bool ShowAbout = false;
+        bool ShowFormatTrans = false;
         // Other data
         float ShowFontSize;
         bool DisableSections = false;
