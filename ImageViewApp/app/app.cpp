@@ -291,6 +291,7 @@ namespace Application
         bool imgWindowOpen;
         bool ctrlWindowOpen;
         bool hexWindowOpen;
+        bool formatTransOpen;
     }ImageContext;
     static void AppNoticeMessage(const char* title, const char* content, ImGuiToastType type, int duration)
     {
@@ -671,10 +672,6 @@ namespace Application
 
                     ImGui::EndMenu();
                 }
-                if (ImGui::MenuItem("Format Trans")) {
-                    APPCtx->ShowFormatTrans = true;
-                }
-
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu("Tools"))
@@ -774,7 +771,7 @@ namespace Application
         ImGui::End();
     }
 
-    static void RenderFmtTransSettingWindow(AppContext* ctx)
+    static void RenderFmtTransSettingWindow(ImageContext* ctx)
     {
         ImVec2 frameSize = ImGui::GetMainViewport()->Size;
         ImVec2 imageWindowPos = ImVec2(frameSize.x * 0.7f, frameSize.y * 0.1f);
@@ -820,6 +817,17 @@ namespace Application
             ImGui::EndCombo();
         }
         ImGui::SameLine(); HelpMarker("image format here\n");
+        static char default_output[128] = "";
+        static char output[128] = "";
+        static bool btnClicked=false;
+        ImGui::InputTextWithHint("output", default_output, output, IM_COUNTOF(output));
+        if (ImGui::Button("Format Transfer"))
+        {
+            btnClicked = false;
+        }
+        ImGui::SameLine();
+         HelpMarker(
+            "image output location\n");
         if (strlen(w_str))
         {
             width = atoi(w_str);
@@ -830,6 +838,10 @@ namespace Application
         }
         item_last_idx = item_selected_idx;
         format = items[item_selected_idx];
+        if(btnClicked)
+        {
+            btnClicked = false;
+        }
         /**************
          * 
          * 
@@ -838,8 +850,6 @@ namespace Application
          * 
          * 
          */
-
-
         ImGui::End();
     }
     static bool LoadImageData(ImageContext* imgCtx)
@@ -1071,6 +1081,9 @@ namespace Application
             sprintf(windowTile, "ImageID %d Memory Editor", imgCtx->imageID);
             memEditor.DrawWindow(windowTile, dataPtr, dataSize);
         }
+        if(imgCtx->formatTransOpen){
+            RenderFmtTransSettingWindow(imgCtx);}
+
     }
 
     static AppContext appContext = {};
@@ -1104,7 +1117,6 @@ namespace Application
         if (appContext.ShowAbout) { RenderAboutWindow(&appContext.ShowAbout); }
         if (appContext.ShowAppLog) { RenderShowAppLog("unkown"); }
         if (appContext.ShowAppColorPicker) { RenderColorPicker(&appContext.ShowAppColorPicker); }
-        if(appContext.ShowFormatTrans){RenderFmtTransSettingWindow(&appContext);}
         for (auto ctx : appContext.ImageContext)
         {
             RenderImageWindow((ImageContext*)ctx);
