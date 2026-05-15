@@ -616,7 +616,6 @@ namespace Application
                 }
                 if (ImGui::MenuItem("Save", "Ctrl+S")) {}
                 if (ImGui::MenuItem("Save As..")) {}
-                if (ImGui::MenuItem("Format Trans")) {}
 
                 ImGui::Separator();
                 if (ImGui::MenuItem("Quit", "Alt+F4")) {
@@ -1025,6 +1024,12 @@ namespace Application
                     IMGUI_APP_MARKER("Menu/View");
                     ImGui::MenuItem("CtrlPanel", "", &imgCtx->ctrlWindowOpen);
                     ImGui::MenuItem("HexPanel", "", &imgCtx->hexWindowOpen);
+                    ImGui::EndMenu();
+                }
+                if (ImGui::BeginMenu("Operation"))
+                {
+                    IMGUI_APP_MARKER("Menu/Operation");
+                    ImGui::MenuItem("Format Trans","",&imgCtx->formatTransOpen);
                     ImGui::EndMenu();
                 }
                 ImGui::EndMenuBar();
