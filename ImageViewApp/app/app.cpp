@@ -885,6 +885,21 @@ namespace Application
             }
             if (readSuccess == false)
             {
+                unsigned char* srcImage = NULL,*dstImage = NULL;
+
+                unsigned int srcSize = caculateImageSize(imgCtx->width, imgCtx->height, imgCtx->format);
+                srcImage = (unsigned char*)malloc(srcSize);
+                int ret = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format, srcImage);
+                assert(ret == 0);
+                unsigned int dstSize = caculateImageSize(imgCtx->width, imgCtx->height, IMAGE_FORMAT_RGBA);
+                dstImage = (unsigned char*)malloc(dstSize);
+                ret = NsImage::ImConvert(imgCtx->width, imgCtx->height, imgCtx->format, srcImage, IMAGE_FORMAT_RGBA, dstImage);
+                assert(ret == 0);
+                imgCtx->image = NsImage::Mat(imgCtx->width, imgCtx->height, 4, NsImage::CV_8U, dstImage);
+                readSuccess == true;
+            }
+            if (readSuccess == false)
+            {
                 AppNoticeMessage("Load Failed", "Load image failed", ImGuiToastType_Error, 500);
             }
             imgCtx->hasImageLoaded = true;
