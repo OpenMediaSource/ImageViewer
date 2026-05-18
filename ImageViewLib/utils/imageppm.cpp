@@ -59,7 +59,7 @@ int readBinaryDataFromFile(FILE* fp, unsigned char*& image, int width, int heigh
 	return ret;
 }
 static std::shared_ptr<unsigned char> ppm_shared_buf = nullptr;
-int PPMRead(const char* filename, unsigned char*& image, PPM_INFO_HEADER* header)
+int PpmRead(const char* filename, unsigned char*& image, PPM_INFO_HEADER* header)
 {
 	FILE* fp = NULL;
 	int ret = 0;
@@ -207,7 +207,7 @@ int PPMRead(const char* filename, unsigned char*& image, PPM_INFO_HEADER* header
 		header->type = (PPMType)5;
 		header->channels = 3;
 		int dataSize = header->width * header->height * 3;
-		if (image = NULL)
+		if (image == NULL)
 		{
 			image = (uint8_t*)malloc(dataSize);
 		}
@@ -243,7 +243,7 @@ int PPMRead(const char* filename, unsigned char*& image, PPM_INFO_HEADER* header
 	return ret;
 }
 
-int PPMWrite(const char* filename, unsigned char* image, PPM_INFO_HEADER* header)
+int PpmWrite(const char* filename, unsigned char* image, PPM_INFO_HEADER* header)
 {
 	FILE* fp;
 	fp = fopen(filename, "wb");

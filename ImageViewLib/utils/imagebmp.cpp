@@ -34,7 +34,7 @@ typedef struct BMP_INFO_HEADER_t
 	uint32_t      biClrUsed;
 	uint32_t      biClrImportant;
 }BMP_INFO_HEADER;//40 bytes
-
+#if 0
 static std::shared_ptr<unsigned char> bmp_shared_buf = nullptr;
 int BmpRead(const char* path, int& pixelW, int& pixelH, int& pixelS, unsigned char*& dataPtr)
 {
@@ -125,7 +125,7 @@ int BmpRead(const char* path, int& pixelW, int& pixelH, int& pixelS, unsigned ch
 	pixelS = bmpInfoHeader_p.biBitCount / 8;
 	return 0;
 }
-
+#endif
 int BmpWrite(const char* path, int pixelW, int pixelH, int pixelS, unsigned char* data_p)
 {
 	// s0 compute key parameters info

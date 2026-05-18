@@ -14,6 +14,6 @@ typedef struct _JPEG_INFO_HEADER
     int channels;
     int quality;//for write operation
 }JPEG_INFO_HEADER;
-int JpegRead(const char* filename, unsigned char*& image, JPEG_INFO_HEADER* header);
+// int JpegRead(const char* filename, unsigned char*& image, JPEG_INFO_HEADER* header);
 int JpegWrite(const char* filename, unsigned char* image, JPEG_INFO_HEADER* header);
 #endif

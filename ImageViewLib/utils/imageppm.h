@@ -21,6 +21,6 @@ typedef struct _PPM_INFO_HEADER
     int maxValue;
 }PPM_INFO_HEADER;
 
-int PPMRead(const char* filename,unsigned char* &image,PPM_INFO_HEADER* header);
-int PPMWrite(const char* filename,unsigned char *image,PPM_INFO_HEADER* header);
+int PpmRead(const char* filename,unsigned char* &image,PPM_INFO_HEADER* header);
+int PpmWrite(const char* filename,unsigned char *image,PPM_INFO_HEADER* header);
 #endif

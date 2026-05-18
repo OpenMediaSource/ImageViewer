@@ -723,8 +723,9 @@ namespace Application
         // Create a window to display the test image
         ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
         ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
-
-        ImGui::Begin("Settings Window");
+        char winTile[64]={};
+        sprintf(winTile,"Setting Window ID %d",imgCtx->imageID);
+        ImGui::Begin("winTile");
         IMGUI_APP_MARKER("Image/Settings");
         static char w_str[128] = "";
         static char w_hint[128] = "";
@@ -870,22 +871,13 @@ namespace Application
         }
         if (!imgCtx->path.empty() && imgCtx->hasImageLoaded == false)
         {
-            NsImage::Mat mat = NsImage::ImRead(imgCtx->path, IMAGE_FORMAT_NONE);
-            if (mat.cols() == 0 || mat.rows() == 0)
+            if(imgCtx->hasImageProbed)
             {
-                readSuccess = false;
-            }
-            else
-            {
-                readSuccess = true;
-                imgCtx->image = mat;
-            }
-            if (readSuccess == false)
-            {
-                NsImage::Mat mat = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format);
+                NsImage::Mat mat = NsImage::ImRead(imgCtx->path, imgCtx->format);
                 if (mat.cols() == 0 || mat.rows() == 0)
                 {
                     readSuccess = false;
+                    AppNoticeMessage("Load Failed", "Load image failed", ImGuiToastType_Error, 500);
                 }
                 else
                 {
@@ -893,23 +885,39 @@ namespace Application
                     imgCtx->image = mat;
                 }
             }
-            if (readSuccess == false)
+            else
             {
-                unsigned int srcSize = caculateImageSize(imgCtx->width, imgCtx->height, imgCtx->format);
-                if (getFileSize(imgCtx->path) == srcSize)
+                if (readSuccess == false)
                 {
-                    unsigned char* srcImage = NULL, * dstImage = NULL;
-                    srcImage = (unsigned char*)malloc(srcSize);
-                    int ret = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format, srcImage);
-                    assert(ret == 0);
-                    unsigned int dstSize = caculateImageSize(imgCtx->width, imgCtx->height, IMAGE_FORMAT_RGBA);
-                    dstImage = (unsigned char*)malloc(dstSize);
-                    ret = NsImage::ImConvert(imgCtx->width, imgCtx->height, imgCtx->format, srcImage, IMAGE_FORMAT_RGBA, dstImage);
-                    assert(ret == 0);
-                    imgCtx->image = NsImage::Mat(imgCtx->width, imgCtx->height, 4, NsImage::CV_8U, dstImage);
-                    readSuccess == true;
-                    if (srcImage)free(srcImage);
-                    if (dstImage)free(dstImage);
+                    NsImage::Mat mat = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format);
+                    if (mat.cols() == 0 || mat.rows() == 0)
+                    {
+                        readSuccess = false;
+                    }
+                    else
+                    {
+                        readSuccess = true;
+                        imgCtx->image = mat;
+                    }
+                }
+                if (readSuccess == false)
+                {
+                    unsigned int srcSize = caculateImageSize(imgCtx->width, imgCtx->height, imgCtx->format);
+                    if (imgCtx->fileSize == srcSize)
+                    {
+                        unsigned char* srcImage = NULL, * dstImage = NULL;
+                        srcImage = (unsigned char*)malloc(srcSize);
+                        int ret = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format, srcImage);
+                        assert(ret == 0);
+                        unsigned int dstSize = caculateImageSize(imgCtx->width, imgCtx->height, IMAGE_FORMAT_RGBA);
+                        dstImage = (unsigned char*)malloc(dstSize);
+                        ret = NsImage::ImConvert(imgCtx->width, imgCtx->height, imgCtx->format, srcImage, IMAGE_FORMAT_RGBA, dstImage);
+                        assert(ret == 0);
+                        imgCtx->image = NsImage::Mat(imgCtx->width, imgCtx->height, 4, NsImage::CV_8U, dstImage);
+                        readSuccess == true;
+                        if (srcImage)free(srcImage);
+                        if (dstImage)free(dstImage);
+                    }
                 }
             }
             // if (readSuccess == false)
