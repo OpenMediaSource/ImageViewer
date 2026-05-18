@@ -45,3 +45,21 @@ unsigned long getCurrentTime()
 	return (ularge.QuadPart - 116444736000000000ULL) / 10000;
 #endif
 }
+#include <fstream>
+#include <iostream>
+
+/**
+ * Get file size using C++ streams.
+ * 
+ * @param filePath Path to the file.
+ * @return File size in bytes, or -1 on error.
+ */
+long long getFileSize(const std::string& filePath) {
+    std::ifstream file(filePath, std::ios::binary | std::ios::ate);
+    if (!file.is_open()) {
+        return -1;
+    }
+    std::streamsize size = file.tellg();
+    file.close();
+    return static_cast<long long>(size);
+}

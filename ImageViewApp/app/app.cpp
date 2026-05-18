@@ -118,6 +118,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 
 #include "image.h"
 #include "imageformat.h"
+#include "imageutils.h"
 
 #include "imGuiFileDialog/ImGuiFileDialog.h"
 #include "zoomableImage/imgui_zoomable_image.h"
@@ -282,12 +283,18 @@ namespace Application
         int height = 240;
         int channels = 4;
         int format = IMAGE_FORMAT_RGBA;
+        unsigned long fileSize;
         ImGuiImage::State zoomState;
         GLuint textureId;
         GLuint demoTextureId;
+        //read image ctrl flags
         bool hasImageLoaded = false;
+        bool hasImageChecked = false;
+        bool hasImageProbed = false;
         NsImage::Mat image;
         unsigned char* dataPtr;//image data pointer,point to mat.data()
+
+        //window ctrl option
         bool imgWindowOpen;
         bool ctrlWindowOpen;
         bool hexWindowOpen;
@@ -697,7 +704,10 @@ namespace Application
                 APPCtx->openPath = filePathName;
                 ImageContext* ctx = new ImageContext();
                 ctx->path = filePathName;
-                ctx->imageID=APPCtx->ImageContext.size();
+                ctx->imageID = APPCtx->ImageContext.size();
+                ctx->imgWindowOpen = true;
+                int ret = NsImage::ImProbe(filePathName, ctx->width, ctx->height, ctx->format, ctx->fileSize);
+                ctx->hasImageProbed = (ret == 0 ? true : false);
                 APPCtx->ImageContext.push_back(static_cast<void*>(ctx));
                 // action
             }
@@ -722,10 +732,20 @@ namespace Application
         static char h_hint[128] = "";
         sprintf(w_hint, "%d", imgCtx->width);
         sprintf(h_hint, "%d", imgCtx->height);
-        ImGui::InputTextWithHint("width", w_hint, w_str, IM_COUNTOF(w_str));
+        ImGui::InputTextWithHint("width", w_hint, w_str, IM_COUNTOF(w_str),ImGuiInputTextFlags_EnterReturnsTrue);
+        if (ImGui::IsItemDeactivatedAfterEdit() && strlen(w_str))
+        {
+                imgCtx->width = atoi(w_str);
+                imgCtx->hasImageLoaded = false;
+        }
         ImGui::SameLine(); HelpMarker(
             "image width here\n");
-        ImGui::InputTextWithHint("height", h_hint, h_str, IM_COUNTOF(h_str));
+        ImGui::InputTextWithHint("height", h_hint, h_str, IM_COUNTOF(h_str), ImGuiInputTextFlags_EnterReturnsTrue);
+        if (ImGui::IsItemDeactivatedAfterEdit() && strlen(h_str))
+        {
+            imgCtx->height = atoi(h_str);
+            imgCtx->hasImageLoaded = false;
+        }
         ImGui::SameLine(); HelpMarker(
             "image height here\n");
         static ImGuiComboFlags flags = 0;
@@ -751,22 +771,12 @@ namespace Application
             ImGui::EndCombo();
         }
         ImGui::SameLine(); HelpMarker("image format here\n");
-        if (strlen(w_str))
-        {
-            imgCtx->width = atoi(w_str);
-            imgCtx->hasImageLoaded = false;
-        }
-        if (strlen(h_str))
-        {
-            imgCtx->height = atoi(h_str);
-            imgCtx->hasImageLoaded = false;
-        }
         if (item_selected_idx != item_last_idx)
         {
             imgCtx->hasImageLoaded = false;
+            imgCtx->format = items[item_selected_idx];
         }
         item_last_idx = item_selected_idx;
-        imgCtx->format = items[item_selected_idx];
         ImGui::End();
     }
 
@@ -885,23 +895,27 @@ namespace Application
             }
             if (readSuccess == false)
             {
-                unsigned char* srcImage = NULL,*dstImage = NULL;
-
                 unsigned int srcSize = caculateImageSize(imgCtx->width, imgCtx->height, imgCtx->format);
-                srcImage = (unsigned char*)malloc(srcSize);
-                int ret = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format, srcImage);
-                assert(ret == 0);
-                unsigned int dstSize = caculateImageSize(imgCtx->width, imgCtx->height, IMAGE_FORMAT_RGBA);
-                dstImage = (unsigned char*)malloc(dstSize);
-                ret = NsImage::ImConvert(imgCtx->width, imgCtx->height, imgCtx->format, srcImage, IMAGE_FORMAT_RGBA, dstImage);
-                assert(ret == 0);
-                imgCtx->image = NsImage::Mat(imgCtx->width, imgCtx->height, 4, NsImage::CV_8U, dstImage);
-                readSuccess == true;
+                if (getFileSize(imgCtx->path) == srcSize)
+                {
+                    unsigned char* srcImage = NULL, * dstImage = NULL;
+                    srcImage = (unsigned char*)malloc(srcSize);
+                    int ret = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format, srcImage);
+                    assert(ret == 0);
+                    unsigned int dstSize = caculateImageSize(imgCtx->width, imgCtx->height, IMAGE_FORMAT_RGBA);
+                    dstImage = (unsigned char*)malloc(dstSize);
+                    ret = NsImage::ImConvert(imgCtx->width, imgCtx->height, imgCtx->format, srcImage, IMAGE_FORMAT_RGBA, dstImage);
+                    assert(ret == 0);
+                    imgCtx->image = NsImage::Mat(imgCtx->width, imgCtx->height, 4, NsImage::CV_8U, dstImage);
+                    readSuccess == true;
+                    if (srcImage)free(srcImage);
+                    if (dstImage)free(dstImage);
+                }
             }
-            if (readSuccess == false)
-            {
-                AppNoticeMessage("Load Failed", "Load image failed", ImGuiToastType_Error, 500);
-            }
+            // if (readSuccess == false)
+            // {
+            //     AppNoticeMessage("Load Failed", "Load image failed", ImGuiToastType_Error, 500);
+            // }
             imgCtx->hasImageLoaded = true;
         }
         return readSuccess;
@@ -909,7 +923,7 @@ namespace Application
     static void LoadDefaultImageToGL(ImageContext* imgCtx)
     {
         unsigned char* dataPtr = NULL;
-        const size_t width = imgCtx->width, height = imgCtx->height;
+        const size_t width = 320, height = 240;
         GLuint& textureId = imgCtx->demoTextureId;
         if (textureId == 0)
         {
@@ -1139,9 +1153,15 @@ namespace Application
         if (appContext.ShowAppColorPicker) { RenderColorPicker(&appContext.ShowAppColorPicker); }
         for (auto ctx : appContext.ImageContext)
         {
-            RenderImageWindow((ImageContext*)ctx);
+            ImageContext* imgCtx = (ImageContext*)ctx;
+            if (imgCtx->imgWindowOpen)
+                RenderImageWindow(imgCtx);
+            else {
+                appContext.ImageContext.erase(std::remove(appContext.ImageContext.begin(),
+                    appContext.ImageContext.end(), imgCtx),
+                    appContext.ImageContext.end());
+            }
         }
-
         return appContext.AppStatus;
     }
     void CleanUp()

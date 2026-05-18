@@ -2,6 +2,7 @@
 #include <string.h>
 #include <assert.h>
 #include "image.h"
+#include "imageinfo.h"
 #include "imageutils.h"
 #include "imagepixel.h"
 #include "imagestb.h"
@@ -451,5 +452,47 @@ namespace NsImage
     int ImScale(int srcW, int srcH, unsigned char *src, int dstW, int dstH, int format, unsigned char *dst)
     {
         return image_scale(src, srcW, srcH, dst, dstW, dstH, format);
+    }
+
+    int ImProbe(std::string path, int& width, int& height, int& format, unsigned long& size)
+    {
+        int ret = -1;
+        auto info = imageinfo::parse<imageinfo::FilePathReader>(path);
+        width = info.size().width;
+        height = info.size().height;
+        size = getFileSize(path);
+        int kformat = info.format();
+        switch (kformat)
+        {
+        case imageinfo::kFormatUnknown: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatAvif: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatBmp: { format = IMAGE_FORMAT_BMP; }break;
+        case imageinfo::kFormatCur: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatDds: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatGif: { format = IMAGE_FORMAT_GIF; }break;
+        case imageinfo::kFormatHdr: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatHeic: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatIcns: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatIco: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatJ2k: { format = IMAGE_FORMAT_JPEG; }break;
+        case imageinfo::kFormatJp2: { format = IMAGE_FORMAT_JPEG; }break;
+        case imageinfo::kFormatJph: { format = IMAGE_FORMAT_JPEG; }break;
+        case imageinfo::kFormatJpx: { format = IMAGE_FORMAT_JPEG; }break;
+        case imageinfo::kFormatJpeg: { format = IMAGE_FORMAT_JPEG; }break;
+        case imageinfo::kFormatKtx: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatPng: { format = IMAGE_FORMAT_PNG; }break;
+        case imageinfo::kFormatPsd: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatQoi: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatTiff: { format = IMAGE_FORMAT_ICO; }break;
+        case imageinfo::kFormatWebp: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatTga: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatPpm: { format = IMAGE_FORMAT_PPM; }break;
+        case imageinfo::kFormatPgm: { format = IMAGE_FORMAT_PGM; }break;
+        case imageinfo::kFormatPbm: { format = IMAGE_FORMAT_PBM; }break;
+        default:
+            break;
+        }
+        ret = (format != IMAGE_FORMAT_NONE ? 0 : -1);
+        return ret;
     }
 };
