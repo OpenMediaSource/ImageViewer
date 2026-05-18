@@ -152,9 +152,9 @@ namespace NsImage
         else if (format == IMAGE_FORMAT_TIFF || subfix.compare("tiff") == 0)
         {
             unsigned char* data = NULL;
-            TIFF_INFO_HEADER header = {};
-            TiffRead(path.c_str(), data, &header);
-            Mat image(header.width, header.height, header.channels, CV_8U, data);
+            int width = 0, height = 0, channels = 0;
+            TiffRead(path.c_str(), width, height, channels, data);
+            Mat image(width, height, channels, CV_8U, data);
             return image;
         }
         return Mat(0, 0, 0);
@@ -263,6 +263,7 @@ namespace NsImage
         }
         else if (format == IMAGE_FORMAT_BMP || subfix.compare("bmp") == 0)
         {
+            unsigned char* data = image.data();
             int width = image.rows();
             int height = image.cols();
             int channels = image.channels();
@@ -270,12 +271,11 @@ namespace NsImage
         }
         else if (format == IMAGE_FORMAT_TIFF || subfix.compare("tiff") == 0)
         {
-            unsigned char* data = NULL;
-            TIFF_INFO_HEADER header = {};
-            header.width = image.rows();
-            header.height = image.cols();
-            header.channels = image.channels();
-            TiffWrite(path.c_str(), data, &header);
+            unsigned char* data = image.data();
+            int width = image.rows();
+            int height = image.cols();
+            int channels = image.channels();
+            TiffWrite(path.c_str(), width, height, channels, data);
         }
     }
     Mat ImCopy(Mat image)

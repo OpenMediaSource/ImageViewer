@@ -1,15 +1,6 @@
 #ifndef _IMAGE_TIFF_H_
 #define _IMAGE_TIFF_H_
 #include <stdio.h>
-
-
-typedef struct _TIFF_INFO_HEADER
-{
-    int width;
-    int height;
-    int channels;
-}TIFF_INFO_HEADER;
-
-int TiffRead(const char* filename,unsigned char *image,TIFF_INFO_HEADER* header);
-int TiffWrite(const char* filename,unsigned char *image,TIFF_INFO_HEADER* header);
+int TiffRead(const char* filename, int& width, int& height, int& channels, unsigned char*& image);
+int TiffWrite(const char* filename,int width, int height, int channels, unsigned char* image);
 #endif

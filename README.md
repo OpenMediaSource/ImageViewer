@@ -4,10 +4,10 @@ ImageViewer是一个包含ImageView相关转换库和GUI程序的项目。
     ImageViewerLib是提供图片操作的一系列的实现库。  
 
 ## ImageViewer说明
-    ImageViewerAPP是使用libImageView的基于QT5.15编的一个图片查看器。  
+    ImageViewerAPP是使用libImageView的基于OpenGL的一个图片查看器。  
 
 ## ImageViewLib说明
-    实现各种Image格式的转换工作
+    实现各种Image格式的读取,转换工作和Image的方法封装
 
 ## ImageViewerUtils
     ImageViewerUtils使用libImageView的基于命令行的编写的一个图片处理器。  
@@ -17,51 +17,41 @@ ImageViewer是一个包含ImageView相关转换库和GUI程序的项目。
 
 ## ThirdParty
     eigen:基础的数学运算库，主要包括线性代数的矩阵运算
+    stb:基础的图片处理开源头文件
 
 # 编译步骤
-本项目可以基于qmake或者cmake进行编译。
+本项目使用cmake进行编译。
 ## Windows环境
 SDK Version:sdk 10.22621.xxx
 WDK Version:10.22621.xxx（可选）
-QT开发库：需要在Windows平台安装QT5.15的开发库，或者需要需要将qt库的lib目录和bin目录加入PATH环境变量即可。
 ## 编译
-编译QT的编译器需要和项目编译器一致
-
 windows 平台cmake编译(默认使用MinGW编译器)：
 ```
 mkdir -p build && cd  build
-cmake .. -G "MinGW Makefiles"
+cmake .. -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=<Debug|Release>
 mingw32-make -j8
 ```
 or
 ```
-cmake -S . -B build -G "MinGW Makefiles"
-cmake --build build --parallel 8 --config release
+cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=<Debug|Release>
+cmake --build build --parallel 8
 ```
 windows平台vs2022编译：
 ```
 cmake -S . -B build -G "Visual Studio 17 2022"
-cmake --build build --parallel 8 --config release
-```
-windows平台qmake编译：
-```
-mkdir qbuild
-qmake  ImageView.pro -o qbuild
-cd qbuild
-mingw32-make -j8
+cmake --build build --parallel 8 --config <Debug|Release>
 ```
 ## Linux环境
-QT开发库：需要在Windows平台安装QT5.15的开发库，或者需要需要将qt库的lib目录和bin目录加入PATH环境变量即可。
 linux 平台cmake编译：
 ```
 mkdir -p build && cd  build
-cmake .. -G "Unix Makefiles"
+cmake .. -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=<Debug|Release>
 make -j8
 ```
 or
 ```
-cmake -S . -B build -G "Unix Makefiles"
-cmake --build build --parallel 8 --config release
+cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=<Debug|Release>
+cmake --build build --parallel 8 
 ```
 cmake 执行额外目标任务
 ```
