@@ -189,7 +189,7 @@ int yuv_to_rgb(unsigned char* yuv, int yuv_format, unsigned char* rgb, int rgb_f
 		init_yuv_to_rgb_table();
 		init_yuv_to_rgb_table_flag = 1;
 	}
-	start_time = getCurrentTime();
+	start_time = NsUtils::getCurrentTime();
 	LOGD("start yuv to rgb process at %lu", start_time);
 	for (unsigned int i = 0; i < width; i++)
 		for (unsigned int j = 0; j < height; j++)
@@ -212,7 +212,7 @@ int yuv_to_rgb(unsigned char* yuv, int yuv_format, unsigned char* rgb, int rgb_f
 				return -1;
 			}
 		}
-	stop_time = getCurrentTime();
+	stop_time = NsUtils::getCurrentTime();
 	LOGD("finish yuv to rgb process at %lu", stop_time);
 	LOGD("yuv to rgb process cost %lu us", stop_time - start_time);
 	return 0;

@@ -7,59 +7,58 @@
 
 #include "log.h"
 #include "imageutils.h"
-#include "imagetiff.h"
-#include "imagebmp.h"
-#include "imageppm.h"
-#include "imagejpg.h"
+#include <fstream>
+#include <iostream>
 #ifdef _WIN32
 #define F_OK 0
 #endif
-
-std::string getFileExtension(const std::string& filename) {
-    size_t lastSlash = filename.find_last_of("/\\");
-    size_t lastDot = filename.find_last_of('.');
-    if (lastDot == std::string::npos) {
-        return "";
-    }
-    if (lastSlash != std::string::npos && lastDot < lastSlash) {
-        return "";
-    }
-    size_t nameStart = (lastSlash == std::string::npos) ? 0 : lastSlash + 1;
-    if (lastDot == nameStart) {
-        return "";
-    }
-    return filename.substr(lastDot + 1);
-}
-unsigned long getCurrentTime()
+namespace NsUtils
 {
-#ifdef __linux__
-	struct timeval tv;
-	gettimeofday(&tv, NULL);
-	return tv.tv_sec * 1000000 + tv.tv_usec;
-#else
-	FILETIME file_time;
-	GetSystemTimeAsFileTime(&file_time);
-	ULARGE_INTEGER ularge;
-	ularge.LowPart = file_time.dwLowDateTime;
-	ularge.HighPart = file_time.dwHighDateTime;
-	return (ularge.QuadPart - 116444736000000000ULL) / 10000;
-#endif
-}
-#include <fstream>
-#include <iostream>
-
-/**
- * Get file size using C++ streams.
- * 
- * @param filePath Path to the file.
- * @return File size in bytes, or -1 on error.
- */
-long long getFileSize(const std::string& filePath) {
-    std::ifstream file(filePath, std::ios::binary | std::ios::ate);
-    if (!file.is_open()) {
-        return -1;
+    std::string getFileExtension(const std::string& filename) {
+        size_t lastSlash = filename.find_last_of("/\\");
+        size_t lastDot = filename.find_last_of('.');
+        if (lastDot == std::string::npos) {
+            return "";
+        }
+        if (lastSlash != std::string::npos && lastDot < lastSlash) {
+            return "";
+        }
+        size_t nameStart = (lastSlash == std::string::npos) ? 0 : lastSlash + 1;
+        if (lastDot == nameStart) {
+            return "";
+        }
+        return filename.substr(lastDot + 1);
     }
-    std::streamsize size = file.tellg();
-    file.close();
-    return static_cast<long long>(size);
+    unsigned long getCurrentTime()
+    {
+#ifdef __linux__
+        struct timeval tv;
+        gettimeofday(&tv, NULL);
+        return tv.tv_sec * 1000000 + tv.tv_usec;
+#else
+        FILETIME file_time;
+        GetSystemTimeAsFileTime(&file_time);
+        ULARGE_INTEGER ularge;
+        ularge.LowPart = file_time.dwLowDateTime;
+        ularge.HighPart = file_time.dwHighDateTime;
+        return (ularge.QuadPart - 116444736000000000ULL) / 10000;
+#endif
+    }
+
+
+    /**
+     * Get file size using C++ streams.
+     *
+     * @param filePath Path to the file.
+     * @return File size in bytes, or -1 on error.
+     */
+    long long getFileSize(const std::string& filePath) {
+        std::ifstream file(filePath, std::ios::binary | std::ios::ate);
+        if (!file.is_open()) {
+            return -1;
+        }
+        std::streamsize size = file.tellg();
+        file.close();
+        return static_cast<long long>(size);
+    }
 }

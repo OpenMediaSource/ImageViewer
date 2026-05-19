@@ -14,8 +14,10 @@
 #endif
 
 using namespace std;
-
-unsigned long getCurrentTime();
-std::string getFileExtension(const std::string& filename);
-long long getFileSize(const std::string& filePath);
+namespace NsUtils
+{
+    unsigned long getCurrentTime();
+    std::string getFileExtension(const std::string& filename);
+    long long getFileSize(const std::string& filePath);
+};
 #endif // IMAGEUTILS_H

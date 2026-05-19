@@ -31,18 +31,20 @@ file(GLOB SRC_FILE
     ${CMAKE_CURRENT_SOURCE_DIR}/image/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/process/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/stb/*.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/utils/*.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/utils/*.cpp
+    )
 
 include_directories(
     ${PROJECT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/image
     ${CMAKE_CURRENT_SOURCE_DIR}/process
-    ${CMAKE_CURRENT_SOURCE_DIR}/transfer
     ${CMAKE_CURRENT_SOURCE_DIR}/utils
     ${CMAKE_CURRENT_SOURCE_DIR}/common
     ${CMAKE_CURRENT_SOURCE_DIR}/Eigen
-    ${CMAKE_CURRENT_SOURCE_DIR}/stb
+    ${CMAKE_CURRENT_SOURCE_DIR}/io
     )
 
-add_library(ImageView STATIC ${SRC_FILE})
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/io)
+
+add_library(ImageView STATIC ${SRC_FILE} $<TARGET_OBJECTS:ImageIO>)
 # add_library(ImageView SHARED ${SRC_FILE})

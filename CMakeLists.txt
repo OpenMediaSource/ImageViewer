@@ -30,18 +30,4 @@ add_custom_target(TestTask
   COMMAND ImageViewUtils/ImageViewUtils -i ${ImageViewRes}/test_nv12.yuv --is 640x480@NV12 --os 640x480@RGB24  -o test_rgb24.rgb --pic test_rgb24.jpg
   WORKING_DIRECTORY ${PROJECT_BINARY_DIR}
 )
-
-if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
-  add_custom_target(DeliveryTask
-    COMMAND windeployqt --release ImageViewApp/ImageViewApp.exe
-    WORKING_DIRECTORY ${PROJECT_BINARY_DIR}
-  )
-elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  add_custom_target(ReleaseTask
-    COMMAND linuxdeployqt ImageViewApp/ImageViewApp.exe -appimage
-    WORKING_DIRECTORY ${PROJECT_BINARY_DIR}
-  )
-else()
-    message(STATUS "Other system")
-endif()
 # add_subdirectory(${ImageViewTestDir})

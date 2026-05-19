@@ -5,7 +5,6 @@
 #include "imageinfo.h"
 #include "imageutils.h"
 #include "imagepixel.h"
-#include "imagestb.h"
 #include "imagedefines.h"
 #include "imagefmttrans.h"
 #include "imagecstrans.h"
@@ -112,48 +111,31 @@ namespace NsImage
     }
     Mat ImRead(std::string path, int format = IMAGE_FORMAT_NONE)
     {
-        std::string subfix = getFileExtension(path);
-        if ((format == IMAGE_FORMAT_BMP || subfix.compare("bmp") == 0) ||
-            (format == IMAGE_FORMAT_GIF || subfix.compare("gif") == 0) ||
-            (format == IMAGE_FORMAT_PNG || subfix.compare("png") == 0) ||
-            (format == IMAGE_FORMAT_JPEG || subfix.compare("jpg") == 0 || subfix.compare("jpeg") == 0)
-            )
+        if (format == IMAGE_FORMAT_BMP ||
+            format == IMAGE_FORMAT_GIF  ||
+            format == IMAGE_FORMAT_PNG ||
+            format == IMAGE_FORMAT_JPEG )
         {
             unsigned char* data = NULL;
             int width = 0, height = 0, channels = 0;
-            StbRead(path.c_str(), width, height, channels, data);
             Mat image(width, height, channels, CV_8U, data);
             return image;
         }
-        else if (format == IMAGE_FORMAT_PPM || subfix.compare("ppm") == 0)
+        else if (format == IMAGE_FORMAT_PPM )
         {
-            unsigned char* data = NULL;
-            PPM_INFO_HEADER header = {};
-            PpmRead(path.c_str(), data, &header);
-            Mat image(header.width, header.height, header.channels, CV_8U, data);
-            return image;
+
         }
-        else if (format == IMAGE_FORMAT_PGM || subfix.compare("pgm") == 0)
+        else if (format == IMAGE_FORMAT_PGM )
         {
-            unsigned char* data = NULL;
-            PPM_INFO_HEADER header = {};
-            PpmRead(path.c_str(), data, &header);
-            Mat image(header.width, header.height, header.channels, CV_8U, data);
-            return image;
+
         }
-        else if (format == IMAGE_FORMAT_PBM || subfix.compare("pbm") == 0)
+        else if (format == IMAGE_FORMAT_PBM)
         {
-            unsigned char* data = NULL;
-            PPM_INFO_HEADER header = {};
-            PpmRead(path.c_str(), data, &header);
-            Mat image(header.width, header.height, header.channels, CV_8U, data);
-            return image;
         }
-        else if (format == IMAGE_FORMAT_TIFF || subfix.compare("tiff") == 0)
+        else if (format == IMAGE_FORMAT_TIFF)
         {
             unsigned char* data = NULL;
             int width = 0, height = 0, channels = 0;
-            TiffRead(path.c_str(), width, height, channels, data);
             Mat image(width, height, channels, CV_8U, data);
             return image;
         }
@@ -223,59 +205,35 @@ namespace NsImage
     }
     void ImWrite(std::string path, Mat image, int format = IMAGE_FORMAT_NONE)
     {
-        std::string subfix = getFileExtension(path);
         unsigned char* data = image.data();
         if (format == IMAGE_FORMAT_NONE)
         {
             int size = image.rows() * image.cols() * image.channels();
             writeMemToFile(path.c_str(), size, data);
         }
-        else if (format == IMAGE_FORMAT_JPEG || subfix.compare("jpg") == 0 || subfix.compare("jpeg") == 0)
+        else if (format == IMAGE_FORMAT_JPEG)
         {
-            JPEG_INFO_HEADER header = { 0 };
-            header.width = image.rows();
-            header.width = image.cols();
-            JpegWrite(path.c_str(), data, &header);
+
         }
-        else if (format == IMAGE_FORMAT_PPM || subfix.compare("ppm") == 0)
+        else if (format == IMAGE_FORMAT_PPM )
         {
-            PPM_INFO_HEADER header = {};
-            header.type = PPMType_FMT_P6;
-            header.width = image.rows();
-            header.height = image.cols();
-            PpmWrite(path.c_str(), data, &header);
+
         }
-        else if (format == IMAGE_FORMAT_PGM || subfix.compare("pgm") == 0)
+        else if (format == IMAGE_FORMAT_PGM )
         {
-            PPM_INFO_HEADER header = {};
-            header.type = PPMType_FMT_P5;
-            header.width = image.rows();
-            header.height = image.cols();
-            PpmWrite(path.c_str(), data, &header);
+
         }
-        else if (format == IMAGE_FORMAT_PBM || subfix.compare("pbm") == 0)
+        else if (format == IMAGE_FORMAT_PBM )
         {
-            PPM_INFO_HEADER header = {};
-            header.type = PPMType_FMT_P4;
-            header.width = image.rows();
-            header.height = image.cols();
-            PpmWrite(path.c_str(), data, &header);
+
         }
-        else if (format == IMAGE_FORMAT_BMP || subfix.compare("bmp") == 0)
+        else if (format == IMAGE_FORMAT_BMP )
         {
-            unsigned char* data = image.data();
-            int width = image.rows();
-            int height = image.cols();
-            int channels = image.channels();
-            BmpWrite(path.c_str(), width, height, channels, data);
+
         }
-        else if (format == IMAGE_FORMAT_TIFF || subfix.compare("tiff") == 0)
+        else if (format == IMAGE_FORMAT_TIFF )
         {
-            unsigned char* data = image.data();
-            int width = image.rows();
-            int height = image.cols();
-            int channels = image.channels();
-            TiffWrite(path.c_str(), width, height, channels, data);
+
         }
     }
     Mat ImCopy(Mat image)
@@ -456,7 +414,7 @@ namespace NsImage
         auto info = imageinfo::parse<imageinfo::FilePathReader>(path);
         width = info.size().width;
         height = info.size().height;
-        size = getFileSize(path);
+        size = NsUtils::getFileSize(path);
         int kformat = info.format();
         switch (kformat)
         {
