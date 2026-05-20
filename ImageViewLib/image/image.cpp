@@ -116,7 +116,8 @@ namespace NsImage
         if (reader.load(path))
         {
             unsigned char* data = NULL;
-            int width = 0, height = 0, channels = 0;
+            reader.readData(data);
+            int width = reader.getWidth(), height = reader.getHeight(), channels = reader.getChannels();
             Mat image(width, height, channels, CV_8U, data);
             return image;
         }
