@@ -4,6 +4,7 @@
 #include "image.h"
 #include "imageinfo.h"
 #include "imageutils.h"
+#include "imageio.h"
 #include "imagepixel.h"
 #include "imagedefines.h"
 #include "imagefmttrans.h"
@@ -109,30 +110,10 @@ namespace NsImage
         assert(requireSize != 0);
         return writeMemToFile(path.c_str(), requireSize, image);
     }
-    Mat ImRead(std::string path, int format = IMAGE_FORMAT_NONE)
+    Mat ImRead(std::string path)
     {
-        if (format == IMAGE_FORMAT_BMP ||
-            format == IMAGE_FORMAT_GIF  ||
-            format == IMAGE_FORMAT_PNG ||
-            format == IMAGE_FORMAT_JPEG )
-        {
-            unsigned char* data = NULL;
-            int width = 0, height = 0, channels = 0;
-            Mat image(width, height, channels, CV_8U, data);
-            return image;
-        }
-        else if (format == IMAGE_FORMAT_PPM )
-        {
-
-        }
-        else if (format == IMAGE_FORMAT_PGM )
-        {
-
-        }
-        else if (format == IMAGE_FORMAT_PBM)
-        {
-        }
-        else if (format == IMAGE_FORMAT_TIFF)
+        NsImageIO::ImageReader reader;
+        if (reader.load(path))
         {
             unsigned char* data = NULL;
             int width = 0, height = 0, channels = 0;

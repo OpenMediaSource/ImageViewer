@@ -12,15 +12,7 @@ typedef enum _PPMType
     PPMType_FMT_P5,
     PPMType_FMT_P6
 }PPMType;
-typedef struct _PPM_INFO_HEADER
-{
-    PPMType type;
-    int width;
-    int height;
-    int channels;
-    int maxValue;
-}PPM_INFO_HEADER;
 
-int PpmRead(const char* filename,unsigned char* &image,PPM_INFO_HEADER* header);
-int PpmWrite(const char* filename,unsigned char *image,PPM_INFO_HEADER* header);
+int PpmRead(const char* filename,int & width,int &height,int & channels,int& type,unsigned char* &image);
+int PpmWrite(const char* filename,int  width,int height,int channels,int type,unsigned char *image);
 #endif

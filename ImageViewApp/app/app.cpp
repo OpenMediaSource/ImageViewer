@@ -873,7 +873,7 @@ namespace Application
         {
             if(imgCtx->hasImageProbed)
             {
-                NsImage::Mat mat = NsImage::ImRead(imgCtx->path, imgCtx->format);
+                NsImage::Mat mat = NsImage::ImRead(imgCtx->path);
                 if (mat.cols() == 0 || mat.rows() == 0)
                 {
                     readSuccess = false;

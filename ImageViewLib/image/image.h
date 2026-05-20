@@ -400,7 +400,7 @@ namespace NsImage
         }
     };
     //for only image with some rgb format
-    Mat ImRead(std::string path,int format);
+    Mat ImRead(std::string path);
     Mat ImRead(std::string path, int width, int height, int format);
     void ImWrite(std::string path, Mat image,int format);
     Mat ImCopy(Mat image);

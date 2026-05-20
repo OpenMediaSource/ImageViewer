@@ -157,7 +157,7 @@ int main(int argc, char** argv)
     {
         if (sformat == IMAGE_FORMAT_BMP || sformat == IMAGE_FORMAT_PPM || sformat == IMAGE_FORMAT_JPEG)
         {
-            NsImage::Mat image = NsImage::ImRead(ctx->src_file, sformat);
+            NsImage::Mat image = NsImage::ImRead(ctx->src_file);
             srcImage = image.data();
         }
         else
