@@ -25,16 +25,14 @@ namespace NsImageIO
 	}
 	bool ImageReader::readData(unsigned char*& buffer) {
 		unsigned char* img = NULL;
-		if (desc == "ppm" || m_format == imageinfo::kFormatPpm ||
-			desc == "pgm" || m_format == imageinfo::kFormatPgm ||
-			desc == "pbm" || m_format == imageinfo::kFormatPbm)
+		if (desc == "pbm" || m_format == imageinfo::kFormatPbm)
 		{
-			int type = PPMType_FMT_P6;
-			if (desc == "pgm" || m_format == imageinfo::kFormatPgm)
-				type = PPMType_FMT_P5;
-			else if (desc == "pgm" || m_format == imageinfo::kFormatPgm)
-				type = PPMType_FMT_P4;
+			int type = PPMType_FMT_P4;
 			PpmRead(m_fileName.c_str(), m_width, m_height, m_channels, type, img);
+		}
+		else if (desc == "tiff" || m_format == imageinfo::kFormatTiff)
+		{
+			TiffRead(m_fileName.c_str(), m_width, m_height, m_channels, img);
 		}
 		else
 		{
@@ -44,19 +42,24 @@ namespace NsImageIO
 				return false;
 			}
 		}
-		if (m_shared_buf == nullptr)
+		if (img)
 		{
-			m_shared_buf = std::make_shared<unsigned char>(img, [](char* p) {
-				free(p);
-				});
+			if (m_shared_buf == nullptr)
+			{
+				m_shared_buf = std::make_shared<unsigned char>(img, [](char* p) {
+					free(p);
+					});
+			}
+			else
+			{
+				m_shared_buf.reset(img, [](unsigned char* p) {
+					free(p);
+					});
+			}
+			buffer = img;
 		}
 		else
-		{
-			m_shared_buf.reset(img, [](unsigned char* p) {
-				free(p);
-				});
-		}
-		buffer = img;
+			return false;
 		return true;
 	}
 	bool ImageWriter::write(const std::string& filename,
@@ -75,8 +78,10 @@ namespace NsImageIO
 #if 0
 			ret = tje_encode_to_file_at_quality(filename.c_str(), 80, width, height, channels, data);
 #else
-			if (ret = stbi_write_jpg(filename.c_str(), width, height, channels, data, 80)) {
-				std::cout << "Image saved successfully as 'output.jpg'" << std::endl;
+			ret = stbi_write_jpg(filename.c_str(), width, height, channels, data, 80);
+			if (!ret) {
+				std::cout << "stbi_write_jpg write " << filename << " failed" << std::endl;
+				return false;
 			}
 #endif
 		}
@@ -100,21 +105,30 @@ namespace NsImageIO
 		{
 			ret = stbi_write_bmp(filename.c_str(), width, height, channels, data);
 			if (!ret) {
-				std::cout << "Image saved successfully as " << std::endl;
+				std::cout << "stbi_write_bmp write " << filename << " failed" << std::endl;
+				return false;
 			}
 		}
 		else if (subfix.compare("tiff") == 0 ||
 			desc.compare("tiff") == 0)
 		{
-
+			TiffWrite(filename.c_str(), width, height, channels, (unsigned char*)data);
 		}
 		else if (subfix.compare("png") == 0 ||
 			desc.compare("png") == 0)
 		{
 			ret = stbi_write_png(filename.c_str(), width, height, channels, data, width * channels);
 			if (!ret) {
-				std::cout << "Image saved successfully as 'output.jpg'" << std::endl;
+				std::cout << "stbi_write_png write " << filename << " failed" << std::endl;
+				return false;
 			}
 		}
+		else
+		{
+			std::cerr << "Error: Failed to write image :" << filename << std::endl;
+			std::cerr << "Error: Maybe not supportted format" << std::endl;
+			return false;
+		}
+		return true;
 	}
 }

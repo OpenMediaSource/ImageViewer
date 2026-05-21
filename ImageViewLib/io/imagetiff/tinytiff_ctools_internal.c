@@ -20,62 +20,19 @@
 #include <string.h>
 #include <assert.h>
 
-#ifdef __has_builtin
-
-#  if defined(TINYTIFF_HASOBJSIZE) && __has_builtin (__builtin___memcpy_chk)
-#    define tinytiff_builtin_memcpy_chk(dest, src, n) __builtin___memcpy_chk(dest, src, n, tinytiff_builtin_object_size0(dest))
-#  endif
-
-#  if defined(TINYTIFF_HASOBJSIZE) && __has_builtin (__builtin___memset_chk)
-#    define tinytiff_builtin_memset_chk(dest, ch, n) __builtin___memset_chk(dest, ch, n, tinytiff_builtin_object_size0(dest))
-#  endif
-
-#endif
-
-void TinyTIFF_memcpy_s(void *dest, unsigned long destsz, const void *src, unsigned long count) {
-    if (count<=0) return;
-#ifdef HAVE_MEMCPY_S
-    memcpy_s(dest, destsz, src, count);
-#else
-#  if defined(tinytiff_builtin_memcpy_chk)
-     tinytiff_builtin_memcpy_chk(dest, src, count);
-#  else
-    assert((dest!=NULL) && "TinyTIFF_memcpy_s: dest==NULL");
-    assert((src!=NULL) && "TinyTIFF_memcpy_s: src==NULL");
-    #if defined(TINYTIFF_HASOBJSIZE)
-        assert((tinytiff_builtin_object_size(dest,1)>=destsz) && "TinyTIFF_memcpy_s: dest too small (destsz incorrect)");
-        assert((tinytiff_builtin_object_size(dest,1)>=count) && "TinyTIFF_memcpy_s: dest too small (count larger than available memory)");
-        assert((tinytiff_builtin_object_size(src,1)>=count) && "TinyTIFF_memcpy_s: src too small");
-    #endif
-     memcpy(dest,  src, count);
-#  endif
-#endif
+void TinyTIFF_memcpy_s(void* dest, unsigned long destsz, const void* src, unsigned long count) {
+    if (count <= 0) return;
+    assert((dest != NULL) && "TinyTIFF_memcpy_s: dest==NULL");
+    assert((src != NULL) && "TinyTIFF_memcpy_s: src==NULL");
+    memcpy(dest, src, count);
 }
 
-void TinyTIFF_memset_s(void *dest, unsigned long destsz, char ch, unsigned long count)
+void TinyTIFF_memset_s(void* dest, unsigned long destsz, char ch, unsigned long count)
 {
-#ifdef HAVE_MEMSET_S
-    memset_s(dest, destsz, ch, count);
-#else
-#  if defined(tinytiff_builtin_memset_chk)
-    tinytiff_builtin_memset_chk(dest, ch, count);
-#  else
-    memset(dest,  ch, count);
-#  endif
-#endif
-
+    memset(dest, ch, count);
 }
 
-unsigned long TinyTIFF_strlen_s(const char *str, unsigned long strsz)
+unsigned long TinyTIFF_strlen_s(const char* str, unsigned long strsz)
 {
-#ifdef HAVE_STRLEN_S
-    return strlen_s(str, strsz);
-#else
-    if (str==NULL) return 0;
-    #if defined(TINYTIFF_HASOBJSIZE)
-        assert((tinytiff_builtin_object_size1(str)>=strsz) && "TinyTIFF_strlen_s: str too small (strsz incorrect)");
-    #endif
     return strlen(str);
-#endif
-
 }

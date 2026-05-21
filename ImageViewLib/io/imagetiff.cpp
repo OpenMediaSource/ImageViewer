@@ -20,40 +20,37 @@
 #include <memory>
 #include <iostream>
 
-#include "imagetiff/tinytiffreader.h"
-#include "imagetiff/tinytiffwriter.h"
+#define TinyTIFF_EXPORTS
+#include "imagetiff/tinytiffreader.hxx"
+#include "imagetiff/tinytiff_tools.hxx"
 
-static std::shared_ptr<unsigned char> tiff_shared_buf = nullptr;
 int TiffRead(const char* filename, int& width, int& height, int& channels, unsigned char*& image)
 {
+	int ret = -1;
 	TinyTIFFReaderFile* tiffr = NULL;
 	tiffr = TinyTIFFReader_open(filename);
 	if (!tiffr) {
 		std::cout << "    ERROR reading (not existent, not accessible or no TIFF file)\n";
+		return -1;
 	}
 	else {
 		width = TinyTIFFReader_getWidth(tiffr);
 		height = TinyTIFFReader_getHeight(tiffr);
 		const uint16_t bitspersample = TinyTIFFReader_getBitsPerSample(tiffr, 0);
 		channels = bitspersample / 8;
+		uint32_t frames = TinyTIFFReader_countFrames(tiffr);
 		const uint32_t  dataSize = width * height * channels;
 		if (image == NULL)
 		{
 			image = (uint8_t*)malloc(dataSize);
 		}
-		if (tiff_shared_buf == nullptr)
-		{
-			tiff_shared_buf = std::make_shared<unsigned char>(image, [](char* p) {
-				free(p);
-				});
-		}
-		else
-		{
-			tiff_shared_buf.reset(image, [](unsigned char* p) {
-				free(p);
-				});
-		}
 		TinyTIFFReader_getSampleData(tiffr, image, 0);
+		ret = TinyTIFFReader_wasError(tiffr);
+		if (ret) {
+			std::cout << " " << TinyTIFFReader_getLastError(tiffr) << " " << std::endl;
+			TinyTIFFReader_close(tiffr);
+			return ret;
+		}
 		///////////////////////////////////////////////////////////////////
 		// HERE WE CAN DO SOMETHING WITH THE SAMPLE FROM THE IMAGE 
 		// IN image (ROW-MAJOR!)
@@ -70,11 +67,11 @@ int TiffWrite(const char* filename, int width, int height, int channels, unsigne
 {
 	TinyTIFFWriterFile* tif = TinyTIFFWriter_open(filename, 8, 1, 0, width, height,
 		(channels == 3 ? TinyTIFFWriter_RGB : TinyTIFFWriter_RGBA));
-   if (tif) {
-       for (uint16_t frame=0; frame<1; frame++) {
-           TinyTIFFWriter_writeImage(tif, image);
-       }
-       TinyTIFFWriter_close(tif);
-   }
+	if (tif) {
+		for (uint16_t frame = 0; frame < 1; frame++) {
+			TinyTIFFWriter_writeImage(tif, image);
+		}
+		TinyTIFFWriter_close(tif);
+	}
 	return 0;
 }

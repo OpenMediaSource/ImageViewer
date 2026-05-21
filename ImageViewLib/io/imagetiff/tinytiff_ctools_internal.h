@@ -28,22 +28,32 @@
 #  define TINYTIFF_MAX_FILE_SIZE (2*1024*1024*1024-1)
 #endif
 
+#define TINYTIFF_SET_LAST_ERROR(tiff, message) strcpy(tiff->lastError, message);
+#define TINYTIFF_STRCPY_S(dest, dsize, src) strcpy(dest, src);
+
+#define TINYTIFF_STRCAT_S(dest, dsize, src) strcat(dest, src);
+
+#define TINYTIFF_SPRINTF_S(str, ssize, message, ...) sprintf(str, message, __VA_ARGS__);
+#define TINYTIFF_SPRINTF_LAST_ERROR(tiff, message, ...) sprintf(tiff->lastError, message, __VA_ARGS__);
+
+
+
 /** \brief hardened memcpy(), that calls memcpy_s() or __builtin___memcpy_chk() if available
  *  \internal
  *  \ingroup tinytiffreader_internal
  */
-void TinyTIFF_memcpy_s( void * dest, unsigned long destsz, const void * src, unsigned long count );
+void TinyTIFF_memcpy_s(void* dest, unsigned long destsz, const void* src, unsigned long count);
 
 /** \brief hardened memset(), that calls memset_s() or __builtin___memset_chk() if available
  *  \internal
  *  \ingroup tinytiffreader_internal
  */
-void TinyTIFF_memset_s( void * dest, unsigned long destsz, char ch, unsigned long count );
+void TinyTIFF_memset_s(void* dest, unsigned long destsz, char ch, unsigned long count);
 
 /** \brief hardened strlen(), that calls strlen_s() or __builtin___strlen_chk() if available
  *  \internal
  *  \ingroup tinytiffreader_internal
  */
-unsigned long TinyTIFF_strlen_s( const char * str, unsigned long strsz);
+unsigned long TinyTIFF_strlen_s(const char* str, unsigned long strsz);
 
 #endif // TINYTIFF_CTOOLS_INTERNAL_H
