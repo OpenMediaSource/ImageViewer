@@ -47,6 +47,7 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+#include <sstream> 
 
 #ifdef ANDROID
 #include <android/asset_manager.h>
@@ -101,6 +102,8 @@ enum Format {
     kFormatPpm,
     kFormatPgm,
     kFormatPbm,
+    kFormatXpm,
+    kFormatXbm,
     //
     FORMAT_END,
     FORMAT_COUNT = FORMAT_END - 1,
@@ -1502,6 +1505,80 @@ inline bool try_pxm(ReadInterface& ri, size_t length, ImageInfo& info) {
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+inline bool try_xxm(ReadInterface& ri, size_t length, ImageInfo& info) {
+    const unsigned int default_length=256;
+    auto buffer = ri.read_buffer((off_t)0, default_length);
+    // Use buffer as string, length is the size (maybe buffer.size() is enough)
+    // We'll work with buffer.c_str() up to length.
+    // First check XBM
+    std::string bytes_string = buffer.read_string(0, default_length);
+    std::istringstream iss(bytes_string);
+    std::string line;
+    int found_w = -1, found_h = -1;
+    while (std::getline(iss, line)) {
+        // skip leading whitespace
+        size_t pos = line.find_first_not_of(" \t");
+        if (pos == std::string::npos) continue;
+        if (line[pos] != '#') continue;
+        // check for #define
+        if (line.substr(pos, 7) != "#define") continue;
+        // parse macro name and value
+        size_t name_start = pos + 7;
+        name_start = line.find_first_not_of(" \t", name_start);
+        if (name_start == std::string::npos) continue;
+        size_t name_end = line.find_first_of(" \t", name_start);
+        if (name_end == std::string::npos) continue;
+        std::string macro = line.substr(name_start, name_end - name_start);
+        // value starts after whitespace
+        size_t val_start = line.find_first_not_of(" \t", name_end);
+        if (val_start == std::string::npos) continue;
+        std::string val_str = line.substr(val_start);
+        // remove trailing comments? simple: stop at first space or comment
+        // but we can just parse integer
+        int val = 0;
+        try {
+            val = std::stoi(val_str);
+        } catch (...) { continue; }
+        // check macro name ending with "width" or "height"
+        if (macro.size() >= 5 && macro.substr(macro.size()-5) == "width") {
+            found_w = val;
+        } else if (macro.size() >= 6 && macro.substr(macro.size()-6) == "height") {
+            found_h = val;
+        }
+    }
+    if (found_w > 0 && found_h > 0) {
+        info = ImageInfo(kFormatXbm, "xbm", "xbm", "image/xbm");
+        info.set_size(found_w, found_h);
+        return true;
+    }
+    // Check XPM
+    // Look for first string literal
+    const char* ptr = bytes_string.c_str();
+    size_t len = length;
+    size_t i = 0;
+    unsigned int w,h;
+    // Find first double quote
+    while (i < len && ptr[i] != '"') ++i;
+    if (i >= len) return false;
+    ++i; // skip opening quote
+    size_t start = i;
+    // Find closing quote (not escaped)
+    while (i < len && ptr[i] != '"') ++i;
+    if (i >= len) return false;
+    std::string first_line(ptr + start, i - start);
+    // Now parse four integers: width, height, num_colors, chars_per_pixel
+    std::istringstream iss2(first_line);
+    int cpp; // chars per pixel
+    if (iss2 >> w >> h >> cpp) {
+        // cpp is usually 1, but we ignore it
+        // Need also check that the file contains array of strings? Not necessary.
+        info = ImageInfo(kFormatXpm, "xpm", "xpm", "image/xpm");
+        info.set_size(w, h);
+        return true;
+    }
+    return false;
+}
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 enum DetectorIndex {
     kDetectorIndexAvifHeic = 0,
@@ -1524,6 +1601,8 @@ enum DetectorIndex {
     kDetectorIndexPpm,
     kDetectorIndexPgm,
     kDetectorIndexPbm,
+    kDetectorIndexXpm,
+    kDetectorIndexXbm,
     //
     DETECTOR_COUNT
 };
@@ -1589,6 +1668,8 @@ inline ImageInfo parse(ReadInterface &ri,                               //
         { kFormatPpm,                kDetectorIndexPpm,                  try_pxm},
         { kFormatPgm,                kDetectorIndexPgm,                  try_pxm},
         { kFormatPbm,                kDetectorIndexPbm,                  try_pxm},
+        { kFormatXpm,                kDetectorIndexXpm,                  try_xxm},
+        { kFormatXbm,                kDetectorIndexXbm,                  try_xxm}
     };
     static_assert(FORMAT_COUNT == countof(dl), "FORMAT_COUNT != countof(dl)");
     static_assert(check_format_order(dl), "Format order is incorrect");

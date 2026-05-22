@@ -425,6 +425,8 @@ namespace NsImage
         case imageinfo::kFormatPpm: { format = IMAGE_FORMAT_PPM; }break;
         case imageinfo::kFormatPgm: { format = IMAGE_FORMAT_PGM; }break;
         case imageinfo::kFormatPbm: { format = IMAGE_FORMAT_PBM; }break;
+        case imageinfo::kFormatXpm: { format = IMAGE_FORMAT_XPM; }break;
+        case imageinfo::kFormatXbm: { format = IMAGE_FORMAT_XBM; }break;
         default:
             break;
         }

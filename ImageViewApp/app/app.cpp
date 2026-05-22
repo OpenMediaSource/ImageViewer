@@ -335,9 +335,9 @@ namespace Application
         ImGui::SetNextWindowPos(windowPos, ImGuiCond_Once);
         ImGui::SetNextWindowSize(windowSize, ImGuiCond_FirstUseEver);
         static ImVec4 color = ImVec4(114.0f / 255.0f, 144.0f / 255.0f, 154.0f / 255.0f, 255.0f / 255.0f);
-        ImGui::Begin("ColorPicker",isOpen);
+        ImGui::Begin("ColorPicker", isOpen);
         IMGUI_APP_MARKER("Tools/ColorPicker");
-        float w = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.y)*0.5f;
+        float w = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.y) * 0.5f;
         ImGui::SetNextItemWidth(w);
         ImGui::ColorPicker3("##MyColor##1", (float*)&color,
             ImGuiColorEditFlags_PickerHueBar | ImGuiColorEditFlags_NoSidePreview |
@@ -348,22 +348,22 @@ namespace Application
             ImGuiColorEditFlags_PickerHueWheel | ImGuiColorEditFlags_NoSidePreview |
             ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoAlpha);
         ImGui::Spacing();
-        ImGui::SetNextItemWidth(w*1.8f);
+        ImGui::SetNextItemWidth(w * 1.8f);
         ImGui::ColorEdit4("HEX##0", (float*)&color,
             ImGuiColorEditFlags_DisplayRGB | ImGuiColorEditFlags_InputRGB | ImGuiColorEditFlags_DisplayHex);
-        ImGui::SetNextItemWidth(w*1.8f);
-        ImGui::DragFloat4("RGB##1", (float*)&color, 0.01f, 0.0f, 1.0f,"%.3f", ImGuiSliderFlags_ColorMarkers);
+        ImGui::SetNextItemWidth(w * 1.8f);
+        ImGui::DragFloat4("RGB##1", (float*)&color, 0.01f, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_ColorMarkers);
         static ImVec4 color_hsv(0.23f, 1.0f, 1.0f, 1.0f); // Stored as HSV!
         ImGui::ColorConvertRGBtoHSV(
             color.x, color.y, color.z,
-            color_hsv.x,color_hsv.y,color_hsv.z
-            );
-        ImGui::SetNextItemWidth(w*1.8f);
+            color_hsv.x, color_hsv.y, color_hsv.z
+        );
+        ImGui::SetNextItemWidth(w * 1.8f);
         ImGui::ColorEdit4("HSV##1", (float*)&color_hsv,
             ImGuiColorEditFlags_DisplayHSV | ImGuiColorEditFlags_InputHSV | ImGuiColorEditFlags_Float);
         ImGui::End();
     }
-   // Demonstrate creating a simple log window with basic filtering.
+    // Demonstrate creating a simple log window with basic filtering.
     static void RenderShowAppLog(std::string logString)
     {
         static AppLog log;
@@ -723,8 +723,8 @@ namespace Application
         // Create a window to display the test image
         ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
         ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
-        char winTile[64]={};
-        sprintf(winTile,"Image ID %d Setting Window",imgCtx->imageID);
+        char winTile[64] = {};
+        sprintf(winTile, "Image ID %d Setting Window", imgCtx->imageID);
         ImGui::Begin(winTile);
         IMGUI_APP_MARKER("Image/Settings");
         static char w_str[128] = "";
@@ -733,11 +733,11 @@ namespace Application
         static char h_hint[128] = "";
         sprintf(w_hint, "%d", imgCtx->width);
         sprintf(h_hint, "%d", imgCtx->height);
-        ImGui::InputTextWithHint("width", w_hint, w_str, IM_COUNTOF(w_str),ImGuiInputTextFlags_EnterReturnsTrue);
+        ImGui::InputTextWithHint("width", w_hint, w_str, IM_COUNTOF(w_str), ImGuiInputTextFlags_EnterReturnsTrue);
         if (ImGui::IsItemDeactivatedAfterEdit() && strlen(w_str))
         {
-                imgCtx->width = atoi(w_str);
-                imgCtx->hasImageLoaded = false;
+            imgCtx->width = atoi(w_str);
+            imgCtx->hasImageLoaded = false;
         }
         ImGui::SameLine(); HelpMarker(
             "image width here\n");
@@ -829,14 +829,14 @@ namespace Application
         ImGui::SameLine(); HelpMarker("image format here\n");
         static char default_output[128] = "";
         static char output[128] = "";
-        static bool btnClicked=false;
+        static bool btnClicked = false;
         ImGui::InputTextWithHint("output", default_output, output, IM_COUNTOF(output));
         if (ImGui::Button("Format Transfer"))
         {
             btnClicked = false;
         }
         ImGui::SameLine();
-         HelpMarker(
+        HelpMarker(
             "image output location\n");
         if (strlen(w_str))
         {
@@ -848,17 +848,17 @@ namespace Application
         }
         item_last_idx = item_selected_idx;
         format = items[item_selected_idx];
-        if(btnClicked)
+        if (btnClicked)
         {
             btnClicked = false;
         }
         /**************
-         * 
-         * 
-         * 
-         * 
-         * 
-         * 
+         *
+         *
+         *
+         *
+         *
+         *
          */
         ImGui::End();
     }
@@ -871,7 +871,7 @@ namespace Application
         }
         if (!imgCtx->path.empty() && imgCtx->hasImageLoaded == false)
         {
-            if(imgCtx->hasImageProbed)
+            if (imgCtx->hasImageProbed)
             {
                 NsImage::Mat mat = NsImage::ImRead(imgCtx->path);
                 if (mat.cols() == 0 || mat.rows() == 0)
@@ -885,21 +885,18 @@ namespace Application
                     imgCtx->image = mat;
                 }
             }
-            else
-            {
-                if (readSuccess == false)
+            else {
+                NsImage::Mat mat = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format);
+                if (mat.cols() == 0 || mat.rows() == 0)
                 {
-                    NsImage::Mat mat = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format);
-                    if (mat.cols() == 0 || mat.rows() == 0)
-                    {
-                        readSuccess = false;
-                    }
-                    else
-                    {
-                        readSuccess = true;
-                        imgCtx->image = mat;
-                    }
+                    readSuccess = false;
                 }
+                else
+                {
+                    readSuccess = true;
+                    imgCtx->image = mat;
+                }
+
                 if (readSuccess == false)
                 {
                     unsigned int srcSize = caculateImageSize(imgCtx->width, imgCtx->height, imgCtx->format);
@@ -1050,7 +1047,7 @@ namespace Application
         ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
         ImGuiWindowFlags window_flags = ImGuiWindowFlags_MenuBar;
         char winTitle[64] = {};
-        sprintf(winTitle, "Image ID %d :%s", imgCtx->imageID,imgCtx->path.c_str());
+        sprintf(winTitle, "Image ID %d :%s", imgCtx->imageID, imgCtx->path.c_str());
         if (ImGui::Begin(winTitle, &imgCtx->imgWindowOpen, window_flags))
         {
             IMGUI_APP_MARKER("Image");
@@ -1066,7 +1063,7 @@ namespace Application
                 if (ImGui::BeginMenu("Operation"))
                 {
                     IMGUI_APP_MARKER("Menu/Operation");
-                    ImGui::MenuItem("Format Trans","",&imgCtx->formatTransOpen);
+                    ImGui::MenuItem("Format Trans", "", &imgCtx->formatTransOpen);
                     ImGui::EndMenu();
                 }
                 ImGui::EndMenuBar();
@@ -1078,7 +1075,7 @@ namespace Application
             mouseUVCoord.y = 1.f - mouseUVCoord.y;
             if (io.KeyShift && io.MouseDown[0] && mouseUVCoord.x >= 0.f && mouseUVCoord.y >= 0.f)
             {
-                ImageInspect::inspect(width, height,channels, dataPtr, mouseUVCoord, displaySize);
+                ImageInspect::inspect(width, height, channels, dataPtr, mouseUVCoord, displaySize);
             }
         }
         ImGui::End();
@@ -1123,8 +1120,9 @@ namespace Application
             sprintf(windowTile, "ImageID %d Memory Editor", imgCtx->imageID);
             memEditor.DrawWindow(windowTile, dataPtr, dataSize);
         }
-        if(imgCtx->formatTransOpen){
-            RenderFmtTransSettingWindow(imgCtx);}
+        if (imgCtx->formatTransOpen) {
+            RenderFmtTransSettingWindow(imgCtx);
+        }
 
     }
 
@@ -1176,7 +1174,7 @@ namespace Application
     {
         for (auto ctx : appContext.ImageContext)
         {
-            ImageContext *imgCtx = static_cast<ImageContext *>(ctx);
+            ImageContext* imgCtx = static_cast<ImageContext*>(ctx);
             if (imgCtx->textureId)
                 glDeleteTextures(1, &imgCtx->textureId);
         }
