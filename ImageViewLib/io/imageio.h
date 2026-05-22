@@ -31,7 +31,7 @@ namespace NsImageIO
     public:
         ImageReader() {}
         ImageReader(const std::string description) {
-            desc = description;
+            m_desc = description;
         }
         virtual ~ImageReader() = default;
 
@@ -75,7 +75,7 @@ namespace NsImageIO
         std::string m_fileName;
         std::shared_ptr<unsigned char> m_shared_buf;
     private:
-        std::string desc = "unkown";
+        std::string m_desc = "unkown";
     };
 
     // ImageWriter.h
@@ -94,7 +94,7 @@ namespace NsImageIO
     public:
         ImageWriter() {}
         ImageWriter(const std::string description) {
-            desc = description;
+            m_desc = description;
         }
         virtual ~ImageWriter() = default;
 
@@ -113,6 +113,6 @@ namespace NsImageIO
             int height,
             int channels);
     private:
-        std::string desc = "unkown";
+        std::string m_desc = "unkown";
     };
 }

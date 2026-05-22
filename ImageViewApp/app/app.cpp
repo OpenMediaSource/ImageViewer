@@ -724,8 +724,8 @@ namespace Application
         ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
         ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
         char winTile[64]={};
-        sprintf(winTile,"Setting Window ID %d",imgCtx->imageID);
-        ImGui::Begin("winTile");
+        sprintf(winTile,"Image ID %d Setting Window",imgCtx->imageID);
+        ImGui::Begin(winTile);
         IMGUI_APP_MARKER("Image/Settings");
         static char w_str[128] = "";
         static char w_hint[128] = "";
@@ -1049,9 +1049,9 @@ namespace Application
         ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
         ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
         ImGuiWindowFlags window_flags = ImGuiWindowFlags_MenuBar;
-        char windowTile[64] = {};
-        sprintf(windowTile, "ImageID %d Window", imgCtx->imageID);
-        if (ImGui::Begin(windowTile, &imgCtx->imgWindowOpen, window_flags))
+        char winTitle[64] = {};
+        sprintf(winTitle, "Image ID %d :%s", imgCtx->imageID,imgCtx->path.c_str());
+        if (ImGui::Begin(winTitle, &imgCtx->imgWindowOpen, window_flags))
         {
             IMGUI_APP_MARKER("Image");
             if (ImGui::BeginMenuBar())
