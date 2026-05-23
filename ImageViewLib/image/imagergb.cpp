@@ -8,6 +8,8 @@
 #include "log.h"
 #include "imagepixel.h"
 
+using namespace NsFormat;
+using namespace NsPixel;
 int getRGBValueByFormat(unsigned char* src, unsigned int width, unsigned int height, PixValue& p_value, PixPos& p_pos, int rgb_format)
 {
 	if (isRGBFormat((ImgFormat)rgb_format) == false)

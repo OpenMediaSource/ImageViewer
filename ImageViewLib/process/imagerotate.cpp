@@ -1,6 +1,9 @@
 #include "imagerotate.h"
 #include "imagepixel.h"
 
+using namespace NsFormat;
+using namespace NsPixel;
+
 static float a = -0.5;
 void getW_x(double w_x[4], double x) {
 	int X = (int)x;

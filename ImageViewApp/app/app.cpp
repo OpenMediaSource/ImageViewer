@@ -13,6 +13,7 @@
 #define GL_BGR	0x80E0
 #define GL_BGRA	0x80E1
 #define GL_R8	0x8229
+#define GL_LUMINANCE 0x1909
 #ifndef IMGUI_DISABLE
 #include "imgui_internal.h"
 // System includes
@@ -283,7 +284,7 @@ namespace Application
         int width = 320;
         int height = 240;
         int channels = 4;
-        int format = IMAGE_FORMAT_RGBA;
+        int format = NsFormat::IMAGE_FORMAT_RGBA;
         unsigned long fileSize;
         ImGuiImage::State zoomState;
         GLuint textureId;
@@ -753,11 +754,11 @@ namespace Application
             "image height here\n");
         static ImGuiComboFlags flags = 0;
         flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
-        std::vector<ImgFormat> items = querySupportFormats();
+        std::vector<NsFormat::ImgFormat> items = NsFormat::querySupportFormats();
         static int item_selected_idx = 0; // Here we store our selection data as an index.
         static int item_last_idx = 0;
         // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
-        std::string combo_preview_value = mapFormatToString(imgCtx->format);
+        std::string combo_preview_value = NsFormat::mapFormatToString(imgCtx->format);
         if (ImGui::BeginCombo("format", combo_preview_value.c_str(), flags))
         {
             for (int n = 0; n < items.size(); n++)
@@ -791,7 +792,7 @@ namespace Application
         // Create a window to display the test image
         ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
         ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
-        int width = 640, height = 480, format = IMAGE_FORMAT_RGBA;
+        int width = 640, height = 480, format = NsFormat::IMAGE_FORMAT_RGBA;
         ImGui::Begin("Format Trans Window");
         IMGUI_APP_MARKER("Image/FormatTrans");
         static char w_str[128] = "";
@@ -808,11 +809,11 @@ namespace Application
             "image height here\n");
         static ImGuiComboFlags flags = 0;
         flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
-        std::vector<ImgFormat> items = querySupportFormats();
+        std::vector<NsFormat::ImgFormat> items = NsFormat::querySupportFormats();
         static int item_selected_idx = 0; // Here we store our selection data as an index.
         static int item_last_idx = 0;
         // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
-        std::string combo_preview_value = mapFormatToString(format);
+        std::string combo_preview_value = NsFormat::mapFormatToString(format);
         if (ImGui::BeginCombo("format", combo_preview_value.c_str(), flags))
         {
             for (int n = 0; n < items.size(); n++)
@@ -875,56 +876,75 @@ namespace Application
         {
             if (imgCtx->hasImageProbed)
             {
-                NsImage::Mat mat = NsImage::ImRead(imgCtx->path);
-                if (mat.cols() == 0 || mat.rows() == 0)
+                if (NsFormat::isNormalFormat(imgCtx->format))
                 {
-                    readSuccess = false;
-                    AppNoticeMessage("Load Failed", "Load image failed", ImGuiToastType_Error, 500);
+                    NsImage::Mat mat = NsImage::ImRead(imgCtx->path);
+                    if (mat.cols() == 0 || mat.rows() == 0)
+                    {
+                        readSuccess = false;
+                        AppNoticeMessage("Load Failed", "Load image failed", ImGuiToastType_Error, 500);
+                    }
+                    else
+                    {
+                        readSuccess = true;
+                        imgCtx->image = mat;
+                        goto end_point;
+                    }
                 }
                 else
                 {
-                    readSuccess = true;
-                    imgCtx->image = mat;
+                    NsImage::Mat mat = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format);
+                    if (mat.cols() == 0 || mat.rows() == 0)
+                    {
+                        readSuccess = false;
+                    }
+                    else
+                    {
+                        readSuccess = true;
+                        imgCtx->image = mat;
+                        goto end_point;
+                    }
                 }
             }
-            else {
-                NsImage::Mat mat = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format);
-                if (mat.cols() == 0 || mat.rows() == 0)
+            if (readSuccess == false)
+            {
+                unsigned int srcSize = NsFormat::caculateImageSize(imgCtx->width, imgCtx->height, imgCtx->format);
+                if (imgCtx->fileSize == srcSize)
                 {
-                    readSuccess = false;
-                }
-                else
-                {
-                    readSuccess = true;
-                    imgCtx->image = mat;
-                }
-
-                if (readSuccess == false)
-                {
-                    unsigned int srcSize = caculateImageSize(imgCtx->width, imgCtx->height, imgCtx->format);
-                    if (imgCtx->fileSize == srcSize)
+                    NsImage::Mat mat = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format);
+                    if (mat.cols() == 0 || mat.rows() == 0)
+                    {
+                        readSuccess = false;
+                    }
+                    else
+                    {
+                        readSuccess = true;
+                        imgCtx->image = mat;
+                    }
+                    if (readSuccess == false)
                     {
                         unsigned char* srcImage = NULL, * dstImage = NULL;
                         srcImage = (unsigned char*)malloc(srcSize);
                         int ret = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format, srcImage);
                         assert(ret == 0);
-                        unsigned int dstSize = caculateImageSize(imgCtx->width, imgCtx->height, IMAGE_FORMAT_RGBA);
+                        unsigned int dstSize = NsFormat::caculateImageSize(imgCtx->width, imgCtx->height, NsFormat::IMAGE_FORMAT_RGBA);
                         dstImage = (unsigned char*)malloc(dstSize);
-                        ret = NsImage::ImConvert(imgCtx->width, imgCtx->height, imgCtx->format, srcImage, IMAGE_FORMAT_RGBA, dstImage);
+                        ret = NsImage::ImConvert(imgCtx->width, imgCtx->height, imgCtx->format, srcImage, NsFormat::IMAGE_FORMAT_RGBA, dstImage);
                         assert(ret == 0);
                         imgCtx->image = NsImage::Mat(imgCtx->width, imgCtx->height, 4, NsImage::CV_8U, dstImage);
-                        readSuccess == true;
+                        readSuccess = true;
                         if (srcImage)free(srcImage);
                         if (dstImage)free(dstImage);
                     }
                 }
             }
-            // if (readSuccess == false)
-            // {
-            //     AppNoticeMessage("Load Failed", "Load image failed", ImGuiToastType_Error, 500);
-            // }
-            imgCtx->hasImageLoaded = true;
+            if (readSuccess == false)
+            {
+                AppNoticeMessage("Load Failed", "Load image failed", ImGuiToastType_Error, 500);
+            }
         }
+end_point:
+        imgCtx->hasImageLoaded = true;
         return readSuccess;
     }
     static void LoadDefaultImageToGL(ImageContext* imgCtx)
@@ -937,12 +957,12 @@ namespace Application
             // Create an OpenGL texture
             // Initialize OpenGL texture
             glGenTextures(1, &textureId);
-            glBindTexture(GL_TEXTURE_2D, textureId);
-
-            // Set texture parameters
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         }
+        glBindTexture(GL_TEXTURE_2D, textureId);
+
+        // Set texture parameters
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         static std::vector<uint8_t> data(width * height * 4);
         static bool hasFillData = false;
         if (hasFillData == false)
@@ -989,13 +1009,13 @@ namespace Application
             // Create an OpenGL texture
             // Initialize OpenGL texture
             glGenTextures(1, &textureId);
-            glBindTexture(GL_TEXTURE_2D, textureId);
-
-            // Set texture parameters
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         }
+        glBindTexture(GL_TEXTURE_2D, textureId);
+        // Set texture parameters
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         dataPtr = imgCtx->image.data();
+        imgCtx->dataPtr = dataPtr;
         GLint format = GL_RGBA, interFormat = GL_RGBA;
         if (channels == 3)
         {
@@ -1004,8 +1024,30 @@ namespace Application
         }
         else if (channels == 1)
         {
+#if 0
             interFormat = GL_R8;
             format = GL_RED;
+#else
+            //convert gray color to RGBA format
+            interFormat = GL_RGBA;
+            format = GL_RGBA;
+            static std::vector<unsigned char> pixel;
+            static bool dataFilled = false;
+            if (!dataFilled)
+            {
+                pixel.reserve(width * height * 4);
+                for (int i = 0;i < height;i++)
+                    for (int j = 0;j < width;j++)
+                    {
+                        pixel[(i * width + j) * 4 + 0] = imgCtx->image.at<unsigned char>(j, i);
+                        pixel[(i * width + j) * 4 + 1] = imgCtx->image.at<unsigned char>(j, i);
+                        pixel[(i * width + j) * 4 + 2] = imgCtx->image.at<unsigned char>(j, i);
+                        pixel[(i * width + j) * 4 + 3] = 0xff;
+                    }
+                dataFilled = true;
+            }
+            dataPtr = pixel.data();
+#endif
         }
         // Upload image data to texture
         glTexImage2D(
@@ -1021,7 +1063,6 @@ namespace Application
 
         // Unbind texture
         glBindTexture(GL_TEXTURE_2D, 0);
-        imgCtx->dataPtr = dataPtr;
     }
     static void RenderImageWindow(ImageContext* imgCtx)
     {

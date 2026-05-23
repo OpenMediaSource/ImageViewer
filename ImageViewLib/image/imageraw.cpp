@@ -8,6 +8,9 @@
 #include "log.h"
 #include "imagepixel.h"
 
+using namespace NsFormat;
+using namespace NsPixel;
+
 #define CLIP(x, y) \
     do             \
     {              \

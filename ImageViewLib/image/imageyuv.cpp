@@ -7,6 +7,8 @@
 
 #include "log.h"
 #include "imagepixel.h"
+using namespace NsFormat;
+using namespace NsPixel;
 
 int setYUVValueByFormat(unsigned char* src, unsigned int width, unsigned int height, PixValue& p_value, PixPos& p_pos, int yuv_format)
 {

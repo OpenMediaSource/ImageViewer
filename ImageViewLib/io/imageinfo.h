@@ -104,6 +104,13 @@ namespace imageinfo {
         kFormatPbm,
         kFormatXpm,
         kFormatXbm,
+        kFormatRgba,
+        kFormatRgb24,
+        kFormatNv12,
+        kFormatP010,
+        kFormatI420,
+        kFormatYuy2,
+        kFormatYuyv,
         //
         FORMAT_END,
         FORMAT_COUNT = FORMAT_END - 1,
@@ -1621,6 +1628,119 @@ namespace imageinfo {
         }
         return false;
     }
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// -----------------------------------------------------------------------------
+// Main heuristic guessing function.
+// Tries common formats and checks if the data size matches a known resolution.
+// -----------------------------------------------------------------------------
+inline bool try_img(ReadInterface& ri, size_t length, ImageInfo& info) {
+    // Format specification: name, required alignment, and function to compute
+    // expected data size from width and height.
+    struct FormatSpec {
+        const char* name;
+        Format format;
+        double factor;
+        int align;          // width and height must be multiples of this
+        size_t(*calc_size)(int w, int h);
+    };
+
+    // -------------------------------------------------------------------------
+    // Size calculators for different formats (bytes per frame)
+    // -------------------------------------------------------------------------
+    // RGBA: 4 bytes per pixel
+    auto rgba_size = [](int w, int h) -> size_t { return w * h * 4; };
+    // RGB24: 3 bytes per pixel
+    auto rgb24_size = [](int w, int h) -> size_t { return w * h * 3; };
+    // NV12: Y plane (w*h) + interleaved UV plane (w*h/2) -> total 1.5 * w*h
+    auto nv12_size = [](int w, int h) -> size_t { return w * h * 3 / 2; };
+    // P010: 10‑bit YUV 4:2:0 stored in 16‑bit words (little endian).
+    // Y plane: w*h*2, UV plane: (w/2)*(h/2)*2*2 = w*h/2*2 = w*h? Wait: recalc properly.
+    //   For P010 each sample is 2 bytes. Y plane => w * h * 2.
+    //   UV plane: (w/2)*(h/2) samples each of U and V, each sample 2 bytes => (w/2)*(h/2)*2*2 = w*h.
+    //   Total = w*h*2 + w*h = 3 * w * h.
+    auto p010_size = [](int w, int h) -> size_t { return w * h * 3; };
+    // I420: planar YUV 4:2:0, Y = w*h, U = w/2*h/2, V = w/2*h/2 => total 1.5*w*h
+    auto i420_size = [](int w, int h) -> size_t { return w * h * 3 / 2; };
+    // YUYV / YUY2: 2 bytes per pixel (packed YUYV)
+    auto yuyv_size = [](int w, int h) -> size_t { return w * h * 2; };
+
+    // List of supported formats
+    const std::vector<FormatSpec> formats = {
+        {"nv12",kFormatNv12,1.5, 2, nv12_size},   // width and height must be even
+        {"p010",kFormatP010,3.0, 2, p010_size},   // 10‑bit, requires even dimensions
+        {"yuy2",kFormatYuy2,2.0, 2, yuyv_size},
+        {"yuyv",kFormatYuyv,2.0, 2, yuyv_size},     // often requires even width
+        {"rgba",kFormatRgba,4.0, 1, rgba_size},
+        {"rgb24",kFormatRgb24,3.0, 1, rgb24_size},
+        {"i420",kFormatI420,1.5, 2, i420_size}
+    };
+
+    // For each format, try to find a matching common resolution
+    for (const auto& fmt : formats) {
+        // Quick length check: data must be at least the size of one pixel (avoid division by zero)
+        if (length == 0) continue;
+
+        // For planar formats the total pixel count is not necessarily integer
+        // but we can compute the expected pixel count from length only if we know the format.
+        // Instead we iterate over a set of plausible resolutions and check if the
+        // computed size matches the given length.
+        // This is more efficient than solving for w/h with unknown aspect ratio.
+        // We try a set of common resolutions (width, height) that satisfy alignment.
+        // For performance we use a small fixed list, but we also accept any dimensions
+        // if the format‑specific size matches length AND width/height are reasonable.
+
+        // First try common resolutions
+        for (const auto& res : std::vector<std::pair<int, int>>{
+            {1920,1080},{1280,720},{640,480},{720,480},
+            {3840,2160},{854,480}, 
+            {720,576}, {1024,768}, {1280,1024}, {1600,1200},
+            {2560,1440}, {3840,1600}, {4096,2160} }) {
+            int w = res.first;
+            int h = res.second;
+            if ((w % fmt.align == 0) && (h % fmt.align == 0)) {
+                if (fmt.calc_size(w, h) == length) {
+                    info = ImageInfo(fmt.format, (const char*)fmt.name, (const char*)fmt.name, (const char*)fmt.name);
+                    info.set_size(w, h);
+                    return true;
+                }
+            }
+        }
+
+        // If common resolutions fail, try a more general heuristic:
+        // compute total pixels = length / avg_bytes_per_pixel.
+        // For planar formats like NV12 the bytes per pixel is not constant,
+        // but we can invert the calculation: assume the format and try to deduce w/h.
+        // Here we brute‑force possible widths (multiples of alignment) within a limit.
+        // To keep performance acceptable, we limit the search range.
+        if (fmt.align > 0) {
+            // For simplicity, we only try widths that are multiples of align
+            // and within a plausible range (e.g., 16 to 4096)
+            for (int w = 16; w <= 4096; w += fmt.align) {
+                // For formats where the size is linear in w*h, we can compute expected height
+                // Example: RGBA => size = 4 * w * h => h = size / (4*w). Must be integer.
+                // For formats with constant bytes per pixel (rgba, rgb24, yuyv) this works.
+                // For NV12 and P010 the relationship is still linear: size = w*h * factor.
+                // So we can solve: h = size / (w * factor). Check if integer.
+                double factor = fmt.factor;
+                size_t numerator = length;
+                if (numerator % static_cast<size_t>(w) != 0) continue;
+                size_t wh = numerator / static_cast<size_t>(w);   // = w*h * factor / w = h * factor
+                if (wh % static_cast<size_t>(factor) != 0) continue;
+                int h = static_cast<int>(wh / factor);
+                if (h < 16 || h > 4096) continue;
+                // Check that width*height exactly matches the expected pixel count
+                if (fmt.calc_size(w, h) == length) {
+                    info = ImageInfo(fmt.format, (const char*)fmt.name,
+                        (const char*)fmt.name, (const char*)fmt.name);
+                    info.set_size(w, h);
+                    return true;
+                }
+            }
+        }
+    }
+    // No format matched
+    return false;
+}
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     enum DetectorIndex {
@@ -1646,6 +1766,13 @@ namespace imageinfo {
         kDetectorIndexPbm,
         kDetectorIndexXpm,
         kDetectorIndexXbm,
+        kDetectorIndexRgba,
+        kDetectorIndexRgb24,
+        kDetectorIndexNv12,
+        kDetectorIndexP010,
+        kDetectorIndexI420,
+        kDetectorIndexYuy2,
+        kDetectorIndexYuyv,
         //
         DETECTOR_COUNT
     };
@@ -1712,7 +1839,14 @@ namespace imageinfo {
             { kFormatPgm,                kDetectorIndexPgm,                  try_pxm},
             { kFormatPbm,                kDetectorIndexPbm,                  try_pxm},
             { kFormatXpm,                kDetectorIndexXpm,                  try_xxm},
-            { kFormatXbm,                kDetectorIndexXbm,                  try_xxm}
+            { kFormatXbm,                kDetectorIndexXbm,                  try_xxm},
+            { kFormatRgba,                kDetectorIndexRgba,                  try_img},
+            { kFormatRgb24,                kDetectorIndexRgb24,                  try_img},
+            { kFormatNv12,                kDetectorIndexNv12,                  try_img},
+            { kFormatP010,                kDetectorIndexP010,                  try_img},
+            { kFormatI420,                kDetectorIndexI420,                  try_img},
+            { kFormatYuy2,                kDetectorIndexYuy2,                  try_img},
+            { kFormatYuyv,                kDetectorIndexYuyv,                  try_img}
         };
         static_assert(FORMAT_COUNT == countof(dl), "FORMAT_COUNT != countof(dl)");
         static_assert(check_format_order(dl), "Format order is incorrect");

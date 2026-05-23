@@ -1,6 +1,7 @@
 #include "imagescale.h"
 #include "imagepixel.h"
-
+using namespace NsFormat;
+using namespace NsPixel;
 static float a = -0.5;
 void getW_x(float w_x[4], float x) {
 	int X = (int)x;

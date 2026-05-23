@@ -13,6 +13,7 @@
 #include "log.h"
 namespace NsImage
 {
+    using namespace NsFormat;
     static int readFileToMem(const char* filename, int size, unsigned char* image)
     {
         if (image == nullptr)
@@ -68,19 +69,9 @@ namespace NsImage
         static std::shared_ptr<unsigned char> im_shared_buf = nullptr;
         int requireSize = caculateImageSize(width, height, format);
         assert(requireSize != 0);
-        if (image)
+        if (image == NULL)
         {
             image = (uint8_t*)malloc(requireSize);
-        }
-        else
-        {
-
-            uint32_t malloc_size = MALLOC_SIZE(image);
-            if (malloc_size < requireSize)
-            {
-                image = (uint8_t*)realloc(image, requireSize);
-                printf("buffer remolloc=%p\n", image);
-            }
         }
         if (im_shared_buf == nullptr)
         {
@@ -428,6 +419,13 @@ namespace NsImage
         case imageinfo::kFormatPbm: { format = IMAGE_FORMAT_PBM; }break;
         case imageinfo::kFormatXpm: { format = IMAGE_FORMAT_XPM; }break;
         case imageinfo::kFormatXbm: { format = IMAGE_FORMAT_XBM; }break;
+        case imageinfo::kFormatRgba: { format = IMAGE_FORMAT_RGBA;}break;
+        case imageinfo::kFormatRgb24: { format = IMAGE_FORMAT_RGB24;}break;
+        case imageinfo::kFormatNv12: { format = IMAGE_FORMAT_NV12;}break;
+        case imageinfo::kFormatP010: { format = IMAGE_FORMAT_P010;}break;
+        case imageinfo::kFormatI420: { format = IMAGE_FORMAT_I420;}break;
+        case imageinfo::kFormatYuy2: { format = IMAGE_FORMAT_YUY2;}break;
+        case imageinfo::kFormatYuyv: { format = IMAGE_FORMAT_YUY2;}break;
         default:
             break;
         }

@@ -4,6 +4,9 @@
 #include "imageutils.h"
 #include "log.h"
 
+using namespace NsFormat;
+using namespace NsPixel;
+
 #define DECLARE_TRANSTR_ALGORITHM_RUNC(a, b)       \
     static int algoritm_##a##_to_##b = 0;          \
     int set_##a##_to_##b##_algoritm(int algorithm) \
