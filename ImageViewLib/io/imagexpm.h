@@ -9,91 +9,132 @@
 #include <unordered_map>
 #include <map>
 
-static bool parseDefine(const std::string& line, const std::string& suffix, int& value) {
-    std::regex reg("#define\\s+\\w+_" + suffix + "\\s+(\\d+)");
-    std::smatch match;
-    if (std::regex_search(line, match, reg)) {
-        value = std::stoi(match[1]);
-        return true;
-    }
-    return false;
-}
-
-static bool extractBitsArray(std::ifstream& file, std::vector<uint8_t>& bytes) {
-    file.clear();
-    file.seekg(0, std::ios::beg);
-    std::string line;
-    bool inArray = false;
-    std::string arrayContent;
-    int braceLevel = 0;
-
-    while (std::getline(file, line)) {
-        if (!inArray) {
-            if (line.find("static unsigned char") != std::string::npos ||
-                line.find("static const unsigned char") != std::string::npos) {
-                size_t bracePos = line.find('{');
-                if (bracePos != std::string::npos) {
-                    inArray = true;
-                    braceLevel = 1;
-                    arrayContent = line.substr(bracePos + 1);
-                }
-            }
-        }
-        else {
-            arrayContent += line;
-            for (char ch : line) {
-                if (ch == '{') braceLevel++;
-                else if (ch == '}') braceLevel--;
-            }
-            if (braceLevel == 0) {
-                size_t endPos = arrayContent.find('}');
-                if (endPos != std::string::npos)
-                    arrayContent = arrayContent.substr(0, endPos);
-                break;
-            }
-        }
-    }
-
-    if (arrayContent.empty()) return false;
-
-    std::regex hexRegex("0x[0-9A-Fa-f]+");
-    std::sregex_iterator it(arrayContent.begin(), arrayContent.end(), hexRegex);
-    std::sregex_iterator end;
-    for (; it != end; ++it)
-        bytes.push_back(static_cast<uint8_t>(std::stoul(it->str(), nullptr, 16)));
-    return !bytes.empty();
-}
-
+/**
+ * Read an XBM (X BitMap) file.
+ * XBM is a C header containing #define for width/height and a static array of bits.
+ * The pixel data is 1‑bit per pixel, stored as 0 (white) or 255 (black) in the output.
+ *
+ * @param filename  Input XBM file path
+ * @param width     Output image width in pixels
+ * @param height    Output image height in pixels
+ * @param channels  Output number of channels (always 1 for XBM)
+ * @param pixels    Output pointer to allocated pixel buffer (caller must free with delete[])
+ * @return          true on success, false on error
+ */
 static bool XbmRead(const std::string& filename,
-    int& width,
-    int& height,
-    int& channels,
-    unsigned char*& pixels
-) {
-    std::ifstream file(filename);
-    if (!file.is_open()) return false;
+                    int& width,
+                    int& height,
+                    int& channels,
+                    unsigned char*& pixels) {
+    // Open file
+    std::ifstream file(filename, std::ios::binary);
+    if (!file.is_open())
+        return false;
 
-    bool gotWidth = false, gotHeight = false;
-    std::string line;
-    while (std::getline(file, line)) {
-        if (!gotWidth && parseDefine(line, "width", width)) gotWidth = true;
-        if (!gotHeight && parseDefine(line, "height", height)) gotHeight = true;
-        if (gotWidth && gotHeight) break;
-    }
-    if (!gotWidth || !gotHeight) return false;
+    // Read entire file into a string for fast processing
+    std::string content((std::istreambuf_iterator<char>(file)),
+                         std::istreambuf_iterator<char>());
+    file.close();
 
+    // 1. Extract width and height from #define macros
+    width = 0;
+    height = 0;
+    const char* data = content.c_str();
+    size_t len = content.length();
+
+    // Helper: find a macro and parse its integer value
+    auto parseMacro = [&](const char* macroName) -> int {
+        std::string pattern = "#define";
+        size_t pos = 0;
+        while ((pos = content.find(pattern, pos)) != std::string::npos) {
+            // Look for the macro name after #define
+            size_t nameStart = pos + pattern.length();
+            while (nameStart < len && std::isspace(static_cast<unsigned char>(content[nameStart])))
+                ++nameStart;
+            if (nameStart >= len) break;
+            size_t nameEnd = nameStart;
+            while (nameEnd < len && (std::isalnum(static_cast<unsigned char>(content[nameEnd])) || content[nameEnd] == '_'))
+                ++nameEnd;
+            std::string macro = content.substr(nameStart, nameEnd - nameStart);
+            // Check if macro ends with the requested name (e.g., "_width")
+            if (macro.length() >= strlen(macroName) &&
+                macro.substr(macro.length() - strlen(macroName)) == macroName) {
+                // Find the value (integer)
+                size_t valStart = nameEnd;
+                while (valStart < len && std::isspace(static_cast<unsigned char>(content[valStart])))
+                    ++valStart;
+                if (valStart >= len) break;
+                // Value may be decimal or hex (0x...)
+                char* end;
+                long val = strtol(content.c_str() + valStart, &end, 0);
+                if (end > content.c_str() + valStart)
+                    return static_cast<int>(val);
+            }
+            pos = nameEnd;
+        }
+        return 0;
+    };
+
+    width = parseMacro("width");
+    height = parseMacro("height");
+    if (width <= 0 || height <= 0)
+        return false;
+
+    // 2. Locate the bit array inside braces { ... }
+    // Find opening brace of the array (first '{' after "static")
+    size_t braceStart = content.find('{');
+    if (braceStart == std::string::npos)
+        return false;
+    size_t braceEnd = content.find('}', braceStart);
+    if (braceEnd == std::string::npos)
+        return false;
+
+    // Extract the array content between braces
+    std::string arrayData = content.substr(braceStart + 1, braceEnd - braceStart - 1);
+
+    // 3. Parse all hex bytes (0xXX or just XX) from the array content
     std::vector<uint8_t> bytes;
-    if (!extractBitsArray(file, bytes)) return false;
-    int totalBits = width * height;
-    int expectedBytes = (totalBits + 7) / 8;
-    if (bytes.size() < static_cast<size_t>(expectedBytes)) return false;
+    bytes.reserve((width + 7) / 8 * height);
 
-    for (int i = 0; i < totalBits; ++i) {
-        int byteIdx = i / 8;
-        int bitIdx = 7 - (i % 8);
-        pixels[i] = (bytes[byteIdx] >> bitIdx) & 1;
+    // Manual scanning for performance
+    size_t pos = 0;
+    while (pos < arrayData.length()) {
+        // Skip non-hex characters (spaces, commas, newlines)
+        while (pos < arrayData.length() &&
+               !std::isxdigit(static_cast<unsigned char>(arrayData[pos])))
+            ++pos;
+        if (pos >= arrayData.length()) break;
+
+        // Parse a hexadecimal number (up to 0x prefix)
+        char* end;
+        unsigned long val = strtoul(arrayData.c_str() + pos, &end, 16);
+        if (end == arrayData.c_str() + pos)
+            break; // no number found
+        bytes.push_back(static_cast<uint8_t>(val));
+        pos = end - arrayData.c_str();
     }
+
+    // Validate size: bytes must equal (width+7)/8 * height
+    int bytesPerRow = (width + 7) / 8;
+    int expectedBytes = bytesPerRow * height;
+    if (bytes.size() < static_cast<size_t>(expectedBytes))
+        return false; // incomplete data
+
+    // 4. Expand bits to 8‑bit grayscale (0 = white, 255 = black)
     channels = 1;
+    if (!pixels)
+        pixels = (unsigned char*)malloc(width * height);
+    for (int y = 0; y < height; ++y) {
+        const uint8_t* row = bytes.data() + y * bytesPerRow;
+        for (int x = 0; x < width; ++x) {
+            int byteIdx = x / 8;
+            int bitIdx = 7 - (x % 8); // XBM stores most significant bit first
+            int bit = (row[byteIdx] >> bitIdx) & 1;
+            // In XBM: 1 = black, 0 = white (we output 255 for black)
+            pixels[y * width + x] = bit ? 255 : 0;
+        }
+    }
+
     return true;
 }
 
@@ -132,64 +173,181 @@ static bool XbmWrite(const std::string& filename,
     file << "\n};\n";
     return true;
 }
-
-static bool XpmRead(const std::string& filename,
-    int& width,
-    int& height,
-    int& channels,
-    unsigned char*& pixels
-) {
-    std::ifstream file(filename);
-    if (!file.is_open()) return false;
-    std::string line;
-    while (std::getline(file, line)) {
-        if (line.empty() || line.find("/* XPM */") != std::string::npos) continue;
-        std::smatch match;
-        if (std::regex_search(line, match, std::regex("\"\\s*(\\d+)\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)"))) {
-            width = std::stoi(match[1]);
-            height = std::stoi(match[2]);
-            int ncolors = std::stoi(match[3]);
-            int charspp = std::stoi(match[4]);
-
-            std::unordered_map<std::string, uint32_t> colorMap;
-            for (int i = 0; i < ncolors; ++i) {
-                if (!std::getline(file, line)) return false;
-                std::regex color_regex("\"([^\\s]+)\\s+c\\s+(\\S+)\"");
-                if (std::regex_search(line, match, color_regex)) {
-                    std::string ch = match[1];
-                    std::string colorSpec = match[2];
-                    uint32_t rgb = 0;
-                    if (colorSpec == "None") rgb = 0;
-                    else if (colorSpec.size() == 7 && colorSpec[0] == '#')
-                        rgb = std::stoul(colorSpec.substr(1), nullptr, 16);
-                    colorMap[ch] = rgb;
-                }
-            }
-            for (int r = 0; r < height; ++r) {
-                if (!std::getline(file, line)) return false;
-                std::regex pixel_line("\"([^\"]+)\"");
-                if (std::regex_search(line, match, pixel_line)) {
-                    std::string rowStr = match[1];
-                    for (int c = 0; c < width; ++c) {
-                        std::string ch = rowStr.substr(c * charspp, charspp);
-                        auto it = colorMap.find(ch);
-                        if (it != colorMap.end()) {
-                            uint32_t rgb = it->second;
-                            int idx = (r * width + c) * 3;
-                            pixels[idx] = (rgb >> 16) & 0xFF;
-                            pixels[idx + 1] = (rgb >> 8) & 0xFF;
-                            pixels[idx + 2] = rgb & 0xFF;
-                        }
-                    }
-                }
-            }
-            channels = 3;
-            return true;
-        }
+// XpmReader
+// Implementation of XpmRead function to load XPM3 images.
+// Supports transparent colour ("None") and hexadecimal colour specifications.
+// Outputs RGB (channels=3) or RGBA (channels=4) data.
+/**
+ * Parse a hexadecimal colour string into RGB triple.
+ * Supports "#RGB" and "#RRGGBB" formats.
+ * Returns true on success, false otherwise.
+ */
+static bool parseHexColor(const std::string& str, uint8_t& r, uint8_t& g, uint8_t& b) {
+    if (str.empty() || str[0] != '#') return false;
+    size_t len = str.length();
+    if (len == 4) { // #RGB
+        r = static_cast<uint8_t>((std::stoi(str.substr(1,1), nullptr, 16) * 17) & 0xFF);
+        g = static_cast<uint8_t>((std::stoi(str.substr(2,1), nullptr, 16) * 17) & 0xFF);
+        b = static_cast<uint8_t>((std::stoi(str.substr(3,1), nullptr, 16) * 17) & 0xFF);
+        return true;
+    } else if (len == 7) { // #RRGGBB
+        r = static_cast<uint8_t>(std::stoi(str.substr(1,2), nullptr, 16));
+        g = static_cast<uint8_t>(std::stoi(str.substr(3,2), nullptr, 16));
+        b = static_cast<uint8_t>(std::stoi(str.substr(5,2), nullptr, 16));
+        return true;
     }
     return false;
 }
+/**
+ * Read an XPM3 image file.
+ * @param filename  Path to the XPM file.
+ * @param width     Output image width.
+ * @param height    Output image height.
+ * @param channels  Output number of channels (3 = RGB, 4 = RGBA).
+ * @param pixels    Output pixel data (caller must delete[] it).
+ * @return          true on success, false on failure.
+ */
+static bool XpmRead(const std::string& filename,
+                    int& width,
+                    int& height,
+                    int& channels,
+                    unsigned char*& pixels) {
+    // Open file in binary mode (though it's text)
+    std::ifstream file(filename, std::ios::binary);
+    if (!file.is_open())
+        return false;
 
+    // Collect all lines that are string literals (start with a double quote)
+    // Also skip the "static char*..." and "};" lines.
+    std::vector<std::string> literalLines;
+    std::string line;
+    while (std::getline(file, line)) {
+        // Trim leading whitespace
+        size_t pos = line.find_first_not_of(" \t");
+        if (pos == std::string::npos) continue;
+        if (line[pos] == '"') {
+            // Extract content between the first pair of double quotes
+            size_t end = line.find('"', pos + 1);
+            if (end != std::string::npos) {
+                literalLines.push_back(line.substr(pos + 1, end - pos - 1));
+            }
+        }
+    }
+    file.close();
+
+    if (literalLines.empty())
+        return false;
+
+    // ---------- Parse <Values> string ----------
+    // Format: width height num_colors chars_per_pixel [hotspot_x hotspot_y] [XPMEXT]
+    std::istringstream iss(literalLines[0]);
+    int numColors = 0, charsPerPixel = 0;
+    if (!(iss >> width >> height >> numColors >> charsPerPixel))
+        return false;
+    if (width <= 0 || height <= 0 || numColors <= 0 || charsPerPixel <= 0)
+        return false;
+
+    // Ensure we have enough lines
+    if (literalLines.size() < 1 + numColors + height)
+        return false;
+
+    // ---------- Parse <Colors> section ----------
+    // Format: "chars c colour_definition"
+    // We build a mapping from the character string (length charsPerPixel) to RGBA.
+    // Also detect if any transparent colour is present.
+    std::unordered_map<std::string, uint32_t> colourMap;
+    bool hasTransparency = false;
+
+    for (int i = 0; i < numColors; ++i) {
+        const std::string& colLine = literalLines[1 + i];
+        if (colLine.length() < (size_t)charsPerPixel + 3) // at least "X c Y"
+            continue;
+
+        // Extract the key (chars)
+        std::string key = colLine.substr(0, charsPerPixel);
+        // Find the "c " token (color keyword)
+        size_t cPos = colLine.find(" c ", charsPerPixel);
+        if (cPos == std::string::npos)
+            continue;
+
+        // Extract colour definition (skip leading spaces)
+        size_t defStart = cPos + 3;
+        while (defStart < colLine.size() && std::isspace(static_cast<unsigned char>(colLine[defStart])))
+            ++defStart;
+        std::string colourDef;
+        // Colour definition ends at end of line or at space (if more tokens exist)
+        size_t defEnd = defStart;
+        while (defEnd < colLine.size() && !std::isspace(static_cast<unsigned char>(colLine[defEnd])))
+            ++defEnd;
+        colourDef = colLine.substr(defStart, defEnd - defStart);
+
+        uint8_t r = 0, g = 0, b = 0, a = 255;
+        if (colourDef == "None") {
+            hasTransparency = true;
+            a = 0; // fully transparent
+        } else if (colourDef.size() > 0 && colourDef[0] == '#') {
+            if (!parseHexColor(colourDef, r, g, b)) {
+                // Invalid hex colour -> fallback to black
+                r = g = b = 0;
+            }
+        } else {
+            // Named colour – not fully supported; default to black.
+            // For better compatibility, you could add a small lookup table here.
+            r = g = b = 0;
+        }
+
+        // Pack as RGBA (0xRRGGBBAA) for fast unpacking later
+        uint32_t packed = (static_cast<uint32_t>(r) << 24) |
+                          (static_cast<uint32_t>(g) << 16) |
+                          (static_cast<uint32_t>(b) << 8)  |
+                          static_cast<uint32_t>(a);
+        colourMap[key] = packed;
+    }
+
+    // Determine output channels based on transparency
+    channels = hasTransparency ? 4 : 3;
+
+    // Allocate pixel buffer
+    size_t totalPixels = static_cast<size_t>(width) * height;
+    if (pixels == NULL)
+        pixels = (unsigned char*)malloc(totalPixels * channels);
+    if (!pixels) {
+        return false;
+    }
+    // ---------- Parse <Pixels> section ----------
+    // Each line contains exactly width * charsPerPixel characters.
+    for (int row = 0; row < height; ++row) {
+        const std::string& pixLine = literalLines[1 + numColors + row];
+        if (pixLine.length() < static_cast<size_t>(width * charsPerPixel))
+            continue;
+
+        unsigned char* outRow = pixels + row * width * channels;
+        for (int col = 0; col < width; ++col) {
+            std::string key = pixLine.substr(col * charsPerPixel, charsPerPixel);
+            auto it = colourMap.find(key);
+            uint32_t rgba = (it != colourMap.end()) ? it->second : 0x000000FF; // fallback opaque black
+
+            uint8_t r = static_cast<uint8_t>(rgba >> 24);
+            uint8_t g = static_cast<uint8_t>(rgba >> 16);
+            uint8_t b = static_cast<uint8_t>(rgba >> 8);
+            uint8_t a = static_cast<uint8_t>(rgba);
+
+            if (channels == 3) {
+                // RGB: ignore alpha, use black for transparent (or you could use a background colour)
+                outRow[col * 3 + 0] = (a == 0) ? 0 : r;
+                outRow[col * 3 + 1] = (a == 0) ? 0 : g;
+                outRow[col * 3 + 2] = (a == 0) ? 0 : b;
+            } else { // channels == 4
+                outRow[col * 4 + 0] = r;
+                outRow[col * 4 + 1] = g;
+                outRow[col * 4 + 2] = b;
+                outRow[col * 4 + 3] = a;
+            }
+        }
+    }
+
+    return true;
+}
 static bool XpmWrite(const std::string& filename,
     int width,
     int height,

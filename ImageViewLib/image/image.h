@@ -427,7 +427,7 @@ namespace NsImage
     //for all image with rgb or yuv format
     int ImRead(std::string path, int width, int height, int format,unsigned char*& image);
     int ImWrite(std::string path, int width, int height, int format,unsigned char* image);
-    int ImProbe(std::string path, int& width, int& height, int& format,unsigned long& size);
+    int ImProbe(std::string path, int& width, int& height, int& channels, int& format, unsigned long& size);
     int ImConvert(int width, int height, int srcFormat,unsigned char* src,int dstFormat,unsigned char* dst);
     int ImScale(int srcW, int srcH,unsigned char* src,int dstW, int dstH, int format,unsigned char* dst);
 };

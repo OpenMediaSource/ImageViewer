@@ -12,6 +12,7 @@
 #define GL_RGB	0x1907
 #define GL_BGR	0x80E0
 #define GL_BGRA	0x80E1
+#define GL_R8	0x8229
 #ifndef IMGUI_DISABLE
 #include "imgui_internal.h"
 // System includes
@@ -706,7 +707,8 @@ namespace Application
                 ctx->path = filePathName;
                 ctx->imageID = APPCtx->ImageContext.size();
                 ctx->imgWindowOpen = true;
-                int ret = NsImage::ImProbe(filePathName, ctx->width, ctx->height, ctx->format, ctx->fileSize);
+                int ret = NsImage::ImProbe(filePathName, ctx->width, ctx->height, ctx->channels,
+                    ctx->format, ctx->fileSize);
                 ctx->hasImageProbed = (ret == 0 ? true : false);
                 APPCtx->ImageContext.push_back(static_cast<void*>(ctx));
                 // action
@@ -994,12 +996,22 @@ namespace Application
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         }
         dataPtr = imgCtx->image.data();
-        GLint format = (channels == 3 ? GL_RGB : GL_RGBA);
+        GLint format = GL_RGBA, interFormat = GL_RGBA;
+        if (channels == 3)
+        {
+            interFormat = GL_RGB;
+            format = GL_RGB;
+        }
+        else if (channels == 1)
+        {
+            interFormat = GL_R8;
+            format = GL_RED;
+        }
         // Upload image data to texture
         glTexImage2D(
             GL_TEXTURE_2D,
             0,
-            format,
+            interFormat,
             static_cast<GLsizei>(width),
             static_cast<GLsizei>(height),
             0,

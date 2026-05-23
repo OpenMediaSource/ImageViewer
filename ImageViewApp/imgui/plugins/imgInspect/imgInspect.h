@@ -56,11 +56,24 @@ namespace ImageInspect
         ImGui::InvisibleButton("histogram", ImVec2(512, 256));
         for (int l = 0; l < height * width; l++)
         {
-            count[0][*ptrCols++]++;
-            count[1][*ptrCols++]++;
-            count[2][*ptrCols++]++;
+
             if (channels == 4)
+            {
+                count[0][*ptrCols++]++;
+                count[1][*ptrCols++]++;
+                count[2][*ptrCols++]++;
                 count[3][*ptrCols++]++;
+            }
+            else if (channels == 3)
+            {
+                count[0][*ptrCols++]++;
+                count[1][*ptrCols++]++;
+                count[2][*ptrCols++]++;
+            }
+            else if (channels == 1)
+            {
+                count[0][*ptrCols++]++;
+            }
         }
 
         unsigned int maxv = count[0][0];
@@ -159,9 +172,16 @@ namespace ImageInspect
                     uint8_t b = ((uint8_t*)bits)[(basey - y) * width + x + basex + 2];
                     texel = (255 << 24) | (b << 16) | (g << 8) | r;
                 }
-                else
+                else if (channels == 4)
                 {
                     texel = ((uint32_t*)bits)[(basey - y) * width + x + basex];
+                }
+                else if (channels == 1)
+                {
+                    uint8_t r = ((uint8_t*)bits)[(basey - y) * width + x + basex];
+                    uint8_t g = 0x0;
+                    uint8_t b = 0x0;
+                    texel = (255 << 24) | (b << 16) | (g << 8) | r;
                 }
                 ImVec2 pos = pickRc.Min + ImVec2(float(x + zoomSize), float(y + zoomSize)) * quadSize;
                 draw_list->AddRectFilled(pos, pos + quadSize, texel);
@@ -188,9 +208,16 @@ namespace ImageInspect
                     uint8_t b = ((uint8_t*)bits)[(basey - y) * width + x + basex + 2];
                     texel = (255 << 24) | (b << 16) | (g << 8) | r;
                 }
-                else
+                else if (channels == 4)
                 {
                     texel = ((uint32_t*)bits)[(basey - y) * width + x + basex];
+                }
+                else if (channels == 1)
+                {
+                    uint8_t r = ((uint8_t*)bits)[(basey - y) * width + x + basex];
+                    uint8_t g = 0x0;
+                    uint8_t b = 0x0;
+                    texel = (255 << 24) | (b << 16) | (g << 8) | r;
                 }
                 const ImVec2 posQuad = normRc.Min + ImVec2(float(x + zoomSize), float(y + zoomSize)) * quadSize;
                 //draw_list->AddRectFilled(pos, pos + quadSize, texel);
@@ -204,14 +231,21 @@ namespace ImageInspect
         ImGui::SameLine();
         ImGui::BeginGroup();
         uint32_t texel = 0;
-        if (channels == 3)
+        if (channels == 1)
+        {
+            uint8_t r = ((uint8_t*)bits)[(basey - zoomSize * 2 - 1) * width + basex];
+            uint8_t g = 0;
+            uint8_t b = 0;
+            texel = (255 << 24) | (b << 16) | (g << 8) | r;
+        }
+        else if (channels == 3)
         {
             uint8_t r = ((uint8_t*)bits)[(basey - zoomSize * 2 - 1) * width + basex];
             uint8_t g = ((uint8_t*)bits)[(basey - zoomSize * 2 - 1) * width + basex + 1];
             uint8_t b = ((uint8_t*)bits)[(basey - zoomSize * 2 - 1) * width + basex + 2];
             texel = (255 << 24) | (b << 16) | (g << 8) | r;
         }
-        else
+        else if(channels == 4)
         {
             texel = ((uint32_t*)bits)[(basey - zoomSize * 2 - 1) * width + basex];
         }

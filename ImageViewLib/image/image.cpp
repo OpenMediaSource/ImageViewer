@@ -390,12 +390,13 @@ namespace NsImage
         return image_scale(src, srcW, srcH, dst, dstW, dstH, format);
     }
 
-    int ImProbe(std::string path, int& width, int& height, int& format, unsigned long& size)
+    int ImProbe(std::string path, int& width, int& height,int& channels, int& format, unsigned long& size)
     {
         int ret = -1;
         auto info = imageinfo::parse<imageinfo::FilePathReader>(path);
         width = info.size().width;
         height = info.size().height;
+        channels = info.channels();
         size = NsUtils::getFileSize(path);
         int kformat = info.format();
         switch (kformat)
