@@ -52,7 +52,7 @@ namespace NsImageIO
 		{
 			if (m_shared_buf == nullptr)
 			{
-				m_shared_buf = std::make_shared<unsigned char>(img, [](char* p) {
+				m_shared_buf = std::make_shared<unsigned char>(img, [](unsigned char* p) {
 					free(p);
 					});
 			}

@@ -705,7 +705,7 @@ int GifRead(const char* path, int& width, int& height, int& channels, unsigned c
 	}
 	if (gif_shared_buf == nullptr)
 	{
-		gif_shared_buf = std::make_shared<unsigned char>(data, [](char* p) {
+		gif_shared_buf = std::make_shared<unsigned char>(data, [](unsigned char* p) {
 			free(p);
 			});
 	}
@@ -728,7 +728,7 @@ int GifRead(const char* path, int& width, int& height, int& channels, unsigned c
 	}
 	if (gif_shared_buf == nullptr)
 	{
-		gif_shared_buf = std::make_shared<unsigned char>(img, [](char* p) {
+		gif_shared_buf = std::make_shared<unsigned char>(img, [](unsigned char* p) {
 			stbi_image_free(p);
 			});
 	}

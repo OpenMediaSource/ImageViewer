@@ -1481,7 +1481,8 @@ namespace imageinfo {
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     inline bool try_pxm(ReadInterface& ri, size_t length, ImageInfo& info) {
         int index = 0;
-        Buffer buf = ri.read_buffer((off_t)0, 256);
+        const unsigned int default_length = 256;
+        Buffer buf = ri.read_buffer((off_t)0, default_length);
         unsigned char ch;
         while (ch = buf.read_u8((off_t)index)) {
             if (ch == '#') {
@@ -1604,7 +1605,7 @@ namespace imageinfo {
         // Check XPM
         // Look for first string literal
         const char* ptr = bytes_string.c_str();
-        size_t len = length;
+        size_t len = default_length;
         size_t i = 0;
         unsigned int w, h;
         // Find first double quote

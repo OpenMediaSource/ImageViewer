@@ -230,7 +230,7 @@ int PpmRead(const char* filename,int & width,int &height,int& channels,int& type
 	}
 	if (ppm_shared_buf == nullptr)
 	{
-		ppm_shared_buf = std::make_shared<unsigned char>(image, [](char* p) {
+		ppm_shared_buf = std::make_shared<unsigned char>(image, [](unsigned char* p) {
 			free(p);
 			});
 	}

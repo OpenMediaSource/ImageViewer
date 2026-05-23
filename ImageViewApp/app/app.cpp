@@ -726,62 +726,73 @@ namespace Application
         // Create a window to display the test image
         ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
         ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
-        char winTile[64] = {};
+        char winTile[256] = {};
         sprintf(winTile, "Image ID %d Setting Window", imgCtx->imageID);
-        ImGui::Begin(winTile);
-        IMGUI_APP_MARKER("Image/Settings");
-        static char w_str[128] = "";
-        static char w_hint[128] = "";
-        static char h_str[128] = "";
-        static char h_hint[128] = "";
-        sprintf(w_hint, "%d", imgCtx->width);
-        sprintf(h_hint, "%d", imgCtx->height);
-        ImGui::InputTextWithHint("width", w_hint, w_str, IM_COUNTOF(w_str), ImGuiInputTextFlags_EnterReturnsTrue);
-        if (ImGui::IsItemDeactivatedAfterEdit() && strlen(w_str))
+        if (ImGui::Begin(winTile))
         {
-            imgCtx->width = atoi(w_str);
-            imgCtx->hasImageLoaded = false;
-        }
-        ImGui::SameLine(); HelpMarker(
-            "image width here\n");
-        ImGui::InputTextWithHint("height", h_hint, h_str, IM_COUNTOF(h_str), ImGuiInputTextFlags_EnterReturnsTrue);
-        if (ImGui::IsItemDeactivatedAfterEdit() && strlen(h_str))
-        {
-            imgCtx->height = atoi(h_str);
-            imgCtx->hasImageLoaded = false;
-        }
-        ImGui::SameLine(); HelpMarker(
-            "image height here\n");
-        static ImGuiComboFlags flags = 0;
-        flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
-        std::vector<NsFormat::ImgFormat> items = NsFormat::querySupportFormats();
-        static int item_selected_idx = 0; // Here we store our selection data as an index.
-        static int item_last_idx = 0;
-        // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
-        std::string combo_preview_value = NsFormat::mapFormatToString(imgCtx->format);
-        if (ImGui::BeginCombo("format", combo_preview_value.c_str(), flags))
-        {
-            for (int n = 0; n < items.size(); n++)
+            IMGUI_APP_MARKER("Image/Settings");
+            char w_str[128] = "";
+            char w_hint[128] = "";
+            char h_str[128] = "";
+            char h_hint[128] = "";
+            bool imgSizeChanged=false;
+            sprintf(w_hint, "%d", imgCtx->width);
+            sprintf(h_hint, "%d", imgCtx->height);
+            ImGui::InputTextWithHint("width", w_hint, w_str, IM_COUNTOF(w_str), ImGuiInputTextFlags_EnterReturnsTrue);
+            if (ImGui::IsItemDeactivatedAfterEdit() && strlen(w_str))
             {
-                const bool is_selected = (item_selected_idx == n);
-                std::string str = mapFormatToString(items[n]);
-                if (ImGui::Selectable(str.c_str(), is_selected))
-                    item_selected_idx = n;
-
-                // Set the initial focus when opening the combo (scrolling + keyboard navigation focus)
-                if (is_selected)
-                    ImGui::SetItemDefaultFocus();
+                imgCtx->width = atoi(w_str);
+                imgSizeChanged = true;
             }
-            ImGui::EndCombo();
+            ImGui::SameLine(); HelpMarker(
+                "image width here\n");
+            ImGui::InputTextWithHint("height", h_hint, h_str, IM_COUNTOF(h_str), ImGuiInputTextFlags_EnterReturnsTrue);
+            if (ImGui::IsItemDeactivatedAfterEdit() && strlen(h_str))
+            {
+                imgCtx->height = atoi(h_str);
+                imgSizeChanged = true;
+            }
+            ImGui::SameLine(); HelpMarker(
+                "image height here\n");
+            static ImGuiComboFlags flags = 0;
+            flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
+            std::vector<NsFormat::ImgFormat> items = NsFormat::querySupportFormats();
+            static int item_selected_idx = 0; // Here we store our selection data as an index.
+            static int item_last_idx = 0;
+            // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
+            std::string combo_preview_value = NsFormat::mapFormatToString(imgCtx->format);
+            if (ImGui::BeginCombo("format", combo_preview_value.c_str(), flags))
+            {
+                for (int n = 0; n < items.size(); n++)
+                {
+                    const bool is_selected = (item_selected_idx == n);
+                    std::string str = mapFormatToString(items[n]);
+                    if (ImGui::Selectable(str.c_str(), is_selected))
+                        item_selected_idx = n;
+
+                    // Set the initial focus when opening the combo (scrolling + keyboard navigation focus)
+                    if (is_selected)
+                    {
+                        imgSizeChanged = true;
+                        ImGui::SetItemDefaultFocus();
+                    }
+                }
+                ImGui::EndCombo();
+            }
+            ImGui::SameLine(); HelpMarker("image format here\n");
+            if (item_selected_idx != item_last_idx)
+            {
+                imgCtx->format = items[item_selected_idx];
+            }
+            item_last_idx = item_selected_idx;
+            if (imgSizeChanged)
+            {
+                imgCtx->hasImageLoaded = false;
+                imgCtx->image = NsImage::Mat(0, 0, 0);
+                imgCtx->hasImageProbed = false;
+            }
+            ImGui::End();
         }
-        ImGui::SameLine(); HelpMarker("image format here\n");
-        if (item_selected_idx != item_last_idx)
-        {
-            imgCtx->hasImageLoaded = false;
-            imgCtx->format = items[item_selected_idx];
-        }
-        item_last_idx = item_selected_idx;
-        ImGui::End();
     }
 
     static void RenderFmtTransSettingWindow(ImageContext* ctx)
@@ -908,6 +919,7 @@ namespace Application
             }
             if (readSuccess == false)
             {
+                imgCtx->hasImageProbed = false;
                 unsigned int srcSize = NsFormat::caculateImageSize(imgCtx->width, imgCtx->height, imgCtx->format);
                 if (imgCtx->fileSize == srcSize)
                 {
@@ -1099,7 +1111,7 @@ end_point:
         ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
         ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
         ImGuiWindowFlags window_flags = ImGuiWindowFlags_MenuBar;
-        char winTitle[64] = {};
+        char winTitle[256] = {};
         sprintf(winTitle, "Image ID %d :%s", imgCtx->imageID, imgCtx->path.c_str());
         if (ImGui::Begin(winTitle, &imgCtx->imgWindowOpen, window_flags))
         {
@@ -1130,8 +1142,8 @@ end_point:
             {
                 ImageInspect::inspect(width, height, channels, dataPtr, mouseUVCoord, displaySize);
             }
+            ImGui::End();
         }
-        ImGui::End();
         if (imgCtx->ctrlWindowOpen)
         {
             ImVec2 frameSize = ImGui::GetMainViewport()->Size;
@@ -1141,7 +1153,7 @@ end_point:
             ImGui::SetNextWindowPos(controlsWindowPos, ImGuiCond_Once);
             ImGui::SetNextWindowSize(controlsWindowSize, ImGuiCond_Once);
             {
-                char windowTile[64] = {};
+                char windowTile[256] = {};
                 sprintf(windowTile, "ImageID %d Controls", imgCtx->imageID);
                 ImGui::Begin(windowTile);
                 ImGui::Checkbox("Enable Zoom/Pan", &zoomState.zoomPanEnabled);
@@ -1169,7 +1181,7 @@ end_point:
         {
             static MemoryEditor memEditor;
             size_t dataSize = width * height * channels;
-            char windowTile[64] = {};
+            char windowTile[256] = {};
             sprintf(windowTile, "ImageID %d Memory Editor", imgCtx->imageID);
             memEditor.DrawWindow(windowTile, dataPtr, dataSize);
         }
