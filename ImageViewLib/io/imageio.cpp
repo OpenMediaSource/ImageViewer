@@ -47,27 +47,27 @@ namespace NsImageIO
 		else
 		{
 			img = stbi_load(m_fileName.c_str(), &m_width, &m_height, &m_channels, 0);
+			if (img)
+			{
+				if (m_shared_buf == nullptr)
+				{
+					m_shared_buf = std::make_shared<unsigned char>(img, [](unsigned char* p) {
+						free(p);
+						});
+				}
+				else
+				{
+					m_shared_buf.reset(img, [](unsigned char* p) {
+						free(p);
+						});
+				}
+				buffer = img;
+			}
 		}
 		if (img)
 		{
-			if (m_shared_buf == nullptr)
-			{
-				m_shared_buf = std::make_shared<unsigned char>(img, [](unsigned char* p) {
-					free(p);
-					});
-			}
-			else
-			{
-				m_shared_buf.reset(img, [](unsigned char* p) {
-					free(p);
-					});
-			}
-			buffer = img;
-		}
-		else
-		{
-				std::cerr << "Error: Failed to load image :" << m_fileName << std::endl;
-				return false;
+			std::cerr << "Error: Failed to load image :" << m_fileName << std::endl;
+			return false;
 		}
 		return true;
 	}

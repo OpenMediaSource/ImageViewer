@@ -111,14 +111,17 @@ int PpmRead(const char* filename,int & width,int &height,int& channels,int& type
 		if (image = NULL)
 		{
 			image = (uint8_t*)malloc(dataSize);
-		}
-		else
-		{
-			uint32_t malloc_size = MALLOC_SIZE(image);
-			if (malloc_size < dataSize)
+			if (ppm_shared_buf == nullptr)
 			{
-				image = (uint8_t*)realloc(image, dataSize);
-				printf("buffer remolloc=%p\n", image);
+				ppm_shared_buf = std::make_shared<unsigned char>(image, [](unsigned char* p) {
+					free(p);
+					});
+			}
+			else
+			{
+				ppm_shared_buf.reset(image, [](unsigned char* p) {
+					free(p);
+					});
 			}
 		}
 		ret = readASCIIDataFromFile(fp, image, width, height, 8);
@@ -131,14 +134,17 @@ int PpmRead(const char* filename,int & width,int &height,int& channels,int& type
 		if (image = NULL)
 		{
 			image = (uint8_t*)malloc(dataSize);
-		}
-		else
-		{
-			uint32_t malloc_size = MALLOC_SIZE(image);
-			if (malloc_size < dataSize)
+			if (ppm_shared_buf == nullptr)
 			{
-				image = (uint8_t*)realloc(image, dataSize);
-				printf("buffer remolloc=%p\n", image);
+				ppm_shared_buf = std::make_shared<unsigned char>(image, [](unsigned char* p) {
+					free(p);
+					});
+			}
+			else
+			{
+				ppm_shared_buf.reset(image, [](unsigned char* p) {
+					free(p);
+					});
 			}
 		}
 		ret = readASCIIDataFromFile(fp, image, width, height, 8);
@@ -151,14 +157,17 @@ int PpmRead(const char* filename,int & width,int &height,int& channels,int& type
 		if (image = NULL)
 		{
 			image = (uint8_t*)malloc(dataSize);
-		}
-		else
-		{
-			uint32_t malloc_size = MALLOC_SIZE(image);
-			if (malloc_size < dataSize)
+			if (ppm_shared_buf == nullptr)
 			{
-				image = (uint8_t*)realloc(image, dataSize);
-				printf("buffer remolloc=%p\n", image);
+				ppm_shared_buf = std::make_shared<unsigned char>(image, [](unsigned char* p) {
+					free(p);
+					});
+			}
+			else
+			{
+				ppm_shared_buf.reset(image, [](unsigned char* p) {
+					free(p);
+					});
 			}
 		}
 		ret = readASCIIDataFromFile(fp, image, width, height, 24);
@@ -171,14 +180,17 @@ int PpmRead(const char* filename,int & width,int &height,int& channels,int& type
 		if (image = NULL)
 		{
 			image = (uint8_t*)malloc(dataSize);
-		}
-		else
-		{
-			uint32_t malloc_size = MALLOC_SIZE(image);
-			if (malloc_size < dataSize)
+			if (ppm_shared_buf == nullptr)
 			{
-				image = (uint8_t*)realloc(image, dataSize);
-				printf("buffer remolloc=%p\n", image);
+				ppm_shared_buf = std::make_shared<unsigned char>(image, [](unsigned char* p) {
+					free(p);
+					});
+			}
+			else
+			{
+				ppm_shared_buf.reset(image, [](unsigned char* p) {
+					free(p);
+					});
 			}
 		}
 		ret = readBinaryDataFromFile(fp, image, width, height, 8);
@@ -191,14 +203,17 @@ int PpmRead(const char* filename,int & width,int &height,int& channels,int& type
 		if (image = NULL)
 		{
 			image = (uint8_t*)malloc(dataSize);
-		}
-		else
-		{
-			uint32_t malloc_size = MALLOC_SIZE(image);
-			if (malloc_size < dataSize)
+			if (ppm_shared_buf == nullptr)
 			{
-				image = (uint8_t*)realloc(image, dataSize);
-				printf("buffer remolloc=%p\n", image);
+				ppm_shared_buf = std::make_shared<unsigned char>(image, [](unsigned char* p) {
+					free(p);
+					});
+			}
+			else
+			{
+				ppm_shared_buf.reset(image, [](unsigned char* p) {
+					free(p);
+					});
 			}
 		}
 		ret = readBinaryDataFromFile(fp, image, width, height, 8);
@@ -211,14 +226,17 @@ int PpmRead(const char* filename,int & width,int &height,int& channels,int& type
 		if (image == NULL)
 		{
 			image = (uint8_t*)malloc(dataSize);
-		}
-		else
-		{
-			uint32_t malloc_size = MALLOC_SIZE(image);
-			if (malloc_size < dataSize)
+			if (ppm_shared_buf == nullptr)
 			{
-				image = (uint8_t*)realloc(image, dataSize);
-				printf("buffer remolloc=%p\n", image);
+				ppm_shared_buf = std::make_shared<unsigned char>(image, [](unsigned char* p) {
+					free(p);
+					});
+			}
+			else
+			{
+				ppm_shared_buf.reset(image, [](unsigned char* p) {
+					free(p);
+					});
 			}
 		}
 		ret = readBinaryDataFromFile(fp, image, width, height, 24);
@@ -227,18 +245,6 @@ int PpmRead(const char* filename,int & width,int &height,int& channels,int& type
 	{
 		LOGE("unkown ppm format %s", ppm_type);
 		ret = -1;
-	}
-	if (ppm_shared_buf == nullptr)
-	{
-		ppm_shared_buf = std::make_shared<unsigned char>(image, [](unsigned char* p) {
-			free(p);
-			});
-	}
-	else
-	{
-		ppm_shared_buf.reset(image, [](unsigned char* p) {
-			free(p);
-			});
 	}
 	fclose(fp);
 	return ret;

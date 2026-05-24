@@ -23,9 +23,10 @@
 #define TinyTIFF_EXPORTS
 #include "imagetiff/tinytiffreader.hxx"
 #include "imagetiff/tinytiff_tools.hxx"
-
+#include <memory>
 int TiffRead(const char* filename, int& width, int& height, int& channels, unsigned char*& image)
 {
+	static std::shared_ptr<unsigned char> tiff_shared_buf = nullptr;
 	int ret = -1;
 	TinyTIFFReaderFile* tiffr = NULL;
 	tiffr = TinyTIFFReader_open(filename);
@@ -43,6 +44,18 @@ int TiffRead(const char* filename, int& width, int& height, int& channels, unsig
 		if (image == NULL)
 		{
 			image = (uint8_t*)malloc(dataSize);
+			if (tiff_shared_buf == nullptr)
+			{
+				tiff_shared_buf = std::make_shared<unsigned char>(image, [](unsigned char* p) {
+					free(p);
+					});
+			}
+			else
+			{
+				tiff_shared_buf.reset(image, [](unsigned char* p) {
+					free(p);
+					});
+			}
 		}
 		TinyTIFFReader_getSampleData(tiffr, image, 0);
 		ret = TinyTIFFReader_wasError(tiffr);

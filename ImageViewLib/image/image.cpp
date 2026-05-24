@@ -72,20 +72,20 @@ namespace NsImage
         if (image == NULL)
         {
             image = (uint8_t*)malloc(requireSize);
-        }
-        if (im_shared_buf == nullptr)
-        {
-            im_shared_buf = std::make_shared<unsigned char>(image, [](unsigned char* p)
-                {
-                    free(p);
-                });
-        }
-        else
-        {
-            im_shared_buf.reset(image, [](unsigned char* p)
-                {
-                    free(p);
-                });
+            if (im_shared_buf == nullptr)
+            {
+                im_shared_buf = std::make_shared<unsigned char>(image, [](unsigned char* p)
+                    {
+                        free(p);
+                    });
+            }
+            else
+            {
+                im_shared_buf.reset(image, [](unsigned char* p)
+                    {
+                        free(p);
+                    });
+            }
         }
         return readFileToMem(path.c_str(), requireSize, image);
     }

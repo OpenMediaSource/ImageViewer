@@ -3,6 +3,7 @@
 #define IMGUI_APPLICATION
 #include <string>
 #include <vector>
+#include <bitset>
 namespace Application
 {
     typedef enum _APPStatus
@@ -12,6 +13,7 @@ namespace Application
         STATUS_QUIT,
         STATUS_CRASH
     }APPStatus;
+#define MAX_IMAGE_WINDOW_COUNT 256
     typedef struct _AppContext
     {
         bool ShowAppLog = false;
@@ -25,7 +27,9 @@ namespace Application
         bool DisableSections = false;
         std::string openPath;
         std::string LogString;
-        std::vector<void*> ImageContext;
+        //image windows ctx and valid slots
+        void* imageContext[MAX_IMAGE_WINDOW_COUNT];
+        std::bitset<MAX_IMAGE_WINDOW_COUNT> imageBits;
     }AppContext;
     static void RenderWindowMenuBarFileOption(AppContext* APPCtx);
     static void RenderWindowMenuBar(AppContext* APPCtx);

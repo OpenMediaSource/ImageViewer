@@ -700,20 +700,21 @@ int GifRead(const char* path, int& width, int& height, int& channels, unsigned c
 		channels = 3;
 	int dataSize = width * height * channels;
 	if (data == NULL)
-	{
-		data = (uint8_t*)malloc(dataSize);
-	}
-	if (gif_shared_buf == nullptr)
-	{
-		gif_shared_buf = std::make_shared<unsigned char>(data, [](unsigned char* p) {
-			free(p);
-			});
-	}
-	else
-	{
-		gif_shared_buf.reset(data, [](unsigned char* p) {
-			free(p);
-			});
+    {
+        data = (uint8_t*)malloc(dataSize);
+
+        if (gif_shared_buf == nullptr)
+        {
+            gif_shared_buf = std::make_shared<unsigned char>(data, [](unsigned char* p) {
+                free(p);
+                });
+        }
+        else
+        {
+            gif_shared_buf.reset(data, [](unsigned char* p) {
+                free(p);
+                });
+        }
 	}
 	if (channels == 3)
 		reader.getRGB24(data);

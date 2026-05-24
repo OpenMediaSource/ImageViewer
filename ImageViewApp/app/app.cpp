@@ -137,24 +137,15 @@ namespace Application
     ////////////////MIROCAL DEFINES//////////////////////////
 #define DEFAULT_FONT_SIZE 14.0f
 ////////////////MIROCAL DEFINES//////////////////////////
-
-    template<typename T>
-    class ValueRestorer {
-    public:
-        ValueRestorer(T& target, T new_value)
-            : target_(target), old_value_(std::exchange(target, std::move(new_value))) {
+    template <std::size_t N>
+    int find_first_zero_bit(const std::bitset<N>& bits) {
+        for (std::size_t i = 0; i < N; ++i) {
+            if (!bits.test(i)) {    // test(i) returns true if bit i is set
+                return static_cast<int>(i);
+            }
         }
-
-        ~ValueRestorer() {
-            target_ = std::move(old_value_);
-        }
-
-        ValueRestorer(const ValueRestorer&) = delete;
-        ValueRestorer& operator=(const ValueRestorer&) = delete;
-    private:
-        T& target_;
-        T old_value_;
-    };
+        return -1;   // all bits are set
+    }
     struct AppLog
     {
         ImGuiTextBuffer     Buf;
@@ -301,6 +292,9 @@ namespace Application
         bool ctrlWindowOpen;
         bool hexWindowOpen;
         bool formatTransOpen;
+        //window ctrl ui middle value
+        int last_selected_idx = 0;
+        int cur_selected_idx = 0;
     }ImageContext;
     static void AppNoticeMessage(const char* title, const char* content, ImGuiToastType type, int duration)
     {
@@ -706,12 +700,13 @@ namespace Application
                 APPCtx->openPath = filePathName;
                 ImageContext* ctx = new ImageContext();
                 ctx->path = filePathName;
-                ctx->imageID = APPCtx->ImageContext.size();
+                ctx->imageID = find_first_zero_bit(APPCtx->imageBits);
                 ctx->imgWindowOpen = true;
                 int ret = NsImage::ImProbe(filePathName, ctx->width, ctx->height, ctx->channels,
                     ctx->format, ctx->fileSize);
                 ctx->hasImageProbed = (ret == 0 ? true : false);
-                APPCtx->ImageContext.push_back(static_cast<void*>(ctx));
+                APPCtx->imageBits.set(ctx->imageID);
+                APPCtx->imageContext[ctx->imageID] = static_cast<void*>(ctx);
                 // action
             }
             // close
@@ -757,34 +752,33 @@ namespace Application
             static ImGuiComboFlags flags = 0;
             flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
             std::vector<NsFormat::ImgFormat> items = NsFormat::querySupportFormats();
-            static int item_selected_idx = 0; // Here we store our selection data as an index.
-            static int item_last_idx = 0;
             // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
             std::string combo_preview_value = NsFormat::mapFormatToString(imgCtx->format);
             if (ImGui::BeginCombo("format", combo_preview_value.c_str(), flags))
             {
                 for (int n = 0; n < items.size(); n++)
                 {
-                    const bool is_selected = (item_selected_idx == n);
+                    const bool is_selected = (imgCtx->cur_selected_idx == n);
                     std::string str = mapFormatToString(items[n]);
+                    // const bool is_selected = (str.compare(combo_preview_value) == 0);
                     if (ImGui::Selectable(str.c_str(), is_selected))
-                        item_selected_idx = n;
+                        imgCtx->cur_selected_idx = n;
 
                     // Set the initial focus when opening the combo (scrolling + keyboard navigation focus)
                     if (is_selected)
                     {
-                        imgSizeChanged = true;
                         ImGui::SetItemDefaultFocus();
                     }
                 }
+                if (imgCtx->last_selected_idx != imgCtx->cur_selected_idx)
+                {
+                    imgSizeChanged = true;
+                    imgCtx->format = items[imgCtx->cur_selected_idx];
+                }
+                imgCtx->last_selected_idx = imgCtx->cur_selected_idx;
                 ImGui::EndCombo();
             }
             ImGui::SameLine(); HelpMarker("image format here\n");
-            if (item_selected_idx != item_last_idx)
-            {
-                imgCtx->format = items[item_selected_idx];
-            }
-            item_last_idx = item_selected_idx;
             if (imgSizeChanged)
             {
                 imgCtx->hasImageLoaded = false;
@@ -1206,42 +1200,51 @@ end_point:
         ImGui::MergeIconsWithLatestFont(16.f, false);
         //reservered log buffer space
         appContext.LogString.reserve(8192);
-        appContext.ImageContext.reserve(32);
         appContext.ShowFontSize = DEFAULT_FONT_SIZE;
-    }
-
-    static void RenderDefaultUI(AppContext* APPCtx)
-    {
+        appContext.imageBits.reset();
+        memset(appContext.imageContext,0,sizeof(appContext.imageContext));
 
     }
 
     APPStatus RenderUi()
     {
-        RenderDefaultUI(&appContext);
         RenderWindowMenuBar(&appContext);
         if (appContext.ShowAbout) { RenderAboutWindow(&appContext.ShowAbout); }
         if (appContext.ShowAppLog) { RenderShowAppLog("unkown"); }
         if (appContext.ShowAppColorPicker) { RenderColorPicker(&appContext.ShowAppColorPicker); }
-        for (auto ctx : appContext.ImageContext)
-        {
-            ImageContext* imgCtx = (ImageContext*)ctx;
-            if (imgCtx->imgWindowOpen)
-                RenderImageWindow(imgCtx);
-            else {
-                appContext.ImageContext.erase(std::remove(appContext.ImageContext.begin(),
-                    appContext.ImageContext.end(), imgCtx),
-                    appContext.ImageContext.end());
+        for (std::size_t i = 0; i < appContext.imageBits.size(); ++i) {
+            if (appContext.imageBits.test(i)) {
+                ImageContext* imgCtx = (ImageContext*)appContext.imageContext[i];
+                if (imgCtx->imgWindowOpen)
+                {
+                    RenderImageWindow(imgCtx);
+                }
+                else {
+                    if (imgCtx->textureId)
+                        glDeleteTextures(1, &imgCtx->textureId);
+                    if (imgCtx->demoTextureId)
+                        glDeleteTextures(1, &imgCtx->demoTextureId);
+                    appContext.imageContext[i] = NULL;
+                    appContext.imageBits.set(i,false);
+                    delete imgCtx;
+                }
             }
         }
         return appContext.AppStatus;
     }
     void CleanUp()
     {
-        for (auto ctx : appContext.ImageContext)
-        {
-            ImageContext* imgCtx = static_cast<ImageContext*>(ctx);
-            if (imgCtx->textureId)
-                glDeleteTextures(1, &imgCtx->textureId);
+        for (std::size_t i = 0; i < appContext.imageBits.size(); ++i) {
+            if (appContext.imageBits.test(i)) {
+                ImageContext* imgCtx = (ImageContext*)appContext.imageContext[i];
+                if (imgCtx->textureId)
+                    glDeleteTextures(1, &imgCtx->textureId);
+                if (imgCtx->demoTextureId)
+                    glDeleteTextures(1, &imgCtx->demoTextureId);
+                appContext.imageContext[i] = NULL;
+                appContext.imageBits.set(i,false);
+                delete imgCtx;
+            }
         }
     }
 
