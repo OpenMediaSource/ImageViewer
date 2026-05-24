@@ -18,16 +18,16 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 else()
     message(STATUS "Other system")
 endif()
-# add_subdirectory(${ImageViewTestDir})
+add_subdirectory(${ImageViewTestDir})
 
-set(ImageViewRes ${PROJECT_SOURCE_DIR}/resource/testImage)
-add_custom_target(TestTask
-  COMMAND ImageViewUtils/formattrans -i ${ImageViewRes}/test_rgb24.rgb --is 640x480@RGB24 --os 640x480@NV12 -o test_nv12.yuv
-  COMMAND ImageViewUtils/formattrans -i ${ImageViewRes}/test_nv12.yuv --is 640x480@NV12 --os 640x480@BGRA  -o test_bgra.rgb --pic test_bgra.bmp
-  COMMAND ImageViewUtils/formattrans -i ${ImageViewRes}/test_bmp.bmp --is 800x500@BMP -o test_bgr24.rgb
-  COMMAND ImageViewUtils/formattrans -i ${ImageViewRes}/test_nv12.yuv --is 640x480@NV12 --os 640x480@RGB24  -o test_rgb24.rgb --pic test_rgb24.ppm
-  COMMAND ImageViewUtils/formattrans -i ${ImageViewRes}/test_ppm.ppm --is 640x480@PPM -o test_rgb24.rgb
-  COMMAND ImageViewUtils/formattrans -i ${ImageViewRes}/test_nv12.yuv --is 640x480@NV12 --os 640x480@RGB24  -o test_rgb24.rgb --pic test_rgb24.jpg
-  WORKING_DIRECTORY ${PROJECT_BINARY_DIR}
-)
+#set(ImageViewRes ${PROJECT_SOURCE_DIR}/resource/testImage)
+#add_custom_target(TestTask
+#  COMMAND ImageViewUtils/formattrans -i ${ImageViewRes}/test_rgb24.rgb --is 640x480@RGB24 --os 640x480@NV12 -o test_nv12.yuv
+#  COMMAND ImageViewUtils/formattrans -i ${ImageViewRes}/test_nv12.yuv --is 640x480@NV12 --os 640x480@BGRA  -o test_bgra.rgb --pic test_bgra.bmp
+#  COMMAND ImageViewUtils/formattrans -i ${ImageViewRes}/test_bmp.bmp --is 800x500@BMP -o test_bgr24.rgb
+#  COMMAND ImageViewUtils/formattrans -i ${ImageViewRes}/test_nv12.yuv --is 640x480@NV12 --os 640x480@RGB24  -o test_rgb24.rgb --pic test_rgb24.ppm
+#  COMMAND ImageViewUtils/formattrans -i ${ImageViewRes}/test_ppm.ppm --is 640x480@PPM -o test_rgb24.rgb
+#  COMMAND ImageViewUtils/formattrans -i ${ImageViewRes}/test_nv12.yuv --is 640x480@NV12 --os 640x480@RGB24  -o test_rgb24.rgb --pic test_rgb24.jpg
+#  WORKING_DIRECTORY ${PROJECT_BINARY_DIR}
+#)
 # add_subdirectory(${ImageViewTestDir})

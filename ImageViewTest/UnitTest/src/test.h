@@ -6,8 +6,6 @@
 #include "gtest/gtest.h"
 #include "testdef.h"
 #include "testdata.h"
-#include "imageutils.h"
-#include "imagehander.h"
 
 
 // The fixture for testing class Foo.

@@ -175,32 +175,52 @@ namespace NsImage
         unsigned char* data = image.data();
         if (format == IMAGE_FORMAT_NONE)
         {
-            int size = image.rows() * image.cols() * image.channels();
-            writeMemToFile(path.c_str(), size, data);
+            NsImageIO::ImageWriter writer;
+            writer.write(path, image.data(), image.rows(), image.cols(), image.channels());
         }
         else if (format == IMAGE_FORMAT_JPEG)
         {
-
+            NsImageIO::ImageWriter writer("jpeg");
+            writer.write(path, image.data(), image.rows(), image.cols(), image.channels());
         }
         else if (format == IMAGE_FORMAT_PPM )
         {
-
+            NsImageIO::ImageWriter writer("ppm");
+            writer.write(path, image.data(), image.rows(), image.cols(), image.channels());
         }
         else if (format == IMAGE_FORMAT_PGM )
         {
-
+            NsImageIO::ImageWriter writer("pgm");
+            writer.write(path, image.data(), image.rows(), image.cols(), image.channels());
         }
         else if (format == IMAGE_FORMAT_PBM )
         {
-
+            NsImageIO::ImageWriter writer("pbm");
+            writer.write(path, image.data(), image.rows(), image.cols(), image.channels());
         }
         else if (format == IMAGE_FORMAT_BMP )
         {
-
+            NsImageIO::ImageWriter writer("bmp");
+            writer.write(path, image.data(), image.rows(), image.cols(), image.channels());
         }
         else if (format == IMAGE_FORMAT_TIFF )
         {
-
+            NsImageIO::ImageWriter writer("tiff");
+            writer.write(path, image.data(), image.rows(), image.cols(), image.channels());
+        }
+        else if (format == IMAGE_FORMAT_PNG )
+        {
+            NsImageIO::ImageWriter writer("png");
+            writer.write(path, image.data(), image.rows(), image.cols(), image.channels());
+        }
+        else if (format == IMAGE_FORMAT_GIF )
+        {
+            NsImageIO::ImageWriter writer("gif");
+            writer.write(path, image.data(), image.rows(), image.cols(), image.channels());
+        }
+        else
+        {
+            LOGE("not supported format %s", mapFormatToString(format).c_str());
         }
     }
     Mat ImCopy(Mat image)

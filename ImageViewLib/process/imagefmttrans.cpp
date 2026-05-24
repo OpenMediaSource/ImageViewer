@@ -3,7 +3,7 @@
 #include "imagedefines.h"
 #include "imageutils.h"
 #include "log.h"
-
+#include <assert.h>
 using namespace NsFormat;
 using namespace NsPixel;
 
@@ -256,6 +256,7 @@ extern int bayerEdgeSense(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, in
 DECLARE_TRANSTR_ALGORITHM_RUNC(raw, rgb)
 int raw_to_rgb(unsigned char* src, int src_format, unsigned char* dst, int dst_format, unsigned int width, unsigned int height)
 {
+	assert(dst_format == IMAGE_FORMAT_RGB24 || dst_format == IMAGE_FORMAT_RGBA);
 	if (isRAWFormat(src_format) && isRGBFormat(dst_format))
 	{
 		uint8_t* rgb24 = NULL;
@@ -286,9 +287,9 @@ int raw_to_rgb(unsigned char* src, int src_format, unsigned char* dst, int dst_f
 			LOGE("not supporter algorithm value %d in raw to rgb", TRANSFER_ALGORITHM_VALUE(raw, rgb));
 			break;
 		}
-		if (dst_format != IMAGE_FORMAT_RGB24)
+		if (dst_format == IMAGE_FORMAT_RGBA)
 		{
-			rgb_to_rgb(rgb24, src_format, dst, dst_format, width, height);
+			rgb_to_rgb(rgb24, IMAGE_FORMAT_RGB24, dst, dst_format, width, height);
 			free(rgb24);
 		}
 	}

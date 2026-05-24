@@ -24,33 +24,33 @@ static const TestTransferParamsBufferVec gSrcTransferBuffer = {
     {
         SRC_IMAGE_DIR+std::string("test_nv12.yuv"),
         640,480,
-        IMAGE_FORMAT_NV12
+        NsFormat::IMAGE_FORMAT_NV12
     },
     {
         SRC_IMAGE_DIR+std::string("test_nv21.yuv"),
         640,480,
-        IMAGE_FORMAT_NV21
+        NsFormat::IMAGE_FORMAT_NV21
     },
     {
         SRC_IMAGE_DIR+std::string("test_yuyv422.yuv"),
         640,480,
-        IMAGE_FORMAT_YUY2
+        NsFormat::IMAGE_FORMAT_YUY2
     },
     {
         SRC_IMAGE_DIR+std::string("test_p010le.yuv"),
         640,480,
-        IMAGE_FORMAT_P010
+        NsFormat::IMAGE_FORMAT_P010
     },
     //rgba format
     {
         SRC_IMAGE_DIR+std::string("test_rgba.rgb"),
         640,480,
-        IMAGE_FORMAT_RGBA
+        NsFormat::IMAGE_FORMAT_RGBA
     },
     {
         SRC_IMAGE_DIR+std::string("test_rgb565le.rgb"),
         640,480,
-        IMAGE_FORMAT_RGB565
+        NsFormat::IMAGE_FORMAT_RGB565
     }
 };
 static const TestTransferParamsBufferVec gDstTransferBuffer = {
@@ -58,33 +58,33 @@ static const TestTransferParamsBufferVec gDstTransferBuffer = {
     {
         DST_IMAGE_DIR,
         640,480,
-        IMAGE_FORMAT_NV12
+        NsFormat::IMAGE_FORMAT_NV12
     },
     {
         DST_IMAGE_DIR,
         640,480,
-        IMAGE_FORMAT_NV21
+        NsFormat::IMAGE_FORMAT_NV21
     },
     {
         DST_IMAGE_DIR,
         640,480,
-        IMAGE_FORMAT_YUY2
+        NsFormat::IMAGE_FORMAT_YUY2
     },
     {
         DST_IMAGE_DIR,
         640,480,
-        IMAGE_FORMAT_P010
+        NsFormat::IMAGE_FORMAT_P010
     },
     //rgba format
     {
         DST_IMAGE_DIR,
         640,480,
-        IMAGE_FORMAT_RGBA
+        NsFormat::IMAGE_FORMAT_RGBA
     },
     {
         DST_IMAGE_DIR,
         640,480,
-        IMAGE_FORMAT_RGB565
+        NsFormat::IMAGE_FORMAT_RGB565
     }
 };
 #endif // TESTDATA_H
