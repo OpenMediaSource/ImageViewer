@@ -7,7 +7,7 @@ public:
     {
     }
     ~TestTransferFunc(){}
-    bool checkParams(TestTransferParamsBuffer& buffer)
+    bool checkTransParams(TestTransferParamsBuffer& buffer)
     {
         if((buffer.file.empty()))
             return  false;
@@ -17,25 +17,49 @@ public:
             return false;
         return true;
     }
+    bool checkInputParams()
+    {
+        bool ret = false;
+        if (checkTransParams(testSrcBuffer) &&
+            checkTransParams(testDstBuffer) &&
+            testSrcBuffer.format != testDstBuffer.format)
+            ret = true;
+        return  ret;
+    }
     bool checkParams()
     {
-       bool ret=false;
-       if(checkParams(testSrcBuffer)&&checkParams(testDstBuffer)&&testSrcBuffer.format!=testDstBuffer.format)
-           ret=true;
-       return  ret;
+        return  checkInputParams();
+    }
+    bool checkOutputParams()
+    {
+        bool ret = true;
+
+        return  ret;
     }
     void skipTest()
     {
         std::ostringstream oss;
-        oss << "params is invalid"<<std::endl;
-        oss <<" src file:"<<testSrcBuffer.file<<std::endl;
-        oss <<" src width:"<<testSrcBuffer.width<<std::endl;
-        oss <<" src height:"<<testSrcBuffer.height<<std::endl;
-        oss <<" src format:"<<NsFormat::mapFormatToString(testSrcBuffer.format)<<std::endl;
-        oss <<" dst file::"<<testDstBuffer.file<<std::endl;
-        oss <<" dst width:"<<testDstBuffer.width<<std::endl;
-        oss <<" dst height:"<<testDstBuffer.height<<std::endl;
-        oss <<" dst format:"<<NsFormat::mapFormatToString(testDstBuffer.format)<<std::endl;
+        if(testSrcBuffer.format==testDstBuffer.format)
+        {
+            oss <<std::endl;
+            oss << "src format is same with dst format ,so skipped" << std::endl;
+            oss <<std::endl;
+        }
+        else
+        {
+            oss <<std::endl;
+            oss << "***********params is invalid start**************" << std::endl;
+            oss << " src file:" << testSrcBuffer.file << std::endl;
+            oss << " src width:" << testSrcBuffer.width << std::endl;
+            oss << " src height:" << testSrcBuffer.height << std::endl;
+            oss << " src format:" << NsFormat::mapFormatToString(testSrcBuffer.format) << std::endl;
+            oss << " dst file::" << testDstBuffer.file << std::endl;
+            oss << " dst width:" << testDstBuffer.width << std::endl;
+            oss << " dst height:" << testDstBuffer.height << std::endl;
+            oss << " dst format:" << NsFormat::mapFormatToString(testDstBuffer.format) << std::endl;
+            oss << "***********params is invalid end**************" << std::endl;
+            oss <<std::endl;
+        }
         TestBase::skipTest(oss.str());
     }
     bool excute()
@@ -50,16 +74,18 @@ public:
         if(NsFormat::isYUVFormat(testDstBuffer.format))
             output+=".yuv";
         else
-            output+=".rgb";
+            output += ".rgb";
 
         unsigned int srcSize = NsFormat::caculateImageSize(width, height, srcFormat);
+        EXPECT_GT(srcSize, 0);
         unsigned char* srcImage = (unsigned char*)malloc(srcSize);
-        NsImage::ImRead(testSrcBuffer.file, width, height, srcFormat, srcImage);
+        EXPECT_EQ(0, NsImage::ImRead(testSrcBuffer.file, width, height, srcFormat, srcImage));
 
         unsigned int dstSize = NsFormat::caculateImageSize(width, height, dstFormat);
+        EXPECT_GT(dstSize, 0);
         unsigned char* dstImage = (unsigned char*)malloc(dstSize);
-        NsImage::ImConvert(width, height, srcFormat, srcImage, dstFormat, dstImage);
-        NsImage::ImWrite(output, width, height, dstFormat, dstImage);
+        EXPECT_EQ(0, NsImage::ImConvert(width, height, srcFormat, srcImage, dstFormat, dstImage));
+        EXPECT_EQ(0, NsImage::ImWrite(output, width, height, dstFormat, dstImage));
 
         free(srcImage);
         free(dstImage);
@@ -78,6 +104,7 @@ TEST_P(TestTransferFunc, TransferWithOutData)
         skipTest();
         return;
     }
+#if 0
     std::ostringstream oss;
     oss << "params : ";
     oss <<" src file: "<<testSrcBuffer.file;
@@ -89,6 +116,7 @@ TEST_P(TestTransferFunc, TransferWithOutData)
     oss <<" dst height: "<<testDstBuffer.height;
     oss <<" dst format: "<<NsFormat::mapFormatToString(testDstBuffer.format);
     SCOPED_TRACE(oss.str());
+#endif
     EXPECT_EQ(true,excute());
 }
 

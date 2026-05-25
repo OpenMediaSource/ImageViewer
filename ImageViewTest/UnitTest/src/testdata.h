@@ -9,13 +9,13 @@
 #ifdef SRC_DIR
 #define SRC_IMAGE_DIR STR(SRC_DIR)
 #else
-#define SRC_IMAGE_DIR "../../testImage/"
+#define SRC_IMAGE_DIR "../../../resource/testImage/"
 #endif
 
 #ifdef DST_DIR
 #define DST_IMAGE_DIR STR(DST_DIR)
 #else
-#define DST_IMAGE_DIR "../../outImage/"
+#define DST_IMAGE_DIR "../../../resource/outImage/"
 #endif
 
 

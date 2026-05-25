@@ -27,10 +27,6 @@ int rgb_to_raw(unsigned char* src,int src_format,unsigned char* dst,int dst_form
 
 /***************yuv to others data format************************/
 
-//read GRAY data
-int y16_to_rgb24(unsigned char *nv21, unsigned char *rgb, int width, int height);
-int Y8_to_rgb24(unsigned char *nv21, unsigned char *rgb, int width, int height);
-int Y800_to_rgb24(unsigned char *nv21, unsigned char *rgb, int width, int height);
 
 
 //the realization function
@@ -38,11 +34,19 @@ int yuv_to_rgb(unsigned char* yuv,int yuv_foramt,unsigned char* rgb,int rgb_fora
 int yuv_to_yuv(unsigned char* src,int src_format,unsigned char* dst,int dst_format,unsigned int width,unsigned int height);
 
 /**************************************YUV内部格式转换****************************************/
+#if 0
+
+
+//read GRAY data
+int y16_to_rgb24(unsigned char *nv21, unsigned char *rgb, int width, int height);
+int Y8_to_rgb24(unsigned char *nv21, unsigned char *rgb, int width, int height);
+int Y800_to_rgb24(unsigned char *nv21, unsigned char *rgb, int width, int height);
+
 int p208_to_yv16(unsigned char* P208, unsigned char* yv16, int width, int height);
 int nv12_to_i420(unsigned char* nv12, unsigned char*i420p, int width, int height);
 int nv21_to_i420(const unsigned char* nv21, unsigned char* i420p,int image_width, int image_height);
 int yuyv_to_i420(const unsigned char *yuyv, unsigned char *i420, unsigned int width, unsigned int height);
-
+#endif
 /***************yuv to others data format************************/
 
 

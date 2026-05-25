@@ -192,8 +192,8 @@ int yuv_to_rgb(unsigned char* yuv, int yuv_format, unsigned char* rgb, int rgb_f
 		init_yuv_to_rgb_table();
 		init_yuv_to_rgb_table_flag = 1;
 	}
-	start_time = NsUtils::getCurrentTime();
-	LOGD("start yuv to rgb process at %lu", start_time);
+	//start_time = NsUtils::getCurrentTime();
+	//LOGD("start yuv to rgb process at %lu", start_time);
 	for (unsigned int i = 0; i < width; i++)
 		for (unsigned int j = 0; j < height; j++)
 		{
@@ -215,9 +215,9 @@ int yuv_to_rgb(unsigned char* yuv, int yuv_format, unsigned char* rgb, int rgb_f
 				return -1;
 			}
 		}
-	stop_time = NsUtils::getCurrentTime();
-	LOGD("finish yuv to rgb process at %lu", stop_time);
-	LOGD("yuv to rgb process cost %lu us", stop_time - start_time);
+	//stop_time = NsUtils::getCurrentTime();
+	//LOGD("finish yuv to rgb process at %lu", stop_time);
+	//LOGD("yuv to rgb process cost %lu us", stop_time - start_time);
 	return 0;
 }
 
@@ -256,7 +256,6 @@ extern int bayerEdgeSense(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, in
 DECLARE_TRANSTR_ALGORITHM_RUNC(raw, rgb)
 int raw_to_rgb(unsigned char* src, int src_format, unsigned char* dst, int dst_format, unsigned int width, unsigned int height)
 {
-	assert(dst_format == IMAGE_FORMAT_RGB24 || dst_format == IMAGE_FORMAT_RGBA);
 	if (isRAWFormat(src_format) && isRGBFormat(dst_format))
 	{
 		uint8_t* rgb24 = NULL;
@@ -287,7 +286,7 @@ int raw_to_rgb(unsigned char* src, int src_format, unsigned char* dst, int dst_f
 			LOGE("not supporter algorithm value %d in raw to rgb", TRANSFER_ALGORITHM_VALUE(raw, rgb));
 			break;
 		}
-		if (dst_format == IMAGE_FORMAT_RGBA)
+		if (dst_format != IMAGE_FORMAT_RGB24)
 		{
 			rgb_to_rgb(rgb24, IMAGE_FORMAT_RGB24, dst, dst_format, width, height);
 			free(rgb24);

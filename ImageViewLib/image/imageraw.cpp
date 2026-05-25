@@ -750,27 +750,10 @@ int getRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 	LOG_CHECK_COND_RETURN(src == nullptr, -1, "src is nullptr");
 	if (isRAWFormat((ImgFormat)raw_format) == false)
 	{
-		LOGE("only support YUV formats to get");
+		LOGE("only support Raw formats to get");
 		return -1;
 	}
-	switch (raw_format)
-	{
-	case IMAGE_FORMAT_RAW8_RGGB:
-		/* code */
-		break;
-	case IMAGE_FORMAT_RAW8_GRBG:
-		/* code */
-		break;
-	case IMAGE_FORMAT_RAW8_BGGR:
-		/* code */
-		break;
-	case IMAGE_FORMAT_RAW8_GBRG:
-		/* code */
-		break;
-	default:
-		break;
-	}
-#if 0
+#if 1
 	if (raw_format == IMAGE_FORMAT_RAW8_RGGB)
 	{
 		if (p_pos.x == 0)
@@ -778,7 +761,6 @@ int getRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 			if (p_pos.y == 0)
 			{
 				p_value.a = 255;
-
 				unsigned int rggb_r0 = *src;
 				unsigned int rggb_g0 = *(src + 1);
 				unsigned int rggb_g1 = *(src + width);
@@ -825,9 +807,7 @@ int getRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 					p_value.y = (rggb_g1 + rggb_g2 + rggb_g0) / 3;
 					p_value.z = (rggb_b1 + rggb_b0) / 2;
 				}
-
 			}
-
 		}
 		else if (p_pos.x == (width - 1))
 		{
@@ -885,51 +865,51 @@ int getRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		}
 		else if (p_pos.y == 0)
 		{
-				p_value.a = 255;
-				if (p_pos.x % 2 )
-				{
-					unsigned int rggb_r0 = *(src - 1);
-					unsigned int rggb_g0 = *src;
-					unsigned int rggb_g1 = *(src + width - 1);
-					unsigned int rggb_b0 = *(src + width);
-					p_value.x = rggb_r0;
-					p_value.y = (rggb_g1 + rggb_g0) / 2;
-					p_value.z = rggb_b0;
-				}
-				else
-				{
-					unsigned int rggb_r0 = *src;
-					unsigned int rggb_g0 = *(src+1);
-					unsigned int rggb_g1 = *(src + width);
-					unsigned int rggb_b0 = *(src + width+1);
-					p_value.x = rggb_r0;
-					p_value.y = (rggb_g1 + rggb_g0) / 2;
-					p_value.z = rggb_b0;
-				}
+			p_value.a = 255;
+			if (p_pos.x % 2)
+			{
+				unsigned int rggb_r0 = *(src - 1);
+				unsigned int rggb_g0 = *src;
+				unsigned int rggb_g1 = *(src + width - 1);
+				unsigned int rggb_b0 = *(src + width);
+				p_value.x = rggb_r0;
+				p_value.y = (rggb_g1 + rggb_g0) / 2;
+				p_value.z = rggb_b0;
+			}
+			else
+			{
+				unsigned int rggb_r0 = *src;
+				unsigned int rggb_g0 = *(src + 1);
+				unsigned int rggb_g1 = *(src + width);
+				unsigned int rggb_b0 = *(src + width + 1);
+				p_value.x = rggb_r0;
+				p_value.y = (rggb_g1 + rggb_g0) / 2;
+				p_value.z = rggb_b0;
+			}
 		}
 		else if (p_pos.y == (height - 1))
 		{
-				p_value.a = 255;
-				if (p_pos.x % 2 )
-				{
-					unsigned int rggb_r0 = *(src - 1 - width);
-					unsigned int rggb_b0 = *src;
-					unsigned int rggb_g0 = *(src - width);
-					unsigned int rggb_g1 = *(src - 1);
-					p_value.x = rggb_r0;
-					p_value.y = (rggb_g1 + rggb_g0) / 2;
-					p_value.z = rggb_b0;
-				}
-				else
-				{
-					unsigned int rggb_g0 = *(src - width + 1);
-					unsigned int rggb_g1 = *src;
-					unsigned int rggb_r0 = *(src - width);
-					unsigned int rggb_b0 = *(src + 1);
-					p_value.x = rggb_r0;
-					p_value.y = (rggb_g1 + rggb_g0) / 2;
-					p_value.z = rggb_b0;
-				}
+			p_value.a = 255;
+			if (p_pos.x % 2)
+			{
+				unsigned int rggb_r0 = *(src - 1 - width);
+				unsigned int rggb_b0 = *src;
+				unsigned int rggb_g0 = *(src - width);
+				unsigned int rggb_g1 = *(src - 1);
+				p_value.x = rggb_r0;
+				p_value.y = (rggb_g1 + rggb_g0) / 2;
+				p_value.z = rggb_b0;
+			}
+			else
+			{
+				unsigned int rggb_g0 = *(src - width + 1);
+				unsigned int rggb_g1 = *src;
+				unsigned int rggb_r0 = *(src - width);
+				unsigned int rggb_b0 = *(src + 1);
+				p_value.x = rggb_r0;
+				p_value.y = (rggb_g1 + rggb_g0) / 2;
+				p_value.z = rggb_b0;
+			}
 		}
 		else
 		{
@@ -1599,7 +1579,6 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		LOGE("only support raw formats to set");
 		return -1;
 	}
-#if 1
 	if (raw_format == IMAGE_FORMAT_RAW8_RGGB)
 	{
 		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
@@ -1958,6 +1937,5 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		LOGE("not supported raw format %d,%s ", raw_format, mapFormatToString(raw_format).c_str());
 		return -1;
 	}
-#endif
 	return 0;
 }
