@@ -1,6 +1,69 @@
 #include "test.h"
 #include "image.h"
 #include "imageformat.h"
+#include <filesystem>
+#include <iostream>
+#include <iostream>
+#include <string>
+
+#ifdef _WIN32
+    #include <windows.h>
+    #include <sys/stat.h>   // for _mkdir
+#else
+    #include <sys/stat.h>   // for mkdir
+    #include <errno.h>
+#endif
+
+/**
+ * Check if a directory exists.
+ * @param path The directory path.
+ * @return true if exists, false otherwise.
+ */
+inline bool directoryExists(const std::string& path) {
+#ifdef _WIN32
+    DWORD attrib = GetFileAttributesA(path.c_str());
+    return (attrib != INVALID_FILE_ATTRIBUTES && (attrib & FILE_ATTRIBUTE_DIRECTORY));
+#else
+    struct stat info;
+    if (stat(path.c_str(), &info) != 0)
+        return false;
+    return (info.st_mode & S_IFDIR) != 0;
+#endif
+}
+
+/**
+ * Create a directory (including intermediate directories if needed).
+ * For simplicity, this version creates only the final directory;
+ * parent directories must already exist.
+ * @param path The directory path.
+ * @return true on success, false on failure.
+ */
+inline bool createDirectory(const std::string& path) {
+#ifdef _WIN32
+    int result = _mkdir(path.c_str());
+    // If directory already exists, treat as success
+    if (result == 0 || errno == EEXIST)
+        return true;
+    return false;
+#else
+    int result = mkdir(path.c_str(), 0755);
+    if (result == 0 || errno == EEXIST)
+        return true;
+    return false;
+#endif
+}
+
+/**
+ * Ensure a directory exists; create it if not.
+ * @param path The directory path.
+ * @return true if directory exists or was created successfully, false otherwise.
+ */
+inline bool ensureDirectoryExists(const std::string& path) {
+    if (directoryExists(path))
+        return true;
+    return createDirectory(path);
+}
+
 class TestTransferFunc : public TestBase, public ::testing::WithParamInterface<std::tuple<TestTransferParamsBuffer, TestTransferParamsBuffer>> {
 public:
     TestTransferFunc():testSrcBuffer(::testing::get<0>(GetParam())),testDstBuffer(::testing::get<1>(GetParam()))
@@ -69,7 +132,10 @@ public:
         int srcFormat=(NsFormat::ImgFormat)testSrcBuffer.format;
         int dstFormat=(NsFormat::ImgFormat)testDstBuffer.format;
 
-    
+        if (!ensureDirectoryExists(testDstBuffer.file)) {
+            std::cerr << "Failed to prepare directory.\n";
+            return false;
+        }
         std::string output=testDstBuffer.file+"/output_"+NsFormat::mapFormatToString(testSrcBuffer.format)+"_"+NsFormat::mapFormatToString(testDstBuffer.format);
         if(NsFormat::isYUVFormat(testDstBuffer.format))
             output+=".yuv";
