@@ -64,7 +64,7 @@ namespace NsImageIO
 				buffer = img;
 			}
 		}
-		if (img)
+		if (!img)
 		{
 			std::cerr << "Error: Failed to load image :" << m_fileName << std::endl;
 			return false;

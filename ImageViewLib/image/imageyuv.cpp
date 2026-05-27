@@ -105,59 +105,53 @@ int setYUVValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 
 	else if (yuv_format == IMAGE_FORMAT_YUY2)
 	{
-		int pix_stride = 4;
-		int index = p_pos.x / 2;
-		unsigned char* y0 = (src + (p_pos.y * width + index) * pix_stride);
-		unsigned char* u0 = (src + (p_pos.y * width + index) * pix_stride + 1);
-		unsigned char* y1 = (src + (p_pos.y * width + index) * pix_stride + 2);
-		unsigned char* v1 = (src + (p_pos.y * width + index) * pix_stride + 3);
+		int pix_stride = 2;
+		int index = p_pos.x;
+		unsigned char* y = (src + (p_pos.y * width + index) * pix_stride);
+		unsigned char* uv = (src + (p_pos.y * width + index) * pix_stride + 1);
 		if (p_pos.y % 2 == 0)
 		{
-			*y0 = p_value.x;
-			*u0 = p_value.y;
+			*y = p_value.x;
+			*uv = p_value.y;
 		}
 		else
 		{
-			*y1 = p_value.x;
-			*v1 = p_value.z;
+			*y = p_value.x;
+			*uv = p_value.z;
 		}
 	}
 	else if (yuv_format == IMAGE_FORMAT_VYUY)
 	{
-		int pix_stride = 4;
-		int index = p_pos.x / 2;
-		unsigned char* v0 = (src + (p_pos.y * width + index) * pix_stride);
-		unsigned char* y0 = (src + (p_pos.y * width + index) * pix_stride + 1);
-		unsigned char* u1 = (src + (p_pos.y * width + index) * pix_stride + 2);
-		unsigned char* y1 = (src + (p_pos.y * width + index) * pix_stride + 3);
-		if (p_pos.x % 2 == 0)
+		int pix_stride = 2;
+		int index = p_pos.x;
+		unsigned char* y = (src + (p_pos.y * width + index) * pix_stride + 1);
+		unsigned char* uv = (src + (p_pos.y * width + index) * pix_stride);
+		if (p_pos.y % 2 == 0)
 		{
-			*y0 = p_value.x;
-			*v0 = p_value.z;
+			*y = p_value.x;
+			*uv = p_value.y;
 		}
 		else
 		{
-			*y1 = p_value.x;
-			*u1 = p_value.y;
+			*y = p_value.x;
+			*uv = p_value.z;
 		}
 	}
 	else if (yuv_format == IMAGE_FORMAT_YVYU)
 	{
-		int pix_stride = 4;
-		int index = p_pos.x / 2;
-		unsigned char* y0 = (src + (p_pos.y * width + index) * pix_stride);
-		unsigned char* v0 = (src + (p_pos.y * width + index) * pix_stride + 1);
-		unsigned char* y1 = (src + (p_pos.y * width + index) * pix_stride + 2);
-		unsigned char* u1 = (src + (p_pos.y * width + index) * pix_stride + 3);
-		if (p_pos.x % 2 == 0)
+		int pix_stride = 2;
+		int index = p_pos.x;
+		unsigned char* y = (src + (p_pos.y * width + index) * pix_stride + 1);
+		unsigned char* uv = (src + (p_pos.y * width + index) * pix_stride);
+		if (p_pos.y % 2 == 1)
 		{
-			*y0 = p_value.x;
-			*v0 = p_value.z;
+			*y = p_value.x;
+			*uv = p_value.y;
 		}
 		else
 		{
-			*y1 = p_value.x;
-			*u1 = p_value.y;
+			*y = p_value.x;
+			*uv = p_value.z;
 		}
 	}
 	else if (yuv_format == IMAGE_FORMAT_P208)
@@ -478,12 +472,12 @@ int getYUVValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 	}
 	else if (yuv_format == IMAGE_FORMAT_YUY2)
 	{
-		int pix_stride = 2;
+		int pix_stride = 4;
 		int index = p_pos.x / 2;
-		unsigned char y0 = *(src + (p_pos.y * width + index) * pix_stride);
-		unsigned char u0 = *(src + (p_pos.y * width + index) * pix_stride + 1);
-		unsigned char y1 = *(src + (p_pos.y * width + index) * pix_stride + 2);
-		unsigned char v1 = *(src + (p_pos.y * width + index) * pix_stride + 3);
+		unsigned char y0 = *(src + (p_pos.y * width / 2 + index) * pix_stride);
+		unsigned char u0 = *(src + (p_pos.y * width / 2 + index) * pix_stride + 1);
+		unsigned char y1 = *(src + (p_pos.y * width / 2 + index) * pix_stride + 2);
+		unsigned char v1 = *(src + (p_pos.y * width / 2 + index) * pix_stride + 3);
 		if (p_pos.x % 2 == 0)
 		{
 			p_value.x = y0;
@@ -503,10 +497,10 @@ int getYUVValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 	{
 		int pix_stride = 4;
 		int index = p_pos.x / 2;
-		unsigned char v0 = *(src + (p_pos.y * width + index) * pix_stride);
-		unsigned char y0 = *(src + (p_pos.y * width + index) * pix_stride + 1);
-		unsigned char u1 = *(src + (p_pos.y * width + index) * pix_stride + 2);
-		unsigned char y1 = *(src + (p_pos.y * width + index) * pix_stride + 3);
+		unsigned char v0 = *(src + (p_pos.y * width / 2 + index) * pix_stride);
+		unsigned char y0 = *(src + (p_pos.y * width / 2 + index) * pix_stride + 1);
+		unsigned char u1 = *(src + (p_pos.y * width / 2 + index) * pix_stride + 2);
+		unsigned char y1 = *(src + (p_pos.y * width / 2 + index) * pix_stride + 3);
 		if (p_pos.x % 2 == 0)
 		{
 			p_value.x = y0;
@@ -526,10 +520,10 @@ int getYUVValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 	{
 		int pix_stride = 4;
 		int index = p_pos.x / 2;
-		unsigned char y0 = *(src + (p_pos.y * width + index) * pix_stride);
-		unsigned char v0 = *(src + (p_pos.y * width + index) * pix_stride + 1);
-		unsigned char y1 = *(src + (p_pos.y * width + index) * pix_stride + 2);
-		unsigned char u1 = *(src + (p_pos.y * width + index) * pix_stride + 3);
+		unsigned char y0 = *(src + (p_pos.y * width / 2 + index) * pix_stride);
+		unsigned char v0 = *(src + (p_pos.y * width / 2 + index) * pix_stride + 1);
+		unsigned char y1 = *(src + (p_pos.y * width / 2 + index) * pix_stride + 2);
+		unsigned char u1 = *(src + (p_pos.y * width / 2 + index) * pix_stride + 3);
 		if (p_pos.x % 2 == 0)
 		{
 			p_value.x = y0;

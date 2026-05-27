@@ -32,10 +32,10 @@ static int print_help(void)
 {
     std::vector<NsFormat::ImgFormat> formatVec = NsFormat::querySupportFormats();
     printf("ImageViewUtils <options>\n");
-    printf("   --in input file name\n");
+    printf("   --in,-i input file name\n");
     printf("   --cfg input config name\n");
     printf("   --is input setting info,<width>x<height>@<format>\n");
-    printf("   --o output file name\n");
+    printf("   --out,-o output file name\n");
     printf("   --os output setting info,<width>x<height>@<format>\n");
     printf("   --pic output normal picture file,such as bmp,ppm\n");
     printf("<options values>\n");
@@ -153,11 +153,16 @@ int main(int argc, char** argv)
     int dformat = (NsFormat::ImgFormat)ctx->dst_format;
     unsigned char* srcImage = NULL;
     unsigned char* dstImage = NULL;
+    bool allocSrc = false, allocDst = true;
     if (NsFormat::isNormalFormat((NsFormat::ImgFormat)sformat))
     {
-        if (sformat ==NsFormat:: IMAGE_FORMAT_BMP || sformat == NsFormat::IMAGE_FORMAT_PPM || sformat == NsFormat::IMAGE_FORMAT_JPEG)
+        if (sformat == NsFormat::IMAGE_FORMAT_BMP || sformat == NsFormat::IMAGE_FORMAT_PPM || sformat == NsFormat::IMAGE_FORMAT_JPEG)
         {
             NsImage::Mat image = NsImage::ImRead(ctx->src_file);
+            if (image.channels() == 3)
+                sformat = NsFormat::IMAGE_FORMAT_RGB24;
+            else if (image.channels() == 4)
+                sformat = NsFormat::IMAGE_FORMAT_RGBA;
             srcImage = image.data();
         }
         else
@@ -171,7 +176,7 @@ int main(int argc, char** argv)
         unsigned int srcSize = NsFormat::caculateImageSize(width, height, sformat);
         srcImage = (unsigned char*)malloc(srcSize);
         NsImage::ImRead(ctx->src_file, width, height, sformat, srcImage);
-
+        allocSrc = true;
     }
     unsigned int dstSize = NsFormat::caculateImageSize(width, height, dformat);
     dstImage = (unsigned char*)malloc(dstSize);
@@ -206,9 +211,9 @@ int main(int argc, char** argv)
             }
         }
     }
-    if (srcImage)
+    if (srcImage && allocSrc)
         free(srcImage);
-    if (dstImage)
+    if (dstImage && allocDst)
         free(dstImage);
     return 0;
 }
