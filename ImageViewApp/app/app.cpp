@@ -881,9 +881,11 @@ namespace Application
         {
             if (imgCtx->hasImageProbed)
             {
+                //only rgba or rgb24 can be loaded by OpenGL
+                NsImage::Mat mat(0, 0, 0);
                 if (NsFormat::isNormalFormat(imgCtx->format))
                 {
-                    NsImage::Mat mat = NsImage::ImRead(imgCtx->path);
+                    mat = NsImage::ImRead(imgCtx->path);
                     if (mat.cols() == 0 || mat.rows() == 0)
                     {
                         readSuccess = false;
@@ -898,7 +900,8 @@ namespace Application
                 }
                 else
                 {
-                    NsImage::Mat mat = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format);
+                    if (imgCtx->format == NsFormat::IMAGE_FORMAT_RGBA || imgCtx->format == NsFormat::IMAGE_FORMAT_RGB24)
+                        mat = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format);
                     if (mat.cols() == 0 || mat.rows() == 0)
                     {
                         readSuccess = false;
