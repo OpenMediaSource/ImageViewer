@@ -153,12 +153,13 @@ int main(int argc, char** argv)
     int dformat = (NsFormat::ImgFormat)ctx->dst_format;
     unsigned char* srcImage = NULL;
     unsigned char* dstImage = NULL;
+    NsImage::Mat image(0,0,0);
     bool allocSrc = false, allocDst = true;
     if (NsFormat::isNormalFormat((NsFormat::ImgFormat)sformat))
     {
         if (sformat == NsFormat::IMAGE_FORMAT_BMP || sformat == NsFormat::IMAGE_FORMAT_PPM || sformat == NsFormat::IMAGE_FORMAT_JPEG)
         {
-            NsImage::Mat image = NsImage::ImRead(ctx->src_file);
+            image = NsImage::ImRead(ctx->src_file);
             if (image.channels() == 3)
                 sformat = NsFormat::IMAGE_FORMAT_RGB24;
             else if (image.channels() == 4)
