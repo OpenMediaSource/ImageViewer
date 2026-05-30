@@ -1,20 +1,33 @@
 #include <map>
 #include <vector>
+#include <string>
+#include <algorithm>
+#include <cctype>
+
 #include "imageformat.h"
 #include "log.h"
 namespace NsFormat
 {
-	std::map<std::string, ImgFormat> formatStringMap = {
-		{"PNG", IMAGE_FORMAT_PNG},
-		{"JPEG", IMAGE_FORMAT_JPEG},
-		{"BMP", IMAGE_FORMAT_BMP},
-		{"GIF", IMAGE_FORMAT_GIF},
-		{"PPM", IMAGE_FORMAT_PPM},
-		{"PGM", IMAGE_FORMAT_PGM},
-		{"PBM", IMAGE_FORMAT_PBM},
-		{"XBM", IMAGE_FORMAT_XBM},
-		{"XPM", IMAGE_FORMAT_XPM},
-		{"TIFF", IMAGE_FORMAT_TIFF},
+
+	typedef struct _FormatDesCription
+	{
+		int format;
+		int bits;
+		int depth;
+		int planes;
+	}FormatDesCription;
+
+	std::map<std::string, FormatDesCription> formatStringMap = {
+		{"PNG", {IMAGE_FORMAT_PNG,-1,8,1}},
+		{"JPEG", {IMAGE_FORMAT_JPEG,-1,8,1}},
+		{"BMP", {IMAGE_FORMAT_BMP,-1,8,1}},
+		{"GIF", {IMAGE_FORMAT_GIF,-1,8,1}},
+		{"PPM", {IMAGE_FORMAT_PPM,-1,8,1}},
+		{"PGM", {IMAGE_FORMAT_PGM,-1,8,1}},
+		{"PBM", {IMAGE_FORMAT_PBM,-1,8,1}},
+		{"XBM", {IMAGE_FORMAT_XBM,-1,8,1}},
+		{"XPM", {IMAGE_FORMAT_XPM,-1,8,1}},
+		{"TIFF", {IMAGE_FORMAT_TIFF,-1,8,1}},
 		// YUV series
 		/*
 		YUV,AYUV,444P,YV24,YV32,Y410,Y416,YUY2
@@ -22,32 +35,35 @@ namespace NsFormat
 		P016,NV12,NV21,YV12,I420,I010,422V,NV11
 		411P,411R
 		*/
-		{"YUV", IMAGE_FORMAT_YUV},
-		{"AYUV", IMAGE_FORMAT_AYUV},
-		{"444P", IMAGE_FORMAT_444P},
-		{"YV24", IMAGE_FORMAT_YV24},
-		{"YV32", IMAGE_FORMAT_YV32},
-		{"Y410", IMAGE_FORMAT_Y410},
-		{"Y416", IMAGE_FORMAT_Y416},
-		{"YUY2", IMAGE_FORMAT_YUY2},
-		{"VYUY", IMAGE_FORMAT_VYUY},
-		{"YVYU", IMAGE_FORMAT_YVYU},
-		{"P208", IMAGE_FORMAT_P208},
-		{"422H", IMAGE_FORMAT_422H},
-		{"Y210", IMAGE_FORMAT_Y210},
-		{"Y216", IMAGE_FORMAT_Y216},
-		{"YV16", IMAGE_FORMAT_YV16},
-		{"P010", IMAGE_FORMAT_P010},
-		{"P016", IMAGE_FORMAT_P016},
-		{"NV12", IMAGE_FORMAT_NV12},
-		{"NV21", IMAGE_FORMAT_NV21},
-		{"YV12", IMAGE_FORMAT_YV12},
-		{"I420", IMAGE_FORMAT_I420},
-		{"I010", IMAGE_FORMAT_I010},
-		{"422V", IMAGE_FORMAT_422V},
-		{"NV11", IMAGE_FORMAT_NV11},
-		{"411P", IMAGE_FORMAT_411P},
-		{"411R", IMAGE_FORMAT_411R},
+		{"YUV", {IMAGE_FORMAT_YUV,24,8,1}},
+		{"AYUV", {IMAGE_FORMAT_AYUV,32,8,1}},
+		{"444P", {IMAGE_FORMAT_444P,24,8,3}},
+		{"YV24", {IMAGE_FORMAT_YV24,24,8,3}},
+		{"YV32", {IMAGE_FORMAT_YV32,32,8,4}},
+		{"Y410", {IMAGE_FORMAT_Y410,32,8,1}},
+		{"Y416", {IMAGE_FORMAT_Y416,64,8,1}},
+		{"YUY2", {IMAGE_FORMAT_YUY2,16,8,1}},
+		{"VYUY", {IMAGE_FORMAT_VYUY,16,8,1}},
+		{"YVYU", {IMAGE_FORMAT_YVYU,16,8,1}},
+		{"P208", {IMAGE_FORMAT_P208,24,8,2}},
+		{"422H", {IMAGE_FORMAT_422H,24,8,3}},
+		{"Y210", {IMAGE_FORMAT_Y210,24,8,1}},
+		{"Y216", {IMAGE_FORMAT_Y216,24,8,1}},
+		{"YV16", {IMAGE_FORMAT_YV16,24,8,3}},
+		{"NV16", {IMAGE_FORMAT_NV16,12,8,2}},
+		{"NV61", {IMAGE_FORMAT_NV61,12,8,2}},
+		{"P010", {IMAGE_FORMAT_P010,24,8,2}},
+		{"P016", {IMAGE_FORMAT_P016,24,8,2}},
+		{"NV12", {IMAGE_FORMAT_NV12,12,8,2}},
+		{"NV21", {IMAGE_FORMAT_NV21,12,8,2}},
+		{"YV12", {IMAGE_FORMAT_YV12,12,8,3}},
+		{"I420", {IMAGE_FORMAT_I420,12,8,3}},
+		{"I010", {IMAGE_FORMAT_I010,24,8,3}},
+		{"422V", {IMAGE_FORMAT_422V,16,8,3}},
+		{"NV11", {IMAGE_FORMAT_NV11,12,8,2}},
+		{"411P", {IMAGE_FORMAT_411P,12,8,3}},
+		{"411R", {IMAGE_FORMAT_411R,12,8,3}},
+		{"AI44", {IMAGE_FORMAT_AI44,8,8,3}},
 
 		// RGB series
 		/*
@@ -56,124 +72,77 @@ namespace NsFormat
 		ARGB64,ABGR64,AR30,AB30,A1RGB5,X1RGB5
 		ARGB4,XRGB4
 		*/
-		{"RGB24", IMAGE_FORMAT_RGB24},
-		{"BGR24", IMAGE_FORMAT_BGR24},
-		{"RGBA", IMAGE_FORMAT_RGBA},
-		{"BGRA", IMAGE_FORMAT_BGRA},
-		{"ARGB", IMAGE_FORMAT_ARGB},
-		{"ABGR", IMAGE_FORMAT_ABGR},
-		{"RGBX", IMAGE_FORMAT_RGBX},
-		{"BGRX", IMAGE_FORMAT_BGRX},
-		{"XRGB", IMAGE_FORMAT_XRGB},
-		{"XBGR", IMAGE_FORMAT_XBGR},
-		{"RGBP", IMAGE_FORMAT_RGBP},
-		{"BGRP", IMAGE_FORMAT_BGRP},
-		{"BGR565", IMAGE_FORMAT_BGR565},
-		{"RGB565", IMAGE_FORMAT_RGB565},
-		{"ARGB64", IMAGE_FORMAT_ARGB64}, // A16B16G16R16
-		{"ABGR64", IMAGE_FORMAT_ABGR64}, // X16B16G16R16
-		{"AR30", IMAGE_FORMAT_AR30},     // A2R10G10B10
-		{"AB30", IMAGE_FORMAT_AB30},     // A2B10G10R10
-		{"A1RGB5", IMAGE_FORMAT_A1RGB5}, // A1B5G5R5
-		{"X1RGB5", IMAGE_FORMAT_X1RGB5}, // X1B5G5R5
-		{"ARGB4", IMAGE_FORMAT_ARGB4},   // A1B5G5R5
-		{"XRGB4", IMAGE_FORMAT_XRGB4},   // X1B5G5R5
+		{"RGB24", {IMAGE_FORMAT_RGB24,24,8,1}},
+		{"BGR24", {IMAGE_FORMAT_BGR24,24,8,1}},
+		{"RGBA", {IMAGE_FORMAT_RGBA,32,8,1}},
+		{"BGRA", {IMAGE_FORMAT_BGRA,32,8,1}},
+		{"ARGB", {IMAGE_FORMAT_ARGB,32,8,1}},
+		{"ABGR", {IMAGE_FORMAT_ABGR,32,8,1}},
+		{"RGBX", {IMAGE_FORMAT_RGBX,32,8,1}},
+		{"BGRX", {IMAGE_FORMAT_BGRX,32,8,1}},
+		{"XRGB", {IMAGE_FORMAT_XRGB,32,8,1}},
+		{"XBGR", {IMAGE_FORMAT_XBGR,32,8,1}},
+		{"RGBP", {IMAGE_FORMAT_RGBP,24,8,3}},
+		{"BGRP", {IMAGE_FORMAT_BGRP,24,8,3}},
+		{"BGR565", {IMAGE_FORMAT_BGR565,16,8,1}},
+		{"RGB565", {IMAGE_FORMAT_RGB565,16,8,1}},
+		{"ARGB64", {IMAGE_FORMAT_ARGB64,64,8,1}}, // A16B16G16R16
+		{"ABGR64", {IMAGE_FORMAT_ABGR64,64,8,1}}, // X16B16G16R16
+		{"AR30", {IMAGE_FORMAT_AR30,32,8,1}},     // A2R10G10B10
+		{"AB30", {IMAGE_FORMAT_AB30,32,8,1}},     // A2B10G10R10
+		{"A1RGB5", {IMAGE_FORMAT_A1RGB5,16,4,1}}, // A1B5G5R5
+		{"X1RGB5", {IMAGE_FORMAT_X1RGB5,16,4,1}}, // X1B5G5R5
+		{"ARGB4", {IMAGE_FORMAT_ARGB4,16,4,1}},   // A1B5G5R5
+		{"XRGB4", {IMAGE_FORMAT_XRGB4,16,4,1}},   // X1B5G5R5
 		// gray series
 		/*
 		Y16,Y8
 		*/
-		{"Y16", IMAGE_FORMAT_Y16},
-		{"Y8", IMAGE_FORMAT_Y8},
-		{"Y800", IMAGE_FORMAT_Y800},
+		{"Y16", {IMAGE_FORMAT_Y16,16,16,1}},
+		{"Y8", {IMAGE_FORMAT_Y8,8,8,1}},
+		{"Y800", {IMAGE_FORMAT_Y800,8,8,1}},
 		// RAW series
 		/*
 		Y16,Y8
 		*/
-		{"RAW8_RGGB", IMAGE_FORMAT_RAW8_RGGB},
-		{"RAW8_GRBG", IMAGE_FORMAT_RAW8_GRBG},
-		{"RAW8_BGGR", IMAGE_FORMAT_RAW8_BGGR},
-		{"RAW8_GBRG", IMAGE_FORMAT_RAW8_GBRG},
-		{"RAW10_RGGB", IMAGE_FORMAT_RAW10_RGGB},
-		{"RAW10_GRBG", IMAGE_FORMAT_RAW10_GRBG},
-		{"RAW10_BGGR", IMAGE_FORMAT_RAW10_BGGR},
-		{"RAW10_GBRG", IMAGE_FORMAT_RAW10_GBRG},
-		{"RAW12_RGGB", IMAGE_FORMAT_RAW12_RGGB},
-		{"RAW12_GRBG", IMAGE_FORMAT_RAW12_GRBG},
-		{"RAW12_BGGR", IMAGE_FORMAT_RAW12_BGGR},
-		{"RAW12_GBRG", IMAGE_FORMAT_RAW12_GBRG},
-		{"RAW16_RGGB", IMAGE_FORMAT_RAW16_RGGB},
-		{"RAW16_GRBG", IMAGE_FORMAT_RAW16_GRBG},
-		{"RAW16_BGGR", IMAGE_FORMAT_RAW16_BGGR},
-		{"RAW16_GBRG", IMAGE_FORMAT_RAW16_GBRG}
+		{"RAW8_RGGB", {IMAGE_FORMAT_RAW8_RGGB,8,8,1}},
+		{"RAW8_GRBG", {IMAGE_FORMAT_RAW8_GRBG,8,8,1}},
+		{"RAW8_BGGR", {IMAGE_FORMAT_RAW8_BGGR,8,8,1}},
+		{"RAW8_GBRG", {IMAGE_FORMAT_RAW8_GBRG,8,8,1}},
+		{"RAW10_RGGB", {IMAGE_FORMAT_RAW10_RGGB,16,10,1}},
+		{"RAW10_GRBG", {IMAGE_FORMAT_RAW10_GRBG,16,10,1}},
+		{"RAW10_BGGR", {IMAGE_FORMAT_RAW10_BGGR,16,10,1}},
+		{"RAW10_GBRG", {IMAGE_FORMAT_RAW10_GBRG,16,10,1}},
+		{"RAW12_RGGB", {IMAGE_FORMAT_RAW12_RGGB,16,12,1}},
+		{"RAW12_GRBG", {IMAGE_FORMAT_RAW12_GRBG,16,12,1}},
+		{"RAW12_BGGR", {IMAGE_FORMAT_RAW12_BGGR,16,12,1}},
+		{"RAW12_GBRG", {IMAGE_FORMAT_RAW12_GBRG,16,12,1}},
+		{"RAW16_RGGB", {IMAGE_FORMAT_RAW16_RGGB,16,16,1}},
+		{"RAW16_GRBG", {IMAGE_FORMAT_RAW16_GRBG,16,16,1}},
+		{"RAW16_BGGR", {IMAGE_FORMAT_RAW16_BGGR,16,16,1}},
+		{"RAW16_GBRG", {IMAGE_FORMAT_RAW16_GBRG,16,16,1}}
 	};
 
-	// static ImageDesc formatDesc[]={
-	//     {"PNG",IMAGE_FORMAT_PNG,0},
-	//     {"JPEG",IMAGE_FORMAT_JPEG,0},
-	//     {"BMP",IMAGE_FORMAT_BMP,0},
 
-	//     //YUV series
-	//     {"YUV",IMAGE_FORMAT_YUV,3},
-	//     {"AYUV",IMAGE_FORMAT_AYUV,4},
-	//     {"444P",IMAGE_FORMAT_444P,3},
-	//     {"YV24",IMAGE_FORMAT_YV24,3},
-	//     {"YV32",IMAGE_FORMAT_YV32,4},
-	//     {"Y410",IMAGE_FORMAT_Y410,4},
-	//     {"Y416",IMAGE_FORMAT_Y416,8},
-	//     {"YUY2",IMAGE_FORMAT_YUY2,2},
-	//     {"YUYV",IMAGE_FORMAT_YUY2,2},
-	//     {"VYUY",IMAGE_FORMAT_VYUY,2},
-	//     {"YVYU",IMAGE_FORMAT_YVYU,2},
-	//     {"P208",IMAGE_FORMAT_P208,2},
-	//     {"422H",IMAGE_FORMAT_422H,2},
-	//     {"Y210",IMAGE_FORMAT_Y210,4},
-	//     {"Y216",IMAGE_FORMAT_Y216,4},
-	//     {"YV16",IMAGE_FORMAT_YV16,4},
-	//     {"P010",IMAGE_FORMAT_P010,3},
-	//     {"P016",IMAGE_FORMAT_P016,3},
-	//     {"NV12",IMAGE_FORMAT_NV12,1.5},
-	//     {"NV21",IMAGE_FORMAT_NV21,1.5},
-	//     {"YV12(IMC3)",IMAGE_FORMAT_YV12,1.5},
-	//     {"I420(IYUV)",IMAGE_FORMAT_I420,1.5},
-	//     {"I010",IMAGE_FORMAT_I010,3},
-	//     {"422V",IMAGE_FORMAT_422V,2},
-	//     {"NV11",IMAGE_FORMAT_NV11,1.5},
-	//     {"411P",IMAGE_FORMAT_411P,1.5},
-	//     {"411R",IMAGE_FORMAT_411R,1.5},
 
-	//     // RGB series
-	//     {"RGB24",IMAGE_FORMAT_RGB24,3},
-	//     {"RGBA",IMAGE_FORMAT_RGBA,4},
-	//     {"BGRA",IMAGE_FORMAT_BGRA,4},
-	//     {"ARGB",IMAGE_FORMAT_ARGB,4},
-	//     {"ABGR",IMAGE_FORMAT_ABGR,4},
-	//     {"RGBX",IMAGE_FORMAT_RGBX,4},
-	//     {"BGRX",IMAGE_FORMAT_BGRX,4},
-	//     {"XRGB",IMAGE_FORMAT_XRGB,4},
-	//     {"XBGR",IMAGE_FORMAT_XBGR,4},
-	//     {"RGBP",IMAGE_FORMAT_RGBP,3},
-	//     {"BGRP",IMAGE_FORMAT_BGRP,3},
-	//     {"BGR565",IMAGE_FORMAT_BGR565,2},
-	//     {"RGB565",IMAGE_FORMAT_RGB565,2},
-	//     {"ARGB64",IMAGE_FORMAT_ARGB64,8},
-	//     {"ABGR64",IMAGE_FORMAT_ABGR64,8},
-	//     {"AR30",IMAGE_FORMAT_AR30,4},
-	//     {"AB30",IMAGE_FORMAT_AB30,4},
-	//     {"A1RGB5",IMAGE_FORMAT_A1RGB5},//A1B5G5R5
-	//     {"X1RGB5",IMAGE_FORMAT_X1RGB5},//X1B5G5R5
-	//     //gray series
-	//     {"Y16",IMAGE_FORMAT_Y16,2},
-	//     {"Y8",IMAGE_FORMAT_Y8,1},
-	//     {"Y800",IMAGE_FORMAT_Y800,1}
-	// };
-	std::vector<ImgFormat> querySupportFormats()
+	static inline bool iequals(const std::string& a, const std::string& b) {
+		if (a.size() != b.size()) return false;
+		std::string a_lower = a;
+		std::string b_lower = b;
+		std::transform(a_lower.begin(), a_lower.end(), a_lower.begin(), ::tolower);
+		std::transform(b_lower.begin(), b_lower.end(), b_lower.begin(), ::tolower);
+		return a_lower == b_lower;
+	}
+
+	std::vector<int> querySupportFormats()
 	{
-		std::vector<ImgFormat> suppotedFmts;
+		std::vector<int> suppotedFmts;
 		suppotedFmts.clear();
-		std::map<std::string, ImgFormat>::iterator it;
+		std::map<std::string, FormatDesCription>::iterator it;
 		for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)
 		{
-			suppotedFmts.push_back(it->second);
+			FormatDesCription des = it->second;
+			suppotedFmts.push_back(des.format);
 		}
 		return suppotedFmts;
 	}
@@ -199,40 +168,55 @@ namespace NsFormat
 	}
 	int mapStringToFormat(std::string value)
 	{
-		std::map<std::string, ImgFormat>::iterator it;
+		std::map<std::string, FormatDesCription>::iterator it;
 		for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)
 		{
-			if (!strcmp(it->first.c_str(), value.c_str()))
+			if (iequals(it->first, value))
 			{
-				return it->second;
+				FormatDesCription des = it->second;
+
+				return des.format;
 			}
 		}
 		return -1;
 	}
 	std::string mapFormatToString(int value)
 	{
-		std::map<std::string, ImgFormat>::iterator it;
+		std::map<std::string, FormatDesCription>::iterator it;
 		for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)
 		{
-			if (it->second == (ImgFormat)value)
+			FormatDesCription des = it->second;
+			if (des.format == value)
 			{
 				return it->first;
 			}
 		}
 		return "";
 	}
-	// #define TOSTR(enumCase) case enumCase: return #enumCase
-
-	// const char *processTypeStr(ImageProcessType type)
-	// {
-	//     switch (type) {
-	//     TOSTR(VAProfileNone);
-	//     default: break;
-	//     }
-	//     return "<unknown profile>";
-	// }
+	unsigned int getImageDepth(int format)
+	{
+		std::map<std::string, FormatDesCription>::iterator it;
+		for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)
+		{
+			FormatDesCription des = it->second;
+			if (des.format == format)
+			{
+				return des.depth;
+			}
+		}
+	}
 	unsigned int getImageBitsPerPix(int format)
 	{
+		std::map<std::string, FormatDesCription>::iterator it;
+		for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)
+		{
+			FormatDesCription des = it->second;
+			if (des.format == format)
+			{
+				return des.bits;
+			}
+		}
+#if 0
 		unsigned int bitsPerPix = 0;
 		switch (format)
 		{
@@ -348,10 +332,22 @@ namespace NsFormat
 			break;
 		}
 		return bitsPerPix;
+#endif
 	}
 #define ALIGN_UP(x, align) (((x) + (align) - 1) / (align) * (align))
-	unsigned int getImageBitsPerPix(int format, int width, int alignemnt)
+	unsigned int getImageStride(int format, int width, int alignemnt)
 	{
+		std::map<std::string, FormatDesCription>::iterator it;
+		for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)
+		{
+			FormatDesCription des = it->second;
+			if (des.format == format)
+			{
+				int bits = getImageBitsPerPix(format);
+				return ALIGN_UP(width * bits / 8, alignemnt);
+			}
+		}
+#if 0
 		unsigned int	stride = ALIGN_UP(width, alignemnt);
 		switch (format)
 		{
@@ -391,7 +387,6 @@ namespace NsFormat
 		case IMAGE_FORMAT_RAW8_BGGR:
 		case IMAGE_FORMAT_RAW8_GRBG:
 		case IMAGE_FORMAT_AI44:
-
 			stride = ALIGN_UP(width, alignemnt);
 			break;
 		case IMAGE_FORMAT_YUY2:
@@ -442,6 +437,7 @@ namespace NsFormat
 			break;
 		}
 		return stride;
+#endif
 	}
 	unsigned int caculateImageSize(unsigned int width, unsigned int height, int format)
 	{

@@ -284,8 +284,10 @@ namespace Application
         bool hasImageLoaded = false;
         bool hasImageChecked = false;
         bool hasImageProbed = false;
+        //image info value
         NsImage::Mat image;
         unsigned char* dataPtr;//image data pointer,point to mat.data()
+        std::vector<unsigned char> oriData;//image original data read from file
 
         //window ctrl option
         bool imgWindowOpen;
@@ -295,6 +297,10 @@ namespace Application
         //window ctrl ui middle value
         int last_selected_idx = 0;
         int cur_selected_idx = 0;
+        //window output ui middle option
+        int cur_out_idx = 0;
+        int last_out_idx = 0;
+        std::string outDir = ".\\output.bin";
     }ImageContext;
     static void AppNoticeMessage(const char* title, const char* content, ImGuiToastType type, int duration)
     {
@@ -730,7 +736,7 @@ namespace Application
             char w_hint[128] = "";
             char h_str[128] = "";
             char h_hint[128] = "";
-            bool imgSizeChanged=false;
+            bool imgSizeChanged = false;
             sprintf(w_hint, "%d", imgCtx->width);
             sprintf(h_hint, "%d", imgCtx->height);
             ImGui::InputTextWithHint("width", w_hint, w_str, IM_COUNTOF(w_str), ImGuiInputTextFlags_EnterReturnsTrue);
@@ -751,7 +757,7 @@ namespace Application
                 "image height here\n");
             static ImGuiComboFlags flags = 0;
             flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
-            std::vector<NsFormat::ImgFormat> items = NsFormat::querySupportFormats();
+            std::vector<int> items = NsFormat::querySupportFormats();
             // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
             std::string combo_preview_value = NsFormat::mapFormatToString(imgCtx->format);
             if (ImGui::BeginCombo("format", combo_preview_value.c_str(), flags))
@@ -759,7 +765,7 @@ namespace Application
                 for (int n = 0; n < items.size(); n++)
                 {
                     const bool is_selected = (imgCtx->cur_selected_idx == n);
-                    std::string str = mapFormatToString(items[n]);
+                    std::string str = NsFormat::mapFormatToString(items[n]);
                     // const bool is_selected = (str.compare(combo_preview_value) == 0);
                     if (ImGui::Selectable(str.c_str(), is_selected))
                         imgCtx->cur_selected_idx = n;
@@ -793,81 +799,135 @@ namespace Application
     {
         ImVec2 frameSize = ImGui::GetMainViewport()->Size;
         ImVec2 imageWindowPos = ImVec2(frameSize.x * 0.7f, frameSize.y * 0.1f);
-        ImVec2 imageWindowSize = ImVec2(frameSize.x * 0.3f, frameSize.y * 0.2f);
+        ImVec2 imageWindowSize = ImVec2(frameSize.x * 0.5f, frameSize.y * 0.2f);
         // Create a window to display the test image
         ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
         ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
-        int width = 640, height = 480, format = NsFormat::IMAGE_FORMAT_RGBA;
+        int width = ctx->width, height = ctx->height, format = NsFormat::IMAGE_FORMAT_RGBA;
         ImGui::Begin("Format Trans Window");
         IMGUI_APP_MARKER("Image/FormatTrans");
-        static char w_str[128] = "";
-        static char w_hint[128] = "";
-        static char h_str[128] = "";
-        static char h_hint[128] = "";
+        char w_hint[128] = "";
+        char h_hint[128] = "";
         sprintf(w_hint, "%d", width);
         sprintf(h_hint, "%d", height);
-        ImGui::InputTextWithHint("width", w_hint, w_str, IM_COUNTOF(w_str));
+        ImGui::InputText("width", w_hint, IM_COUNTOF(w_hint),ImGuiInputTextFlags_ReadOnly);
         ImGui::SameLine(); HelpMarker(
             "image width here\n");
-        ImGui::InputTextWithHint("height", h_hint, h_str, IM_COUNTOF(h_str));
+        ImGui::InputText("height", w_hint, IM_COUNTOF(w_hint),ImGuiInputTextFlags_ReadOnly);
         ImGui::SameLine(); HelpMarker(
             "image height here\n");
         static ImGuiComboFlags flags = 0;
         flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
-        std::vector<NsFormat::ImgFormat> items = NsFormat::querySupportFormats();
-        static int item_selected_idx = 0; // Here we store our selection data as an index.
-        static int item_last_idx = 0;
+        std::vector<int> items = NsFormat::querySupportFormats();
         // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
         std::string combo_preview_value = NsFormat::mapFormatToString(format);
         if (ImGui::BeginCombo("format", combo_preview_value.c_str(), flags))
         {
             for (int n = 0; n < items.size(); n++)
             {
-                const bool is_selected = (item_selected_idx == n);
-                std::string str = mapFormatToString(items[n]);
+                const bool is_selected = (ctx->cur_out_idx == n);
+                std::string str = NsFormat::mapFormatToString(items[n]);
                 if (ImGui::Selectable(str.c_str(), is_selected))
-                    item_selected_idx = n;
-
+                    ctx->cur_out_idx = n;
                 // Set the initial focus when opening the combo (scrolling + keyboard navigation focus)
                 if (is_selected)
                     ImGui::SetItemDefaultFocus();
             }
             ImGui::EndCombo();
         }
+        ctx->last_out_idx = ctx->cur_out_idx;
+        format = items[ctx->cur_out_idx];
         ImGui::SameLine(); HelpMarker("image format here\n");
-        static char default_output[128] = "";
-        static char output[128] = "";
-        static bool btnClicked = false;
-        ImGui::InputTextWithHint("output", default_output, output, IM_COUNTOF(output));
-        if (ImGui::Button("Format Transfer"))
+        std::string defaultOutdir = ctx->outDir;
+        char output[256] = "";
+        strcpy(output,defaultOutdir.c_str());
+        ImGui::InputText("output", output, IM_COUNTOF(output), ImGuiInputTextFlags_ElideLeft);
+        //ImGui::InputTextWithHint("output", defaultOutdir.c_str(), output, IM_COUNTOF(output),ImGuiInputTextFlags_AutoSelectAll);
+        if (ImGui::IsItemDeactivatedAfterEdit() && strlen(output))
         {
-            btnClicked = false;
+            ctx->outDir = output;
         }
         ImGui::SameLine();
-        HelpMarker(
-            "image output location\n");
-        if (strlen(w_str))
+        static std::string defaultFile = "output.yuv";
+        static std::string defaultFilter = ".*";
+        if (ImGui::Button("Choose Dir"))
         {
-            width = atoi(w_str);
+
+            if (format = NsFormat::IMAGE_FORMAT_PNG)
+            {
+                defaultFile = "output.png";
+                defaultFilter = ".png";
+            }
+            else if (format = NsFormat::IMAGE_FORMAT_JPEG)
+            {
+                defaultFile = "output.jpg";
+                defaultFilter = ".jpg";
+            }
+            else if (format = NsFormat::IMAGE_FORMAT_BMP)
+            {
+                defaultFile = "output.bmp";
+                defaultFilter = ".bmp";
+            }
+            else if (format = NsFormat::IMAGE_FORMAT_TIFF)
+            {
+                defaultFile = "output.tiff";
+                defaultFilter = ".tiff";
+            }
+            else if (format = NsFormat::IMAGE_FORMAT_GIF)
+            {
+                defaultFile = "output.gif";
+                defaultFilter = ".gif";
+            }
+            else if (NsFormat::isRGBFormat(format))
+            {
+                defaultFile = "output.rgb";
+                defaultFilter = ".rgb";
+            }
+            else if (NsFormat::isYUVFormat(format))
+            {
+                defaultFile = "output.yuv";
+                defaultFilter = ".yuv";
+            }
+            else if (NsFormat::isRAWFormat(format))
+            {
+                defaultFile = "output.raw";
+                defaultFilter = ".raw";
+            }
+            else if (NsFormat::isGRAYFormat(format))
+            {
+                defaultFile = "output.gray";
+                defaultFilter = ".gray";
+            }
+            ImGuiFileDialog::Instance()->SetFileStyle(IGFD_FileStyleByTypeDir, "", ImVec4(0.5f, 1.0f, 0.9f, 0.9f));
+            IGFD::FileDialogConfig config;
+            config.path = defaultOutdir;
+            config.fileName = defaultFile;
+            ImGuiFileDialog::Instance()->OpenDialog("ChooseDirDlgKey", "Choose Directory", defaultFilter.c_str(), config);
         }
-        if (strlen(h_str))
+        ImGui::SameLine();
+        HelpMarker("image output location\n");
+        // display
+        if (ImGuiFileDialog::Instance()->Display("ChooseDirDlgKey")) {
+            if (ImGuiFileDialog::Instance()->IsOk()) { // action if OK
+                std::string filePathName = ImGuiFileDialog::Instance()->GetFilePathName();
+                std::string filePath = ImGuiFileDialog::Instance()->GetCurrentPath();
+                if (filePathName.empty())
+                    ctx->outDir = filePath + "\\" + defaultFile;
+                else
+                    ctx->outDir = filePath + "\\" + filePathName;
+                // action
+            }
+            // close
+            ImGuiFileDialog::Instance()->Close();
+        }
+        if (ImGui::Button("Image Trans"))
         {
-            height = atoi(h_str);
+            if(NsFormat::isNormalFormat(ctx->format))
+            {
+
+            }
+
         }
-        item_last_idx = item_selected_idx;
-        format = items[item_selected_idx];
-        if (btnClicked)
-        {
-            btnClicked = false;
-        }
-        /**************
-         *
-         *
-         *
-         *
-         *
-         *
-         */
         ImGui::End();
     }
     static bool LoadImageData(ImageContext* imgCtx)
@@ -921,9 +981,9 @@ namespace Application
                 if (imgCtx->fileSize == srcSize)
                 {
                     //only rgba or rgb24 can be loaded by OpenGL
-                    NsImage::Mat mat(0,0,0);
+                    NsImage::Mat mat(0, 0, 0);
                     if (imgCtx->format == NsFormat::IMAGE_FORMAT_RGBA || imgCtx->format == NsFormat::IMAGE_FORMAT_RGB24)
-                         mat = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format);
+                        mat = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format);
                     if (mat.cols() == 0 || mat.rows() == 0)
                     {
                         readSuccess = false;
@@ -943,7 +1003,7 @@ namespace Application
                         dstImage = (unsigned char*)malloc(dstSize);
                         ret = NsImage::ImConvert(imgCtx->width, imgCtx->height, imgCtx->format, srcImage, NsFormat::IMAGE_FORMAT_RGBA, dstImage);
                         assert(ret == 0);
-                        imgCtx->image = NsImage::Mat(imgCtx->width, imgCtx->height, 4, NsImage::CV_8U, dstImage);
+                        imgCtx->image = NsImage::Mat(imgCtx->width, imgCtx->height,NsFormat::IMAGE_FORMAT_RGBA, dstImage);
                         readSuccess = true;
                         if (srcImage)free(srcImage);
                         if (dstImage)free(dstImage);
@@ -955,7 +1015,7 @@ namespace Application
                 AppNoticeMessage("Load Failed", "Load image failed", ImGuiToastType_Error, 500);
             }
         }
-end_point:
+    end_point:
         imgCtx->hasImageLoaded = true;
         return readSuccess;
     }
@@ -1208,7 +1268,7 @@ end_point:
         appContext.LogString.reserve(8192);
         appContext.ShowFontSize = DEFAULT_FONT_SIZE;
         appContext.imageBits.reset();
-        memset(appContext.imageContext,0,sizeof(appContext.imageContext));
+        memset(appContext.imageContext, 0, sizeof(appContext.imageContext));
 
     }
 
@@ -1231,7 +1291,7 @@ end_point:
                     if (imgCtx->demoTextureId)
                         glDeleteTextures(1, &imgCtx->demoTextureId);
                     appContext.imageContext[i] = NULL;
-                    appContext.imageBits.set(i,false);
+                    appContext.imageBits.set(i, false);
                     delete imgCtx;
                 }
             }
@@ -1248,7 +1308,7 @@ end_point:
                 if (imgCtx->demoTextureId)
                     glDeleteTextures(1, &imgCtx->demoTextureId);
                 appContext.imageContext[i] = NULL;
-                appContext.imageBits.set(i,false);
+                appContext.imageBits.set(i, false);
                 delete imgCtx;
             }
         }

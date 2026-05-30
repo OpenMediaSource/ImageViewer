@@ -8,9 +8,11 @@
 #include <cassert>
 #include <stdexcept>
 #include <iostream>
+#include "imageformat.h"
 #pragma once
 namespace NsImage
 {
+    using namespace NsFormat;
     typedef struct _Rect
     {
         int x;
@@ -22,23 +24,11 @@ namespace NsImage
     // Depth types
     enum MatDepth {
         CV_8U = 0,   // uint8_t
-        CV_32S = 1,   // int32_t
-        CV_32F = 2,   // float
-        CV_64F = 3    // double
+        CV_16S,   // int16_t
+        CV_32S,   // int32_t
+        CV_32F,   // float
+        CV_64F    // double
     };
-    // Depth types
-    typedef enum _MatFormat {
-        CV_FMT_RGBA = 0,
-        CV_FMT_RGB24,
-        CV_FMT_YUV,
-        CV_FMT_AYUV,
-        CV_FMT_YUYV,
-        CV_FMT_GRAY,
-        CV_FMT_BAYER_RGGB,
-        CV_FMT_BAYER_BGGR,
-        CV_FMT_BAYER_GRBG,
-        CV_FMT_BAYER_GBRG,
-    }MatFormat;
 
     // Depth types
     typedef enum _MatCsTransFlags {
@@ -50,6 +40,7 @@ namespace NsImage
     inline size_t depthSize(int depth) {
         switch (depth) {
         case CV_8U:  return sizeof(uint8_t);
+        case CV_16S: return sizeof(int16_t);
         case CV_32S: return sizeof(int32_t);
         case CV_32F: return sizeof(float);
         case CV_64F: return sizeof(double);
@@ -57,51 +48,31 @@ namespace NsImage
         }
     }
     inline size_t formatChannels(int format) {
-        int channels=0;
-        switch (format) {
-        case CV_FMT_RGBA:
-        case CV_FMT_AYUV:
-          channels= 4;
-          break;
-        case CV_FMT_RGB24:
-        case CV_FMT_YUV:
-          channels= 3;
-          break;
-       case CV_FMT_YUYV:
-          channels= 2;
-          break;
-       case CV_FMT_GRAY:
-       case CV_FMT_BAYER_RGGB:
-       case CV_FMT_BAYER_BGGR:
-       case CV_FMT_BAYER_GRBG:
-       case CV_FMT_BAYER_GBRG:
-          channels= 1;
-          break;
-        default:    
-         return 0;
-        }
-        return channels;
+        return int(NsFormat::getImageBitsPerPix(format) / 8 + 0.5);
     }
-
     inline size_t formatDepth(int format) {
-        int depth=0;
-        switch (format) {
-        case CV_FMT_RGBA:
-        case CV_FMT_AYUV:
-        case CV_FMT_RGB24:
-        case CV_FMT_YUV:
-       case CV_FMT_YUYV:
-       case CV_FMT_GRAY:
-       case CV_FMT_BAYER_RGGB:
-       case CV_FMT_BAYER_BGGR:
-       case CV_FMT_BAYER_GRBG:
-       case CV_FMT_BAYER_GBRG:
-          depth= CV_8U;
+        int imgdepth=NsFormat::getImageDepth(format);
+        switch (imgdepth)
+        {
+        case 4:
+        case 8:
+            return CV_8U;
+            break;
+        case 12:
+        case 16:
+            return CV_16S;
+            break;
+        case 24:
+        case 32:
+            return CV_32S;
+            break;
+        case 64:
+            return CV_64F;
+            break;
+        default:
           break;
-        default:    
-         return 0;
         }
-        return depth;
+        return CV_8U;
     }
     class Mat {
     private:
@@ -115,7 +86,6 @@ namespace NsImage
             virtual int rows() const = 0;                 // Number of rows (original)
             virtual int cols() const = 0;                 // Number of cols (original, without channels)
             virtual int channels() const = 0;
-            virtual int format() const = 0;
             virtual size_t elemSize() const = 0;          // Bytes per pixel = channels * depthSize
         };
 
@@ -123,28 +93,20 @@ namespace NsImage
         template<typename T>
         struct DataImpl : public DataBase {
             Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> data;
-            int rows_, cols_, channels_, format_;
+            int rows_, cols_, channels_;
 
             // Constructor: allocate new memory
             DataImpl(int rows, int cols, int channels)
-                : rows_(rows), cols_(cols), channels_(channels),format_(CV_FMT_RGBA),
+                : rows_(rows), cols_(cols), channels_(channels),
                 data(rows, cols* channels) {
                 data.setZero();  // Initialize to zero
             }
 
             // Constructor: wrap external data (no copy, no ownership)
             DataImpl(int rows, int cols, int channels, T* external_data)
-                : rows_(rows), cols_(cols), channels_(channels),format_(CV_FMT_RGBA),
+                : rows_(rows), cols_(cols), channels_(channels),
                 data(Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>>(
                     external_data, rows, cols* channels)) {
-            }
-            // Constructor: wrap external data (no copy, no ownership)
-            DataImpl(int rows, int cols, MatFormat format, T* external_data)
-                : rows_(rows), cols_(cols), format_(format)
-            {
-                channels_ = formatChannels(format);
-                data = Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>>(
-                    external_data, rows, cols * channels_);
             }
             // Constructor: deep copy from an Eigen matrix (any storage order)
             template<typename Derived>
@@ -181,6 +143,7 @@ namespace NsImage
 
             int depth() const override {
                 if (std::is_same<T, uint8_t>::value) return CV_8U;
+                if (std::is_same<T, int16_t>::value) return CV_16S;
                 if (std::is_same<T, int32_t>::value) return CV_32S;
                 if (std::is_same<T, float>::value)   return CV_32F;
                 if (std::is_same<T, double>::value)  return CV_64F;
@@ -190,7 +153,6 @@ namespace NsImage
             int rows() const override { return rows_; }
             int cols() const override { return cols_; }
             int channels() const override { return channels_; }
-            int format() const override { return format_; }
             size_t elemSize() const override { return sizeof(T) * channels_; }
         };
 
@@ -202,20 +164,24 @@ namespace NsImage
         int cols_;                            // Current number of cols (original, without channels)
         int channels_;                        // Number of channels
         int format_;                        //  format of data
+        int depth_;                        //  format of data
         int step_;                            // Bytes per row = cols_ * channels_ * depthSize(depth)
 
     public:
         // ----- Constructors -----
         // Default: empty matrix
         Mat() : data_ptr(nullptr), offset_row(0), offset_col(0),
-            rows_(0), cols_(0), channels_(0), step_(0),format_(CV_FMT_RGBA) {
+            rows_(0), cols_(0), channels_(0), step_(0),depth_(0),format_(IMAGE_FORMAT_NONE) {
         }
 
         // Create a new matrix with allocated memory
         Mat(int rows, int cols, int channels, int depth = CV_8U)
-            : offset_row(0), offset_col(0), rows_(rows), cols_(cols), channels_(channels),format_(CV_FMT_RGBA) {
+            : offset_row(0), offset_col(0), rows_(rows), cols_(cols),
+            depth_(depth), channels_(channels),format_(IMAGE_FORMAT_NONE) {
             if (depth == CV_8U)
                 data_ptr = std::make_shared<DataImpl<uint8_t>>(rows, cols, channels);
+           else if (depth == CV_16S)
+                data_ptr = std::make_shared<DataImpl<int16_t>>(rows, cols, channels);
             else if (depth == CV_32S)
                 data_ptr = std::make_shared<DataImpl<int32_t>>(rows, cols, channels);
             else if (depth == CV_32F)
@@ -228,70 +194,56 @@ namespace NsImage
         }
 
         // Constructor using external data pointer (no copy, no ownership)
-        Mat(int rows, int cols, int channels, int depth, void* external_data)
-            : offset_row(0), offset_col(0), rows_(rows), cols_(cols), channels_(channels),format_(CV_FMT_RGBA) {
+        Mat(int rows, int cols,int format, void* external_data)
+            : offset_row(0), offset_col(0), rows_(rows), cols_(cols),depth_(formatDepth(format)),
+             channels_(formatChannels(format)),format_(format) {
             if (!external_data)
                 throw std::runtime_error("Null external data pointer");
-            if (depth == CV_8U)
-                data_ptr = std::make_shared<DataImpl<uint8_t>>(rows, cols, channels, static_cast<uint8_t*>(external_data));
-            else if (depth == CV_32S)
-                data_ptr = std::make_shared<DataImpl<int32_t>>(rows, cols, channels, static_cast<int32_t*>(external_data));
-            else if (depth == CV_32F)
-                data_ptr = std::make_shared<DataImpl<float>>(rows, cols, channels, static_cast<float*>(external_data));
-            else if (depth == CV_64F)
-                data_ptr = std::make_shared<DataImpl<double>>(rows, cols, channels, static_cast<double*>(external_data));
+            if (depth_ == CV_8U)
+                data_ptr = std::make_shared<DataImpl<uint8_t>>(rows_, cols_, channels_, static_cast<uint8_t*>(external_data));
+            else if (depth_ == CV_16S)
+                data_ptr = std::make_shared<DataImpl<int16_t>>(rows_, cols_, channels_, static_cast<int16_t*>(external_data));
+            else if (depth_ == CV_32S)
+                data_ptr = std::make_shared<DataImpl<int32_t>>(rows_, cols_, channels_, static_cast<int32_t*>(external_data));
+            else if (depth_ == CV_32F)
+                data_ptr = std::make_shared<DataImpl<float>>(rows_, cols_, channels_, static_cast<float*>(external_data));
+            else if (depth_ == CV_64F)
+                data_ptr = std::make_shared<DataImpl<double>>(rows_, cols_, channels_, static_cast<double*>(external_data));
             else
                 throw std::runtime_error("Unsupported depth");
-            step_ = cols * channels * depthSize(depth);
-        }
-
-        // Constructor using external data pointer (no copy, no ownership)
-        Mat(int rows, int cols, MatFormat format, void* external_data)
-            : offset_row(0), offset_col(0), rows_(rows), cols_(cols), format_(format) {
-            if (!external_data)
-                throw std::runtime_error("Null external data pointer");
-            channels_ = formatChannels(format);
-            int depth = formatDepth(format);
-            if (depth == CV_8U)
-                data_ptr = std::make_shared<DataImpl<uint8_t>>(rows, cols, format, static_cast<uint8_t*>(external_data));
-            else if (depth == CV_32S)
-                data_ptr = std::make_shared<DataImpl<int32_t>>(rows, cols, format, static_cast<int32_t*>(external_data));
-            else if (depth == CV_32F)
-                data_ptr = std::make_shared<DataImpl<float>>(rows, cols, format, static_cast<float*>(external_data));
-            else if (depth == CV_64F)
-                data_ptr = std::make_shared<DataImpl<double>>(rows, cols, format, static_cast<double*>(external_data));
-            else
-                throw std::runtime_error("Unsupported depth");
-            step_ = cols * channels_ * depthSize(depth);
+            step_ = cols * channels_ * depthSize(depth_);
         }
         // Constructor taking an Eigen matrix (deep copy)
         // The eigen matrix is assumed to have dimensions (rows, cols * channels) with interleaved channels.
         // If the user provides a single-channel matrix, channels must be 1.
         template<typename Derived>
         Mat(int rows, int cols, int channels, const Eigen::MatrixBase<Derived>& eigen_mat)
-            : offset_row(0), offset_col(0), rows_(rows), cols_(cols), channels_(channels) {
+            : offset_row(0), offset_col(0), rows_(rows), cols_(cols), channels_(channels),format_(IMAGE_FORMAT_NONE) {
             static_assert(std::is_same<typename Derived::Scalar, double>::value ||
                 std::is_same<typename Derived::Scalar, float>::value ||
+                std::is_same<typename Derived::Scalar, int16_t>::value ||
                 std::is_same<typename Derived::Scalar, int32_t>::value ||
                 std::is_same<typename Derived::Scalar, uint8_t>::value,
                 "Unsupported scalar type in Eigen matrix");
             // Determine depth from scalar type
-            int depth;
-            if (std::is_same<typename Derived::Scalar, uint8_t>::value) depth = CV_8U;
-            else if (std::is_same<typename Derived::Scalar, int32_t>::value) depth = CV_32S;
-            else if (std::is_same<typename Derived::Scalar, float>::value) depth = CV_32F;
-            else depth = CV_64F;  // double
+            if (std::is_same<typename Derived::Scalar, uint8_t>::value) depth_ = CV_8U;
+            else if (std::is_same<typename Derived::Scalar, int16_t>::value) depth_ = CV_16S;
+            else if (std::is_same<typename Derived::Scalar, int32_t>::value) depth_ = CV_32S;
+            else if (std::is_same<typename Derived::Scalar, float>::value) depth_ = CV_32F;
+            else depth_ = CV_64F;  // double
 
-            if (depth == CV_8U)
+            if (depth_ == CV_8U)
                 data_ptr = std::make_shared<DataImpl<uint8_t>>(rows, cols, channels, eigen_mat);
-            else if (depth == CV_32S)
+            else if (depth_ == CV_16S)
+                data_ptr = std::make_shared<DataImpl<int16_t>>(rows, cols, channels, eigen_mat);
+            else if (depth_ == CV_32S)
                 data_ptr = std::make_shared<DataImpl<int32_t>>(rows, cols, channels, eigen_mat);
-            else if (depth == CV_32F)
+            else if (depth_ == CV_32F)
                 data_ptr = std::make_shared<DataImpl<float>>(rows, cols, channels, eigen_mat);
             else
                 data_ptr = std::make_shared<DataImpl<double>>(rows, cols, channels, eigen_mat);
 
-            step_ = cols * channels * depthSize(depth);
+            step_ = cols * channels * depthSize(depth_);
         }
 
         // Shallow copy constructor (shares data)
@@ -316,8 +268,8 @@ namespace NsImage
         // ----- Deep copy -----
         Mat clone() const {
             if (empty()) return Mat();
-            Mat result(rows_, cols_, channels_, depth());
-            size_t row_bytes = cols_ * channels_ * depthSize(depth());
+            Mat result(rows_, cols_, format_);
+            size_t row_bytes = cols_ * channels_ * depthSize(depth_);
             const uint8_t* src_base = static_cast<const uint8_t*>(data_ptr->ptr());
             uint8_t* dst_base = static_cast<uint8_t*>(result.data_ptr->ptr());
             for (int i = 0; i < rows_; ++i) {
@@ -341,10 +293,11 @@ namespace NsImage
             assert(channel >= 0 && channel < channels_);
             // Optional: check type consistency
             assert((std::is_same<T, uint8_t>::value && depth() == CV_8U) ||
+                (std::is_same<T, int16_t>::value && depth() == CV_16S) ||
                 (std::is_same<T, int32_t>::value && depth() == CV_32S) ||
                 (std::is_same<T, float>::value && depth() == CV_32F) ||
                 (std::is_same<T, double>::value && depth() == CV_64F));
-            size_t elem_sz = depthSize(depth());
+            size_t elem_sz = depthSize(depth_);
             uint8_t* base = static_cast<uint8_t*>(data_ptr->ptr());
             size_t offset = (offset_row + row) * step_ +
                 (offset_col + col) * channels_ * elem_sz +
@@ -375,7 +328,7 @@ namespace NsImage
         int cols() const { return cols_; }
         int channels() const { return channels_; }
         int format() const { return format_; }
-        int depth() const { return data_ptr ? data_ptr->depth() : -1; }
+        int depth() const { return depth_;}
         int step() const { return step_; }
         bool empty() const { return rows_ == 0 || cols_ == 0 || !data_ptr; }
         int total() const { return rows_ * cols_; }
@@ -391,10 +344,11 @@ namespace NsImage
         Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> &getEigenMatrix()
         {
             assert(!empty());
-            assert((std::is_same<T, uint8_t>::value && depth() == CV_8U) ||
-                   (std::is_same<T, int32_t>::value && depth() == CV_32S) ||
-                   (std::is_same<T, float>::value && depth() == CV_32F) ||
-                   (std::is_same<T, double>::value && depth() == CV_64F));
+            assert((std::is_same<T, uint8_t>::value && depth_ == CV_8U) ||
+                   (std::is_same<T, int16_t>::value && depth_ == CV_16S) ||
+                   (std::is_same<T, int32_t>::value && depth_ == CV_32S) ||
+                   (std::is_same<T, float>::value && depth_ == CV_32F) ||
+                   (std::is_same<T, double>::value && depth_ == CV_64F));
             assert(isContinuous());
             return static_cast<DataImpl<T> *>(data_ptr.get())->data;
         }

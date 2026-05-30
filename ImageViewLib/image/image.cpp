@@ -103,72 +103,18 @@ namespace NsImage
             unsigned char* data = NULL;
             reader.readData(data);
             int width = reader.getWidth(), height = reader.getHeight(), channels = reader.getChannels();
-            Mat image(width, height, channels, CV_8U, data);
-            return image;
+            int format = (channels == 3 ? IMAGE_FORMAT_RGB24 : IMAGE_FORMAT_RGBA);
+            format = (channels == 1 ? IMAGE_FORMAT_Y8 : format);
+            return Mat(width, height, format, data);
         }
         return Mat(0, 0, 0);
-    }
-    static bool isSupportedFormat(int format)
-    {
-        return (
-            format == IMAGE_FORMAT_RGB24 ||
-            format == IMAGE_FORMAT_RGBA ||
-            format == IMAGE_FORMAT_AYUV ||
-            format == IMAGE_FORMAT_YUY2 ||
-            format == IMAGE_FORMAT_RAW8_RGGB ||
-            format == IMAGE_FORMAT_RAW8_RGGB ||
-            format == IMAGE_FORMAT_RAW8_GRBG ||
-            format == IMAGE_FORMAT_RAW8_BGGR ||
-            format == IMAGE_FORMAT_RAW8_GBRG);
-    }
-    static int mapToMatFormat(int csformat)
-    {
-        MatFormat format = CV_FMT_RGBA;
-        switch (csformat)
-        {
-        case IMAGE_FORMAT_RGBA:
-            format = CV_FMT_RGBA;
-            break;
-        case IMAGE_FORMAT_RGB24:
-            format = CV_FMT_RGB24;
-            break;
-        case IMAGE_FORMAT_AYUV:
-            format = CV_FMT_AYUV;
-            break;
-        case IMAGE_FORMAT_YUY2:
-            format = CV_FMT_YUYV;
-            break;
-        case IMAGE_FORMAT_RAW8_RGGB:
-            format = CV_FMT_BAYER_RGGB;
-            break;
-        case IMAGE_FORMAT_RAW8_GRBG:
-            format = CV_FMT_BAYER_GRBG;
-            break;
-        case IMAGE_FORMAT_RAW8_GBRG:
-            format = CV_FMT_BAYER_GBRG;
-            break;
-        default:
-            LOGE("not supported format %s", mapFormatToString(format).c_str());
-            break;
-        }
-        return format;
     }
     Mat ImRead(std::string path, int width, int height, int format)
     {
         unsigned char* data = NULL;
-        // Only support some RGB format and YUV format
-        if (isSupportedFormat(format))
-        {
-            ImRead(path, width, height, format, data);
-            MatFormat matFormat = (MatFormat)mapToMatFormat(format);
-            Mat image(width, height, matFormat, data);
-            return image;
-        }
-        else
-        {
-            LOGE("not supported format %s", mapFormatToString(format).c_str());
-            return Mat(0, 0, 0);
-        }
+        if(!ImRead(path, width, height, format, data))
+            return Mat(width, height, format, data);
+        return Mat(0,0,0);
     }
     void ImWrite(std::string path, Mat image, int format = IMAGE_FORMAT_NONE)
     {
@@ -281,7 +227,7 @@ namespace NsImage
             break;
         case CV_TRANS_RGB_TO_XYZ:
         {
-            assert(src.format() == CV_FMT_RGB24 || src.format() == CV_FMT_RGBA);
+            assert(src.format() == IMAGE_FORMAT_RGB24 || src.format() == IMAGE_FORMAT_RGBA);
             assert(src.channels() == dst.channels());
             assert(dst.depth() == CV_32F);
             RGBToXYZConverter converter;
@@ -302,7 +248,7 @@ namespace NsImage
         break;
         case CV_TRANS_XYZ_TO_RGB:
         {
-            assert(src.format() == CV_FMT_RGB24 || src.format() == CV_FMT_RGBA);
+            assert(src.format() == IMAGE_FORMAT_RGB24 || src.format() == IMAGE_FORMAT_RGBA);
             assert(src.channels() == dst.channels());
             assert(src.depth() == CV_32F);
             RGBToXYZConverter converter;

@@ -30,7 +30,7 @@ typedef struct _MainContext
 
 static int print_help(void)
 {
-    std::vector<NsFormat::ImgFormat> formatVec = NsFormat::querySupportFormats();
+    std::vector<int> formatVec = NsFormat::querySupportFormats();
     printf("ImageViewUtils <options>\n");
     printf("   --in,-i input file name\n");
     printf("   --cfg input config name\n");
@@ -45,7 +45,7 @@ static int print_help(void)
 #define ITERM_COUNT_LINE 8
         if (i % ITERM_COUNT_LINE == 0)
             printf("\t\t");
-        printf(" %12s ", mapFormatToString(formatVec[i]).c_str());
+        printf(" %12s ", NsFormat::mapFormatToString(formatVec[i]).c_str());
         if (i % ITERM_COUNT_LINE == (ITERM_COUNT_LINE - 1))
             printf("\n");
     }
@@ -187,14 +187,14 @@ int main(int argc, char** argv)
     {
         string subfix = getSubfix(ctx->normal_file);
         // printf("%s subfix %s \n",ctx->normal_file.c_str(),subfix.c_str());
-        if (subfix == ".bmp" && dformat == NsFormat::IMAGE_FORMAT_BGRA)
+        if (subfix == ".bmp" && dformat == NsFormat::IMAGE_FORMAT_RGBA)
         {
-            NsImage::Mat image(width, height, 4, NsImage::CV_8U, dstImage);
+            NsImage::Mat image(width, height, NsFormat::IMAGE_FORMAT_RGBA, dstImage);
             NsImage::ImWrite(ctx->dst_file.c_str(), image, NsFormat::IMAGE_FORMAT_BMP);
         }
         if (subfix == ".ppm" && dformat == NsFormat::IMAGE_FORMAT_RGB24)
         {
-            NsImage::Mat image(width, height, 3, NsImage::CV_8U, dstImage);
+            NsImage::Mat image(width, height, NsFormat::IMAGE_FORMAT_RGB24, dstImage);
             NsImage::ImWrite(ctx->dst_file.c_str(), image, NsFormat::IMAGE_FORMAT_PPM);
         }
         if ((subfix == ".jpg" || subfix == ".jpeg") &&
@@ -202,12 +202,12 @@ int main(int argc, char** argv)
         {
             if (dformat == NsFormat::IMAGE_FORMAT_RGB24)
             {
-                NsImage::Mat image(width, height, 3, NsImage::CV_8U, dstImage);
+                NsImage::Mat image(width, height, NsFormat::IMAGE_FORMAT_RGB24, dstImage);
                 NsImage::ImWrite(ctx->dst_file.c_str(), image, NsFormat::IMAGE_FORMAT_JPEG);
             }
             else
             {
-                NsImage::Mat image(width, height, 4, NsImage::CV_8U, dstImage);
+                NsImage::Mat image(width, height, NsFormat::IMAGE_FORMAT_RGBA, dstImage);
                 NsImage::ImWrite(ctx->dst_file.c_str(), image, NsFormat::IMAGE_FORMAT_JPEG);
             }
         }

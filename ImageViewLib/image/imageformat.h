@@ -33,6 +33,8 @@ namespace NsFormat
         IMAGE_FORMAT_Y210,
         IMAGE_FORMAT_Y216,
         IMAGE_FORMAT_YV16,
+        IMAGE_FORMAT_NV16,
+        IMAGE_FORMAT_NV61,
         IMAGE_FORMAT_P010,
         IMAGE_FORMAT_P016,
         // YUV420 series
@@ -102,6 +104,7 @@ namespace NsFormat
 
     unsigned int caculateImageSize(unsigned int width, unsigned int height, int format);
     unsigned int getImageBitsPerPix(int format);
+    unsigned int getImageDepth(int format);
     unsigned int getImageStride(int format, int width, int alignment);
     int mapStringToFormat(std::string value);
     std::string mapFormatToString(int value);
@@ -110,6 +113,6 @@ namespace NsFormat
     bool isYUVFormat(int format);
     bool isGRAYFormat(int format);
     bool isRAWFormat(int format);
-    std::vector<ImgFormat> querySupportFormats();
+    std::vector<int> querySupportFormats();
 }
 #endif // IMAGESTRUCT_H
