@@ -89,12 +89,6 @@ namespace NsImage
         }
         return readFileToMem(path.c_str(), requireSize, image);
     }
-    int ImWrite(std::string path, int width, int height, int format, unsigned char* image)
-    {
-        int requireSize = caculateImageSize(width, height, format);
-        assert(requireSize != 0);
-        return writeMemToFile(path.c_str(), requireSize, image);
-    }
     Mat ImRead(std::string path)
     {
         NsImageIO::ImageReader reader;
@@ -115,6 +109,22 @@ namespace NsImage
         if(!ImRead(path, width, height, format, data))
             return Mat(width, height, format, data);
         return Mat(0,0,0);
+    }
+
+    int ImWrite(std::string path, int width, int height,int format, unsigned char* image)
+    {
+        assert(format != IMAGE_FORMAT_NONE);
+        if (!NsFormat::isNormalFormat(format))
+        {
+            int requireSize = caculateImageSize(width, height, format);
+            assert(requireSize != 0);
+            return writeMemToFile(path.c_str(), requireSize, image);
+        }
+        else
+        {
+            LOGE("unsuportted format %s",NsFormat::mapFormatToString(format).c_str());
+        }
+        return 0;
     }
     void ImWrite(std::string path, Mat image, int format = IMAGE_FORMAT_NONE)
     {
