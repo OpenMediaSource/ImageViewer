@@ -849,8 +849,11 @@ namespace Application
             }
             ImGui::EndCombo();
         }
-        imgCtx->last_out_idx = imgCtx->cur_out_idx;
-        format = items[imgCtx->cur_out_idx];
+        if (imgCtx->last_out_idx != imgCtx->cur_out_idx)
+        {
+            imgCtx->last_out_idx = imgCtx->cur_out_idx;
+            format = items[imgCtx->cur_out_idx];
+        }
         ImGui::SameLine(); HelpMarker("image format here\n");
         std::string defaultOutdir = imgCtx->outDir;
         char output[256] = "";
@@ -936,25 +939,59 @@ namespace Application
         }
         if (ImGui::Button("Image Trans"))
         {
-            unsigned char* srcImage = imgCtx->image.data();
-            if (!NsFormat::isNormalFormat(imgCtx->format))
+            int ret = -1;
+            if (imgCtx->image.format() == format)
             {
-                srcImage = imgCtx->oriImage.data();
+                ret = NsImage::ImWrite(imgCtx->outDir, imgCtx->image, format);
+                if (ret)
+                {
+                    IMGUI_LOG_TEXT("ImWrite Image (%dx%d) %s to %s \n", width, height, NsFormat::mapFormatToString(imgCtx->format).c_str(),
+                        NsFormat::mapFormatToString(format).c_str());
+                }
             }
-            unsigned int dstSize = NsFormat::caculateImageSize(width, height, format);
-            unsigned char* dstImage = (unsigned char*)malloc(dstSize);
-            int ret = NsImage::ImConvert(width, height, imgCtx->image.format(), srcImage, format, dstImage);
-            if (!ret)
+            else if (imgCtx->oriImage.format() == format)
             {
-                IMGUI_LOG_TEXT("Covert Image (%dx%d) %s to %s \n", width, height, NsFormat::mapFormatToString(imgCtx->format).c_str(),
-                    NsFormat::mapFormatToString(format).c_str());
+                ret = NsImage::ImWrite(imgCtx->outDir, imgCtx->oriImage, format);
+                if (ret)
+                {
+                    IMGUI_LOG_TEXT("ImWrite Image (%dx%d) %s to %s \n", width, height, NsFormat::mapFormatToString(imgCtx->format).c_str(),
+                        NsFormat::mapFormatToString(format).c_str());
+                }
             }
-            ret = NsImage::ImWrite(imgCtx->outDir, width, height, format, dstImage);
-            if (!ret)
+            else
             {
-                IMGUI_LOG_TEXT("write %s failed\n", imgCtx->outDir.c_str());
+                NsImage::Mat image = imgCtx->image;
+                if (!NsFormat::isNormalFormat(imgCtx->format))
+                {
+                    image = imgCtx->oriImage;
+                }
+                if (NsFormat::isNormalFormat(format))
+                {
+                    ret = NsImage::ImWrite(imgCtx->outDir, image, format);
+                    if (ret)
+                    {
+                        IMGUI_LOG_TEXT("write %s failed\n", imgCtx->outDir.c_str());
+                    }
+                }
+                else
+                {
+                    unsigned char* srcImage = image.data();
+                    unsigned int dstSize = NsFormat::caculateImageSize(width, height, format);
+                    unsigned char* dstImage = (unsigned char*)malloc(dstSize);
+                    ret = NsImage::ImConvert(width, height, imgCtx->image.format(), srcImage, format, dstImage);
+                    if (ret)
+                    {
+                        IMGUI_LOG_TEXT("Covert Image (%dx%d) %s to %s \n", width, height, NsFormat::mapFormatToString(imgCtx->format).c_str(),
+                            NsFormat::mapFormatToString(format).c_str());
+                    }
+                    ret = NsImage::ImWrite(imgCtx->outDir, width, height, format, dstImage);
+                    if (ret)
+                    {
+                        IMGUI_LOG_TEXT("write %s failed\n", imgCtx->outDir.c_str());
+                    }
+                    if (dstImage)free(dstImage);
+                }
             }
-            if (dstImage)free(dstImage);
         }
         ImGui::End();
     }

@@ -126,7 +126,7 @@ namespace NsImage
         }
         return 0;
     }
-    void ImWrite(std::string path, Mat image, int format = IMAGE_FORMAT_NONE)
+    int ImWrite(std::string path, Mat image, int format = IMAGE_FORMAT_NONE)
     {
         unsigned char* data = image.data();
         if (format == IMAGE_FORMAT_NONE)
@@ -174,10 +174,22 @@ namespace NsImage
             NsImageIO::ImageWriter writer("gif");
             writer.write(path, image.data(), image.rows(), image.cols(), image.channels());
         }
+        else if (!NsFormat::isNormalFormat(format))
+        {
+            int width = image.rows();
+            int height = image.cols();
+            int format = image.format();
+            unsigned char* pImage = image.data();
+            int requireSize = caculateImageSize(width, height, format);
+            assert(requireSize != 0);
+            writeMemToFile(path.c_str(), requireSize, pImage);
+        }
         else
         {
             LOGE("not supported format %s", mapFormatToString(format).c_str());
+            return -1;
         }
+        return 0;
     }
     Mat ImCopy(Mat image)
     {
