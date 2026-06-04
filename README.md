@@ -1,73 +1,344 @@
 # ImageViewer
-ImageViewer是一个包含ImageView相关转换库和GUI程序的项目。
-# 项目说明
-    ImageViewerLib是提供图片操作的一系列的实现库。  
 
-## ImageViewer说明
-    ImageViewerAPP是使用libImageView的基于OpenGL的一个图片查看器。  
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![C++ Standard](https://img.shields.io/badge/C%2B%2B-17-blue.svg)](https://en.cppreference.com/w/cpp/17)
+[![Build System](https://img.shields.io/badge/build-CMake-green.svg)](https://cmake.org/)
 
-## ImageViewLib说明
-    实现各种Image格式的读取,转换工作和Image的方法封装
+ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图像查看器、图像处理核心库、命令行格式转换工具和单元测试框架。
 
-## ImageViewerUtils
-    ImageViewerUtils使用libImageView的基于命令行的编写的一个图片处理器。  
+---
 
-## ImageViewerTest
-    ImageViewerTest是基于谷歌测试框架gtest的一个单元测试项目,目前未使用.
+## 目录
 
-## ThirdParty
-    eigen:基础的数学运算库，主要包括线性代数的矩阵运算
-    stb:基础的图片处理开源头文件
+- [项目架构](#项目架构)
+- [功能特性](#功能特性)
+- [支持的图像格式](#支持的图像格式)
+- [目录结构](#目录结构)
+- [第三方依赖](#第三方依赖)
+- [编译指南](#编译指南)
+- [使用说明](#使用说明)
+- [参与贡献](#参与贡献)
+- [许可证](#许可证)
 
-# 编译步骤
-本项目使用cmake进行编译。
-## Windows环境
-SDK Version:sdk 10.22621.xxx
-WDK Version:10.22621.xxx（可选）
-## 编译
-windows 平台cmake编译(默认使用MinGW编译器)：
+---
+
+## 项目架构
+
 ```
-mkdir -p build && cd  build
-cmake .. -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=<Debug|Release>
+┌─────────────────────────────────────────────────────┐
+│                  ImageViewer                         │
+├───────────────┬──────────────┬──────────────────────┤
+│ ImageViewApp  │ ImageViewLib │  ImageViewUtils      │
+│ (GUI 查看器)   │ (核心库)      │  (命令行工具)          │
+├───────────────┴──────────────┴──────────────────────┤
+│                ImageViewTest (单元测试)               │
+└─────────────────────────────────────────────────────┘
+```
+
+### ImageViewApp — GUI 图像查看器
+
+基于 **Dear ImGui** + **OpenGL** 的 Windows 桌面图像查看器，提供：
+
+- 图像文件打开与预览（支持缩放、平移）
+- 多种图像格式探测与读取
+- 实时格式转换与导出
+- 像素级内存编辑器（Hex 视图）
+- 色域转换（sRGB ↔ XYZ）
+- 可调节的字体大小与 UI 主题
+- 图像探针（Shift+点击查看像素值）
+
+> 另有一个基于 **Qt** 的实验性版本位于 [ImageViewApp/src/](ImageViewApp/src/)，目前开发中。
+
+### ImageViewLib — 图像处理核心库
+
+静态库，封装了完整的图像 I/O 与处理能力：
+
+| 模块 | 路径 | 功能 |
+|------|------|------|
+| **图像 I/O** | `io/` | PNG / JPEG / BMP / GIF / TIFF / PPM / PGM / PBM / XPM 等格式的读写 |
+| **图像核心** | `image/` | Mat 类（类 OpenCV API）、格式定义、像素操作 |
+| **格式转换** | `process/` | RGB ↔ YUV ↔ RAW ↔ GRAY 全格式互转 |
+| **图像处理** | `process/` | 缩放、旋转、去噪、色彩空间转换 |
+| **OpenGL 工具** | `opengl/` | 着色器加载、GPU 图像处理 |
+| **工具函数** | `utils/` | 日志系统、文件工具、trace 调试 |
+
+### ImageViewUtils — 命令行工具
+
+基于 ImageViewLib 的命令行图像处理工具 `formattrans`，支持：
+
+- 批量图像格式转换
+- 自定义输入/输出分辨率与格式
+- 适用于自动化测试流水线
+
+### ImageViewTest — 单元测试
+
+基于 Google Test 框架的单元测试项目，覆盖格式转换等核心功能。
+
+---
+
+## 支持的图像格式
+
+### 标准图像格式（可读写）
+
+| 格式 | 扩展名 | 读 | 写 |
+|------|--------|----|-----|
+| PNG | `.png` | ✅ | ✅ |
+| JPEG | `.jpg` `.jpeg` | ✅ | ✅ |
+| BMP | `.bmp` | ✅ | ✅ |
+| GIF | `.gif` | ✅ | ✅ |
+| TIFF | `.tiff` `.tif` | ✅ | ✅ |
+| PPM | `.ppm` | ✅ | ✅ |
+| PGM | `.pgm` | ✅ | ✅ |
+| PBM | `.pbm` | ✅ | ✅ |
+
+### RGB 格式系列
+
+`RGBA` `BGRA` `ARGB` `ABGR` `RGBX` `BGRX` `XRGB` `XBGR` `RGB24` `BGR24` `RGBP` `BGRP` `RGB565` `BGR565` `ARGB64` `ABGR64` `AR30` `AB30` `ARGB4` `XRGB4` `A1RGB5` `X1RGB5`
+
+### YUV 格式系列
+
+| 系列 | 格式 |
+|------|------|
+| **YUV 4:4:4** | `YUV` `AYUV` `444P` `YV24` `YV32` `Y410` `Y416` |
+| **YUV 4:2:2** | `YUY2` `VYUY` `YVYU` `P208` `422H` `Y210` `Y216` `YV16` `NV16` `NV61` `P010` `P016` |
+| **YUV 4:2:0** | `NV12` `NV21` `YV12` `I420` `I010` |
+| **YUV 4:4:0** | `422V` |
+| **YUV 4:1:1** | `NV11` `411P` `411R` |
+
+### RAW Bayer 格式系列
+
+`RAW8` / `RAW10` / `RAW12` / `RAW16` 各支持 4 种 Bayer 排列：
+
+`RGGB` `GRBG` `BGGR` `GBRG`
+
+### 灰度格式
+
+`Y8` `Y16` `Y800`
+
+---
+
+## 目录结构
+
+```
+ImageViewer/
+├── CMakeLists.txt                  # 顶层 CMake 配置
+├── config.cmake                    # 构建时间配置脚本
+├── LICENSE                         # MIT 许可证
+├── README.md
+│
+├── ImageViewApp/                   # GUI 应用程序
+│   ├── CMakeLists.txt
+│   ├── app/
+│   │   ├── app.h                   # 应用上下文与状态定义
+│   │   ├── app.cpp                 # UI 渲染逻辑 (Dear ImGui)
+│   │   └── main.cpp                # Win32 + OpenGL 入口
+│   ├── imgui/                      # Dear ImGui 库源码
+│   │   ├── imgui.cpp / imgui.h
+│   │   ├── backend/                # Win32 / OpenGL3 后端
+│   │   └── plugins/                # 功能插件
+│   │       ├── imGuiFileDialog/    # 文件对话框
+│   │       ├── zoomableImage/      # 可缩放图像控件
+│   │       ├── memoryEditor/       # 内存十六进制编辑器
+│   │       ├── imgInspect/         # 像素探针
+│   │       └── imGuiNotify/        # Toast 通知
+│   └── src/                        # Qt 实验性版本 (开发中)
+│       ├── mainwindow.h/cpp
+│       ├── imageview.h/cpp
+│       ├── imagetabwidget.h/cpp
+│       └── ...
+│
+├── ImageViewLib/                   # 图像处理核心库
+│   ├── CMakeLists.txt
+│   ├── common/
+│   │   └── imagedefines.h          # 平台宏与通用定义
+│   ├── image/                      # 图像核心
+│   │   ├── image.h / image.cpp     # Mat 类 (类 OpenCV API)
+│   │   ├── imageformat.h / .cpp    # 格式枚举与元数据
+│   │   ├── imagecal.h / .cpp       # FFT 等数学运算
+│   │   ├── imagepixel.h / .cpp     # 像素级操作
+│   │   ├── imagergb.cpp            # RGB 格式转换
+│   │   ├── imageyuv.cpp            # YUV 格式转换
+│   │   └── imageraw.cpp            # RAW Bayer 转换
+│   ├── io/                         # 图像文件读写
+│   │   ├── imageio.h / .cpp        # I/O 调度器
+│   │   ├── imageinfo.h             # 格式探测
+│   │   ├── imagegif.h / .cpp       # GIF 解码
+│   │   ├── imageppm.h / .cpp       # PPM/PGM/PBM 编解码
+│   │   ├── imagetiff.h / .cpp      # TIFF 编解码 (TinyTIFF)
+│   │   ├── imagexpm.h              # XPM 编解码
+│   │   └── imagetiff/              # TinyTIFF 子库
+│   ├── process/                    # 图像处理
+│   │   ├── imagefmttrans.h / .cpp  # 格式转换调度
+│   │   ├── imagecstrans.h / .cpp   # 色彩空间转换
+│   │   ├── imagescale.h / .cpp     # 图像缩放
+│   │   ├── imagerotate.h / .cpp    # 图像旋转
+│   │   └── imagedenoise.h / .cpp   # 图像去噪
+│   ├── opengl/                     # OpenGL 工具
+│   │   ├── imagepro.h / .cpp       # GPU 图像处理
+│   │   ├── shaderloader.h / .cpp   # 着色器加载器
+│   │   └── shaders_string.h        # 内嵌 GLSL 源码
+│   ├── utils/                      # 工具函数
+│   │   ├── imageutils.h / .cpp     # 文件与字符串工具
+│   │   ├── log.h / .cpp            # 日志系统
+│   │   └── imagetrace.h / .cpp     # 调试 trace
+│   └── Eigen/                      # Eigen 线性代数库
+│
+├── ImageViewUtils/                 # 命令行工具
+│   ├── CMakeLists.txt
+│   ├── common/
+│   │   ├── cmdline.h               # 命令行解析
+│   │   └── inireader.h / .cpp      # INI 配置读取
+│   └── formattrans/
+│       └── formatrans.cpp          # 格式转换主程序
+│
+├── ImageViewTest/                  # 单元测试
+│   ├── CMakeLists.txt
+│   ├── gtest/                      # Google Test 框架
+│   └── unittest/
+│       └── src/
+│           ├── main.cpp
+│           ├── testTransferFunc.cpp
+│           ├── test.h
+│           ├── testdata.h
+│           └── testdef.h
+│
+└── resource/                       # 测试资源
+    ├── testImage/                  # 测试用图片
+    ├── outImage/                   # 输出目录
+    └── res/                        # 应用资源
+```
+
+---
+
+## 第三方依赖
+
+| 库 | 版本 | 用途 | 许可 |
+|----|------|------|------|
+| [Dear ImGui](https://github.com/ocornut/imgui) | latest | GUI 框架 | MIT |
+| [Eigen](https://eigen.tuxfamily.org/) | 3.x | 线性代数 / 矩阵运算 | MPL 2.0 |
+| [stb](https://github.com/nothings/stb) | latest | 图像编解码 (PNG/JPEG/BMP) | MIT / Public Domain |
+| [TinyTIFF](https://github.com/jkriege2/TinyTIFF) | 3.x | TIFF 读写 | LGPL |
+| [Google Test](https://github.com/google/googletest) | 1.x | 单元测试框架 | BSD-3 |
+| [imageinfo](https://github.com/xiaozhuai/imageinfo) | latest | 图像格式探测 | MIT |
+
+---
+
+## 编译指南
+
+### 前置要求
+
+- **CMake** ≥ 3.16
+- **C++17** 编译器
+  - Windows: MSVC 2022 或 MinGW-w64 (GCC ≥ 8)
+  - Linux: GCC ≥ 8 或 Clang ≥ 10
+- **OpenGL** 开发库 (Linux 需安装 `libgl1-mesa-dev`)
+
+### Windows
+
+#### MinGW-w64
+
+```bash
+mkdir -p build && cd build
+cmake .. -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
 mingw32-make -j8
 ```
-or
-```
-cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=<Debug|Release>
+
+或使用单行命令：
+
+```bash
+cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 8
 ```
-windows平台vs2022编译：
-```
+
+#### Visual Studio 2022
+
+```bash
 cmake -S . -B build -G "Visual Studio 17 2022"
-cmake --build build --parallel 8 --config <Debug|Release>
+cmake --build build --parallel 8 --config Release
 ```
-## Linux环境
-linux 平台cmake编译：
-```
-mkdir -p build && cd  build
-cmake .. -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=<Debug|Release>
-make -j8
-```
-or
-```
-cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=<Debug|Release>
-cmake --build build --parallel 8 
-```
-cmake 执行额外目标任务
-```
-cd build && make TestTask
-cd build && make DeliveryTask
-```
-# 参与贡献
 
-诚邀各个开发者进行共同开发。
+### Linux
 
+```bash
+cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel 8
+```
 
-# 特技
+### 构建产物
 
-1.  使用 Readme\_XXX.md 来支持不同的语言，例如 Readme\_en.md, Readme\_zh.md
-2.  Gitee 官方博客 [blog.gitee.com](https://blog.gitee.com)
-3.  你可以 [https://gitee.com/explore](https://gitee.com/explore) 这个地址来了解 Gitee 上的优秀开源项目
-4.  [GVP](https://gitee.com/gvp) 全称是 Gitee 最有价值开源项目，是综合评定出的优秀开源项目
-5.  Gitee 官方提供的使用手册 [https://gitee.com/help](https://gitee.com/help)
-6.  Gitee 封面人物是一档用来展示 Gitee 会员风采的栏目 [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+| 目标 | 输出 |
+|------|------|
+| `ImageViewApp` | `ImageViewApp.exe` (Windows GUI) |
+| `ImageView` | `libImageView.a` (静态库) |
+| `formattrans` | `formattrans(.exe)` (命令行工具) |
+| `ImageViewTest` | 单元测试可执行文件 |
+
+---
+
+## 使用说明
+
+### ImageViewApp (GUI)
+
+启动后通过菜单操作：
+
+- **File → Open** (`Ctrl+O`): 打开图像文件，自动探测格式
+- **Image Window → View → CtrlPanel**: 显示缩放/平移控制面板
+- **Image Window → View → HexPanel**: 打开像素级十六进制编辑器
+- **Image Window → Operation → Format Trans**: 格式转换与导出
+- **Shift+Click**: 在图像上探针查看像素值
+- **Settings → FontSize**: 调整 UI 字体大小
+- **Tools → ColorPicker**: 取色器工具
+
+### formattrans (命令行)
+
+```bash
+# 基本格式转换
+formattrans -i input.rgb --is 1920x1080@RGB24 --os 1920x1080@NV12 -o output.yuv
+
+# 转换并生成预览图
+formattrans -i input.yuv --is 640x480@NV12 --os 640x480@BGRA -o output.rgb --pic preview.bmp
+```
+
+参数说明：
+
+| 参数 | 说明 |
+|------|------|
+| `-i <file>` | 输入文件路径 |
+| `--is WxH@FORMAT` | 输入分辨率与格式 |
+| `--os WxH@FORMAT` | 输出分辨率与格式 |
+| `-o <file>` | 输出文件路径 |
+| `--pic <file>` | 将输出同时保存为图片预览 |
+
+---
+
+## 参与贡献
+
+欢迎任何形式的贡献！包括但不限于：
+
+- 🐛 报告 Bug 或提交 Feature Request
+- 📝 改进文档和注释
+- 🔧 修复 Bug 或实现新功能
+- 🧪 编写单元测试
+- 🎨 改进 UI/UX 设计
+
+### 贡献流程
+
+1. Fork 本仓库
+2. 创建特性分支 (`git checkout -b feature/amazing-feature`)
+3. 提交更改 (`git commit -m 'feat: add amazing feature'`)
+4. 推送到分支 (`git push origin feature/amazing-feature`)
+5. 创建 Pull Request
+
+### 代码风格
+
+- C++17 标准
+- 命名空间: `NsImage` (图像核心) / `NsFormat` (格式) / `NsUtils` (工具)
+- 遵循周边代码的命名与注释风格
+
+---
+
+## 许可证
+
+本项目基于 [MIT License](LICENSE) 开源。
+
+第三方库分别遵循其各自的许可证，详见各库的 `LICENSE` 文件。
