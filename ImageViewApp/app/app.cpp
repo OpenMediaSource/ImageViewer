@@ -302,6 +302,7 @@ namespace Application
         NsImage::Mat oriImage;//image original data read from file
         NsImage::Mat image;
         unsigned char* dataPtr;//image data pointer,point to mat.data()
+        std::vector<unsigned char> grayPixelBuffer; //per-image buffer for gray-to-RGBA conversion
 
         //window ctrl option
         bool imgWindowOpen;
@@ -726,7 +727,7 @@ namespace Application
                     imgCtx->format, imgCtx->fileSize);
                 imgCtx->hasImageProbed = (ret == 0 ? true : false);
                 APPCtx->imageBits.set(imgCtx->imageID);
-                APPCtx->imageContext[imgCtx->imageID] = static_cast<void*>(imgCtx);
+                APPCtx->imageContext[imgCtx->imageID] = imgCtx;
                 // action
             }
             // close
@@ -870,27 +871,27 @@ namespace Application
         if (ImGui::Button("Choose Dir"))
         {
 
-            if (format = NsFormat::IMAGE_FORMAT_PNG)
+            if (format == NsFormat::IMAGE_FORMAT_PNG)
             {
                 defaultFile = "output.png";
                 defaultFilter = ".png";
             }
-            else if (format = NsFormat::IMAGE_FORMAT_JPEG)
+            else if (format == NsFormat::IMAGE_FORMAT_JPEG)
             {
                 defaultFile = "output.jpg";
                 defaultFilter = ".jpg";
             }
-            else if (format = NsFormat::IMAGE_FORMAT_BMP)
+            else if (format == NsFormat::IMAGE_FORMAT_BMP)
             {
                 defaultFile = "output.bmp";
                 defaultFilter = ".bmp";
             }
-            else if (format = NsFormat::IMAGE_FORMAT_TIFF)
+            else if (format == NsFormat::IMAGE_FORMAT_TIFF)
             {
                 defaultFile = "output.tiff";
                 defaultFilter = ".tiff";
             }
-            else if (format = NsFormat::IMAGE_FORMAT_GIF)
+            else if (format == NsFormat::IMAGE_FORMAT_GIF)
             {
                 defaultFile = "output.gif";
                 defaultFilter = ".gif";
@@ -997,94 +998,95 @@ namespace Application
     }
     static bool LoadImageData(ImageContext* imgCtx)
     {
-        bool readSuccess = false;
-        if (imgCtx->image.empty() == false)
+        // Already loaded — nothing to do
+        if (!imgCtx->image.empty())
         {
             return true;
         }
-        if (!imgCtx->path.empty() && imgCtx->hasImageLoaded == false)
+
+        // Nothing to load or already attempted
+        if (imgCtx->path.empty() || imgCtx->hasImageLoaded)
         {
-            if (imgCtx->hasImageProbed)
+            return false;
+        }
+
+        bool readSuccess = false;
+
+        // --- Phase 1: try loading using probed format info ---
+        if (imgCtx->hasImageProbed)
+        {
+            NsImage::Mat mat(0, 0, 0);
+            if (NsFormat::isNormalFormat(imgCtx->format))
             {
-                //only rgba or rgb24 can be loaded by OpenGL
-                NsImage::Mat mat(0, 0, 0);
-                if (NsFormat::isNormalFormat(imgCtx->format))
-                {
-                    mat = NsImage::ImRead(imgCtx->path);
-                    if (mat.cols() == 0 || mat.rows() == 0)
-                    {
-                        readSuccess = false;
-                        AppNoticeMessage("Load Failed", "Load image failed", ImGuiToastType_Error, 500);
-                    }
-                    else
-                    {
-                        readSuccess = true;
-                        imgCtx->image = mat;
-                        imgCtx->oriImage = mat;
-                        goto end_point;
-                    }
-                }
-                else
-                {
-                    if (imgCtx->format == NsFormat::IMAGE_FORMAT_RGBA || imgCtx->format == NsFormat::IMAGE_FORMAT_RGB24)
-                        mat = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format);
-                    if (mat.cols() == 0 || mat.rows() == 0)
-                    {
-                        readSuccess = false;
-                    }
-                    else
-                    {
-                        readSuccess = true;
-                        imgCtx->image = mat;
-                        imgCtx->oriImage = mat;
-                        goto end_point;
-                    }
-                }
+                mat = NsImage::ImRead(imgCtx->path);
             }
-            if (readSuccess == false)
+            else if (imgCtx->format == NsFormat::IMAGE_FORMAT_RGBA ||
+                     imgCtx->format == NsFormat::IMAGE_FORMAT_RGB24)
             {
-                imgCtx->hasImageProbed = false;
-                unsigned int srcSize = NsFormat::caculateImageSize(imgCtx->width, imgCtx->height, imgCtx->format);
-                if (imgCtx->fileSize == srcSize)
-                {
-                    //only rgba or rgb24 can be loaded by OpenGL
-                    NsImage::Mat mat(0, 0, 0);
-                    if (imgCtx->format == NsFormat::IMAGE_FORMAT_RGBA || imgCtx->format == NsFormat::IMAGE_FORMAT_RGB24)
-                        mat = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format);
-                    if (mat.cols() == 0 || mat.rows() == 0)
-                    {
-                        readSuccess = false;
-                    }
-                    else
-                    {
-                        readSuccess = true;
-                        imgCtx->image = mat;
-                        imgCtx->oriImage = mat;
-                    }
-                    if (readSuccess == false)
-                    {
-                        unsigned char* srcImage = NULL, * dstImage = NULL;
-                        srcImage = (unsigned char*)malloc(srcSize);
-                        int ret = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format, srcImage);
-                        assert(ret == 0);
-                        imgCtx->oriImage = NsImage::Mat(imgCtx->width, imgCtx->height, imgCtx->format, srcImage);
-                        unsigned int dstSize = NsFormat::caculateImageSize(imgCtx->width, imgCtx->height, NsFormat::IMAGE_FORMAT_RGBA);
-                        dstImage = (unsigned char*)malloc(dstSize);
-                        ret = NsImage::ImConvert(imgCtx->width, imgCtx->height, imgCtx->format, srcImage, NsFormat::IMAGE_FORMAT_RGBA, dstImage);
-                        assert(ret == 0);
-                        imgCtx->image = NsImage::Mat(imgCtx->width, imgCtx->height,NsFormat::IMAGE_FORMAT_RGBA, dstImage);
-                        readSuccess = true;
-                        if (srcImage)free(srcImage);
-                        if (dstImage)free(dstImage);
-                    }
-                }
+                mat = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format);
             }
-            if (readSuccess == false)
+
+            if (mat.cols() > 0 && mat.rows() > 0)
             {
-                AppNoticeMessage("Load Failed", "Load image failed", ImGuiToastType_Error, 500);
+                imgCtx->image = mat;
+                imgCtx->oriImage = mat;
+                imgCtx->hasImageLoaded = true;
+                return true;
             }
         }
-    end_point:
+
+        // --- Phase 2: fallback — probe failed or not probed, try raw read ---
+        imgCtx->hasImageProbed = false;
+        unsigned int srcSize = NsFormat::caculateImageSize(
+            imgCtx->width, imgCtx->height, imgCtx->format);
+
+        if (imgCtx->fileSize == srcSize)
+        {
+            NsImage::Mat mat(0, 0, 0);
+            if (imgCtx->format == NsFormat::IMAGE_FORMAT_RGBA ||
+                imgCtx->format == NsFormat::IMAGE_FORMAT_RGB24)
+            {
+                mat = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format);
+            }
+
+            if (mat.cols() > 0 && mat.rows() > 0)
+            {
+                imgCtx->image = mat;
+                imgCtx->oriImage = mat;
+                readSuccess = true;
+            }
+            else
+            {
+                // Raw load as opaque format, then convert to RGBA for OpenGL
+                unsigned char* srcImage = (unsigned char*)malloc(srcSize);
+                int ret = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height,
+                                          imgCtx->format, srcImage);
+                assert(ret == 0);
+                imgCtx->oriImage = NsImage::Mat(imgCtx->width, imgCtx->height,
+                                                imgCtx->format, srcImage);
+
+                unsigned int dstSize = NsFormat::caculateImageSize(
+                    imgCtx->width, imgCtx->height, NsFormat::IMAGE_FORMAT_RGBA);
+                unsigned char* dstImage = (unsigned char*)malloc(dstSize);
+                ret = NsImage::ImConvert(imgCtx->width, imgCtx->height,
+                                         imgCtx->format, srcImage,
+                                         NsFormat::IMAGE_FORMAT_RGBA, dstImage);
+                assert(ret == 0);
+                imgCtx->image = NsImage::Mat(imgCtx->width, imgCtx->height,
+                                             NsFormat::IMAGE_FORMAT_RGBA, dstImage);
+                readSuccess = true;
+
+                free(srcImage);
+                free(dstImage);
+            }
+        }
+
+        if (!readSuccess)
+        {
+            AppNoticeMessage("Load Failed", "Load image failed",
+                             ImGuiToastType_Error, 500);
+        }
+
         imgCtx->hasImageLoaded = true;
         return readSuccess;
     }
@@ -1172,22 +1174,21 @@ namespace Application
             //convert gray color to RGBA format
             interFormat = GL_RGBA;
             format = GL_RGBA;
-            static std::vector<unsigned char> pixel;
-            static bool dataFilled = false;
-            if (!dataFilled)
+            size_t requiredSize = width * height * 4;
+            if (imgCtx->grayPixelBuffer.size() != requiredSize)
             {
-                pixel.reserve(width * height * 4);
+                imgCtx->grayPixelBuffer.resize(requiredSize);
                 for (int i = 0;i < height;i++)
                     for (int j = 0;j < width;j++)
                     {
-                        pixel[(i * width + j) * 4 + 0] = imgCtx->image.at<unsigned char>(j, i);
-                        pixel[(i * width + j) * 4 + 1] = imgCtx->image.at<unsigned char>(j, i);
-                        pixel[(i * width + j) * 4 + 2] = imgCtx->image.at<unsigned char>(j, i);
-                        pixel[(i * width + j) * 4 + 3] = 0xff;
+                        unsigned char val = imgCtx->image.at<unsigned char>(j, i);
+                        imgCtx->grayPixelBuffer[(i * width + j) * 4 + 0] = val;
+                        imgCtx->grayPixelBuffer[(i * width + j) * 4 + 1] = val;
+                        imgCtx->grayPixelBuffer[(i * width + j) * 4 + 2] = val;
+                        imgCtx->grayPixelBuffer[(i * width + j) * 4 + 3] = 0xff;
                     }
-                dataFilled = true;
             }
-            dataPtr = pixel.data();
+            dataPtr = imgCtx->grayPixelBuffer.data();
 #endif
         }
         // Upload image data to texture
@@ -1350,7 +1351,7 @@ namespace Application
         if (appContext.ShowAppColorPicker) { RenderColorPicker(&appContext.ShowAppColorPicker); }
         for (std::size_t i = 0; i < appContext.imageBits.size(); ++i) {
             if (appContext.imageBits.test(i)) {
-                ImageContext* imgCtx = (ImageContext*)appContext.imageContext[i];
+                ImageContext* imgCtx = appContext.imageContext[i];
                 if (imgCtx->imgWindowOpen)
                 {
                     RenderImageWindow(imgCtx);
@@ -1373,7 +1374,7 @@ namespace Application
         IMGUI_LOG_FINISH();
         for (std::size_t i = 0; i < appContext.imageBits.size(); ++i) {
             if (appContext.imageBits.test(i)) {
-                ImageContext* imgCtx = (ImageContext*)appContext.imageContext[i];
+                ImageContext* imgCtx = appContext.imageContext[i];
                 if (imgCtx->textureId)
                     glDeleteTextures(1, &imgCtx->textureId);
                 if (imgCtx->demoTextureId)

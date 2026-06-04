@@ -72,20 +72,14 @@ namespace NsImage
         if (image == NULL)
         {
             image = (uint8_t*)malloc(requireSize);
-            if (im_shared_buf == nullptr)
+            if (image == nullptr)
             {
-                im_shared_buf = std::make_shared<unsigned char>(image, [](unsigned char* p)
-                    {
-                        free(p);
-                    });
+                LOGE("malloc failed, requireSize=%d", requireSize);
+                return -1;
             }
-            else
-            {
-                im_shared_buf.reset(image, [](unsigned char* p)
-                    {
-                        free(p);
-                    });
-            }
+            // Use shared_ptr to manage lifetime of malloc'd buffer.
+            // When a new image is loaded, the old buffer is automatically freed.
+            im_shared_buf = std::shared_ptr<unsigned char>(image, free);
         }
         return readFileToMem(path.c_str(), requireSize, image);
     }
@@ -202,6 +196,25 @@ namespace NsImage
     }
     Mat ImFlip(Mat image)
     {
+        if (image.empty())
+            return Mat();
+        Mat result = image.clone();
+        int rows = result.rows();
+        int cols = result.cols();
+        int channels = result.channels();
+        for (int i = 0; i < rows / 2; i++)
+        {
+            for (int j = 0; j < cols; j++)
+            {
+                for (int c = 0; c < channels; c++)
+                {
+                    unsigned char temp = result.at<unsigned char>(i, j, c);
+                    result.at<unsigned char>(i, j, c) = result.at<unsigned char>(rows - 1 - i, j, c);
+                    result.at<unsigned char>(rows - 1 - i, j, c) = temp;
+                }
+            }
+        }
+        return result;
     }
     int ImSplit(Mat image, Mat& out, int chanel_idx)
     {

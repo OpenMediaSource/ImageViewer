@@ -4,8 +4,13 @@
 #include <string>
 #include <vector>
 #include <bitset>
+
+
 namespace Application
 {
+    // Forward declaration — full definition in app.cpp
+    struct _ImageContext;
+
     typedef enum _APPStatus
     {
         STATUS_UNKOWN,
@@ -28,7 +33,7 @@ namespace Application
         std::string openPath;
         std::string LogString;
         //image windows ctx and valid slots
-        void* imageContext[MAX_IMAGE_WINDOW_COUNT];
+        struct _ImageContext* imageContext[MAX_IMAGE_WINDOW_COUNT];
         std::bitset<MAX_IMAGE_WINDOW_COUNT> imageBits;
     }AppContext;
     static void RenderWindowMenuBarFileOption(AppContext* APPCtx);
