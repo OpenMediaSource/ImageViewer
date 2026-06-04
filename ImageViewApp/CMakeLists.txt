@@ -24,6 +24,7 @@ include_directories(${ImGuiLibDir}/plugins)
 include_directories(${ImageViewLibDir}/image)
 include_directories(${ImageViewLibDir}/utils)
 include_directories(${ImageViewLibDir}/io)
+include_directories(${ImageViewLibDir}/common)
 include_directories(${ImageViewLibDir})
 link_directories(${ImageViewLibDir})
 

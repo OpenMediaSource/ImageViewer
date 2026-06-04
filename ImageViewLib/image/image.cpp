@@ -14,55 +14,57 @@
 namespace NsImage
 {
     using namespace NsFormat;
-    static int readFileToMem(const char* filename, int size, unsigned char* image)
+    static ImageError readFileToMem(const char* filename, int size, unsigned char* image)
     {
         if (image == nullptr)
         {
             LOGI("image ptr is null");
-            return -1;
+            return IMAGE_ERROR_NULL_POINTER;
         }
 
         if (access(filename, F_OK))
         {
             LOGE("file %s not exsist", filename);
-            return -1;
+            return IMAGE_ERROR_FILE_NOT_FOUND;
         }
         FILE* fd = fopen(filename, "rb");
         if (fd == NULL)
         {
             LOGE("open failed!");
-            exit(1);
+            return IMAGE_ERROR_FILE_OPEN_FAILED;
         }
         size_t read_size = fread(image, size, 1, fd);
-        if (read_size < 0)
+        if (read_size <= 0)
         {
             LOGI("read file %s failed", filename);
-            return -2;
+            fclose(fd);
+            return IMAGE_ERROR_FILE_READ_FAILED;
         }
         fclose(fd);
-        return 0;
+        return IMAGE_ERROR_OK;
     }
-    static int writeMemToFile(const char* filename, int size, unsigned char* image)
+    static ImageError writeMemToFile(const char* filename, int size, unsigned char* image)
     {
         if (image == nullptr)
         {
             LOGE("image ptr is null");
-            return -1;
+            return IMAGE_ERROR_NULL_POINTER;
         }
         FILE* fd = fopen(filename, "wb");
         if (fd == NULL)
         {
             LOGE("open file %s failed!", filename);
-            exit(1);
+            return IMAGE_ERROR_FILE_OPEN_FAILED;
         }
         size_t write_size = fwrite(image, size, 1, fd);
-        if (write_size < 0)
+        if (write_size <= 0)
         {
             LOGE("write file %s failed", filename);
-            return -2;
+            fclose(fd);
+            return IMAGE_ERROR_FILE_WRITE_FAILED;
         }
         fclose(fd);
-        return 0;
+        return IMAGE_ERROR_OK;
     }
     int ImRead(std::string path, int width, int height, int format, unsigned char*& image)
     {
@@ -75,9 +77,10 @@ namespace NsImage
             if (image == nullptr)
             {
                 LOGE("malloc failed, requireSize=%d", requireSize);
-                return -1;
+                return IMAGE_ERROR_OUT_OF_MEMORY;
             }
             // Use shared_ptr to manage lifetime of malloc'd buffer.
+            // When a new image is loaded, the old buffer is automatically freed.
             // When a new image is loaded, the old buffer is automatically freed.
             im_shared_buf = std::shared_ptr<unsigned char>(image, free);
         }
@@ -116,9 +119,9 @@ namespace NsImage
         }
         else
         {
-            LOGE("unsuportted format %s",NsFormat::mapFormatToString(format).c_str());
+            LOGE("unsupported format %s for raw write", NsFormat::mapFormatToString(format).c_str());
+            return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
         }
-        return 0;
     }
     int ImWrite(std::string path, Mat image, int format = IMAGE_FORMAT_NONE)
     {
@@ -181,7 +184,7 @@ namespace NsImage
         else
         {
             LOGE("not supported format %s", mapFormatToString(format).c_str());
-            return -1;
+            return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
         }
         return 0;
     }
@@ -312,23 +315,23 @@ namespace NsImage
             if (yuv_to_rgb(src, srcFormat, dst, dstFormat, width, height))
             {
                 LOGE("yuv to rgb transfer failed");
-                return -1;
+                return IMAGE_ERROR_CONVERSION_FAILED;
             }
         }
         else if (isYUVFormat(srcFormat) && isYUVFormat(dstFormat))
         {
             if (yuv_to_yuv(src, srcFormat, dst, dstFormat, width, height))
             {
-                LOGE("yuv to rgb transfer failed");
-                return -1;
+                LOGE("yuv to yuv transfer failed");
+                return IMAGE_ERROR_CONVERSION_FAILED;
             }
         }
         else if (isRGBFormat(srcFormat) && isYUVFormat(dstFormat))
         {
             if (rgb_to_yuv(src, srcFormat, dst, dstFormat, width, height))
             {
-                LOGE("yuv to rgb transfer failed");
-                return -1;
+                LOGE("rgb to yuv transfer failed");
+                return IMAGE_ERROR_CONVERSION_FAILED;
             }
         }
         else if (isRGBFormat(srcFormat) && isRGBFormat(dstFormat))
@@ -336,7 +339,7 @@ namespace NsImage
             if (rgb_to_rgb(src, srcFormat, dst, dstFormat, width, height))
             {
                 LOGE("rgb to rgb transfer failed");
-                return -1;
+                return IMAGE_ERROR_CONVERSION_FAILED;
             }
         }
         else if (isRGBFormat(srcFormat) && isRAWFormat(dstFormat))
@@ -344,32 +347,32 @@ namespace NsImage
             if (rgb_to_raw(src, srcFormat, dst, dstFormat, width, height))
             {
                 LOGE("rgb to raw transfer failed");
-                return -1;
+                return IMAGE_ERROR_CONVERSION_FAILED;
             }
         }
         else if (isRAWFormat(srcFormat) && isRGBFormat(dstFormat))
         {
             if (raw_to_rgb(src, srcFormat, dst, dstFormat, width, height))
             {
-                LOGE("rgb to rgb transfer failed");
-                return -1;
+                LOGE("raw to rgb transfer failed");
+                return IMAGE_ERROR_CONVERSION_FAILED;
             }
         }
         else if (isRAWFormat(srcFormat) && isRAWFormat(dstFormat))
         {
             if (raw_to_raw(src, srcFormat, dst, dstFormat, width, height))
             {
-                LOGE("rgb to rgb transfer failed");
-                return -1;
+                LOGE("raw to raw transfer failed");
+                return IMAGE_ERROR_CONVERSION_FAILED;
             }
         }
         else
         {
             LOGE("transfer src format %s to dst format %s not supported",
                 mapFormatToString(srcFormat).c_str(), mapFormatToString(dstFormat).c_str());
-            return -1;
+            return IMAGE_ERROR_UNSUPPORTED_CONVERSION;
         }
-        return 0;
+        return IMAGE_ERROR_OK;
     }
     int ImScale(int srcW, int srcH, unsigned char* src, int dstW, int dstH, int format, unsigned char* dst)
     {

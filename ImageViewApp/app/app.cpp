@@ -121,6 +121,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "image.h"
 #include "imageformat.h"
 #include "imageutils.h"
+#include "imagedefines.h"
 
 #include "imGuiFileDialog/ImGuiFileDialog.h"
 #include "zoomableImage/imgui_zoomable_image.h"
@@ -130,8 +131,20 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "imGuiNotify/tahoma.h"
 
 #include <iostream>
-#include <utility> 
+#include <utility>
 #include <memory>
+
+// ===================================================================
+// Cross-platform async primitives
+//   Windows → Win32 native threads (zero DLL dependency)
+//   Linux   → C++11 std::thread
+// ===================================================================
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <thread>
+#include <atomic>
+#endif
 namespace Application
 {
     ////////////////MIROCAL DEFINES//////////////////////////
@@ -282,6 +295,19 @@ namespace Application
             ImGui::End();
         }
     };
+    // Result produced by background image loading thread.
+    // No OpenGL calls — only CPU-side Mat construction.
+    struct AsyncLoadResult {
+        bool success;
+        NsImage::Mat image;      // RGBA for OpenGL display
+        NsImage::Mat oriImage;   // original format data
+        int width;
+        int height;
+        int channels;
+        int errorCode;
+        std::string errorMessage;
+    };
+
     typedef struct _ImageContext
     {
         int imageID;
@@ -303,6 +329,17 @@ namespace Application
         NsImage::Mat image;
         unsigned char* dataPtr;//image data pointer,point to mat.data()
         std::vector<unsigned char> grayPixelBuffer; //per-image buffer for gray-to-RGBA conversion
+
+        // Async loading state — cross-platform
+        bool isLoading = false;
+#ifdef _WIN32
+        HANDLE loadThread = NULL;           // Win32 native thread
+        volatile LONG loadComplete = 0;     // 0=pending, 1=done
+#else
+        std::thread loadThread;             // C++11 thread
+        std::atomic<bool> loadComplete{false};
+#endif
+        AsyncLoadResult loadResult;         // filled by worker thread
 
         //window ctrl option
         bool imgWindowOpen;
@@ -996,99 +1033,270 @@ namespace Application
         }
         ImGui::End();
     }
+    // Forward declarations for GL functions called from PollAsyncLoads
+    static void LoadUserImageToGL(ImageContext* imgCtx);
+    static void LoadDefaultImageToGL(ImageContext* imgCtx);
+
+    // ========================================================================
+    // Cross-platform async loading
+    // ========================================================================
+
+    static AsyncLoadResult LoadImageDataAsync(
+        std::string path, int width, int height,
+        int format, bool hasProbed, unsigned long fileSize);
+
+    // Platform-dependent inline helpers for thread + atomic operations
+#ifdef _WIN32
+    inline void AsyncDoneReset(volatile LONG& f)    { InterlockedExchange(&f, 0); }
+    inline void AsyncDoneSignal(volatile LONG& f)   { InterlockedExchange(&f, 1); }
+    inline bool AsyncDoneIsReady(volatile LONG& f)  { return InterlockedExchange(&f, 0) == 1; }
+    inline void AsyncThreadReap(HANDLE& h)          { if (h) { WaitForSingleObject(h, INFINITE); CloseHandle(h); h = NULL; } }
+#else
+    inline void AsyncDoneReset(std::atomic<bool>& f)   { f.store(false); }
+    inline void AsyncDoneSignal(std::atomic<bool>& f)  { f.store(true); }
+    inline bool AsyncDoneIsReady(std::atomic<bool>& f) { return f.exchange(false); }
+    inline void AsyncThreadReap(std::thread& t)         { if (t.joinable()) t.join(); }
+#endif
+
+    // Parameter block for worker thread (heap-allocated, freed by thread proc)
+    struct LoadThreadParams {
+        ImageContext* imgCtx;
+        std::string path;
+        int width;
+        int height;
+        int format;
+        bool hasProbed;
+        unsigned long fileSize;
+    };
+
+    // Background thread procedure — CPU-only, no OpenGL, platform-independent
+    static void LoadThreadProcImpl(void* vp)
+    {
+        LoadThreadParams* p = (LoadThreadParams*)vp;
+
+        p->imgCtx->loadResult = LoadImageDataAsync(
+            p->path, p->width, p->height,
+            p->format, p->hasProbed, p->fileSize);
+
+        AsyncDoneSignal(p->imgCtx->loadComplete);
+        delete p;
+    }
+#ifdef _WIN32
+    static DWORD WINAPI LoadThreadProcWin32(LPVOID lpParam) {
+        LoadThreadProcImpl(lpParam); return 0;
+    }
+#endif
+
+    // ========================================================================
+    // Background-thread image loader — NO OpenGL calls, NO imgCtx mutation
+    // ========================================================================
+    static AsyncLoadResult LoadImageDataAsync(
+        std::string path, int width, int height,
+        int format, bool hasProbed, unsigned long fileSize)
+    {
+        AsyncLoadResult result;
+        result.success = false;
+        result.errorCode = IMAGE_ERROR_OK;
+
+        // --- Phase 1: try loading using probed format info ---
+        if (hasProbed)
+        {
+            NsImage::Mat mat(0, 0, 0);
+            if (NsFormat::isNormalFormat(format))
+            {
+                mat = NsImage::ImRead(path);
+            }
+            else if (format == NsFormat::IMAGE_FORMAT_RGBA ||
+                     format == NsFormat::IMAGE_FORMAT_RGB24)
+            {
+                mat = NsImage::ImRead(path, width, height, format);
+            }
+
+            if (mat.cols() > 0 && mat.rows() > 0)
+            {
+                result.success = true;
+                result.image = mat;
+                result.oriImage = mat;
+                result.width = mat.rows();
+                result.height = mat.cols();
+                result.channels = mat.channels();
+                return result;
+            }
+        }
+
+        // --- Phase 2: fallback raw read + convert ---
+        unsigned int srcSize = NsFormat::caculateImageSize(width, height, format);
+
+        if (fileSize != srcSize)
+        {
+            result.errorCode = IMAGE_ERROR_INVALID_SIZE;
+            result.errorMessage = "File size mismatch with expected image dimensions";
+            return result;
+        }
+
+        NsImage::Mat mat(0, 0, 0);
+        if (format == NsFormat::IMAGE_FORMAT_RGBA ||
+            format == NsFormat::IMAGE_FORMAT_RGB24)
+        {
+            mat = NsImage::ImRead(path, width, height, format);
+        }
+
+        if (mat.cols() > 0 && mat.rows() > 0)
+        {
+            result.success = true;
+            result.image = mat;
+            result.oriImage = mat;
+            result.width = mat.rows();
+            result.height = mat.cols();
+            result.channels = mat.channels();
+            return result;
+        }
+
+        // Raw load as opaque format, then convert to RGBA
+        unsigned char* srcImage = (unsigned char*)malloc(srcSize);
+        if (!srcImage)
+        {
+            result.errorCode = IMAGE_ERROR_OUT_OF_MEMORY;
+            result.errorMessage = "Out of memory";
+            return result;
+        }
+
+        int ret = NsImage::ImRead(path, width, height, format, srcImage);
+        if (ret != 0)
+        {
+            free(srcImage);
+            result.errorCode = ret;
+            result.errorMessage = ImageErrorToString(ret);
+            return result;
+        }
+
+        result.oriImage = NsImage::Mat(width, height, format, srcImage);
+
+        unsigned int dstSize = NsFormat::caculateImageSize(width, height,
+            NsFormat::IMAGE_FORMAT_RGBA);
+        unsigned char* dstImage = (unsigned char*)malloc(dstSize);
+        if (!dstImage)
+        {
+            free(srcImage);
+            result.errorCode = IMAGE_ERROR_OUT_OF_MEMORY;
+            result.errorMessage = "Out of memory";
+            return result;
+        }
+
+        ret = NsImage::ImConvert(width, height, format, srcImage,
+                                 NsFormat::IMAGE_FORMAT_RGBA, dstImage);
+        if (ret != 0)
+        {
+            free(srcImage);
+            free(dstImage);
+            result.errorCode = ret;
+            result.errorMessage = ImageErrorToString(ret);
+            return result;
+        }
+
+        result.image = NsImage::Mat(width, height, NsFormat::IMAGE_FORMAT_RGBA, dstImage);
+        result.success = true;
+        result.width = width;
+        result.height = height;
+        result.channels = 4;
+
+        free(srcImage);
+        free(dstImage);
+        return result;
+    }
+
+    // ========================================================================
+    // Entry point: dispatch async load if needed. Returns true if image is
+    // already loaded and ready to display.
+    // ========================================================================
     static bool LoadImageData(ImageContext* imgCtx)
     {
-        // Already loaded — nothing to do
+        // Already loaded — ready to display
         if (!imgCtx->image.empty())
         {
             return true;
         }
 
-        // Nothing to load or already attempted
+        // Nothing to load or already attempted and failed
         if (imgCtx->path.empty() || imgCtx->hasImageLoaded)
         {
             return false;
         }
 
-        bool readSuccess = false;
-
-        // --- Phase 1: try loading using probed format info ---
-        if (imgCtx->hasImageProbed)
+        // Kick off async load if not already running
+        if (!imgCtx->isLoading)
         {
-            NsImage::Mat mat(0, 0, 0);
-            if (NsFormat::isNormalFormat(imgCtx->format))
-            {
-                mat = NsImage::ImRead(imgCtx->path);
-            }
-            else if (imgCtx->format == NsFormat::IMAGE_FORMAT_RGBA ||
-                     imgCtx->format == NsFormat::IMAGE_FORMAT_RGB24)
-            {
-                mat = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format);
-            }
+            imgCtx->isLoading = true;
+            AsyncDoneReset(imgCtx->loadComplete);
 
-            if (mat.cols() > 0 && mat.rows() > 0)
-            {
-                imgCtx->image = mat;
-                imgCtx->oriImage = mat;
-                imgCtx->hasImageLoaded = true;
-                return true;
-            }
+            // Build parameter block (freed by thread proc)
+            LoadThreadParams* params = new LoadThreadParams();
+            params->imgCtx      = imgCtx;
+            params->path        = imgCtx->path;
+            params->width       = imgCtx->width;
+            params->height      = imgCtx->height;
+            params->format      = imgCtx->format;
+            params->hasProbed   = imgCtx->hasImageProbed;
+            params->fileSize    = imgCtx->fileSize;
+
+#ifdef _WIN32
+            imgCtx->loadThread = CreateThread(
+                NULL, 0, LoadThreadProcWin32, params, 0, NULL);
+#else
+            imgCtx->loadThread = std::thread(LoadThreadProcImpl, params);
+#endif
         }
 
-        // --- Phase 2: fallback — probe failed or not probed, try raw read ---
-        imgCtx->hasImageProbed = false;
-        unsigned int srcSize = NsFormat::caculateImageSize(
-            imgCtx->width, imgCtx->height, imgCtx->format);
+        return false; // No data yet — caller shows default/loading
+    }
 
-        if (imgCtx->fileSize == srcSize)
+    // ========================================================================
+    // Per-frame poll: finalize completed async loads on the main thread.
+    // Texture upload happens here because it requires an OpenGL context.
+    // ========================================================================
+    static void PollAsyncLoads(AppContext* appCtx)
+    {
+        for (std::size_t i = 0; i < appCtx->imageBits.size(); ++i)
         {
-            NsImage::Mat mat(0, 0, 0);
-            if (imgCtx->format == NsFormat::IMAGE_FORMAT_RGBA ||
-                imgCtx->format == NsFormat::IMAGE_FORMAT_RGB24)
-            {
-                mat = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height, imgCtx->format);
-            }
+            if (!appCtx->imageBits.test(i))
+                continue;
 
-            if (mat.cols() > 0 && mat.rows() > 0)
+            ImageContext* imgCtx = appCtx->imageContext[i];
+            if (!imgCtx || !imgCtx->isLoading)
+                continue;
+
+            // Check if the async load has finished (non-blocking)
+            if (!AsyncDoneIsReady(imgCtx->loadComplete))
+                continue;
+
+            // Thread has finished — reap handle and take the result
+            AsyncThreadReap(imgCtx->loadThread);
+
+            auto result = imgCtx->loadResult;
+            imgCtx->isLoading = false;
+
+            if (result.success)
             {
-                imgCtx->image = mat;
-                imgCtx->oriImage = mat;
-                readSuccess = true;
+                imgCtx->image = result.image;
+                imgCtx->oriImage = result.oriImage;
+                imgCtx->width = result.width;
+                imgCtx->height = result.height;
+                imgCtx->channels = result.channels;
+                imgCtx->hasImageLoaded = true;
+
+                // Upload texture on main thread (OpenGL required)
+                LoadUserImageToGL(imgCtx);
             }
             else
             {
-                // Raw load as opaque format, then convert to RGBA for OpenGL
-                unsigned char* srcImage = (unsigned char*)malloc(srcSize);
-                int ret = NsImage::ImRead(imgCtx->path, imgCtx->width, imgCtx->height,
-                                          imgCtx->format, srcImage);
-                assert(ret == 0);
-                imgCtx->oriImage = NsImage::Mat(imgCtx->width, imgCtx->height,
-                                                imgCtx->format, srcImage);
-
-                unsigned int dstSize = NsFormat::caculateImageSize(
-                    imgCtx->width, imgCtx->height, NsFormat::IMAGE_FORMAT_RGBA);
-                unsigned char* dstImage = (unsigned char*)malloc(dstSize);
-                ret = NsImage::ImConvert(imgCtx->width, imgCtx->height,
-                                         imgCtx->format, srcImage,
-                                         NsFormat::IMAGE_FORMAT_RGBA, dstImage);
-                assert(ret == 0);
-                imgCtx->image = NsImage::Mat(imgCtx->width, imgCtx->height,
-                                             NsFormat::IMAGE_FORMAT_RGBA, dstImage);
-                readSuccess = true;
-
-                free(srcImage);
-                free(dstImage);
+                imgCtx->hasImageLoaded = true;
+                char errBuf[512];
+                snprintf(errBuf, sizeof(errBuf), "Load failed: %s",
+                         result.errorMessage.c_str());
+                AppNoticeMessage("Load Failed", errBuf,
+                                 ImGuiToastType_Error, 500);
             }
         }
-
-        if (!readSuccess)
-        {
-            AppNoticeMessage("Load Failed", "Load image failed",
-                             ImGuiToastType_Error, 500);
-        }
-
-        imgCtx->hasImageLoaded = true;
-        return readSuccess;
     }
     static void LoadDefaultImageToGL(ImageContext* imgCtx)
     {
@@ -1210,21 +1418,25 @@ namespace Application
     {
         GLuint textureId = 0;
         RenderImageSettingWindow(imgCtx);
+
         if (LoadImageData(imgCtx))
         {
-            NsImage::Mat mat = imgCtx->image;
-            imgCtx->height = mat.cols();
-            imgCtx->width = mat.rows();
-            imgCtx->channels = mat.channels();
-            LoadUserImageToGL(imgCtx);
+            // Image already loaded (synchronous path for first frame after async completes)
             textureId = imgCtx->textureId;
-
         }
-        else
+        else if (imgCtx->isLoading)
         {
+            // Async load in progress — show default while waiting
             LoadDefaultImageToGL(imgCtx);
             textureId = imgCtx->demoTextureId;
         }
+        else
+        {
+            // Load failed or no path — show default
+            LoadDefaultImageToGL(imgCtx);
+            textureId = imgCtx->demoTextureId;
+        }
+
         unsigned char* dataPtr = imgCtx->dataPtr;
         const size_t width = imgCtx->width, height = imgCtx->height, channels = imgCtx->channels;
         // Our state
@@ -1242,7 +1454,10 @@ namespace Application
         ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
         ImGuiWindowFlags window_flags = ImGuiWindowFlags_MenuBar;
         char winTitle[256] = {};
-        sprintf(winTitle, "Image ID %d :%s", imgCtx->imageID, imgCtx->path.c_str());
+        sprintf(winTitle, "Image ID %d :%s%s",
+                imgCtx->imageID,
+                imgCtx->path.c_str(),
+                imgCtx->isLoading ? " [Loading...]" : "");
         if (ImGui::Begin(winTitle, &imgCtx->imgWindowOpen, window_flags))
         {
             IMGUI_APP_MARKER("Image");
@@ -1263,14 +1478,38 @@ namespace Application
                 }
                 ImGui::EndMenuBar();
             }
-            displaySize = ImGui::GetContentRegionAvail();
-            ImGuiImage::Zoomable(textureId, displaySize, &zoomState);
-            ImRect rc = ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
-            ImVec2 mouseUVCoord = (io.MousePos - rc.Min) / rc.GetSize();
-            mouseUVCoord.y = 1.f - mouseUVCoord.y;
-            if (io.KeyShift && io.MouseDown[0] && mouseUVCoord.x >= 0.f && mouseUVCoord.y >= 0.f)
+
+            // --- Loading indicator ---
+            if (imgCtx->isLoading)
             {
-                ImageInspect::inspect(width, height, channels, dataPtr, mouseUVCoord, displaySize);
+                ImVec2 avail = ImGui::GetContentRegionAvail();
+                ImGui::SetCursorPos(ImVec2(
+                    avail.x * 0.5f - 100.0f,
+                    avail.y * 0.3f));
+                ImGui::BeginGroup();
+                ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f),
+                                   "Loading image...");
+                // Spinner animation using frame counter
+                static const char spinner[] = { '|', '/', '-', '\\' };
+                int frameIdx = (ImGui::GetFrameCount() / 10) % 4;
+                ImGui::SameLine();
+                ImGui::Text("%c", spinner[frameIdx]);
+
+                ImGui::Spacing();
+                ImGui::TextWrapped("File: %s", imgCtx->path.c_str());
+                ImGui::EndGroup();
+            }
+            else
+            {
+                displaySize = ImGui::GetContentRegionAvail();
+                ImGuiImage::Zoomable(textureId, displaySize, &zoomState);
+                ImRect rc = ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
+                ImVec2 mouseUVCoord = (io.MousePos - rc.Min) / rc.GetSize();
+                mouseUVCoord.y = 1.f - mouseUVCoord.y;
+                if (io.KeyShift && io.MouseDown[0] && mouseUVCoord.x >= 0.f && mouseUVCoord.y >= 0.f)
+                {
+                    ImageInspect::inspect(width, height, channels, dataPtr, mouseUVCoord, displaySize);
+                }
             }
             ImGui::End();
         }
@@ -1345,6 +1584,10 @@ namespace Application
     APPStatus RenderUi()
     {
         IMGUI_LOG_START(1);
+
+        // Finalize any completed async image loads before rendering
+        PollAsyncLoads(&appContext);
+
         RenderWindowMenuBar(&appContext);
         if (appContext.ShowAbout) { RenderAboutWindow(&appContext.ShowAbout); }
         if (appContext.ShowAppLog) { RenderShowAppLog("unkown"); }
@@ -1357,6 +1600,11 @@ namespace Application
                     RenderImageWindow(imgCtx);
                 }
                 else {
+                    // Async load still in progress — wait for completion
+                    if (imgCtx->isLoading) {
+                        AsyncThreadReap(imgCtx->loadThread);
+                        imgCtx->isLoading = false;
+                    }
                     if (imgCtx->textureId)
                         glDeleteTextures(1, &imgCtx->textureId);
                     if (imgCtx->demoTextureId)
@@ -1372,6 +1620,18 @@ namespace Application
     void CleanUp()
     {
         IMGUI_LOG_FINISH();
+
+        // Wait for any pending async image loads before destroying contexts
+        for (std::size_t i = 0; i < appContext.imageBits.size(); ++i) {
+            if (appContext.imageBits.test(i)) {
+                ImageContext* imgCtx = appContext.imageContext[i];
+                if (imgCtx && imgCtx->isLoading) {
+                    AsyncThreadReap(imgCtx->loadThread);
+                    imgCtx->isLoading = false;
+                }
+            }
+        }
+
         for (std::size_t i = 0; i < appContext.imageBits.size(); ++i) {
             if (appContext.imageBits.test(i)) {
                 ImageContext* imgCtx = appContext.imageContext[i];

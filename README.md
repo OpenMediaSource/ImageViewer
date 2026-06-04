@@ -37,15 +37,17 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 
 ### ImageViewApp — GUI 图像查看器
 
-基于 **Dear ImGui** + **OpenGL** 的 Windows 桌面图像查看器，提供：
+基于 **Dear ImGui** + **OpenGL** 的跨平台桌面图像查看器，提供：
 
 - 图像文件打开与预览（支持缩放、平移）
 - 多种图像格式探测与读取
+- **异步图像加载**（后台线程 I/O + 主线程纹理上传，大图不卡 UI）
 - 实时格式转换与导出
 - 像素级内存编辑器（Hex 视图）
 - 色域转换（sRGB ↔ XYZ）
 - 可调节的字体大小与 UI 主题
 - 图像探针（Shift+点击查看像素值）
+- **跨平台支持**（Windows / Linux）
 
 > 另有一个基于 **Qt** 的实验性版本位于 [ImageViewApp/src/](ImageViewApp/src/)，目前开发中。
 
@@ -56,7 +58,7 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 | 模块 | 路径 | 功能 |
 |------|------|------|
 | **图像 I/O** | `io/` | PNG / JPEG / BMP / GIF / TIFF / PPM / PGM / PBM / XPM 等格式的读写 |
-| **图像核心** | `image/` | Mat 类（类 OpenCV API）、格式定义、像素操作 |
+| **图像核心** | `image/` | Mat 类（类 OpenCV API）、格式定义、**统一错误码体系** |
 | **格式转换** | `process/` | RGB ↔ YUV ↔ RAW ↔ GRAY 全格式互转 |
 | **图像处理** | `process/` | 缩放、旋转、去噪、色彩空间转换 |
 | **OpenGL 工具** | `opengl/` | 着色器加载、GPU 图像处理 |

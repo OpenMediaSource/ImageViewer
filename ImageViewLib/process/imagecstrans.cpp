@@ -1,5 +1,6 @@
 
 #include "imagecstrans.h"
+#include <cassert>
 #if 0
 // Example usage and demonstration
 int main() {
