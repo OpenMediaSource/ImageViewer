@@ -79,33 +79,55 @@ namespace NsImage
                 LOGE("malloc failed, requireSize=%d", requireSize);
                 return IMAGE_ERROR_OUT_OF_MEMORY;
             }
-            // Use shared_ptr to manage lifetime of malloc'd buffer.
-            // When a new image is loaded, the old buffer is automatically freed.
-            // When a new image is loaded, the old buffer is automatically freed.
-            im_shared_buf = std::shared_ptr<unsigned char>(image, free);
         }
-        return readFileToMem(path.c_str(), requireSize, image);
+
+        // Read data BEFORE transferring ownership. If the read fails we must
+        // free the buffer ourselves; leaving it in the static shared_ptr would
+        // cause heap corruption on program shutdown.
+        int ret = readFileToMem(path.c_str(), requireSize, image);
+        if (ret != IMAGE_ERROR_OK)
+        {
+            free(image);
+            image = nullptr;
+            return ret;
+        }
+
+        // Transfer ownership on success — the caller gets a raw pointer while
+        // im_shared_buf guarantees lifetime until the next ImRead or exit.
+        im_shared_buf = std::shared_ptr<unsigned char>(image, free);
+        return IMAGE_ERROR_OK;
     }
     Mat ImRead(std::string path)
     {
         NsImageIO::ImageReader reader;
-        if (reader.load(path))
+        if (!reader.load(path))
         {
-            unsigned char* data = NULL;
-            reader.readData(data);
-            int width = reader.getWidth(), height = reader.getHeight(), channels = reader.getChannels();
-            int format = (channels == 3 ? IMAGE_FORMAT_RGB24 : IMAGE_FORMAT_RGBA);
-            format = (channels == 1 ? IMAGE_FORMAT_Y8 : format);
-            return Mat(width, height, format, data);
+            LOGE("ImRead: failed to load header for %s", path.c_str());
+            return Mat(0, 0, 0);
         }
-        return Mat(0, 0, 0);
+
+        unsigned char* data = NULL;
+        int ret = reader.readData(data);
+        if (ret != IMAGE_ERROR_OK)
+        {
+            LOGE("ImRead: failed to decode %s (error %d: %s)",
+                 path.c_str(), ret, ImageErrorToString(ret));
+            return Mat(0, 0, 0);
+        }
+
+        int width = reader.getWidth();
+        int height = reader.getHeight();
+        int channels = reader.getChannels();
+        int format = (channels == 3 ? IMAGE_FORMAT_RGB24 : IMAGE_FORMAT_RGBA);
+        format = (channels == 1 ? IMAGE_FORMAT_Y8 : format);
+        return Mat(width, height, format, data);
     }
     Mat ImRead(std::string path, int width, int height, int format)
     {
         unsigned char* data = NULL;
-        if(!ImRead(path, width, height, format, data))
+        if (ImRead(path, width, height, format, data) == IMAGE_ERROR_OK)
             return Mat(width, height, format, data);
-        return Mat(0,0,0);
+        return Mat(0, 0, 0);
     }
 
     int ImWrite(std::string path, int width, int height,int format, unsigned char* image)

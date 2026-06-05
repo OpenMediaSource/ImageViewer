@@ -1,14 +1,26 @@
-// gif_io_cstdio.cpp
-// A standalone GIF reader/writer supporting RGB24 and RGB32.
-// File I/O uses C standard library (stdio.h) instead of C++ streams.
-// Compile: g++ -std=c++11 -o gif_io gif_io_cstdio.cpp
-// Usage:
-//   GIFReader reader;
-//   reader.load("input.gif");
-//   std::vector<uint8_t> rgb24(reader.width() * reader.height() * 3);
-//   reader.getRGB24(rgb24.data());
-//   GIFWriter writer;
-//   writer.write("output.gif", reader.width(), reader.height(), rgb24.data(), true);
+// ============================================================================
+// imagegif.cpp — Standalone GIF89a Reader & Writer
+// ============================================================================
+//
+// Self-contained GIF implementation: LZW codec, median-cut quantization,
+// and full file I/O.  No external GIF library required.
+//
+// GIF File Structure (GIF89a):
+//   [Header 6B] [Logical Screen Descriptor 7B] [Global Color Table opt.]
+//   [Extension blocks...] [Image Descriptor 10B] [Local Color Table opt.]
+//   [LZW Min Code Size 1B] [Sub-blocks... 0x00] [Trailer 0x3B]
+//
+// LZW in GIF:
+//   - Codes start at (minCodeSize+1) bits, grow to 12 bits max.
+//   - Clear Code (256): reset dictionary and code width.
+//   - End Code (257): terminate data stream.
+//   - Special case "code == nextCode": the GIF kludge where the decoder
+//     reconstructs a string the encoder just added and immediately used.
+//
+// Color Quantization:
+//   Median-Cut algorithm (Heckbert 1982) reduces 24-bit RGB to a 256-entry
+//   palette by recursively splitting the RGB color space along its widest axis.
+// ============================================================================
 
 #include <cstdio>
 #include <cstdint>
@@ -18,60 +30,73 @@
 #include <algorithm>
 #include <map>
 #include <memory>
-#include <iostream>
-// ---------------------------------------------------------------------
-// LZW constants and helper classes (identical to before)
-// ---------------------------------------------------------------------
-const int GIF_CODE_START = 1 << 8;   // Clear code
-const int GIF_CODE_END   = (1 << 8) + 1;
-const int MAX_CODE_LEN   = 12;       // Max code size (bits)
 
+#include "log.h"
+#include "imagedefines.h"
+
+// ============================================================================
+// GIF Constants
+// ============================================================================
+const int GIF_CODE_START = 1 << 8;        // Clear code  = 256
+const int GIF_CODE_END   = (1 << 8) + 1;  // End code    = 257
+const int MAX_CODE_LEN   = 12;            // Max code width in bits
+
+// ============================================================================
+// GIF File Structures (packed for direct fread/fwrite)
+// ============================================================================
 #pragma pack(push, 1)
 struct GIFHeader {
-    char signature[3];
-    char version[3];
+    char signature[3];   // "GIF"
+    char version[3];     // "87a" or "89a"
 };
 
 struct LogicalScreenDesc {
-    uint16_t width;
-    uint16_t height;
-    uint8_t packed;
-    uint8_t bgColorIndex;
-    uint8_t pixelAspectRatio;
+    uint16_t width;              // Canvas width (little-endian)
+    uint16_t height;             // Canvas height
+    uint8_t  packed;             // [GCT flag|color res|sort|GCT size]
+    uint8_t  bgColorIndex;       // Background color index
+    uint8_t  pixelAspectRatio;   // 0 = square pixels
 };
 
 struct ImageDesc {
-    uint16_t left;
-    uint16_t top;
-    uint16_t width;
-    uint16_t height;
-    uint8_t packed;
+    uint16_t left;     // X offset within canvas
+    uint16_t top;      // Y offset within canvas
+    uint16_t width;    // Frame width
+    uint16_t height;   // Frame height
+    uint8_t  packed;   // [LCT flag|interlace|sort|reserved|LCT size]
 };
 #pragma pack(pop)
 
-// ---------------------------- LZW Encoder ----------------------------
+// ============================================================================
+// LZWEncoder — GIF LZW Compression
+// ============================================================================
+//
+// Implements GIF-variant LZW:
+//   1. Emit Clear Code to start.
+//   2. For each input index, extend current string. If not in dictionary,
+//      emit code for current, add new string to dict, start fresh.
+//   3. Emit End Code, flush remaining bits.
+// Codes are packed LSB-first into bytes.
+// ============================================================================
 class LZWEncoder {
 public:
     LZWEncoder(int initialCodeSize) : m_initialCodeSize(initialCodeSize) {
-        m_minCodeSize = initialCodeSize;
-        m_nextCode = GIF_CODE_END + 1;
+        m_nextCode  = GIF_CODE_END + 1;
         m_clearCode = GIF_CODE_START;
-        m_endCode = GIF_CODE_END;
-        for (int i = 0; i < (1 << initialCodeSize); ++i) {
-            std::vector<uint8_t> entry;
-            entry.push_back(static_cast<uint8_t>(i));
-            m_dict.push_back(entry);
-        }
+        m_endCode   = GIF_CODE_END;
+        // Root entries: single bytes 0..2^codeSize-1
+        for (int i = 0; i < (1 << initialCodeSize); ++i)
+            m_dict.push_back({static_cast<uint8_t>(i)});
         m_maxBits = MAX_CODE_LEN;
-        m_curBits = initialCodeSize + 1;
+        m_curBits = initialCodeSize + 1;   // codes start at codeSize+1 bits
     }
 
     std::vector<uint8_t> encode(const std::vector<uint8_t>& indices) {
         std::vector<uint8_t> output;
         m_bitBuffer = 0;
-        m_bitCount = 0;
+        m_bitCount  = 0;
 
-        writeCode(m_clearCode, output);
+        writeCode(m_clearCode, output);     // mandatory Clear Code
 
         std::vector<uint8_t> current;
         for (size_t i = 0; i < indices.size(); ++i) {
@@ -81,93 +106,84 @@ public:
             if (existsInDict(next)) {
                 current = next;
             } else {
-                int code = getDictCode(current);
-                writeCode(code, output);
-
+                writeCode(getDictCode(current), output);
                 if (m_nextCode < (1 << MAX_CODE_LEN)) {
                     m_dict.push_back(next);
                     m_nextCode++;
                 }
-
-                current.clear();
-                current.push_back(indices[i]);
-
-                if (m_nextCode == (1 << m_curBits) && m_curBits < m_maxBits) {
+                current = {indices[i]};
+                // Grow code width when we exhaust the current bit range
+                if (m_nextCode == (1 << m_curBits) && m_curBits < m_maxBits)
                     m_curBits++;
-                }
             }
         }
+        if (!current.empty())
+            writeCode(getDictCode(current), output);
 
-        if (!current.empty()) {
-            int code = getDictCode(current);
-            writeCode(code, output);
-        }
-
-        writeCode(m_endCode, output);
-
-        if (m_bitCount > 0) {
+        writeCode(m_endCode, output);       // mandatory End Code
+        if (m_bitCount > 0)                 // flush partial byte
             output.push_back(static_cast<uint8_t>(m_bitBuffer));
-        }
 
         return output;
     }
 
 private:
     bool existsInDict(const std::vector<uint8_t>& seq) {
-        for (size_t i = 0; i < m_dict.size(); ++i) {
+        for (size_t i = 0; i < m_dict.size(); ++i)
             if (m_dict[i] == seq) return true;
-        }
         return false;
     }
-
     int getDictCode(const std::vector<uint8_t>& seq) {
-        for (size_t i = 0; i < m_dict.size(); ++i) {
+        for (size_t i = 0; i < m_dict.size(); ++i)
             if (m_dict[i] == seq) return static_cast<int>(i);
-        }
         return -1;
     }
-
+    // Pack a variable-bit code LSB-first into the output byte stream
     void writeCode(int code, std::vector<uint8_t>& out) {
         m_bitBuffer |= (static_cast<uint32_t>(code) << m_bitCount);
-        m_bitCount += m_curBits;
-
+        m_bitCount  += m_curBits;
         while (m_bitCount >= 8) {
             out.push_back(static_cast<uint8_t>(m_bitBuffer & 0xFF));
             m_bitBuffer >>= 8;
-            m_bitCount -= 8;
+            m_bitCount  -= 8;
         }
     }
 
-    int m_initialCodeSize;
-    int m_minCodeSize;
-    int m_curBits;
-    int m_maxBits;
-    int m_clearCode;
-    int m_endCode;
-    int m_nextCode;
+    int m_initialCodeSize, m_curBits, m_maxBits;
+    int m_clearCode, m_endCode, m_nextCode;
     uint32_t m_bitBuffer;
     int m_bitCount;
     std::vector<std::vector<uint8_t>> m_dict;
 };
 
-// ---------------------------- LZW Decoder ----------------------------
+// ============================================================================
+// LZWDecoder — GIF LZW Decompression
+// ============================================================================
+//
+// Decodes a GIF LZW stream:
+//   - Clear Code: reset dictionary, reset code width.
+//   - End Code:   stop decoding.
+//   - Normal code in dictionary: output entry, add (oldString + firstByte) to dict.
+//   - code == nextCode (the "GIF kludge"): encoder just used a string it had
+//     only just added.  Reconstruct as oldString + oldString[0].
+// ============================================================================
 class LZWDecoder {
 public:
     LZWDecoder(int codeSize) : m_minCodeSize(codeSize) {
         m_clearCode = GIF_CODE_START;
-        m_endCode = GIF_CODE_END;
+        m_endCode   = GIF_CODE_END;
         initDict();
     }
 
     std::vector<uint8_t> decode(const std::vector<uint8_t>& compressed) {
         std::vector<uint8_t> output;
         m_bitBuffer = 0;
-        m_bitCount = 0;
-        m_curBits = m_minCodeSize + 1;
-        m_nextCode = m_endCode + 1;
-        size_t pos = 0;
-
+        m_bitCount  = 0;
+        m_curBits   = m_minCodeSize + 1;
+        m_nextCode  = m_endCode + 1;
+        size_t pos  = 0;
         int oldCode = -1;
+
         while (true) {
             int code = readCode(compressed, pos);
             if (code < 0) break;
@@ -175,43 +191,40 @@ public:
             if (code == m_clearCode) {
                 initDict();
                 m_curBits = m_minCodeSize + 1;
-                oldCode = -1;
+                oldCode   = -1;
                 continue;
-            } else if (code == m_endCode) {
-                break;
-            } else {
-                if (code < static_cast<int>(m_dict.size())) {
-                    std::vector<uint8_t> entry = m_dict[code];
-                    output.insert(output.end(), entry.begin(), entry.end());
+            }
+            if (code == m_endCode) break;
 
-                    if (oldCode != -1) {
-                        std::vector<uint8_t> newEntry = m_dict[oldCode];
-                        newEntry.push_back(entry[0]);
-                        if (m_nextCode < (1 << MAX_CODE_LEN)) {
-                            m_dict.push_back(newEntry);
-                            m_nextCode++;
-                            if (m_nextCode == (1 << m_curBits) && m_curBits < MAX_CODE_LEN) {
-                                m_curBits++;
-                            }
-                        }
-                    }
-                    oldCode = code;
-                } else if (code == m_nextCode) {
-                    std::vector<uint8_t> entry = m_dict[oldCode];
-                    entry.push_back(entry[0]);
-                    output.insert(output.end(), entry.begin(), entry.end());
-
+            if (code < static_cast<int>(m_dict.size())) {
+                // Code exists in dictionary — normal case
+                std::vector<uint8_t> entry = m_dict[code];
+                output.insert(output.end(), entry.begin(), entry.end());
+                if (oldCode != -1) {
+                    std::vector<uint8_t> newEntry = m_dict[oldCode];
+                    newEntry.push_back(entry[0]);
                     if (m_nextCode < (1 << MAX_CODE_LEN)) {
-                        m_dict.push_back(entry);
+                        m_dict.push_back(newEntry);
                         m_nextCode++;
-                        if (m_nextCode == (1 << m_curBits) && m_curBits < MAX_CODE_LEN) {
+                        if (m_nextCode == (1 << m_curBits) && m_curBits < MAX_CODE_LEN)
                             m_curBits++;
-                        }
                     }
-                    oldCode = code;
-                } else {
-                    break;
                 }
+                oldCode = code;
+            } else if (code == m_nextCode) {
+                // GIF kludge: code not yet in dictionary
+                std::vector<uint8_t> entry = m_dict[oldCode];
+                entry.push_back(entry[0]);
+                output.insert(output.end(), entry.begin(), entry.end());
+                if (m_nextCode < (1 << MAX_CODE_LEN)) {
+                    m_dict.push_back(entry);
+                    m_nextCode++;
+                    if (m_nextCode == (1 << m_curBits) && m_curBits < MAX_CODE_LEN)
+                        m_curBits++;
+                }
+                oldCode = code;
+            } else {
+                break;  // invalid code — corrupt data
             }
         }
         return output;
@@ -220,13 +233,10 @@ public:
 private:
     void initDict() {
         m_dict.clear();
-        for (int i = 0; i < (1 << m_minCodeSize); ++i) {
-            std::vector<uint8_t> entry;
-            entry.push_back(static_cast<uint8_t>(i));
-            m_dict.push_back(entry);
-        }
-        m_dict.push_back(std::vector<uint8_t>()); // clear code placeholder
-        m_dict.push_back(std::vector<uint8_t>()); // end code placeholder
+        for (int i = 0; i < (1 << m_minCodeSize); ++i)
+            m_dict.push_back({static_cast<uint8_t>(i)});
+        m_dict.push_back({});  // Clear Code placeholder
+        m_dict.push_back({});  // End Code placeholder
         m_nextCode = m_endCode + 1;
     }
 
@@ -239,32 +249,34 @@ private:
         if (m_bitCount < m_curBits) return -1;
         int code = m_bitBuffer & ((1 << m_curBits) - 1);
         m_bitBuffer >>= m_curBits;
-        m_bitCount -= m_curBits;
+        m_bitCount  -= m_curBits;
         return code;
     }
 
-    int m_minCodeSize;
-    int m_curBits;
-    int m_clearCode;
-    int m_endCode;
-    int m_nextCode;
+    int m_minCodeSize, m_curBits, m_clearCode, m_endCode, m_nextCode;
     uint32_t m_bitBuffer;
     int m_bitCount;
     std::vector<std::vector<uint8_t>> m_dict;
 };
 
-// ---------------------------------------------------------------------
-// Median‑Cut Color Quantizer (identical)
-// ---------------------------------------------------------------------
+// ============================================================================
+// ColorQuantizer — Median-Cut Palette Reduction
+// ============================================================================
+//
+// Reduces 24-bit RGB to ≤256 colors:
+//   1. Build histogram of unique colors.
+//   2. If ≤256 unique colors, use them directly.
+//   3. Otherwise, treat colors as a 3D RGB box. Recursively split along the
+//      axis with the largest range (R/G/B), sorting and cutting at the median.
+//   4. Map each source pixel to the nearest palette entry by Euclidean distance.
+// ============================================================================
 struct RGBColor {
     uint8_t r, g, b;
-    bool operator==(const RGBColor& other) const {
-        return r == other.r && g == other.g && b == other.b;
-    }
-    bool operator<(const RGBColor& other) const {
-        if (r != other.r) return r < other.r;
-        if (g != other.g) return g < other.g;
-        return b < other.b;
+    bool operator==(const RGBColor& o) const { return r==o.r && g==o.g && b==o.b; }
+    bool operator<(const RGBColor& o) const {
+        if (r != o.r) return r < o.r;
+        if (g != o.g) return g < o.g;
+        return b < o.b;
     }
 };
 
@@ -273,17 +285,17 @@ public:
     static bool quantize(const uint8_t* rgb24, int width, int height,
                          std::vector<uint32_t>& palette,
                          std::vector<uint8_t>& indices) {
+        // Step 1: build color frequency histogram
         std::map<RGBColor, int> colorMap;
         int numPixels = width * height;
         for (int i = 0; i < numPixels; ++i) {
-            RGBColor c;
-            c.r = rgb24[i*3];
-            c.g = rgb24[i*3+1];
-            c.b = rgb24[i*3+2];
+            RGBColor c{rgb24[i*3], rgb24[i*3+1], rgb24[i*3+2]};
             colorMap[c]++;
         }
 
         std::vector<std::pair<RGBColor, int>> colors(colorMap.begin(), colorMap.end());
+
+        // Step 2: ≤256 colors → direct mapping
         if (colors.size() <= 256) {
             palette.clear();
             indices.resize(numPixels);
@@ -293,44 +305,34 @@ public:
                 entry.second = idx++;
             }
             for (int i = 0; i < numPixels; ++i) {
-                RGBColor c;
-                c.r = rgb24[i*3];
-                c.g = rgb24[i*3+1];
-                c.b = rgb24[i*3+2];
+                RGBColor c{rgb24[i*3], rgb24[i*3+1], rgb24[i*3+2]};
                 indices[i] = static_cast<uint8_t>(colorMap[c]);
             }
             return true;
         }
 
+        // Step 3: median-cut → 256 palette entries
         std::vector<RGBColor> colorList;
-        for (auto& kv : colorMap) {
-            colorList.push_back(kv.first);
-        }
+        for (auto& kv : colorMap) colorList.push_back(kv.first);
+
         std::vector<RGBColor> paletteColors;
         medianCut(colorList, 0, colorList.size(), 256, paletteColors);
 
         palette.clear();
-        for (auto& c : paletteColors) {
+        for (auto& c : paletteColors)
             palette.push_back((c.r << 16) | (c.g << 8) | c.b);
-        }
 
+        // Step 4: map each pixel to nearest palette entry
         indices.resize(numPixels);
         for (int i = 0; i < numPixels; ++i) {
-            RGBColor c;
-            c.r = rgb24[i*3];
-            c.g = rgb24[i*3+1];
-            c.b = rgb24[i*3+2];
-            int best = 0;
-            int bestDist = 256 * 256 * 3;
+            RGBColor c{rgb24[i*3], rgb24[i*3+1], rgb24[i*3+2]};
+            int best = 0, bestDist = 256 * 256 * 3;
             for (size_t j = 0; j < paletteColors.size(); ++j) {
                 int dr = c.r - paletteColors[j].r;
                 int dg = c.g - paletteColors[j].g;
                 int db = c.b - paletteColors[j].b;
                 int dist = dr*dr + dg*dg + db*db;
-                if (dist < bestDist) {
-                    bestDist = dist;
-                    best = static_cast<int>(j);
-                }
+                if (dist < bestDist) { bestDist = dist; best = static_cast<int>(j); }
             }
             indices[i] = static_cast<uint8_t>(best);
         }
@@ -338,16 +340,16 @@ public:
     }
 
 private:
-    static void medianCut(std::vector<RGBColor>& colors, int start, int end, int target, std::vector<RGBColor>& result) {
+    static void medianCut(std::vector<RGBColor>& colors, int start, int end,
+                          int target, std::vector<RGBColor>& result) {
         if (result.size() >= static_cast<size_t>(target)) return;
         if (end - start <= 1) {
-            if (result.size() < static_cast<size_t>(target)) {
+            if (result.size() < static_cast<size_t>(target))
                 result.push_back(colors[start]);
-            }
             return;
         }
-
-        uint8_t minR = 255, maxR = 0, minG = 255, maxG = 0, minB = 255, maxB = 0;
+        // Find axis with largest range
+        uint8_t minR=255,maxR=0, minG=255,maxG=0, minB=255,maxB=0;
         for (int i = start; i < end; ++i) {
             if (colors[i].r < minR) minR = colors[i].r;
             if (colors[i].r > maxR) maxR = colors[i].r;
@@ -356,24 +358,21 @@ private:
             if (colors[i].b < minB) minB = colors[i].b;
             if (colors[i].b > maxB) maxB = colors[i].b;
         }
-        int rangeR = maxR - minR;
-        int rangeG = maxG - minG;
-        int rangeB = maxB - minB;
-
-        int axis = 0;
-        int range = rangeR;
+        int rangeR = maxR - minR, rangeG = maxG - minG, rangeB = maxB - minB;
+        int axis = 0, range = rangeR;
         if (rangeG > range) { axis = 1; range = rangeG; }
-        if (rangeB > range) { axis = 2; range = rangeB; }
+        if (rangeB > range) { axis = 2; /*range = rangeB;*/ }
 
+        // Sort along chosen axis and split at median
         if (axis == 0)
-            std::sort(colors.begin() + start, colors.begin() + end,
-                      [](const RGBColor& a, const RGBColor& b) { return a.r < b.r; });
+            std::sort(colors.begin()+start, colors.begin()+end,
+                      [](auto& a, auto& b) { return a.r < b.r; });
         else if (axis == 1)
-            std::sort(colors.begin() + start, colors.begin() + end,
-                      [](const RGBColor& a, const RGBColor& b) { return a.g < b.g; });
+            std::sort(colors.begin()+start, colors.begin()+end,
+                      [](auto& a, auto& b) { return a.g < b.g; });
         else
-            std::sort(colors.begin() + start, colors.begin() + end,
-                      [](const RGBColor& a, const RGBColor& b) { return a.b < b.b; });
+            std::sort(colors.begin()+start, colors.begin()+end,
+                      [](auto& a, auto& b) { return a.b < b.b; });
 
         int median = (start + end) / 2;
         medianCut(colors, start, median, target, result);
@@ -381,366 +380,283 @@ private:
     }
 };
 
-// ---------------------------------------------------------------------
-// GIF Reader – using C stdio FILE*
-// ---------------------------------------------------------------------
+// ============================================================================
+// GIFReader — Decode a GIF file to raw pixels
+// ============================================================================
+//
+// Parses GIF87a/GIF89a: header, LSD, global color table, skips extensions
+// (0x21), decodes the first Image Descriptor (0x2C) with LZW decompression.
+// Output via getRGB24() or getRGB32().
+// ============================================================================
 class GIFReader {
 public:
     bool load(const std::string& filename) {
         FILE* file = fopen(filename.c_str(), "rb");
-        if (!file) return false;
+        if (!file) {
+            LOGE("GIFReader: cannot open %s", filename.c_str());
+            return false;
+        }
 
-        // Read GIF header
+        // --- Header (6 bytes): "GIF87a" or "GIF89a" ---
         GIFHeader header;
-        if (fread(&header, sizeof(header), 1, file) != 1) {
-            fclose(file);
-            return false;
-        }
-        if (memcmp(header.signature, "GIF", 3) != 0) {
-            fclose(file);
-            return false;
+        if (fread(&header, sizeof(header), 1, file) != 1 ||
+            memcmp(header.signature, "GIF", 3) != 0) {
+            LOGE("GIFReader: invalid GIF signature");
+            fclose(file); return false;
         }
 
-        // Read logical screen descriptor
+        // --- Logical Screen Descriptor (7 bytes) ---
         LogicalScreenDesc lsd;
         if (fread(&lsd, sizeof(lsd), 1, file) != 1) {
-            fclose(file);
-            return false;
+            fclose(file); return false;
         }
-        m_width = lsd.width;
+        m_width  = lsd.width;
         m_height = lsd.height;
 
-        // Global color table
-        bool hasGlobalColorTable = (lsd.packed & 0x80) != 0;
-        if (hasGlobalColorTable) {
-            int colorTableSize = 1 << ((lsd.packed & 0x07) + 1);
-            m_globalPalette.resize(colorTableSize);
-            for (int i = 0; i < colorTableSize; ++i) {
+        // --- Global Color Table (optional, bit 7 of packed) ---
+        if (lsd.packed & 0x80) {
+            int sz = 1 << ((lsd.packed & 0x07) + 1);
+            m_globalPalette.resize(sz);
+            for (int i = 0; i < sz; ++i) {
                 uint8_t rgb[3];
-                if (fread(rgb, 3, 1, file) != 1) {
-                    fclose(file);
-                    return false;
-                }
+                if (fread(rgb, 3, 1, file) != 1) { fclose(file); return false; }
                 m_globalPalette[i] = (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
             }
         }
 
+        // --- Scan blocks for the first Image Descriptor (0x2C) ---
         bool foundImage = false;
         while (!foundImage && !feof(file) && !ferror(file)) {
             uint8_t blockType;
             if (fread(&blockType, 1, 1, file) != 1) break;
 
-            switch (blockType) {
-                case 0x2C: { // Image Descriptor
-                    ImageDesc imgDesc;
-                    if (fread(&imgDesc, sizeof(imgDesc), 1, file) != 1) {
-                        fclose(file);
-                        return false;
-                    }
-                    bool hasLocalColorTable = (imgDesc.packed & 0x80) != 0;
-                    if (hasLocalColorTable) {
-                        int localSize = 1 << ((imgDesc.packed & 0x07) + 1);
-                        fseek(file, localSize * 3, SEEK_CUR); // skip local color table
-                    }
-                    uint8_t lzwMinCodeSize;
-                    if (fread(&lzwMinCodeSize, 1, 1, file) != 1) {
-                        fclose(file);
-                        return false;
-                    }
-                    std::vector<uint8_t> compressed;
-                    while (true) {
-                        uint8_t blockLen;
-                        if (fread(&blockLen, 1, 1, file) != 1) {
-                            fclose(file);
-                            return false;
-                        }
-                        if (blockLen == 0) break;
-                        std::vector<uint8_t> block(blockLen);
-                        if (fread(block.data(), 1, blockLen, file) != blockLen) {
-                            fclose(file);
-                            return false;
-                        }
-                        compressed.insert(compressed.end(), block.begin(), block.end());
-                    }
-                    LZWDecoder decoder(lzwMinCodeSize);
-                    m_indices = decoder.decode(compressed);
-                    foundImage = true;
-                    break;
-                }
-                case 0x21: { // Extension
-                    uint8_t extLabel;
-                    if (fread(&extLabel, 1, 1, file) != 1) {
-                        fclose(file);
-                        return false;
-                    }
-                    while (true) {
-                        uint8_t subLen;
-                        if (fread(&subLen, 1, 1, file) != 1) {
-                            fclose(file);
-                            return false;
-                        }
-                        if (subLen == 0) break;
-                        fseek(file, subLen, SEEK_CUR);
-                    }
-                    break;
-                }
-                case 0x3B: // Trailer
-                default:
-                    break;
-            }
-        }
+            if (blockType == 0x2C) {
+                // ---- Image Descriptor ----
+                ImageDesc imgDesc;
+                if (fread(&imgDesc, sizeof(imgDesc), 1, file) != 1)
+                    { fclose(file); return false; }
+                // Skip local color table if present
+                if (imgDesc.packed & 0x80)
+                    fseek(file, (1 << ((imgDesc.packed & 0x07) + 1)) * 3, SEEK_CUR);
 
+                // LZW minimum code size
+                uint8_t lzwMinCodeSize;
+                if (fread(&lzwMinCodeSize, 1, 1, file) != 1)
+                    { fclose(file); return false; }
+
+                // Read sub-blocks into contiguous buffer
+                std::vector<uint8_t> compressed;
+                while (true) {
+                    uint8_t blockLen;
+                    if (fread(&blockLen, 1, 1, file) != 1) { fclose(file); return false; }
+                    if (blockLen == 0) break;
+                    size_t oldSize = compressed.size();
+                    compressed.resize(oldSize + blockLen);
+                    if (fread(compressed.data() + oldSize, 1, blockLen, file) != blockLen)
+                        { fclose(file); return false; }
+                }
+
+                // LZW decompress
+                LZWDecoder decoder(lzwMinCodeSize);
+                m_indices = decoder.decode(compressed);
+                foundImage = true;
+            } else if (blockType == 0x21) {
+                // ---- Extension block: skip all sub-blocks ----
+                uint8_t extLabel;
+                if (fread(&extLabel, 1, 1, file) != 1) { fclose(file); return false; }
+                while (true) {
+                    uint8_t subLen;
+                    if (fread(&subLen, 1, 1, file) != 1) { fclose(file); return false; }
+                    if (subLen == 0) break;
+                    fseek(file, subLen, SEEK_CUR);
+                }
+            }
+            // 0x3B (Trailer) and unknown — ignore
+        }
         fclose(file);
 
+        // Validate: got an image AND decompressed data size matches
         if (!foundImage || m_indices.size() != static_cast<size_t>(m_width * m_height)) {
+            LOGE("GIFReader: no valid image found or size mismatch");
             return false;
         }
         return true;
     }
 
-    int width() const { return m_width; }
+    int width()  const { return m_width; }
     int height() const { return m_height; }
 
-    // Write RGB24 data to an external buffer (must be at least width*height*3 bytes)
-    void getRGB24(uint8_t* buffer) const {
+    // Write interleaved RGB (3 bytes/pixel) to pre-allocated buffer
+    void getRGB24(uint8_t* buf) const {
         for (size_t i = 0; i < m_indices.size(); ++i) {
-            uint32_t color = m_globalPalette[m_indices[i]];
-            buffer[i*3]   = static_cast<uint8_t>(color >> 16);
-            buffer[i*3+1] = static_cast<uint8_t>(color >> 8);
-            buffer[i*3+2] = static_cast<uint8_t>(color);
+            uint32_t c = m_globalPalette[m_indices[i]];
+            buf[i*3] = c >> 16; buf[i*3+1] = c >> 8; buf[i*3+2] = c;
         }
     }
 
-    // Write RGB32 data to an external buffer (must be at least width*height*4 bytes)
-    // Alpha channel set to 255 (opaque)
-    void getRGB32(uint8_t* buffer) const {
+    // Write interleaved RGBA (4 bytes/pixel, alpha=255) to pre-allocated buffer
+    void getRGB32(uint8_t* buf) const {
         for (size_t i = 0; i < m_indices.size(); ++i) {
-            uint32_t color = m_globalPalette[m_indices[i]];
-            buffer[i*4]   = static_cast<uint8_t>(color >> 16);
-            buffer[i*4+1] = static_cast<uint8_t>(color >> 8);
-            buffer[i*4+2] = static_cast<uint8_t>(color);
-            buffer[i*4+3] = 255;
+            uint32_t c = m_globalPalette[m_indices[i]];
+            buf[i*4] = c >> 16; buf[i*4+1] = c >> 8; buf[i*4+2] = c; buf[i*4+3] = 255;
         }
     }
 
 private:
     int m_width = 0, m_height = 0;
-    std::vector<uint32_t> m_globalPalette;
-    std::vector<uint8_t> m_indices;
+    std::vector<uint32_t> m_globalPalette;  // 0x00RRGGBB
+    std::vector<uint8_t>  m_indices;
 };
 
-// ---------------------------------------------------------------------
-// GIF Writer – using C stdio FILE*
-// ---------------------------------------------------------------------
+// ============================================================================
+// GIFWriter — Encode raw pixels to a GIF89a file
+// ============================================================================
+//
+// Pipeline: RGB24 → median-cut quantize → LZW encode → write sub-blocks.
+// Writes: Header, LSD with GCT, Image Descriptor, LZW data, Trailer.
+// ============================================================================
 class GIFWriter {
 public:
-    // Write a GIF file from RGB24 data (3 bytes per pixel)
+    // Write RGB24 (isRGB24=true) or RGBA (isRGB24=false) data
     bool write(const std::string& filename, int width, int height,
-               const uint8_t* rgb24, bool isRGB24 = true) {
+               const uint8_t* data, bool isRGB24 = true) {
         if (!isRGB24) {
-            // RGB32 input: convert to RGB24
-            std::vector<uint8_t> rgb24data(width * height * 3);
+            std::vector<uint8_t> rgb(width * height * 3);
             for (int i = 0; i < width * height; ++i) {
-                rgb24data[i*3]   = rgb24[i*4];
-                rgb24data[i*3+1] = rgb24[i*4+1];
-                rgb24data[i*3+2] = rgb24[i*4+2];
+                rgb[i*3] = data[i*4]; rgb[i*3+1] = data[i*4+1]; rgb[i*3+2] = data[i*4+2];
             }
-            return writeRGB24(filename, width, height, rgb24data.data());
-        } else {
-            return writeRGB24(filename, width, height, rgb24);
+            return writeRGB24(filename, width, height, rgb.data());
         }
-    }
-
-    // Explicit RGB32 write
-    bool writeRGB32(const std::string& filename, int width, int height,
-                    const uint8_t* rgb32) {
-        std::vector<uint8_t> rgb24(width * height * 3);
-        for (int i = 0; i < width * height; ++i) {
-            rgb24[i*3]   = rgb32[i*4];
-            rgb24[i*3+1] = rgb32[i*4+1];
-            rgb24[i*3+2] = rgb32[i*4+2];
-        }
-        return writeRGB24(filename, width, height, rgb24.data());
+        return writeRGB24(filename, width, height, data);
     }
 
 private:
     bool writeRGB24(const std::string& filename, int width, int height,
                     const uint8_t* rgb24) {
-        // Quantize to 256 colors
+        // Quantize
         std::vector<uint32_t> palette;
         std::vector<uint8_t> indices;
-        if (!ColorQuantizer::quantize(rgb24, width, height, palette, indices)) {
+        if (!ColorQuantizer::quantize(rgb24, width, height, palette, indices))
             return false;
-        }
-
-        // Pad palette to 256 entries
-        while (palette.size() < 256) {
-            palette.push_back(0x000000);
-        }
+        while (palette.size() < 256) palette.push_back(0x000000);
 
         FILE* file = fopen(filename.c_str(), "wb");
-        if (!file) return false;
+        if (!file) { LOGE("GIFWriter: cannot create %s", filename.c_str()); return false; }
 
-        // Header
-        GIFHeader header = {{'G','I','F'}, {'8','9','a'}};
-        fwrite(&header, sizeof(header), 1, file);
+        // Header "GIF89a"
+        GIFHeader hdr{{'G','I','F'},{'8','9','a'}};
+        fwrite(&hdr, sizeof(hdr), 1, file);
 
-        // Logical screen descriptor
+        // Logical Screen Descriptor (global color table, 256 colors)
         LogicalScreenDesc lsd;
-        lsd.width = width;
-        lsd.height = height;
-        lsd.packed = 0x80 | (0x07 << 4) | 0x07; // global color table, 256 colors
+        lsd.width  = static_cast<uint16_t>(width);
+        lsd.height = static_cast<uint16_t>(height);
+        lsd.packed = 0x80 | (0x07 << 4) | 0x07;  // GCT present, 8bpc, size=256
         lsd.bgColorIndex = 0;
         lsd.pixelAspectRatio = 0;
         fwrite(&lsd, sizeof(lsd), 1, file);
 
-        // Global color table (256 entries)
-        for (uint32_t color : palette) {
-            uint8_t rgb[3] = { static_cast<uint8_t>(color >> 16),
-                               static_cast<uint8_t>(color >> 8),
-                               static_cast<uint8_t>(color) };
+        // Global Color Table: 256 × 3 bytes RGB
+        for (uint32_t c : palette) {
+            uint8_t rgb[3] = {uint8_t(c>>16), uint8_t(c>>8), uint8_t(c)};
             fwrite(rgb, 3, 1, file);
         }
 
-        // Image separator
-        uint8_t separator = 0x2C;
-        fwrite(&separator, 1, 1, file);
+        // Image Separator + Image Descriptor (no local color table)
+        uint8_t sep = 0x2C; fwrite(&sep, 1, 1, file);
+        ImageDesc img{0,0,uint16_t(width),uint16_t(height),0x00};
+        fwrite(&img, sizeof(img), 1, file);
 
-        // Image descriptor
-        ImageDesc imgDesc;
-        imgDesc.left = 0;
-        imgDesc.top = 0;
-        imgDesc.width = width;
-        imgDesc.height = height;
-        imgDesc.packed = 0x00; // no local color table
-        fwrite(&imgDesc, sizeof(imgDesc), 1, file);
-
-        // LZW minimum code size (8 bits for 256 colors)
-        uint8_t lzwMinCodeSize = 8;
-        fwrite(&lzwMinCodeSize, 1, 1, file);
-
-        // Encode indices
+        // LZW encode
+        uint8_t lzwMinCodeSize = 8; fwrite(&lzwMinCodeSize, 1, 1, file);
         LZWEncoder encoder(lzwMinCodeSize);
         std::vector<uint8_t> compressed = encoder.encode(indices);
 
-        // Write sub‑blocks
-        size_t pos = 0;
-        while (pos < compressed.size()) {
+        // Sub-blocks (max 255 bytes each)
+        for (size_t pos = 0; pos < compressed.size(); ) {
             size_t chunk = std::min<size_t>(255, compressed.size() - pos);
-            uint8_t blockLen = static_cast<uint8_t>(chunk);
-            fwrite(&blockLen, 1, 1, file);
+            uint8_t len = static_cast<uint8_t>(chunk);
+            fwrite(&len, 1, 1, file);
             fwrite(compressed.data() + pos, 1, chunk, file);
             pos += chunk;
         }
-        uint8_t terminator = 0;
-        fwrite(&terminator, 1, 1, file);
+        uint8_t term = 0; fwrite(&term, 1, 1, file);  // block terminator
 
         // Trailer
-        uint8_t trailer = 0x3B;
-        fwrite(&trailer, 1, 1, file);
-
+        uint8_t trailer = 0x3B; fwrite(&trailer, 1, 1, file);
         fclose(file);
         return true;
     }
 };
-#if 0
-// ---------------------------------------------------------------------
-// Example usage
-// ---------------------------------------------------------------------
-int main(int argc, char* argv[]) {
-    if (argc < 3) {
-        printf("Usage: %s <input.gif> <output.gif>\n", argv[0]);
-        printf("Reads a GIF, converts to RGB24, then writes it back.\n");
-        return 1;
-    }
 
-    GIFReader reader;
-    if (!reader.load(argv[1])) {
-        fprintf(stderr, "Failed to read %s\n", argv[1]);
-        return 1;
-    }
+// ============================================================================
+// Public API
+// ============================================================================
 
-    int w = reader.width();
-    int h = reader.height();
-    printf("GIF loaded: %d x %d\n", w, h);
+// Module-level buffer ownership — keeps the last decoded buffer alive.
+static std::shared_ptr<unsigned char> g_gif_buf;
 
-    std::vector<uint8_t> rgb24(w * h * 3);
-    reader.getRGB24(rgb24.data());
-
-    GIFWriter writer;
-    if (!writer.write(argv[2], w, h, rgb24.data(), true)) {
-        fprintf(stderr, "Failed to write %s\n", argv[2]);
-        return 1;
-    }
-
-    printf("Successfully re‑encoded and saved to %s\n", argv[2]);
-    return 0;
-}
-#endif
 int GifWrite(const char* path, int width, int height, int channels, unsigned char* data)
 {
-	bool isRGBA = (channels == 4);
-	GIFWriter writer;
-	bool success = writer.write(path, width, height, data,isRGBA);
-	return (success == true ? 0 : -1);
+    if (!path)  { LOGE("GifWrite: null path");  return IMAGE_ERROR_NULL_POINTER; }
+    if (!data)  { LOGE("GifWrite: null data");  return IMAGE_ERROR_NULL_POINTER; }
+    if (width <= 0 || height <= 0) {
+        LOGE("GifWrite: invalid size %dx%d", width, height);
+        return IMAGE_ERROR_INVALID_SIZE;
+    }
+    if (channels != 3 && channels != 4) {
+        LOGE("GifWrite: unsupported channels %d (need 3 or 4)", channels);
+        return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+    }
+
+    GIFWriter writer;
+    if (!writer.write(path, width, height, data, channels == 3)) {
+        LOGE("GifWrite: failed to write %s", path);
+        return IMAGE_ERROR_FILE_WRITE_FAILED;
+    }
+    return IMAGE_ERROR_OK;
 }
-#if 0
-static std::shared_ptr<unsigned char> gif_shared_buf = nullptr;
+
 int GifRead(const char* path, int& width, int& height, int& channels, unsigned char*& data)
 {
-#if 0
-	GIFReader reader;
-	if (!reader.load(path)) {
-		printf("load file %s failed \n",path);
-		return -1;
-	}
-	width = reader.width();
-	height = reader.height();
-	if (channels == 0)
-		channels = 3;
-	int dataSize = width * height * channels;
-	if (data == NULL)
-    {
-        data = (uint8_t*)malloc(dataSize);
+    if (!path) { LOGE("GifRead: null path"); return IMAGE_ERROR_NULL_POINTER; }
 
-        if (gif_shared_buf == nullptr)
-        {
-            gif_shared_buf = std::make_shared<unsigned char>(data, [](unsigned char* p) {
-                free(p);
-                });
-        }
-        else
-        {
-            gif_shared_buf.reset(data, [](unsigned char* p) {
-                free(p);
-                });
-        }
-	}
-	if (channels == 3)
-		reader.getRGB24(data);
-	else if (channels == 4)
-		reader.getRGB32(data);
-	return (data ? 0 : -1);
-#else
-	unsigned char* img = stbi_load(path, &width, &height, &channels, 0);
-	if (img == nullptr) {
-		std::cerr << "Error: Failed to load image " << path << std::endl;
-		return -1;
-	}
-	if (gif_shared_buf == nullptr)
-	{
-		gif_shared_buf = std::make_shared<unsigned char>(img, [](unsigned char* p) {
-			stbi_image_free(p);
-			});
-	}
-	else
-	{
-		gif_shared_buf.reset(img, [](unsigned char* p) {
-			stbi_image_free(p);
-			});
-	}
-	data = img;
-	return 0;
-#endif
+    // Default to RGB if no hint
+    if (channels == 0) channels = 3;
+    if (channels != 3 && channels != 4) {
+        LOGE("GifRead: unsupported channels %d (need 3 or 4)", channels);
+        return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+    }
+
+    // Decode the GIF file
+    GIFReader reader;
+    if (!reader.load(path)) {
+        LOGE("GifRead: failed to decode %s", path);
+        return IMAGE_ERROR_FILE_READ_FAILED;
+    }
+
+    width  = reader.width();
+    height = reader.height();
+    if (width <= 0 || height <= 0) {
+        LOGE("GifRead: invalid dimensions %dx%d", width, height);
+        return IMAGE_ERROR_INVALID_SIZE;
+    }
+
+    // Allocate output buffer — ownership transferred after successful fill
+    int dataSize = width * height * channels;
+    data = static_cast<unsigned char*>(malloc(dataSize));
+    if (!data) {
+        LOGE("GifRead: malloc failed (%d bytes)", dataSize);
+        return IMAGE_ERROR_OUT_OF_MEMORY;
+    }
+
+    // Fill pixel data (these cannot fail — simple memory writes)
+    if (channels == 3)
+        reader.getRGB24(data);
+    else
+        reader.getRGB32(data);
+
+    // Transfer ownership on success
+    g_gif_buf = std::shared_ptr<unsigned char>(data, free);
+    return IMAGE_ERROR_OK;
 }
-#endif
