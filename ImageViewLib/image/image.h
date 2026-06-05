@@ -353,36 +353,170 @@ namespace NsImage
             return static_cast<DataImpl<T> *>(data_ptr.get())->data;
         }
     };
-    //for only image with some rgb format
-    Mat ImRead(std::string path);
-    Mat ImRead(std::string path, int width, int height, int format);
-    int ImWrite(std::string path, Mat image,int format);
-    Mat ImCopy(Mat image);
-    Mat ImClip(Mat image, Rect rect);
-    Mat ImFlip(Mat image);
-    int ImSplit(Mat image, Mat& out, int channels);
-    Mat ImMerge(Mat image0, Mat image1);
-    Mat ImConvol(Mat image, Mat kernel);
-    Mat ImShrink(Mat image, int BorderSize);
-    Mat ImExpand(Mat image, int BorderSize);
+
+    // ========================================================================
+    // Image I/O — high-level read / write / probe
+    // ========================================================================
+
     /**
-     * convert XYZ TO sRGB or  sRGB TO XYZ
-     * XYZ Image need using CS_32F or CS_64F
-     * as depth
-     * sRGB Image need using CS_U8
-     * as depth
-     * 
-     * @param component src Image
-     * @param component src Image
-     * @param component MatCsTransFlags
-     * @return 0 for succes, others not
+     * @brief Read an image file (auto-detect format). Returns an owning Mat.
+     * @param path  File path to a supported image (PNG, JPEG, BMP, GIF, TIFF,
+     *              PPM, PGM, PBM, XBM, XPM, etc.).
+     * @return Mat with the decoded image data, or empty Mat on failure.
+     */
+    Mat ImRead(std::string path);
+
+    /**
+     * @brief Read raw pixel data from a file with known dimensions and format.
+     * @param path    File path.
+     * @param width   Expected image width.
+     * @param height  Expected image height.
+     * @param format  ImgFormat of the raw data in the file.
+     * @return Mat wrapping the raw data, or empty Mat on failure.
+     */
+    Mat ImRead(std::string path, int width, int height, int format);
+
+    /**
+     * @brief Write a Mat to a file (auto-detect output format).
+     * @param path    Output file path.
+     * @param image   Mat to write.
+     * @param format  Target format (IMAGE_FORMAT_NONE for auto-detect).
+     * @return 0 on success, non-zero on failure.
+     */
+    int ImWrite(std::string path, Mat image, int format);
+
+    // ========================================================================
+    // Image manipulation (return new Mat, no in-place modification)
+    // ========================================================================
+
+    /** @brief Deep-copy an image (equivalent to Mat::clone()). */
+    Mat ImCopy(Mat image);
+
+    /**
+     * @brief Extract an ROI (region of interest) as a view (no data copy).
+     * @param image  Source image.
+     * @param rect   Region to extract (x, y, w, h).
+     * @return ROI view sharing the parent's data buffer.
+     */
+    Mat ImClip(Mat image, Rect rect);
+
+    /**
+     * @brief Vertical flip: mirror the image top-to-bottom.
+     * @return New Mat with flipped data (deep copy).
+     */
+    Mat ImFlip(Mat image);
+
+    /**
+     * @brief Split a single channel from a multi-channel image.
+     * @param image    Source multi-channel image.
+     * @param out      [out] Destination single-channel buffer (pre-allocated).
+     * @param channels  Zero-based channel index to extract.
+     * @return 0 on success.
+     */
+    int ImSplit(Mat image, Mat& out, int channels);
+
+    /**
+     * @brief Merge two images by averaging each pixel.
+     * @param image0  First source image.
+     * @param image1  Second source image (must match dimensions).
+     * @return New Mat with averaged pixels.
+     */
+    Mat ImMerge(Mat image0, Mat image1);
+
+    /** @brief Convolve an image with a kernel (TODO: not yet implemented). */
+    Mat ImConvol(Mat image, Mat kernel);
+
+    /** @brief Shrink / erode borders (TODO: not yet implemented). */
+    Mat ImShrink(Mat image, int BorderSize);
+
+    /** @brief Expand / dilate borders (TODO: not yet implemented). */
+    Mat ImExpand(Mat image, int BorderSize);
+
+    // ========================================================================
+    // Color-space conversion
+    // ========================================================================
+
+    /**
+     * @brief Convert between color spaces (XYZ <-> sRGB).
+     *
+     * XYZ images require CV_32F or CV_64F depth.
+     * sRGB images require CV_8U depth.
+     *
+     * @param src    Source Mat.
+     * @param dst    Destination Mat (pre-allocated with correct depth/size).
+     * @param flags  CV_TRANS_RGB_TO_XYZ or CV_TRANS_XYZ_TO_RGB.
+     * @return 0 on success, non-zero on failure.
      */
     int ImConvert(Mat src, Mat dst, MatCsTransFlags flags);
-    //for all image with rgb or yuv format
-    int ImRead(std::string path, int width, int height, int format,unsigned char*& image);
-    int ImWrite(std::string path, int width, int height, int format,unsigned char* image);
-    int ImProbe(std::string path, int& width, int& height, int& channels, int& format, unsigned long& size);
-    int ImConvert(int width, int height, int srcFormat,unsigned char* src,int dstFormat,unsigned char* dst);
-    int ImScale(int srcW, int srcH,unsigned char* src,int dstW, int dstH, int format,unsigned char* dst);
+
+    // ========================================================================
+    // Low-level I/O — raw buffers (for YUV, RAW, and other non-RGB formats)
+    // ========================================================================
+
+    /**
+     * @brief Read raw pixel data from a file with known dimensions and format.
+     * @param path    File path.
+     * @param width   Image width in pixels.
+     * @param height  Image height in pixels.
+     * @param format  ImgFormat of the raw data.
+     * @param image   [in/out] If non-NULL, reads into the provided buffer.
+     *                If NULL, allocates a new buffer (malloc).
+     * @return IMAGE_ERROR_OK (0) on success, negative error code on failure.
+     */
+    int ImRead(std::string path, int width, int height, int format,
+               unsigned char*& image);
+
+    /**
+     * @brief Write raw pixel data to a file.
+     * @param path    Output file path.
+     * @param width   Image width.
+     * @param height  Image height.
+     * @param format  ImgFormat of the pixel data.
+     * @param image   Raw pixel buffer to write.
+     * @return IMAGE_ERROR_OK (0) on success, negative error code on failure.
+     */
+    int ImWrite(std::string path, int width, int height, int format,
+                unsigned char* image);
+
+    /**
+     * @brief Probe an image file: get dimensions, channels, and format
+     *        without fully decoding the pixel data.
+     * @param path      File path.
+     * @param width     [out] Image width.
+     * @param height    [out] Image height.
+     * @param channels  [out] Number of channels.
+     * @param format    [out] ImgFormat of the file.
+     * @param size      [out] File size in bytes.
+     * @return 0 on success, -1 on unrecognized format.
+     */
+    int ImProbe(std::string path, int& width, int& height, int& channels,
+                int& format, unsigned long& size);
+
+    /**
+     * @brief Convert between raw pixel formats (YUV<->RGB, RAW<->RGB, etc.).
+     * @param width      Image width.
+     * @param height     Image height.
+     * @param srcFormat  Source ImgFormat.
+     * @param src        Source pixel buffer.
+     * @param dstFormat  Destination ImgFormat.
+     * @param dst        Destination pixel buffer (pre-allocated).
+     * @return IMAGE_ERROR_OK (0) on success, negative error code on failure.
+     */
+    int ImConvert(int width, int height, int srcFormat, unsigned char* src,
+                  int dstFormat, unsigned char* dst);
+
+    /**
+     * @brief Scale (resize) an image between two raw buffers.
+     * @param srcW    Source width.
+     * @param srcH    Source height.
+     * @param src     Source pixel buffer.
+     * @param dstW    Destination width.
+     * @param dstH    Destination height.
+     * @param format  ImgFormat of both buffers.
+     * @param dst     Destination pixel buffer (pre-allocated).
+     * @return 0 on success, non-zero on failure.
+     */
+    int ImScale(int srcW, int srcH, unsigned char* src,
+                int dstW, int dstH, int format, unsigned char* dst);
 };
 #endif

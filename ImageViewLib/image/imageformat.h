@@ -1,10 +1,27 @@
 #ifndef IMAGESTRUCT_H
 #define IMAGESTRUCT_H
+
+// ============================================================================
+// Image format types and utility functions.
+//
+// Defines the canonical ImgFormat enum covering normal image formats (PNG,
+// JPEG, BMP, GIF, PPM, TIFF), YUV sub-sampled formats (NV12, I420, YUY2,
+// P010), RGB/BGR packed formats, grayscale, and Bayer RAW formats.
+//
+// Utility functions provide pixel depth, stride, format classification, and
+// size calculation for each format.
+// ============================================================================
+
 namespace NsFormat
 {
+    // -----------------------------------------------------------------------
+    // Image format enumeration — single source of truth for all supported
+    // pixel layouts used by the library.
+    // -----------------------------------------------------------------------
     typedef enum {
         IMAGE_FORMAT_NONE = 0,
-        //normal format
+
+        // --- Normal (file) formats — decoded by ImageReader ---
         IMAGE_FORMAT_PNG,
         IMAGE_FORMAT_JPEG,
         IMAGE_FORMAT_BMP,
@@ -102,17 +119,67 @@ namespace NsFormat
         IMAGE_FORMAT_MAX
     }ImgFormat;
 
+    /**
+     * @brief Compute the size in bytes of a raw image buffer.
+     * @param width   Image width in pixels.
+     * @param height  Image height in pixels.
+     * @param format  One of ImgFormat enum values.
+     * @return Size in bytes, or 0 if format is unrecognized.
+     */
     unsigned int caculateImageSize(unsigned int width, unsigned int height, int format);
+
+    /**
+     * @brief Return the number of bits per pixel for a given format.
+     * @param format  ImgFormat value.
+     * @return Bits per pixel (e.g. 24 for RGB24, 12 for NV12).
+     */
     unsigned int getImageBitsPerPix(int format);
+
+    /**
+     * @brief Return the effective bit depth per component.
+     * @param format  ImgFormat value.
+     * @return Bit depth (e.g. 8, 10, 12, 16).
+     */
     unsigned int getImageDepth(int format);
+
+    /**
+     * @brief Compute the row stride (bytes per row) for a given format.
+     * @param format      ImgFormat value.
+     * @param width       Image width in pixels.
+     * @param alignment   Byte alignment (e.g. 1, 4, 16).
+     * @return Stride in bytes.
+     */
     unsigned int getImageStride(int format, int width, int alignment);
+
+    /**
+     * @brief Map a human-readable format string to an ImgFormat enum value.
+     * @param value  String like "png", "nv12", "rgb24", etc.
+     * @return Corresponding ImgFormat, or IMAGE_FORMAT_NONE if unknown.
+     */
     int mapStringToFormat(std::string value);
+
+    /**
+     * @brief Convert an ImgFormat enum value to a human-readable string.
+     * @param value  ImgFormat value.
+     * @return Short name (e.g. "png", "nv12").
+     */
     std::string mapFormatToString(int value);
+
+    /** @return true if the format is a normal file-backed image (PNG, JPEG, etc.). */
     bool isNormalFormat(int format);
+    /** @return true if the format is an RGB-family packed/pixel format. */
     bool isRGBFormat(int format);
+    /** @return true if the format is a YUV sub-sampled format. */
     bool isYUVFormat(int format);
+    /** @return true if the format is a grayscale format. */
     bool isGRAYFormat(int format);
+    /** @return true if the format is a Bayer RAW format. */
     bool isRAWFormat(int format);
+
+    /**
+     * @brief Query the list of all supported ImgFormat values.
+     * @return Vector of format enum values.
+     */
     std::vector<int> querySupportFormats();
 }
 #endif // IMAGESTRUCT_H
