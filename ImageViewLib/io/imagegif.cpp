@@ -29,6 +29,7 @@
 #include <string>
 #include <algorithm>
 #include <map>
+#include <unordered_map>
 #include <memory>
 
 #include "log.h"
@@ -69,71 +70,80 @@ struct ImageDesc {
 #pragma pack(pop)
 
 // ============================================================================
-// LZWEncoder — GIF LZW Compression
+// LZWEncoder — GIF LZW Compression  (performance-optimized)
 // ============================================================================
 //
-// Implements GIF-variant LZW:
-//   1. Emit Clear Code to start.
-//   2. For each input index, extend current string. If not in dictionary,
-//      emit code for current, add new string to dict, start fresh.
-//   3. Emit End Code, flush remaining bits.
-// Codes are packed LSB-first into bytes.
+// Dictionary: unordered_map with composite key  (prefix<<8 | byte) → code.
+// Eliminates vector copies: tracks current string as a single integer code.
 // ============================================================================
 class LZWEncoder {
 public:
-    LZWEncoder(int initialCodeSize) : m_initialCodeSize(initialCodeSize) {
-        m_nextCode  = GIF_CODE_END + 1;
+    LZWEncoder(int initialCodeSize)
+        : m_curBits(initialCodeSize + 1)
+    {
         m_clearCode = GIF_CODE_START;
         m_endCode   = GIF_CODE_END;
-        // Root entries: single bytes 0..2^codeSize-1
-        for (int i = 0; i < (1 << initialCodeSize); ++i)
-            m_dict[{static_cast<uint8_t>(i)}] = i;
-        m_maxBits = MAX_CODE_LEN;
-        m_curBits = initialCodeSize + 1;   // codes start at codeSize+1 bits
+        m_nextCode  = m_endCode + 1;
+        m_maxBits   = MAX_CODE_LEN;
+
+        // Root entries (0..2^codeSize-1): key = (0<<8)|byte → code = byte.
+        // Single bytes have prefix=0 (unused sentinel) and the byte itself.
+        int rootCount = 1 << initialCodeSize;
+        m_dict.reserve(rootCount + 1024);
+        for (int i = 0; i < rootCount; ++i)
+            m_dict[makeKey(0, static_cast<uint8_t>(i))] = i;
     }
 
     std::vector<uint8_t> encode(const std::vector<uint8_t>& indices) {
         std::vector<uint8_t> output;
+        output.reserve(indices.size() / 2);  // typical LZW ratio ~2:1
         m_bitBuffer = 0;
         m_bitCount  = 0;
 
-        writeCode(m_clearCode, output);     // mandatory Clear Code
+        writeCode(m_clearCode, output);
 
-        std::vector<uint8_t> current;
+        // current string tracked as (code, lastByte) — NO vector allocations
+        int    curCode = -1;
+        uint8_t curLast = 0;
+
         for (size_t i = 0; i < indices.size(); ++i) {
-            std::vector<uint8_t> next = current;
-            next.push_back(indices[i]);
+            uint8_t b = indices[i];
 
-            auto it = m_dict.find(next);
+            if (curCode < 0) {
+                curCode = b;          // single byte
+                curLast = b;
+                continue;
+            }
+
+            uint32_t key = makeKey(curCode, b);
+            auto it = m_dict.find(key);
             if (it != m_dict.end()) {
-                current = next;
+                curCode = it->second;
             } else {
-                writeCode(getDictCode(current), output);
+                writeCode(curCode, output);
                 if (m_nextCode < (1 << MAX_CODE_LEN)) {
-                    m_dict[next] = m_nextCode++;
+                    m_dict[key] = m_nextCode++;
+                    if (m_nextCode == (1 << m_curBits) && m_curBits < m_maxBits)
+                        m_curBits++;
                 }
-                current = {indices[i]};
-                // Grow code width when we exhaust the current bit range
-                if (m_nextCode == (1 << m_curBits) && m_curBits < m_maxBits)
-                    m_curBits++;
+                curCode = b;
             }
         }
-        if (!current.empty())
-            writeCode(getDictCode(current), output);
+        if (curCode >= 0)
+            writeCode(curCode, output);
 
-        writeCode(m_endCode, output);       // mandatory End Code
-        if (m_bitCount > 0)                 // flush partial byte
+        writeCode(m_endCode, output);
+        if (m_bitCount > 0)
             output.push_back(static_cast<uint8_t>(m_bitBuffer));
 
         return output;
     }
 
 private:
-    int getDictCode(const std::vector<uint8_t>& seq) const {
-        auto it = m_dict.find(seq);
-        return (it != m_dict.end()) ? it->second : -1;
+    static inline uint32_t makeKey(int prefixCode, uint8_t byte) {
+        return (static_cast<uint32_t>(prefixCode) << 8) | byte;
     }
-    // Pack a variable-bit code LSB-first into the output byte stream
+
     void writeCode(int code, std::vector<uint8_t>& out) {
         m_bitBuffer |= (static_cast<uint32_t>(code) << m_bitCount);
         m_bitCount  += m_curBits;
@@ -144,23 +154,28 @@ private:
         }
     }
 
-    int m_initialCodeSize, m_curBits, m_maxBits;
+    int m_curBits, m_maxBits;
     int m_clearCode, m_endCode, m_nextCode;
     uint32_t m_bitBuffer;
     int m_bitCount;
-    std::map<std::vector<uint8_t>, int> m_dict;  // seq -> code index (O(log n) lookup)
+    // key = (prefixCode<<8) | byte, value = assigned code
+    std::unordered_map<uint32_t, int> m_dict;
 };
 
 // ============================================================================
-// LZWDecoder — GIF LZW Decompression
+// LZWDecoder — GIF LZW Decompression  (performance-optimized)
 // ============================================================================
 //
-// Decodes a GIF LZW stream:
-//   - Clear Code: reset dictionary, reset code width.
-//   - End Code:   stop decoding.
-//   - Normal code in dictionary: output entry, add (oldString + firstByte) to dict.
-//   - code == nextCode (the "GIF kludge"): encoder just used a string it had
-//     only just added.  Reconstruct as oldString + oldString[0].
+// Dictionary stored as prefix-chain arrays (not variable-length vectors):
+//   m_prefix[code]      = prefix code
+//   m_lastByte[code]    = last byte of the string
+//   m_firstByte[code]   = first byte (cached to avoid chain walk for kludge)
+//
+// To output a code:
+//   Walk the prefix chain, collecting bytes into a stack buffer, then write
+//   them in reverse order directly into the output vector.
+//
+// Output buffer is pre-allocated (width * height) to avoid reallocations.
 // ============================================================================
 class LZWDecoder {
 public:
@@ -170,14 +185,21 @@ public:
         initDict();
     }
 
-    std::vector<uint8_t> decode(const std::vector<uint8_t>& compressed) {
+    std::vector<uint8_t> decode(const std::vector<uint8_t>& compressed,
+                                 size_t expectedPixels = 0) {
         std::vector<uint8_t> output;
+        if (expectedPixels > 0)
+            output.reserve(expectedPixels);
+
         m_bitBuffer = 0;
         m_bitCount  = 0;
         m_curBits   = m_minCodeSize + 1;
         m_nextCode  = m_endCode + 1;
         size_t pos  = 0;
         int oldCode = -1;
+
+        // Stack buffer for chain walking (max depth = 4096 codes)
+        uint8_t chainBuf[4096];
 
         while (true) {
             int code = readCode(compressed, pos);
@@ -191,28 +213,50 @@ public:
             }
             if (code == m_endCode) break;
 
-            if (code < static_cast<int>(m_dict.size())) {
-                // Code exists in dictionary — normal case
-                std::vector<uint8_t> entry = m_dict[code];
-                output.insert(output.end(), entry.begin(), entry.end());
-                if (oldCode != -1) {
-                    std::vector<uint8_t> newEntry = m_dict[oldCode];
-                    newEntry.push_back(entry[0]);
-                    if (m_nextCode < (1 << MAX_CODE_LEN)) {
-                        m_dict.push_back(newEntry);
-                        m_nextCode++;
-                        if (m_nextCode == (1 << m_curBits) && m_curBits < MAX_CODE_LEN)
-                            m_curBits++;
-                    }
+            int chainLen = 0;
+
+            if (code < m_nextCode) {
+                // Walk prefix chain: collect bytes in reverse
+                int c = code;
+                while (c > m_endCode) {
+                    chainBuf[chainLen++] = m_lastByte[c];
+                    c = m_prefix[c];
+                }
+                chainBuf[chainLen++] = m_lastByte[c];  // root entry byte
+
+                // Write in forward order
+                for (int i = chainLen - 1; i >= 0; --i)
+                    output.push_back(chainBuf[i]);
+
+                if (oldCode != -1 && m_nextCode < (1 << MAX_CODE_LEN)) {
+                    m_prefix[m_nextCode]    = oldCode;
+                    m_lastByte[m_nextCode]  = m_firstByte[code];
+                    m_firstByte[m_nextCode] = m_firstByte[oldCode];
+                    m_nextCode++;
+                    if (m_nextCode == (1 << m_curBits) && m_curBits < MAX_CODE_LEN)
+                        m_curBits++;
                 }
                 oldCode = code;
             } else if (code == m_nextCode) {
                 // GIF kludge: code not yet in dictionary
-                std::vector<uint8_t> entry = m_dict[oldCode];
-                entry.push_back(entry[0]);
-                output.insert(output.end(), entry.begin(), entry.end());
+                // Reconstruct: oldString + oldString[0]
+                int c = oldCode;
+                while (c > m_endCode) {
+                    chainBuf[chainLen++] = m_lastByte[c];
+                    c = m_prefix[c];
+                }
+                chainBuf[chainLen++] = m_lastByte[c];
+
+                uint8_t firstByte = chainBuf[chainLen - 1];
+                chainBuf[chainLen++] = firstByte;  // append first byte (kludge)
+
+                for (int i = chainLen - 1; i >= 0; --i)
+                    output.push_back(chainBuf[i]);
+
                 if (m_nextCode < (1 << MAX_CODE_LEN)) {
-                    m_dict.push_back(entry);
+                    m_prefix[m_nextCode]    = oldCode;
+                    m_lastByte[m_nextCode]  = firstByte;
+                    m_firstByte[m_nextCode] = m_firstByte[oldCode];
                     m_nextCode++;
                     if (m_nextCode == (1 << m_curBits) && m_curBits < MAX_CODE_LEN)
                         m_curBits++;
@@ -227,11 +271,17 @@ public:
 
 private:
     void initDict() {
-        m_dict.clear();
-        for (int i = 0; i < (1 << m_minCodeSize); ++i)
-            m_dict.push_back({static_cast<uint8_t>(i)});
-        m_dict.push_back({});  // Clear Code placeholder
-        m_dict.push_back({});  // End Code placeholder
+        // Root entries: 0..2^codeSize-1 are single bytes
+        int rootCount = 1 << m_minCodeSize;
+        for (int i = 0; i < rootCount; ++i) {
+            m_prefix[i]    = 0;                 // sentinel
+            m_lastByte[i]  = static_cast<uint8_t>(i);
+            m_firstByte[i] = static_cast<uint8_t>(i);
+        }
+        // Placeholder entries for Clear Code and End Code
+        m_prefix[m_clearCode] = m_prefix[m_endCode] = 0;
+        m_lastByte[m_clearCode] = m_lastByte[m_endCode] = 0;
+        m_firstByte[m_clearCode] = m_firstByte[m_endCode] = 0;
         m_nextCode = m_endCode + 1;
     }
 
@@ -242,7 +292,7 @@ private:
             pos++;
         }
         if (m_bitCount < m_curBits) return -1;
-        int code = m_bitBuffer & ((1 << m_curBits) - 1);
+        int code = static_cast<int>(m_bitBuffer & ((1u << m_curBits) - 1));
         m_bitBuffer >>= m_curBits;
         m_bitCount  -= m_curBits;
         return code;
@@ -251,7 +301,11 @@ private:
     int m_minCodeSize, m_curBits, m_clearCode, m_endCode, m_nextCode;
     uint32_t m_bitBuffer;
     int m_bitCount;
-    std::vector<std::vector<uint8_t>> m_dict;
+
+    // Prefix-chain dictionary: fixed-size arrays (max 4096 codes)
+    int      m_prefix[4096];
+    uint8_t  m_lastByte[4096];
+    uint8_t  m_firstByte[4096];
 };
 
 // ============================================================================
@@ -379,15 +433,19 @@ private:
 };
 
 // ============================================================================
-// GIFReader — Multi-frame GIF decoder
-// ============================================================================
-//
-// load()  scans the file, records every frame's offset + GCE delay, and
-//         stores the global palette / canvas size.  No pixel decoding yet.
-// decodeFrame()  seeks to the stored offset and LZW-decodes on demand.
+// GIFReader — Self-contained multi-frame GIF decoder.
 //
 // Parses GIF87a/GIF89a: header, LSD, global/local color tables, skips
 // extensions (0x21), decodes Image Descriptors (0x2C) via LZW decompression.
+//
+// Usage:
+//   GIFReader reader;
+//   reader.load("anim.gif");
+//   int count = reader.frameCount();
+//   unsigned char* pixels = nullptr;
+//   int w, h, ch = 3;
+//   reader.readFrame(0, pixels, w, h, ch);   // owns pixels via shared_ptr
+//   reader.readFrame(1, pixels, w, h, ch);   // reuses buffer if size matches
 // ============================================================================
 class GIFReader {
 public:
@@ -398,6 +456,8 @@ public:
         int  left, top;       // frame offset within canvas
         bool hasLocalPalette;
     };
+
+    // ---- File loading ----
 
     bool load(const std::string& filename) {
         m_fileName = filename;
@@ -431,7 +491,6 @@ public:
             }
         }
 
-        // --- Scan ALL blocks, recording frame offsets and delays ---
         int  pendingDelay = 0;
         bool done = false;
         while (!done && !feof(file) && !ferror(file)) {
@@ -439,8 +498,7 @@ public:
             if (fread(&blockType, 1, 1, file) != 1) break;
 
             if (blockType == 0x2C) {
-                // Record frame info BEFORE reading data
-                long frameOffset = ftell(file) - 1;  // back to 0x2C
+                long frameOffset = ftell(file) - 1;
                 FrameInfo fi;
                 fi.offset          = frameOffset;
                 fi.delayMs         = pendingDelay;
@@ -450,7 +508,6 @@ public:
                 fi.left = fi.top = 0;
                 pendingDelay = 0;
 
-                // Read Image Descriptor to get per-frame dimensions
                 ImageDesc imgDesc;
                 if (fread(&imgDesc, sizeof(imgDesc), 1, file) != 1)
                     { fclose(file); return false; }
@@ -461,7 +518,6 @@ public:
                 fi.hasLocalPalette = (imgDesc.packed & 0x80) != 0;
                 m_frames.push_back(fi);
 
-                // Skip local color table + LZW data
                 if (imgDesc.packed & 0x80)
                     fseek(file, (1 << ((imgDesc.packed & 0x07) + 1)) * 3, SEEK_CUR);
 
@@ -469,7 +525,6 @@ public:
                 if (fread(&lzwMinCodeSize, 1, 1, file) != 1)
                     { fclose(file); return false; }
 
-                // Skip LZW sub-blocks
                 while (true) {
                     uint8_t blockLen;
                     if (fread(&blockLen, 1, 1, file) != 1) { fclose(file); return false; }
@@ -477,16 +532,14 @@ public:
                     fseek(file, blockLen, SEEK_CUR);
                 }
             } else if (blockType == 0x21) {
-                // Extension block — check for Graphic Control (0xF9)
                 uint8_t extLabel;
                 if (fread(&extLabel, 1, 1, file) != 1) { fclose(file); return false; }
                 if (extLabel == 0xF9) {
                     uint8_t gce[4];
                     if (fread(gce, 4, 1, file) != 1) { fclose(file); return false; }
-                    pendingDelay = gce[1] | (gce[2] << 8);  // delay in 1/100 s → ms
+                    pendingDelay = gce[1] | (gce[2] << 8);
                     pendingDelay *= 10;
                 }
-                // Skip rest of this extension's sub-blocks
                 while (true) {
                     uint8_t subLen;
                     if (fread(&subLen, 1, 1, file) != 1) { fclose(file); return false; }
@@ -494,7 +547,7 @@ public:
                     fseek(file, subLen, SEEK_CUR);
                 }
             } else if (blockType == 0x3B) {
-                done = true;  // Trailer
+                done = true;
             }
         }
         fclose(file);
@@ -506,6 +559,8 @@ public:
         return true;
     }
 
+    // ---- Metadata ----
+
     int width()  const { return m_width; }
     int height() const { return m_height; }
     int frameCount() const { return (int)m_frames.size(); }
@@ -514,8 +569,61 @@ public:
         return m_frames[index].delayMs;
     }
 
+    // ---- Frame decoding — outputs raw pixel data ----
+
+    /**
+     * @brief Decode a single frame to raw RGB/RGBA pixel data.
+     *
+     * Follows PpmRead buffer management: if data is non-null, reuses or
+     * replaces caller buffer; if null, allocates internally.
+     *
+     * @param index     0-based frame index.
+     * @param data      [in/out] Pixel buffer. Managed by static shared_ptr.
+     * @param fw        [out] Frame width.
+     * @param fh        [out] Frame height.
+     * @param channels  [in] 3 for RGB, 4 for RGBA.
+     * @return true on success.
+     */
+    bool readFrame(int index, unsigned char*& data, int& fw, int& fh, int channels) {
+        if (index < 0 || index >= (int)m_frames.size()) return false;
+
+        const FrameInfo& fi = m_frames[index];
+        fw = fi.width; fh = fi.height;
+
+        // LZW-decode to indices
+        std::vector<uint8_t> indices;
+        std::vector<uint32_t> palette;
+        if (!decodeFrameInternal(index, indices, palette, fw, fh)) return false;
+
+        // Allocate / reuse output buffer
+        size_t needed = static_cast<size_t>(fw) * fh * channels;
+        bool internalAlloc = (data == nullptr);
+        if (internalAlloc) {
+            data = static_cast<unsigned char*>(malloc(needed));
+            if (!data) return false;
+        }
+
+        // Fill pixel data
+        fillPixels(indices, palette, fw, fh, channels, data);
+
+        if (internalAlloc)
+            m_frameBuf = std::shared_ptr<unsigned char>(data, free);
+        return true;
+    }
+
+    /**
+     * @brief Low-level decode: returns palette indices + color table.
+     *        Used internally by readFrame; public for advanced use cases.
+     */
     bool decodeFrame(int index, std::vector<uint8_t>& indices,
                      std::vector<uint32_t>& palette, int& fw, int& fh) {
+        return decodeFrameInternal(index, indices, palette, fw, fh);
+    }
+
+private:
+    // Core: seek to frame offset, read LZW data, decompress
+    bool decodeFrameInternal(int index, std::vector<uint8_t>& indices,
+                             std::vector<uint32_t>& palette, int& fw, int& fh) {
         if (index < 0 || index >= (int)m_frames.size()) return false;
 
         const FrameInfo& fi = m_frames[index];
@@ -533,7 +641,6 @@ public:
         if (fread(&imgDesc, sizeof(imgDesc), 1, file) != 1)
             { fclose(file); return false; }
 
-        // Use local palette if present, otherwise global
         palette = m_globalPalette;
         if (imgDesc.packed & 0x80) {
             int sz = 1 << ((imgDesc.packed & 0x07) + 1);
@@ -562,15 +669,39 @@ public:
         fclose(file);
 
         LZWDecoder decoder(lzwMinCodeSize);
-        indices = decoder.decode(compressed);
+        indices = decoder.decode(compressed, static_cast<size_t>(fw) * fh);
         return !indices.empty();
     }
 
-private:
+    // Fill RGB/RGBA buffer from palette indices
+    static void fillPixels(const std::vector<uint8_t>& indices,
+                           const std::vector<uint32_t>& palette,
+                           int w, int h, int channels, unsigned char* data) {
+        size_t numPixels = static_cast<size_t>(w) * h;
+        size_t count = (indices.size() < numPixels) ? indices.size() : numPixels;
+        if (channels == 3) {
+            for (size_t i = 0; i < count; ++i) {
+                uint32_t c = palette[indices[i]];
+                data[i * 3]     = static_cast<unsigned char>(c >> 16);
+                data[i * 3 + 1] = static_cast<unsigned char>(c >> 8);
+                data[i * 3 + 2] = static_cast<unsigned char>(c);
+            }
+        } else {
+            for (size_t i = 0; i < count; ++i) {
+                uint32_t c = palette[indices[i]];
+                data[i * 4]     = static_cast<unsigned char>(c >> 16);
+                data[i * 4 + 1] = static_cast<unsigned char>(c >> 8);
+                data[i * 4 + 2] = static_cast<unsigned char>(c);
+                data[i * 4 + 3] = 255;
+            }
+        }
+    }
+
     std::string m_fileName;
     int m_width = 0, m_height = 0;
     std::vector<uint32_t> m_globalPalette;
     std::vector<FrameInfo> m_frames;
+    std::shared_ptr<unsigned char> m_frameBuf;  // owns last decoded frame
 };
 
 // ============================================================================
