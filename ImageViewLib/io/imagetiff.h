@@ -37,4 +37,22 @@ int TiffRead(const char* filename, int& width, int& height,
 int TiffWrite(const char* filename, int width, int height,
               int channels, unsigned char* image);
 
+// --- Multi-frame API (used by ImageReader::readFrame) ---
+
+/** @brief Return number of pages in a multi-page TIFF file. */
+int TiffGetFrameCount(const char* filename);
+
+/**
+ * @brief Decode a specific page of a multi-page TIFF.
+ * @param filename  Path to the TIFF file.
+ * @param index     0-based page index.
+ * @param width     [out] Page width.
+ * @param height    [out] Page height.
+ * @param channels  [out] Number of channels.
+ * @param image     [out] Decoded pixel buffer.
+ * @return IMAGE_ERROR_OK on success.
+ */
+int TiffReadFrame(const char* filename, int index, int& width, int& height,
+                  int& channels, unsigned char*& image);
+
 #endif

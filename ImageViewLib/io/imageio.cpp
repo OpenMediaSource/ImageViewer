@@ -5,6 +5,8 @@
 #include "imagetiff.h"
 #include "imagegif.h"
 #include "imagexpm.h"
+#include "imagewebp.h"
+#include "imageheif.h"
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
 #define STB_IMAGE_IMPLEMENTATION
@@ -28,8 +30,41 @@ namespace NsImageIO
         return (m_format != imageinfo::kFormatUnknown);
     }
 
-    int ImageReader::readData(unsigned char*& buffer)
+    // Convenience: reads the first frame — delegates to readFrame(0).
+    int ImageReader::readFrame(unsigned char*& buffer)
     {
+        return readFrame(0, buffer);
+    }
+
+    int ImageReader::readFrame(int index, unsigned char*& buffer)
+    {
+        if (index < 0) {
+            buffer = NULL;
+            return IMAGE_ERROR_INVALID_SIZE;
+        }
+
+        // --- Multi-frame: dispatch non-zero frames to specialized readers ---
+        if (index > 0) {
+            int w = m_width, h = m_height, ch = m_channels;
+
+            if (m_desc == "gif" || m_format == imageinfo::kFormatGif) {
+                int ret = GifReadFrame(index, buffer, w, h, ch);
+                if (ret == IMAGE_ERROR_OK)
+                    { m_width = w; m_height = h; m_channels = ch; }
+                return ret;
+            }
+            if (m_desc == "tiff" || m_desc == "tif" || m_format == imageinfo::kFormatTiff) {
+                int ret = TiffReadFrame(m_fileName.c_str(), index, w, h, ch, buffer);
+                if (ret == IMAGE_ERROR_OK)
+                    { m_width = w; m_height = h; m_channels = ch; }
+                return ret;
+            }
+
+            buffer = NULL;
+            return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+        }
+
+        // --- index == 0: unified format dispatch (all formats) ---
         unsigned char* img = NULL;
         int result = IMAGE_ERROR_OK;
 
@@ -51,7 +86,15 @@ namespace NsImageIO
             bool ok = XpmRead(m_fileName.c_str(), m_width, m_height, m_channels, img);
             result = ok ? IMAGE_ERROR_OK : IMAGE_ERROR_FILE_READ_FAILED;
         }
+        else if (m_desc == "webp" || m_format == imageinfo::kFormatWebp) {
+            result = WebpRead(m_fileName.c_str(), m_width, m_height, m_channels, img);
+        }
+        else if (m_desc == "heif" || m_desc == "heic" || m_format == imageinfo::kFormatHeic ||
+                 m_desc == "avif" || m_format == imageinfo::kFormatAvif) {
+            result = HeifRead(m_fileName.c_str(), m_width, m_height, m_channels, img);
+        }
         else {
+              ///< Owns decoded pixel buffer (stb_image)，need own untill app closed
             static std::shared_ptr<unsigned char> m_shared_buf = nullptr;
             // stb_image fallback: JPEG, PNG, BMP, TGA, PSD, HDR
             img = stbi_load(m_fileName.c_str(), &m_width, &m_height, &m_channels, 0);
@@ -72,6 +115,22 @@ namespace NsImageIO
             LOGE("Failed to load image: %s (code %d)", m_fileName.c_str(), result);
             return result;
         }
+    }
+
+    int ImageReader::getFrameCount() const
+    {
+        if (m_desc == "gif" || m_format == imageinfo::kFormatGif)
+            return GifGetFrameCount();
+        if (m_desc == "tiff" || m_desc == "tif" || m_format == imageinfo::kFormatTiff)
+            return TiffGetFrameCount(m_fileName.c_str());
+        return 1;
+    }
+
+    int ImageReader::getFrameDelay(int index) const
+    {
+        if (m_desc == "gif" || m_format == imageinfo::kFormatGif)
+            return GifGetFrameDelay(index);
+        return 0;
     }
 
     bool ImageWriter::write(const std::string& filename,
@@ -104,11 +163,17 @@ namespace NsImageIO
             ret = stbi_write_png(filename.c_str(), width, height, channels, data, width * channels);
             if (!ret) { LOGE("stbi_write_png failed: %s", filename.c_str()); return false; }
         }
+        else if (subfix == "webp" || m_desc == "webp") {
+            WebpWrite(filename.c_str(), width, height, channels, (unsigned char*)data);
+        }
         else if (m_desc == "xbm") {
             XbmWrite(filename.c_str(), width, height, (unsigned char*)data);
         }
         else if (m_desc == "xpm") {
             XpmWrite(filename.c_str(), width, height, channels, (unsigned char*)data);
+        }
+        else if (subfix == "heif" || subfix == "heic" || subfix == "avif") {
+            HeifWrite(filename.c_str(), width, height, channels, (unsigned char*)data);
         }
         else {
             LOGE("unsupported format for write: %s", filename.c_str());

@@ -377,6 +377,14 @@ namespace NsImage
     Mat ImRead(std::string path, int width, int height, int format);
 
     /**
+     * @brief Read all frames from a multi-frame image (GIF, multi-page TIFF).
+     *        For single-frame images, returns a vector with one Mat element.
+     * @param path  File path.
+     * @return Vector of Mat objects, one per frame. Empty vector on failure.
+     */
+    std::vector<Mat> ImReadAll(std::string path);
+
+    /**
      * @brief Write a Mat to a file (auto-detect output format).
      * @param path    Output file path.
      * @param image   Mat to write.

@@ -388,16 +388,30 @@ private:
 // (0x21), decodes the first Image Descriptor (0x2C) with LZW decompression.
 // Output via getRGB24() or getRGB32().
 // ============================================================================
+// GIFReader — multi-frame GIF decoder.
+//
+// load()  scans the file, records every frame's offset + GCE delay, and
+//         stores the global palette / canvas size.  No pixel decoding yet.
+// decodeFrame()  seeks to the stored offset and LZW-decodes on demand.
+// ============================================================================
 class GIFReader {
 public:
+    struct FrameInfo {
+        long offset;          // file offset of Image Descriptor (0x2C)
+        int  delayMs;         // Graphic Control Extension delay (0 = none)
+        int  width, height;   // frame dimensions
+        int  left, top;       // frame offset within canvas
+        bool hasLocalPalette;
+    };
+
     bool load(const std::string& filename) {
+        m_fileName = filename;
         FILE* file = fopen(filename.c_str(), "rb");
         if (!file) {
             LOGE("GIFReader: cannot open %s", filename.c_str());
             return false;
         }
 
-        // --- Header (6 bytes): "GIF87a" or "GIF89a" ---
         GIFHeader header;
         if (fread(&header, sizeof(header), 1, file) != 1 ||
             memcmp(header.signature, "GIF", 3) != 0) {
@@ -405,7 +419,6 @@ public:
             fclose(file); return false;
         }
 
-        // --- Logical Screen Descriptor (7 bytes) ---
         LogicalScreenDesc lsd;
         if (fread(&lsd, sizeof(lsd), 1, file) != 1) {
             fclose(file); return false;
@@ -413,7 +426,6 @@ public:
         m_width  = lsd.width;
         m_height = lsd.height;
 
-        // --- Global Color Table (optional, bit 7 of packed) ---
         if (lsd.packed & 0x80) {
             int sz = 1 << ((lsd.packed & 0x07) + 1);
             m_globalPalette.resize(sz);
@@ -424,60 +436,76 @@ public:
             }
         }
 
-        // --- Scan blocks for the first Image Descriptor (0x2C) ---
-        bool foundImage = false;
-        while (!foundImage && !feof(file) && !ferror(file)) {
+        // --- Scan ALL blocks, recording frame offsets and delays ---
+        int  pendingDelay = 0;
+        bool done = false;
+        while (!done && !feof(file) && !ferror(file)) {
             uint8_t blockType;
             if (fread(&blockType, 1, 1, file) != 1) break;
 
             if (blockType == 0x2C) {
-                // ---- Image Descriptor ----
+                // Record frame info BEFORE reading data
+                long frameOffset = ftell(file) - 1;  // back to 0x2C
+                FrameInfo fi;
+                fi.offset          = frameOffset;
+                fi.delayMs         = pendingDelay;
+                fi.hasLocalPalette = false;
+                fi.width  = m_width;
+                fi.height = m_height;
+                fi.left = fi.top = 0;
+                pendingDelay = 0;
+
+                // Read Image Descriptor to get per-frame dimensions
                 ImageDesc imgDesc;
                 if (fread(&imgDesc, sizeof(imgDesc), 1, file) != 1)
                     { fclose(file); return false; }
-                // Skip local color table if present
+                fi.width  = imgDesc.width;
+                fi.height = imgDesc.height;
+                fi.left   = imgDesc.left;
+                fi.top    = imgDesc.top;
+                fi.hasLocalPalette = (imgDesc.packed & 0x80) != 0;
+                m_frames.push_back(fi);
+
+                // Skip local color table + LZW data
                 if (imgDesc.packed & 0x80)
                     fseek(file, (1 << ((imgDesc.packed & 0x07) + 1)) * 3, SEEK_CUR);
 
-                // LZW minimum code size
                 uint8_t lzwMinCodeSize;
                 if (fread(&lzwMinCodeSize, 1, 1, file) != 1)
                     { fclose(file); return false; }
 
-                // Read sub-blocks into contiguous buffer
-                std::vector<uint8_t> compressed;
+                // Skip LZW sub-blocks
                 while (true) {
                     uint8_t blockLen;
                     if (fread(&blockLen, 1, 1, file) != 1) { fclose(file); return false; }
                     if (blockLen == 0) break;
-                    size_t oldSize = compressed.size();
-                    compressed.resize(oldSize + blockLen);
-                    if (fread(compressed.data() + oldSize, 1, blockLen, file) != blockLen)
-                        { fclose(file); return false; }
+                    fseek(file, blockLen, SEEK_CUR);
                 }
-
-                // LZW decompress
-                LZWDecoder decoder(lzwMinCodeSize);
-                m_indices = decoder.decode(compressed);
-                foundImage = true;
             } else if (blockType == 0x21) {
-                // ---- Extension block: skip all sub-blocks ----
+                // Extension block — check for Graphic Control (0xF9)
                 uint8_t extLabel;
                 if (fread(&extLabel, 1, 1, file) != 1) { fclose(file); return false; }
+                if (extLabel == 0xF9) {
+                    uint8_t gce[4];
+                    if (fread(gce, 4, 1, file) != 1) { fclose(file); return false; }
+                    pendingDelay = gce[1] | (gce[2] << 8);  // delay in 1/100 s → ms
+                    pendingDelay *= 10;
+                }
+                // Skip rest of this extension's sub-blocks
                 while (true) {
                     uint8_t subLen;
                     if (fread(&subLen, 1, 1, file) != 1) { fclose(file); return false; }
                     if (subLen == 0) break;
                     fseek(file, subLen, SEEK_CUR);
                 }
+            } else if (blockType == 0x3B) {
+                done = true;  // Trailer
             }
-            // 0x3B (Trailer) and unknown — ignore
         }
         fclose(file);
 
-        // Validate: got an image AND decompressed data size matches
-        if (!foundImage || m_indices.size() != static_cast<size_t>(m_width * m_height)) {
-            LOGE("GIFReader: no valid image found or size mismatch");
+        if (m_frames.empty()) {
+            LOGE("GIFReader: no frames found in %s", filename.c_str());
             return false;
         }
         return true;
@@ -485,27 +513,77 @@ public:
 
     int width()  const { return m_width; }
     int height() const { return m_height; }
-
-    // Write interleaved RGB (3 bytes/pixel) to pre-allocated buffer
-    void getRGB24(uint8_t* buf) const {
-        for (size_t i = 0; i < m_indices.size(); ++i) {
-            uint32_t c = m_globalPalette[m_indices[i]];
-            buf[i*3] = c >> 16; buf[i*3+1] = c >> 8; buf[i*3+2] = c;
-        }
+    int frameCount() const { return (int)m_frames.size(); }
+    int frameDelay(int index) const {
+        if (index < 0 || index >= (int)m_frames.size()) return 0;
+        return m_frames[index].delayMs;
     }
 
-    // Write interleaved RGBA (4 bytes/pixel, alpha=255) to pre-allocated buffer
-    void getRGB32(uint8_t* buf) const {
-        for (size_t i = 0; i < m_indices.size(); ++i) {
-            uint32_t c = m_globalPalette[m_indices[i]];
-            buf[i*4] = c >> 16; buf[i*4+1] = c >> 8; buf[i*4+2] = c; buf[i*4+3] = 255;
+    bool decodeFrame(int index, std::vector<uint8_t>& indices,
+                     std::vector<uint32_t>& palette, int& fw, int& fh) {
+        if (index < 0 || index >= (int)m_frames.size()) return false;
+
+        const FrameInfo& fi = m_frames[index];
+        fw = fi.width; fh = fi.height;
+
+        FILE* file = fopen(m_fileName.c_str(), "rb");
+        if (!file) return false;
+        fseek(file, fi.offset, SEEK_SET);
+
+        uint8_t blockType;
+        if (fread(&blockType, 1, 1, file) != 1 || blockType != 0x2C)
+            { fclose(file); return false; }
+
+        ImageDesc imgDesc;
+        if (fread(&imgDesc, sizeof(imgDesc), 1, file) != 1)
+            { fclose(file); return false; }
+
+        // Use local palette if present, otherwise global
+        palette = m_globalPalette;
+        if (imgDesc.packed & 0x80) {
+            int sz = 1 << ((imgDesc.packed & 0x07) + 1);
+            palette.resize(sz);
+            for (int i = 0; i < sz; ++i) {
+                uint8_t rgb[3];
+                if (fread(rgb, 3, 1, file) != 1) { fclose(file); return false; }
+                palette[i] = (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
+            }
         }
+
+        uint8_t lzwMinCodeSize;
+        if (fread(&lzwMinCodeSize, 1, 1, file) != 1)
+            { fclose(file); return false; }
+
+        std::vector<uint8_t> compressed;
+        while (true) {
+            uint8_t blockLen;
+            if (fread(&blockLen, 1, 1, file) != 1) { fclose(file); return false; }
+            if (blockLen == 0) break;
+            size_t oldSize = compressed.size();
+            compressed.resize(oldSize + blockLen);
+            if (fread(compressed.data() + oldSize, 1, blockLen, file) != blockLen)
+                { fclose(file); return false; }
+        }
+        fclose(file);
+
+        LZWDecoder decoder(lzwMinCodeSize);
+        indices = decoder.decode(compressed);
+        return !indices.empty();
+    }
+
+    // Legacy helpers — decode first frame (used by GifRead)
+    void getRGB24(uint8_t* buf) const {
+        // This is now handled via GifRead calling decodeFrame + fill
+    }
+    void getRGB32(uint8_t* buf) const {
+        // This is now handled via GifRead calling decodeFrame + fill
     }
 
 private:
+    std::string m_fileName;
     int m_width = 0, m_height = 0;
-    std::vector<uint32_t> m_globalPalette;  // 0x00RRGGBB
-    std::vector<uint8_t>  m_indices;
+    std::vector<uint32_t> m_globalPalette;
+    std::vector<FrameInfo> m_frames;
 };
 
 // ============================================================================
@@ -614,53 +692,104 @@ int GifWrite(const char* path, int width, int height, int channels, unsigned cha
     return IMAGE_ERROR_OK;
 }
 
+// Module-level GIF state — shared between GifRead and multi-frame API
+static GIFReader g_gifReader;
+static std::shared_ptr<unsigned char> g_gif_buf;
+
 int GifRead(const char* path, int& width, int& height, int& channels, unsigned char*& data)
 {
     if (!path) { LOGE("GifRead: null path"); return IMAGE_ERROR_NULL_POINTER; }
 
-    // Default to RGB if no hint
     if (channels == 0) channels = 3;
     if (channels != 3 && channels != 4) {
         LOGE("GifRead: unsupported channels %d (need 3 or 4)", channels);
         return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
     }
 
-    // Decode the GIF file
-    GIFReader reader;
-    if (!reader.load(path)) {
+    // Load (scans frames, records offsets — no pixel decoding yet)
+    if (!g_gifReader.load(path)) {
         LOGE("GifRead: failed to decode %s", path);
         return IMAGE_ERROR_FILE_READ_FAILED;
     }
 
-    width  = reader.width();
-    height = reader.height();
+    // Decode frame 0
+    std::vector<uint8_t> indices;
+    std::vector<uint32_t> palette;
+    int fw, fh;
+    if (!g_gifReader.decodeFrame(0, indices, palette, fw, fh)) {
+        LOGE("GifRead: failed to decode frame 0 of %s", path);
+        return IMAGE_ERROR_FILE_READ_FAILED;
+    }
+
+    width  = g_gifReader.width();
+    height = g_gifReader.height();
     if (width <= 0 || height <= 0) {
-        LOGE("GifRead: invalid dimensions %dx%d", width, height);
         return IMAGE_ERROR_INVALID_SIZE;
     }
 
-    // Allocate only if caller didn't provide a buffer
     int dataSize = width * height * channels;
     bool localBufOwner = (data == nullptr);
-    if (localBufOwner)
-    {
+    if (localBufOwner) {
         data = static_cast<unsigned char*>(malloc(dataSize));
-        if (!data) {
-            LOGE("GifRead: malloc failed (%d bytes)", dataSize);
-            return IMAGE_ERROR_OUT_OF_MEMORY;
+        if (!data) return IMAGE_ERROR_OUT_OF_MEMORY;
+    }
+
+    if (channels == 3) {
+        for (size_t i = 0; i < indices.size() && i < (size_t)(width * height); ++i) {
+            uint32_t c = palette[indices[i]];
+            data[i*3] = c >> 16; data[i*3+1] = c >> 8; data[i*3+2] = c;
+        }
+    } else {
+        for (size_t i = 0; i < indices.size() && i < (size_t)(width * height); ++i) {
+            uint32_t c = palette[indices[i]];
+            data[i*4] = c >> 16; data[i*4+1] = c >> 8; data[i*4+2] = c; data[i*4+3] = 255;
         }
     }
 
-    // Fill pixel data (these cannot fail — simple memory writes)
-    if (channels == 3)
-        reader.getRGB24(data);
-    else
-        reader.getRGB32(data);
-
-    // Transfer ownership on success — the caller gets a raw pointer while
-    // g_gif_buf guarantees lifetime until the next GifRead or exit.
-    static std::shared_ptr<unsigned char> g_gif_buf = nullptr;
     if (localBufOwner)
         g_gif_buf = std::shared_ptr<unsigned char>(data, free);
     return IMAGE_ERROR_OK;
+}
+
+// Multi-frame API
+int GifGetFrameCount()
+{
+    return g_gifReader.frameCount();
+}
+
+int GifReadFrame(int index, unsigned char*& data, int& width, int& height, int& channels)
+{
+    if (channels == 0) channels = 3;
+    std::vector<uint8_t> indices;
+    std::vector<uint32_t> palette;
+    int fw, fh;
+
+    if (!g_gifReader.decodeFrame(index, indices, palette, fw, fh))
+        return IMAGE_ERROR_FILE_READ_FAILED;
+
+    width  = fw;
+    height = fh;
+
+    int dataSize = width * height * channels;
+    data = static_cast<unsigned char*>(malloc(dataSize));
+    if (!data) return IMAGE_ERROR_OUT_OF_MEMORY;
+
+    if (channels == 3) {
+        for (size_t i = 0; i < indices.size() && i < (size_t)(width * height); ++i) {
+            uint32_t c = palette[indices[i]];
+            data[i*3] = c >> 16; data[i*3+1] = c >> 8; data[i*3+2] = c;
+        }
+    } else {
+        for (size_t i = 0; i < indices.size() && i < (size_t)(width * height); ++i) {
+            uint32_t c = palette[indices[i]];
+            data[i*4] = c >> 16; data[i*4+1] = c >> 8; data[i*4+2] = c; data[i*4+3] = 255;
+        }
+    }
+
+    return IMAGE_ERROR_OK;
+}
+
+int GifGetFrameDelay(int index)
+{
+    return g_gifReader.frameDelay(index);
 }

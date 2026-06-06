@@ -107,7 +107,7 @@ namespace NsImage
         }
 
         unsigned char* data = NULL;
-        int ret = reader.readData(data);
+        int ret = reader.readFrame(data);
         if (ret != IMAGE_ERROR_OK)
         {
             LOGE("ImRead: failed to decode %s (error %d: %s)",
@@ -128,6 +128,37 @@ namespace NsImage
         if (ImRead(path, width, height, format, data) == IMAGE_ERROR_OK)
             return Mat(width, height, format, data);
         return Mat(0, 0, 0);
+    }
+    std::vector<Mat> ImReadAll(std::string path)
+    {
+        std::vector<Mat> frames;
+        NsImageIO::ImageReader reader;
+        if (!reader.load(path))
+        {
+            LOGE("ImReadAll: failed to load header for %s", path.c_str());
+            return frames;
+        }
+
+        int count = reader.getFrameCount();
+        for (int i = 0; i < count; ++i)
+        {
+            unsigned char* data = NULL;
+            int ret = reader.readFrame(i, data);
+            if (ret != IMAGE_ERROR_OK)
+            {
+                LOGE("ImReadAll: failed to decode frame %d of %s (error %d)",
+                     i, path.c_str(), ret);
+                continue;
+            }
+
+            int width  = reader.getWidth();
+            int height = reader.getHeight();
+            int channels = reader.getChannels();
+            int format = (channels == 3 ? IMAGE_FORMAT_RGB24 : IMAGE_FORMAT_RGBA);
+            format = (channels == 1 ? IMAGE_FORMAT_Y8 : format);
+            frames.push_back(Mat(width, height, format, data));
+        }
+        return frames;
     }
 
     int ImWrite(std::string path, int width, int height,int format, unsigned char* image)

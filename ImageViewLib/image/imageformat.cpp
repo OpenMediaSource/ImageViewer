@@ -28,6 +28,9 @@ namespace NsFormat
 		{"XBM", {IMAGE_FORMAT_XBM,-1,8,1}},
 		{"XPM", {IMAGE_FORMAT_XPM,-1,8,1}},
 		{"TIFF", {IMAGE_FORMAT_TIFF,-1,8,1}},
+		{"WEBP", {IMAGE_FORMAT_WEBP,-1,8,1}},
+		{"HEIF", {IMAGE_FORMAT_HEIF,-1,8,1}},
+		{"AVIF", {IMAGE_FORMAT_AVIF,-1,8,1}},
 		// YUV series
 		/*
 		YUV,AYUV,444P,YV24,YV32,Y410,Y416,YUY2

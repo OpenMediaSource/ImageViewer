@@ -34,7 +34,7 @@
 int GifWrite(const char* path, int width, int height, int channels, unsigned char* data);
 
 /**
- * @brief Read a GIF file and decode to raw pixel data.
+ * @brief Read a GIF file and decode to raw pixel data (first frame).
  * @param path      Path to the GIF file.
  * @param width     [out] Image width in pixels.
  * @param height    [out] Image height in pixels.
@@ -43,5 +43,24 @@ int GifWrite(const char* path, int width, int height, int channels, unsigned cha
  * @return IMAGE_ERROR_OK on success, negative error code on failure.
  */
 int GifRead(const char* path, int& width, int& height, int& channels, unsigned char*& data);
+
+// --- Multi-frame API (used by ImageReader::readFrame) ---
+
+/** @brief Return number of frames in the currently loaded GIF. */
+int GifGetFrameCount();
+
+/**
+ * @brief Decode a specific frame of the currently loaded GIF.
+ * @param index     0-based frame index.
+ * @param data      [out] Decoded pixel buffer.
+ * @param width     [out] Frame width.
+ * @param height    [out] Frame height.
+ * @param channels  [out] 3 for RGB, 4 for RGBA.
+ * @return IMAGE_ERROR_OK on success.
+ */
+int GifReadFrame(int index, unsigned char*& data, int& width, int& height, int& channels);
+
+/** @brief Get the display delay of a frame in milliseconds. */
+int GifGetFrameDelay(int index);
 
 #endif

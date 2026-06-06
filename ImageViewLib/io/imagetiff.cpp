@@ -112,3 +112,74 @@ int TiffWrite(const char* filename, int width, int height,
     TinyTIFFWriter_close(tif);
     return IMAGE_ERROR_OK;
 }
+
+// ============================================================================
+// Multi-page TIFF support
+// ============================================================================
+
+int TiffGetFrameCount(const char* filename)
+{
+    if (!filename) return 0;
+
+    TinyTIFFReaderFile* tiffr = TinyTIFFReader_open(filename);
+    if (!tiffr) return 0;
+
+    int count = 0;
+    do {
+        count++;
+    } while (TinyTIFFReader_readNext(tiffr));
+
+    TinyTIFFReader_close(tiffr);
+    return count;
+}
+
+int TiffReadFrame(const char* filename, int index, int& width, int& height,
+                  int& channels, unsigned char*& image)
+{
+    if (!filename) {
+        LOGE("TiffReadFrame: null filename");
+        return IMAGE_ERROR_NULL_POINTER;
+    }
+
+    TinyTIFFReaderFile* tiffr = TinyTIFFReader_open(filename);
+    if (!tiffr) {
+        LOGE("TiffReadFrame: cannot open %s", filename);
+        return IMAGE_ERROR_FILE_OPEN_FAILED;
+    }
+
+    // Skip to the requested IFD
+    for (int i = 0; i < index; ++i) {
+        if (!TinyTIFFReader_readNext(tiffr)) {
+            LOGE("TiffReadFrame: frame %d out of range", index);
+            TinyTIFFReader_close(tiffr);
+            return IMAGE_ERROR_INVALID_SIZE;
+        }
+    }
+
+    width    = (int)TinyTIFFReader_getWidth(tiffr);
+    height   = (int)TinyTIFFReader_getHeight(tiffr);
+    channels = (int)TinyTIFFReader_getSamplesPerPixel(tiffr);
+
+    if (width <= 0 || height <= 0 || channels <= 0 || channels > 4) {
+        TinyTIFFReader_close(tiffr);
+        return IMAGE_ERROR_INVALID_SIZE;
+    }
+
+    uint32_t dataSize = width * height * channels;
+    image = (unsigned char*)malloc(dataSize);
+    if (!image) {
+        TinyTIFFReader_close(tiffr);
+        return IMAGE_ERROR_OUT_OF_MEMORY;
+    }
+
+    int ok = TinyTIFFReader_getSampleData(tiffr, image, 0);
+    if (!ok || TinyTIFFReader_wasError(tiffr)) {
+        LOGE("TiffReadFrame: read error — %s", TinyTIFFReader_getLastError(tiffr));
+        free(image); image = nullptr;
+        TinyTIFFReader_close(tiffr);
+        return IMAGE_ERROR_FILE_READ_FAILED;
+    }
+
+    TinyTIFFReader_close(tiffr);
+    return IMAGE_ERROR_OK;
+}

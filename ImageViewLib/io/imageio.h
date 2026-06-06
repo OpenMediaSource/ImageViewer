@@ -23,7 +23,7 @@ namespace NsImageIO
      *   ImageReader reader;
      *   if (reader.load("photo.jpg")) {
      *       unsigned char* data = nullptr;
-     *       reader.readData(data);
+     *       reader.readFrame(data);
      *       // use data (width, height, channels from getWidth/Height/Channels)
      *   }
      * @endcode
@@ -54,13 +54,32 @@ namespace NsImageIO
         /// @}
 
         /**
-         * @brief Decode the image and return the raw pixel buffer.
+         * @brief Decode the first frame (convenience, equivalent to readFrame(0)).
          * @param buffer  [out] Set to decoded pixel data on success, NULL on failure.
-         *                The pointer is valid as long as the reader exists (or until
-         *                the next readData call).
          * @return IMAGE_ERROR_OK on success, negative error code on failure.
          */
-        virtual int readData(unsigned char*& buffer);
+        virtual int readFrame(unsigned char*& buffer);
+
+        /**
+         * @brief Unified frame decoder — reads frame 0 for all formats,
+         *        and additional frames for GIF / multi-page TIFF.
+         * @param index   0-based frame index (0 to getFrameCount()-1).
+         * @param buffer  [out] Decoded pixel data.
+         * @return IMAGE_ERROR_OK on success.
+         */
+        virtual int readFrame(int index, unsigned char*& buffer);
+
+        /**
+         * @brief Return the total number of frames (single-frame images return 1).
+         *        Must call load() first.
+         */
+        virtual int getFrameCount() const;
+
+        /**
+         * @brief Get the display delay of a frame in milliseconds.
+         *        GIF returns Graphic Control Extension delay; others return 0.
+         */
+        virtual int getFrameDelay(int index) const;
 
     protected:
         int m_width = 0;
