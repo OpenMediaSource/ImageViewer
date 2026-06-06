@@ -11,6 +11,7 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 ## 目录
 
 - [项目架构](#项目架构)
+- [界面预览](#界面预览)
 - [功能特性](#功能特性)
 - [支持的图像格式](#支持的图像格式)
 - [目录结构](#目录结构)
@@ -75,6 +76,18 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 ### ImageViewTest — 单元测试
 
 基于 Google Test 框架的单元测试项目，覆盖格式转换等核心功能。
+
+---
+
+## 界面预览
+
+### ImageViewer — 主界面
+
+![ImageViewer 主界面](resource/res/ImageViewer.JPG)
+
+### YUV Viewer — YUV 图像查看
+
+![YUV Viewer](resource/res/YUVViewer.JPG)
 
 ---
 
