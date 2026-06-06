@@ -41,24 +41,34 @@ int TiffRead(const char* filename, int& width, int& height,
     }
 
     uint32_t dataSize = width * height * channels;
-    image = (unsigned char*)malloc(dataSize);
-    if (!image) {
-        LOGE("TiffRead: malloc failed");
-        TinyTIFFReader_close(tiffr);
-        return IMAGE_ERROR_OUT_OF_MEMORY;
+    bool localBufOwner = (image == nullptr);
+    if (localBufOwner)
+    {
+        image = (unsigned char*)malloc(dataSize);
+        if (!image) {
+            LOGE("TiffRead: malloc failed");
+            TinyTIFFReader_close(tiffr);
+            return IMAGE_ERROR_OUT_OF_MEMORY;
+        }
     }
 
-    static std::shared_ptr<unsigned char> tiffBuf;
-    tiffBuf = std::shared_ptr<unsigned char>(image, free);
-
+    // Read data BEFORE creating shared_ptr.  If the read fails we free
+    // only internally-allocated buffers; caller-owned buffers are untouched.
     int ok = TinyTIFFReader_getSampleData(tiffr, image, 0);
     if (!ok || TinyTIFFReader_wasError(tiffr)) {
         LOGE("TiffRead: read error — %s", TinyTIFFReader_getLastError(tiffr));
         TinyTIFFReader_close(tiffr);
+        if (localBufOwner) { free(image); image = nullptr; }
         return IMAGE_ERROR_FILE_READ_FAILED;
     }
 
     TinyTIFFReader_close(tiffr);
+
+    // Transfer ownership on success — the caller gets a raw pointer while
+    // tiffBuf guarantees lifetime until the next TiffRead or exit.
+    static std::shared_ptr<unsigned char> tiffBuf = nullptr;
+    if (localBufOwner)
+        tiffBuf = std::shared_ptr<unsigned char>(image, free);
     return IMAGE_ERROR_OK;
 }
 

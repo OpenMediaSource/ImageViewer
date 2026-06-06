@@ -593,9 +593,6 @@ private:
 // Public API
 // ============================================================================
 
-// Module-level buffer ownership — keeps the last decoded buffer alive.
-static std::shared_ptr<unsigned char> g_gif_buf;
-
 int GifWrite(const char* path, int width, int height, int channels, unsigned char* data)
 {
     if (!path)  { LOGE("GifWrite: null path");  return IMAGE_ERROR_NULL_POINTER; }
@@ -642,12 +639,16 @@ int GifRead(const char* path, int& width, int& height, int& channels, unsigned c
         return IMAGE_ERROR_INVALID_SIZE;
     }
 
-    // Allocate output buffer — ownership transferred after successful fill
+    // Allocate only if caller didn't provide a buffer
     int dataSize = width * height * channels;
-    data = static_cast<unsigned char*>(malloc(dataSize));
-    if (!data) {
-        LOGE("GifRead: malloc failed (%d bytes)", dataSize);
-        return IMAGE_ERROR_OUT_OF_MEMORY;
+    bool localBufOwner = (data == nullptr);
+    if (localBufOwner)
+    {
+        data = static_cast<unsigned char*>(malloc(dataSize));
+        if (!data) {
+            LOGE("GifRead: malloc failed (%d bytes)", dataSize);
+            return IMAGE_ERROR_OUT_OF_MEMORY;
+        }
     }
 
     // Fill pixel data (these cannot fail — simple memory writes)
@@ -656,7 +657,10 @@ int GifRead(const char* path, int& width, int& height, int& channels, unsigned c
     else
         reader.getRGB32(data);
 
-    // Transfer ownership on success
-    g_gif_buf = std::shared_ptr<unsigned char>(data, free);
+    // Transfer ownership on success — the caller gets a raw pointer while
+    // g_gif_buf guarantees lifetime until the next GifRead or exit.
+    static std::shared_ptr<unsigned char> g_gif_buf = nullptr;
+    if (localBufOwner)
+        g_gif_buf = std::shared_ptr<unsigned char>(data, free);
     return IMAGE_ERROR_OK;
 }

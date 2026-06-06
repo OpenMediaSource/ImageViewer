@@ -122,8 +122,13 @@ static bool XbmRead(const std::string& filename,
 
     // 4. Expand bits to 8‑bit grayscale (0 = white, 255 = black)
     channels = 1;
-    if (!pixels)
+    bool localBufOwner = (pixels == nullptr);
+    if (localBufOwner)
+    {
         pixels = (unsigned char*)malloc(width * height);
+        if (!pixels) return false;
+    }
+
     for (int y = 0; y < height; ++y) {
         const uint8_t* row = bytes.data() + y * bytesPerRow;
         for (int x = 0; x < width; ++x) {
@@ -135,6 +140,11 @@ static bool XbmRead(const std::string& filename,
         }
     }
 
+    // Transfer ownership on success — the caller gets a raw pointer while
+    // xbmBuf guarantees lifetime until the next XbmRead or exit.
+    static std::shared_ptr<unsigned char> xbmBuf = nullptr;
+    if (localBufOwner)
+        xbmBuf = std::shared_ptr<unsigned char>(pixels, free);
     return true;
 }
 
@@ -309,11 +319,12 @@ static bool XpmRead(const std::string& filename,
 
     // Allocate pixel buffer
     size_t totalPixels = static_cast<size_t>(width) * height;
-    if (pixels == NULL)
+    bool localBufOwner = (pixels == nullptr);
+    if (localBufOwner) {
         pixels = (unsigned char*)malloc(totalPixels * channels);
-    if (!pixels) {
-        return false;
+        if (!pixels) return false;
     }
+
     // ---------- Parse <Pixels> section ----------
     // Each line contains exactly width * charsPerPixel characters.
     for (int row = 0; row < height; ++row) {
@@ -346,6 +357,11 @@ static bool XpmRead(const std::string& filename,
         }
     }
 
+    // Transfer ownership on success — the caller gets a raw pointer while
+    // xpmBuf guarantees lifetime until the next XpmRead or exit.
+    static std::shared_ptr<unsigned char> xpmBuf = nullptr;
+    if (localBufOwner)
+        xpmBuf = std::shared_ptr<unsigned char>(pixels, free);
     return true;
 }
 static bool XpmWrite(const std::string& filename,

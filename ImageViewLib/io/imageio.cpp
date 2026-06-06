@@ -30,7 +30,6 @@ namespace NsImageIO
 
     int ImageReader::readData(unsigned char*& buffer)
     {
-        static std::shared_ptr<unsigned char> m_shared_buf = nullptr;
         unsigned char* img = NULL;
         int result = IMAGE_ERROR_OK;
 
@@ -53,6 +52,7 @@ namespace NsImageIO
             result = ok ? IMAGE_ERROR_OK : IMAGE_ERROR_FILE_READ_FAILED;
         }
         else {
+            static std::shared_ptr<unsigned char> m_shared_buf = nullptr;
             // stb_image fallback: JPEG, PNG, BMP, TGA, PSD, HDR
             img = stbi_load(m_fileName.c_str(), &m_width, &m_height, &m_channels, 0);
             if (img) {

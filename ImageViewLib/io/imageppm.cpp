@@ -82,29 +82,34 @@ static ImageError readBinaryPixels(FILE* fp, unsigned char* image, int byteCount
 }
 
 int PpmRead(const char* filename, int& width, int& height,
-            int& channels, int& type, unsigned char*& image)
+    int& channels, int& type, unsigned char*& image)
 {
     FILE* fp = fopen(filename, "rb");
     if (!fp) { LOGE("cannot open PPM: %s", filename); return IMAGE_ERROR_FILE_OPEN_FAILED; }
 
-    std::string magic  = readPpmToken(fp);
-    std::string wStr   = readPpmToken(fp);
-    std::string hStr   = readPpmToken(fp);
-    std::string mvStr  = readPpmToken(fp);
+    std::string magic = readPpmToken(fp);
+    std::string wStr = readPpmToken(fp);
+    std::string hStr = readPpmToken(fp);
+    std::string mvStr = readPpmToken(fp);
 
     if (magic.empty() || wStr.empty() || hStr.empty()) { fclose(fp); return IMAGE_ERROR_FILE_READ_FAILED; }
 
     int w = 0, h = 0, maxVal = 255;
     if (!parseIntToken(wStr, w) || !parseIntToken(hStr, h) || w <= 0 || h <= 0)
-        { fclose(fp); return IMAGE_ERROR_INVALID_SIZE; }
+    {
+        fclose(fp); return IMAGE_ERROR_INVALID_SIZE;
+    }
     if (!mvStr.empty() && (!parseIntToken(mvStr, maxVal) || maxVal <= 0))
-        { fclose(fp); return IMAGE_ERROR_INVALID_FORMAT; }
+    {
+        fclose(fp); return IMAGE_ERROR_INVALID_FORMAT;
+    }
 
     width = w; height = h;
     int bytesPerPixel = 1, pixelCount = w * h, dataSize = 0;
     bool isAscii = false;
+    bool localBufOwner = (image == nullptr ? true : false);
 
-    if      (magic == "P1") { type = PPMType_FMT_P1; channels = 1; bytesPerPixel = 1; isAscii = true; }
+    if (magic == "P1") { type = PPMType_FMT_P1; channels = 1; bytesPerPixel = 1; isAscii = true; }
     else if (magic == "P2") { type = PPMType_FMT_P2; channels = 1; bytesPerPixel = 1; isAscii = true; }
     else if (magic == "P3") { type = PPMType_FMT_P3; channels = 3; bytesPerPixel = 3; isAscii = true; }
     else if (magic == "P4") { type = PPMType_FMT_P4; channels = 1; bytesPerPixel = 1; isAscii = false; }
@@ -113,7 +118,10 @@ int PpmRead(const char* filename, int& width, int& height,
     else { LOGE("unknown PPM magic: %s", magic.c_str()); fclose(fp); return IMAGE_ERROR_FORMAT_UNKNOWN; }
 
     dataSize = pixelCount * bytesPerPixel;
-    image = (unsigned char*)malloc(dataSize);
+    if (localBufOwner)
+    {
+        image = (unsigned char*)malloc(dataSize);
+    }
     if (!image) { fclose(fp); return IMAGE_ERROR_OUT_OF_MEMORY; }
 
     // Read data BEFORE transferring ownership.  If the read fails we must
@@ -130,15 +138,16 @@ int PpmRead(const char* filename, int& width, int& height,
     fclose(fp);
 
     if (err != IMAGE_ERROR_OK) {
-        free(image);
+        if (localBufOwner) { free(image); }
         image = nullptr;
         return err;
     }
 
     // Transfer ownership on success — the caller gets a raw pointer while
     // bufHolder guarantees lifetime until the next PpmRead or exit.
-    static std::shared_ptr<unsigned char> bufHolder;
-    bufHolder = std::shared_ptr<unsigned char>(image, free);
+    static std::shared_ptr<unsigned char> bufHolder = nullptr;
+    if (localBufOwner)
+        bufHolder = std::shared_ptr<unsigned char>(image, free);
     return IMAGE_ERROR_OK;
 }
 

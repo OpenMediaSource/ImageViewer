@@ -71,7 +71,8 @@ namespace NsImage
         static std::shared_ptr<unsigned char> im_shared_buf = nullptr;
         int requireSize = caculateImageSize(width, height, format);
         assert(requireSize != 0);
-        if (image == NULL)
+        bool internalAlloc = (image == NULL);
+        if (internalAlloc)
         {
             image = (uint8_t*)malloc(requireSize);
             if (image == nullptr)
@@ -81,20 +82,19 @@ namespace NsImage
             }
         }
 
-        // Read data BEFORE transferring ownership. If the read fails we must
-        // free the buffer ourselves; leaving it in the static shared_ptr would
-        // cause heap corruption on program shutdown.
+        // Read data BEFORE transferring ownership. If the read fails we free
+        // only internally-allocated buffers; caller-owned buffers are untouched.
         int ret = readFileToMem(path.c_str(), requireSize, image);
         if (ret != IMAGE_ERROR_OK)
         {
-            free(image);
-            image = nullptr;
+            if (internalAlloc) { free(image); image = nullptr; }
             return ret;
         }
 
         // Transfer ownership on success — the caller gets a raw pointer while
         // im_shared_buf guarantees lifetime until the next ImRead or exit.
-        im_shared_buf = std::shared_ptr<unsigned char>(image, free);
+        if (internalAlloc)
+            im_shared_buf = std::shared_ptr<unsigned char>(image, free);
         return IMAGE_ERROR_OK;
     }
     Mat ImRead(std::string path)

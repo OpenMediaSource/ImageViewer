@@ -62,17 +62,6 @@ namespace NsImageIO
          */
         virtual int readData(unsigned char*& buffer);
 
-        /**
-         * @brief Get a shared ownership handle for the decoded buffer.
-         *
-         * Callers that need the buffer to outlive the reader (e.g. Mat objects)
-         * should copy this shared_ptr.  The buffer is freed only when all
-         * shared_ptr copies (including the reader's internal one) are destroyed.
-         *
-         * @return shared_ptr to the decoded pixel buffer, or nullptr.
-         */
-        std::shared_ptr<unsigned char> getBufferOwner() const { return m_shared_buf; }
-
     protected:
         int m_width = 0;
         int m_height = 0;
@@ -80,7 +69,6 @@ namespace NsImageIO
         int m_format = 0;
         unsigned long long m_fileSize = 0;
         std::string m_fileName;
-        std::shared_ptr<unsigned char> m_shared_buf;  ///< Owns the decoded pixel buffer
     private:
         std::string m_desc = "unknown";
     };
