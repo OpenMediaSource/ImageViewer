@@ -154,9 +154,13 @@ namespace NsImage
             int width  = reader.getWidth();
             int height = reader.getHeight();
             int channels = reader.getChannels();
-            int format = (channels == 3 ? IMAGE_FORMAT_RGB24 : IMAGE_FORMAT_RGBA);
-            format = (channels == 1 ? IMAGE_FORMAT_Y8 : format);
-            frames.push_back(Mat(width, height, format, data));
+
+            // Deep-copy: data from readFrame is owned by reader (freed when
+            // reader goes out of scope).  We must copy into Mat-owned memory.
+            size_t dataSize = static_cast<size_t>(width) * height * channels;
+            Mat frame(width, height, channels);
+            memcpy(frame.data(), data, dataSize);
+            frames.push_back(std::move(frame));
         }
         return frames;
     }

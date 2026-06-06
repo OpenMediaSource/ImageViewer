@@ -2,6 +2,8 @@
 #include <string>
 #include <cstddef>
 #include <memory>
+#include "imagegif.h"
+#include "imagetiff.h"
 
 // ============================================================================
 // Unified image I/O interface.
@@ -35,7 +37,10 @@ namespace NsImageIO
     public:
         ImageReader() {}
         ImageReader(const std::string description) { m_desc = description; }
-        virtual ~ImageReader() = default;
+        virtual ~ImageReader() {
+            if (m_gifHandle)  { GifUnload(m_gifHandle);   m_gifHandle  = nullptr; }
+            if (m_tiffHandle) { TiffUnload(m_tiffHandle); m_tiffHandle = nullptr; }
+        }
 
         /**
          * @brief Open a file and parse its header (no pixel decoding yet).
@@ -90,6 +95,8 @@ namespace NsImageIO
         std::string m_fileName;
     private:
         std::string m_desc = "unknown";
+        GifHandle  m_gifHandle  = nullptr;  // GIF session handle
+        TiffHandle m_tiffHandle = nullptr;  // TIFF session handle
     };
 
     /**

@@ -48,13 +48,13 @@ namespace NsImageIO
             int w = m_width, h = m_height, ch = m_channels;
 
             if (m_desc == "gif" || m_format == imageinfo::kFormatGif) {
-                int ret = GifReadFrame(index, buffer, w, h, ch);
+                int ret = GifDecodeFrame(m_gifHandle, index, buffer, w, h, ch);
                 if (ret == IMAGE_ERROR_OK)
                     { m_width = w; m_height = h; m_channels = ch; }
                 return ret;
             }
             if (m_desc == "tiff" || m_desc == "tif" || m_format == imageinfo::kFormatTiff) {
-                int ret = TiffReadFrame(m_fileName.c_str(), index, w, h, ch, buffer);
+                int ret = TiffDecode(m_tiffHandle, index, buffer, w, h, ch);
                 if (ret == IMAGE_ERROR_OK)
                     { m_width = w; m_height = h; m_channels = ch; }
                 return ret;
@@ -73,10 +73,31 @@ namespace NsImageIO
             result = PpmRead(m_fileName.c_str(), m_width, m_height, m_channels, type, img);
         }
         else if (m_desc == "tiff" || m_desc == "tif" || m_format == imageinfo::kFormatTiff) {
-            result = TiffRead(m_fileName.c_str(), m_width, m_height, m_channels, img);
+            // Close previous handle if re-reading
+            if (m_tiffHandle) { TiffUnload(m_tiffHandle); m_tiffHandle = nullptr; }
+            m_tiffHandle = TiffLoad(m_fileName.c_str());
+            if (!m_tiffHandle) {
+                result = IMAGE_ERROR_FILE_OPEN_FAILED;
+            } else {
+                m_width  = TiffGetWidth(m_tiffHandle);
+                m_height = TiffGetHeight(m_tiffHandle);
+                m_channels = TiffGetChannels(m_tiffHandle);
+                result = TiffDecode(m_tiffHandle, 0, img,
+                                    m_width, m_height, m_channels);
+            }
         }
         else if (m_desc == "gif" || m_format == imageinfo::kFormatGif) {
-            result = GifRead(m_fileName.c_str(), m_width, m_height, m_channels, img);
+            // Close previous handle if re-reading
+            if (m_gifHandle) { GifUnload(m_gifHandle); m_gifHandle = nullptr; }
+            m_gifHandle = GifLoad(m_fileName.c_str());
+            if (!m_gifHandle) {
+                result = IMAGE_ERROR_FILE_READ_FAILED;
+            } else {
+                m_width  = GifGetWidth(m_gifHandle);
+                m_height = GifGetHeight(m_gifHandle);
+                result = GifDecodeFrame(m_gifHandle, 0, img,
+                                        m_width, m_height, m_channels);
+            }
         }
         else if (m_desc == "xbm") {
             bool ok = XbmRead(m_fileName.c_str(), m_width, m_height, m_channels, img);
@@ -120,16 +141,16 @@ namespace NsImageIO
     int ImageReader::getFrameCount() const
     {
         if (m_desc == "gif" || m_format == imageinfo::kFormatGif)
-            return GifGetFrameCount();
+            return GifGetFrameCount(m_gifHandle);
         if (m_desc == "tiff" || m_desc == "tif" || m_format == imageinfo::kFormatTiff)
-            return TiffGetFrameCount(m_fileName.c_str());
+            return TiffGetFrameCount(m_tiffHandle);
         return 1;
     }
 
     int ImageReader::getFrameDelay(int index) const
     {
         if (m_desc == "gif" || m_format == imageinfo::kFormatGif)
-            return GifGetFrameDelay(index);
+            return GifGetFrameDelay(m_gifHandle, index);
         return 0;
     }
 
@@ -157,7 +178,11 @@ namespace NsImageIO
             if (!ret) { LOGE("stbi_write_bmp failed: %s", filename.c_str()); return false; }
         }
         else if (subfix == "tiff" || m_desc == "tiff") {
-            TiffWrite(filename.c_str(), width, height, channels, (unsigned char*)data);
+            TiffWriteCtx w = TiffBeginWrite(filename.c_str(), width, height, channels);
+            if (w) {
+                TiffAddPage(w, (unsigned char*)data);
+                TiffEndWrite(w);
+            }
         }
         else if (subfix == "png" || m_desc == "png") {
             ret = stbi_write_png(filename.c_str(), width, height, channels, data, width * channels);

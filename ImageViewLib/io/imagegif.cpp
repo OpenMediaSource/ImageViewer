@@ -33,6 +33,7 @@
 
 #include "log.h"
 #include "imagedefines.h"
+#include "imagegif.h"
 
 // ============================================================================
 // GIF Constants
@@ -86,7 +87,7 @@ public:
         m_endCode   = GIF_CODE_END;
         // Root entries: single bytes 0..2^codeSize-1
         for (int i = 0; i < (1 << initialCodeSize); ++i)
-            m_dict.push_back({static_cast<uint8_t>(i)});
+            m_dict[{static_cast<uint8_t>(i)}] = i;
         m_maxBits = MAX_CODE_LEN;
         m_curBits = initialCodeSize + 1;   // codes start at codeSize+1 bits
     }
@@ -103,13 +104,13 @@ public:
             std::vector<uint8_t> next = current;
             next.push_back(indices[i]);
 
-            if (existsInDict(next)) {
+            auto it = m_dict.find(next);
+            if (it != m_dict.end()) {
                 current = next;
             } else {
                 writeCode(getDictCode(current), output);
                 if (m_nextCode < (1 << MAX_CODE_LEN)) {
-                    m_dict.push_back(next);
-                    m_nextCode++;
+                    m_dict[next] = m_nextCode++;
                 }
                 current = {indices[i]};
                 // Grow code width when we exhaust the current bit range
@@ -128,15 +129,9 @@ public:
     }
 
 private:
-    bool existsInDict(const std::vector<uint8_t>& seq) {
-        for (size_t i = 0; i < m_dict.size(); ++i)
-            if (m_dict[i] == seq) return true;
-        return false;
-    }
-    int getDictCode(const std::vector<uint8_t>& seq) {
-        for (size_t i = 0; i < m_dict.size(); ++i)
-            if (m_dict[i] == seq) return static_cast<int>(i);
-        return -1;
+    int getDictCode(const std::vector<uint8_t>& seq) const {
+        auto it = m_dict.find(seq);
+        return (it != m_dict.end()) ? it->second : -1;
     }
     // Pack a variable-bit code LSB-first into the output byte stream
     void writeCode(int code, std::vector<uint8_t>& out) {
@@ -153,7 +148,7 @@ private:
     int m_clearCode, m_endCode, m_nextCode;
     uint32_t m_bitBuffer;
     int m_bitCount;
-    std::vector<std::vector<uint8_t>> m_dict;
+    std::map<std::vector<uint8_t>, int> m_dict;  // seq -> code index (O(log n) lookup)
 };
 
 // ============================================================================
@@ -299,14 +294,17 @@ public:
         if (colors.size() <= 256) {
             palette.clear();
             indices.resize(numPixels);
-            int idx = 0;
-            for (auto& entry : colors) {
-                palette.push_back((entry.first.r << 16) | (entry.first.g << 8) | entry.first.b);
-                entry.second = idx++;
+            // Build a separate color→index lookup (preserves frequency counts)
+            std::map<RGBColor, int> colorToIndex;
+            for (size_t k = 0; k < colors.size(); ++k) {
+                palette.push_back((colors[k].first.r << 16) |
+                                  (colors[k].first.g << 8) |
+                                  colors[k].first.b);
+                colorToIndex[colors[k].first] = static_cast<int>(k);
             }
             for (int i = 0; i < numPixels; ++i) {
                 RGBColor c{rgb24[i*3], rgb24[i*3+1], rgb24[i*3+2]};
-                indices[i] = static_cast<uint8_t>(colorMap[c]);
+                indices[i] = static_cast<uint8_t>(colorToIndex[c]);
             }
             return true;
         }
@@ -361,7 +359,7 @@ private:
         int rangeR = maxR - minR, rangeG = maxG - minG, rangeB = maxB - minB;
         int axis = 0, range = rangeR;
         if (rangeG > range) { axis = 1; range = rangeG; }
-        if (rangeB > range) { axis = 2; /*range = rangeB;*/ }
+        if (rangeB > range) { axis = 2; range = rangeB; }
 
         // Sort along chosen axis and split at median
         if (axis == 0)
@@ -381,18 +379,15 @@ private:
 };
 
 // ============================================================================
-// GIFReader — Decode a GIF file to raw pixels
+// GIFReader — Multi-frame GIF decoder
 // ============================================================================
-//
-// Parses GIF87a/GIF89a: header, LSD, global color table, skips extensions
-// (0x21), decodes the first Image Descriptor (0x2C) with LZW decompression.
-// Output via getRGB24() or getRGB32().
-// ============================================================================
-// GIFReader — multi-frame GIF decoder.
 //
 // load()  scans the file, records every frame's offset + GCE delay, and
 //         stores the global palette / canvas size.  No pixel decoding yet.
 // decodeFrame()  seeks to the stored offset and LZW-decodes on demand.
+//
+// Parses GIF87a/GIF89a: header, LSD, global/local color tables, skips
+// extensions (0x21), decodes Image Descriptors (0x2C) via LZW decompression.
 // ============================================================================
 class GIFReader {
 public:
@@ -571,14 +566,6 @@ public:
         return !indices.empty();
     }
 
-    // Legacy helpers — decode first frame (used by GifRead)
-    void getRGB24(uint8_t* buf) const {
-        // This is now handled via GifRead calling decodeFrame + fill
-    }
-    void getRGB32(uint8_t* buf) const {
-        // This is now handled via GifRead calling decodeFrame + fill
-    }
-
 private:
     std::string m_fileName;
     int m_width = 0, m_height = 0;
@@ -668,128 +655,306 @@ private:
 };
 
 // ============================================================================
-// Public API
+// Internal helpers
 // ============================================================================
 
-int GifWrite(const char* path, int width, int height, int channels, unsigned char* data)
-{
-    if (!path)  { LOGE("GifWrite: null path");  return IMAGE_ERROR_NULL_POINTER; }
-    if (!data)  { LOGE("GifWrite: null data");  return IMAGE_ERROR_NULL_POINTER; }
-    if (width <= 0 || height <= 0) {
-        LOGE("GifWrite: invalid size %dx%d", width, height);
-        return IMAGE_ERROR_INVALID_SIZE;
-    }
-    if (channels != 3 && channels != 4) {
-        LOGE("GifWrite: unsupported channels %d (need 3 or 4)", channels);
-        return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
-    }
-
-    GIFWriter writer;
-    if (!writer.write(path, width, height, data, channels == 3)) {
-        LOGE("GifWrite: failed to write %s", path);
-        return IMAGE_ERROR_FILE_WRITE_FAILED;
-    }
-    return IMAGE_ERROR_OK;
-}
-
-// Module-level GIF state — shared between GifRead and multi-frame API
-static GIFReader g_gifReader;
-static std::shared_ptr<unsigned char> g_gif_buf;
-
-int GifRead(const char* path, int& width, int& height, int& channels, unsigned char*& data)
-{
-    if (!path) { LOGE("GifRead: null path"); return IMAGE_ERROR_NULL_POINTER; }
-
-    if (channels == 0) channels = 3;
-    if (channels != 3 && channels != 4) {
-        LOGE("GifRead: unsupported channels %d (need 3 or 4)", channels);
-        return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
-    }
-
-    // Load (scans frames, records offsets — no pixel decoding yet)
-    if (!g_gifReader.load(path)) {
-        LOGE("GifRead: failed to decode %s", path);
-        return IMAGE_ERROR_FILE_READ_FAILED;
-    }
-
-    // Decode frame 0
-    std::vector<uint8_t> indices;
-    std::vector<uint32_t> palette;
-    int fw, fh;
-    if (!g_gifReader.decodeFrame(0, indices, palette, fw, fh)) {
-        LOGE("GifRead: failed to decode frame 0 of %s", path);
-        return IMAGE_ERROR_FILE_READ_FAILED;
-    }
-
-    width  = g_gifReader.width();
-    height = g_gifReader.height();
-    if (width <= 0 || height <= 0) {
-        return IMAGE_ERROR_INVALID_SIZE;
-    }
-
-    int dataSize = width * height * channels;
-    bool localBufOwner = (data == nullptr);
-    if (localBufOwner) {
-        data = static_cast<unsigned char*>(malloc(dataSize));
-        if (!data) return IMAGE_ERROR_OUT_OF_MEMORY;
-    }
-
+// Convert palette-indexed pixel data to interleaved RGB/RGBA output.
+// Caller must ensure `data` has room for `width * height * channels` bytes.
+static void fillPixelBuffer(const std::vector<uint8_t>& indices,
+                            const std::vector<uint32_t>& palette,
+                            int width, int height, int channels,
+                            unsigned char* data) {
+    size_t numPixels = static_cast<size_t>(width) * height;
+    size_t count = (indices.size() < numPixels) ? indices.size() : numPixels;
     if (channels == 3) {
-        for (size_t i = 0; i < indices.size() && i < (size_t)(width * height); ++i) {
+        for (size_t i = 0; i < count; ++i) {
             uint32_t c = palette[indices[i]];
-            data[i*3] = c >> 16; data[i*3+1] = c >> 8; data[i*3+2] = c;
+            data[i * 3]     = static_cast<unsigned char>(c >> 16);
+            data[i * 3 + 1] = static_cast<unsigned char>(c >> 8);
+            data[i * 3 + 2] = static_cast<unsigned char>(c);
         }
     } else {
-        for (size_t i = 0; i < indices.size() && i < (size_t)(width * height); ++i) {
+        for (size_t i = 0; i < count; ++i) {
             uint32_t c = palette[indices[i]];
-            data[i*4] = c >> 16; data[i*4+1] = c >> 8; data[i*4+2] = c; data[i*4+3] = 255;
+            data[i * 4]     = static_cast<unsigned char>(c >> 16);
+            data[i * 4 + 1] = static_cast<unsigned char>(c >> 8);
+            data[i * 4 + 2] = static_cast<unsigned char>(c);
+            data[i * 4 + 3] = 255;
         }
     }
-
-    if (localBufOwner)
-        g_gif_buf = std::shared_ptr<unsigned char>(data, free);
-    return IMAGE_ERROR_OK;
 }
 
-// Multi-frame API
-int GifGetFrameCount()
+// ============================================================================
+// GifSession — Read handle (bundles GIF reader + buffer ownership)
+// ============================================================================
+
+struct GifSession {
+    GIFReader reader;
+    std::vector<std::shared_ptr<unsigned char>> frameBufs; // buffers from GifDecodeFrame
+
+    ~GifSession() { frameBufs.clear(); }
+};
+
+// ============================================================================
+// GifWriteCtxImpl — Write context (bundles FILE* + canvas)
+// ============================================================================
+
+struct GifWriteCtxImpl {
+    FILE* file;
+    int width, height;
+    std::string path;  // for error messages
+};
+
+// ============================================================================
+// Public API — Read
+// ============================================================================
+
+GifHandle GifLoad(const char* path)
 {
-    return g_gifReader.frameCount();
+    if (!path) { LOGE("GifLoad: null path"); return NULL; }
+
+    GifSession* session = new (std::nothrow) GifSession();
+    if (!session) return NULL;
+
+    if (!session->reader.load(path)) {
+        LOGE("GifLoad: failed to open %s", path);
+        delete session;
+        return NULL;
+    }
+    return static_cast<GifHandle>(session);
 }
 
-int GifReadFrame(int index, unsigned char*& data, int& width, int& height, int& channels)
+void GifUnload(GifHandle handle)
 {
+    if (handle) {
+        GifSession* session = static_cast<GifSession*>(handle);
+        delete session;
+    }
+}
+
+int GifDecodeFrame(GifHandle handle, int index, unsigned char*& data,
+                   int& width, int& height, int& channels)
+{
+    if (!handle) {
+        LOGE("GifDecodeFrame: null handle");
+        return IMAGE_ERROR_NULL_POINTER;
+    }
+    GifSession* session = static_cast<GifSession*>(handle);
+
     if (channels == 0) channels = 3;
+
     std::vector<uint8_t> indices;
     std::vector<uint32_t> palette;
     int fw, fh;
 
-    if (!g_gifReader.decodeFrame(index, indices, palette, fw, fh))
+    if (!session->reader.decodeFrame(index, indices, palette, fw, fh)) {
+        LOGE("GifDecodeFrame: failed to decode frame %d", index);
         return IMAGE_ERROR_FILE_READ_FAILED;
+    }
 
     width  = fw;
     height = fh;
 
     int dataSize = width * height * channels;
-    data = static_cast<unsigned char*>(malloc(dataSize));
-    if (!data) return IMAGE_ERROR_OUT_OF_MEMORY;
+    unsigned char* buf = static_cast<unsigned char*>(malloc(dataSize));
+    if (!buf) return IMAGE_ERROR_OUT_OF_MEMORY;
 
-    if (channels == 3) {
-        for (size_t i = 0; i < indices.size() && i < (size_t)(width * height); ++i) {
-            uint32_t c = palette[indices[i]];
-            data[i*3] = c >> 16; data[i*3+1] = c >> 8; data[i*3+2] = c;
-        }
-    } else {
-        for (size_t i = 0; i < indices.size() && i < (size_t)(width * height); ++i) {
-            uint32_t c = palette[indices[i]];
-            data[i*4] = c >> 16; data[i*4+1] = c >> 8; data[i*4+2] = c; data[i*4+3] = 255;
-        }
+    fillPixelBuffer(indices, palette, width, height, channels, buf);
+
+    // Track buffer ownership — auto-frees old buffer for same index
+    if (static_cast<size_t>(index) >= session->frameBufs.size())
+        session->frameBufs.resize(index + 1);
+    session->frameBufs[index] = std::shared_ptr<unsigned char>(buf, free);
+
+    data = buf;
+    return IMAGE_ERROR_OK;
+}
+
+int GifGetFrameCount(GifHandle handle)
+{
+    if (!handle) return 0;
+    GifSession* session = static_cast<GifSession*>(handle);
+    return session->reader.frameCount();
+}
+
+int GifGetFrameDelay(GifHandle handle, int index)
+{
+    if (!handle) return 0;
+    GifSession* session = static_cast<GifSession*>(handle);
+    return session->reader.frameDelay(index);
+}
+
+int GifGetWidth(GifHandle handle)
+{
+    if (!handle) return 0;
+    GifSession* session = static_cast<GifSession*>(handle);
+    return session->reader.width();
+}
+
+int GifGetHeight(GifHandle handle)
+{
+    if (!handle) return 0;
+    GifSession* session = static_cast<GifSession*>(handle);
+    return session->reader.height();
+}
+
+// ============================================================================
+// Public API — Write
+// ============================================================================
+
+GifWriteCtx GifBeginWrite(const char* path, int width, int height)
+{
+    if (!path)  { LOGE("GifBeginWrite: null path"); return NULL; }
+    if (width <= 0 || height <= 0) {
+        LOGE("GifBeginWrite: invalid size %dx%d", width, height);
+        return NULL;
     }
+
+    FILE* file = fopen(path, "wb");
+    if (!file) {
+        LOGE("GifBeginWrite: cannot create %s", path);
+        return NULL;
+    }
+
+    // Write header "GIF89a"
+    GIFHeader hdr{{'G','I','F'},{'8','9','a'}};
+    fwrite(&hdr, sizeof(hdr), 1, file);
+
+    // Write Logical Screen Descriptor (global color table, 256 colors)
+    LogicalScreenDesc lsd;
+    lsd.width  = static_cast<uint16_t>(width);
+    lsd.height = static_cast<uint16_t>(height);
+    lsd.packed = 0x80 | (0x07 << 4) | 0x07;  // GCT present, 8bpc, size=256
+    lsd.bgColorIndex = 0;
+    lsd.pixelAspectRatio = 0;
+    fwrite(&lsd, sizeof(lsd), 1, file);
+
+    // Write global color table (256 × 3 bytes) — filled with black.
+    // Each frame uses its own local palette, so the global table is a fallback.
+    uint8_t black[3] = {0, 0, 0};
+    for (int i = 0; i < 256; ++i)
+        fwrite(black, 3, 1, file);
+
+    GifWriteCtxImpl* ctx = new (std::nothrow) GifWriteCtxImpl();
+    if (!ctx) { fclose(file); return NULL; }
+    ctx->file   = file;
+    ctx->width  = width;
+    ctx->height = height;
+    ctx->path   = path;
+    return static_cast<GifWriteCtx>(ctx);
+}
+
+int GifAddFrame(GifWriteCtx handle, unsigned char* data,
+                int width, int height, int channels, int delayMs)
+{
+    if (!handle) { LOGE("GifAddFrame: null ctx"); return IMAGE_ERROR_NULL_POINTER; }
+    if (!data)   { LOGE("GifAddFrame: null data"); return IMAGE_ERROR_NULL_POINTER; }
+    if (width <= 0 || height <= 0) {
+        LOGE("GifAddFrame: invalid size %dx%d", width, height);
+        return IMAGE_ERROR_INVALID_SIZE;
+    }
+    if (channels != 3 && channels != 4) {
+        LOGE("GifAddFrame: unsupported channels %d (need 3 or 4)", channels);
+        return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+    }
+
+    GifWriteCtxImpl* ctx = static_cast<GifWriteCtxImpl*>(handle);
+    FILE* file = ctx->file;
+
+    // Convert RGBA → RGB24 if needed
+    std::vector<uint8_t> rgb24;
+    const uint8_t* src = data;
+    if (channels == 4) {
+        rgb24.resize(width * height * 3);
+        for (int i = 0; i < width * height; ++i) {
+            rgb24[i*3]   = data[i*4];
+            rgb24[i*3+1] = data[i*4+1];
+            rgb24[i*3+2] = data[i*4+2];
+        }
+        src = rgb24.data();
+    }
+
+    // Quantize
+    std::vector<uint32_t> palette;
+    std::vector<uint8_t> indices;
+    if (!ColorQuantizer::quantize(src, width, height, palette, indices))
+        return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+
+    // Pad palette to a power-of-two size
+    int palSize = 2;
+    while (palSize < static_cast<int>(palette.size()) && palSize <= 256)
+        palSize <<= 1;
+    while (static_cast<int>(palette.size()) < palSize)
+        palette.push_back(0x000000);
+
+    // Graphic Control Extension (if delay > 0)
+    if (delayMs > 0) {
+        uint16_t delayCs = static_cast<uint16_t>(delayMs / 10);  // ms → 1/100 s
+        if (delayCs < 2) delayCs = 2;  // GIF minimum
+        uint8_t gce[8] = {
+            0x21, 0xF9, 0x04,        // Extension introducer, GCE label, block size
+            0x04,                      // packed: disposal method 1 (restore to bg)
+            static_cast<uint8_t>(delayCs & 0xFF),
+            static_cast<uint8_t>(delayCs >> 8),
+            0x00,                      // transparent color index (none)
+            0x00                       // block terminator
+        };
+        fwrite(gce, 8, 1, file);
+    }
+
+    // Image Separator + Image Descriptor (with local color table)
+    uint8_t sep = 0x2C; fwrite(&sep, 1, 1, file);
+
+    int lctSizeBits = 0;
+    int temp = palSize;
+    while (temp > 2) { temp >>= 1; lctSizeBits++; }
+
+    ImageDesc imgDesc;
+    imgDesc.left   = 0;
+    imgDesc.top    = 0;
+    imgDesc.width  = static_cast<uint16_t>(width);
+    imgDesc.height = static_cast<uint16_t>(height);
+    imgDesc.packed = 0x80 | static_cast<uint8_t>(lctSizeBits);  // LCT present
+    fwrite(&imgDesc, sizeof(imgDesc), 1, file);
+
+    // Local Color Table
+    for (size_t i = 0; i < static_cast<size_t>(palSize); ++i) {
+        uint32_t c = palette[i];
+        uint8_t rgb[3] = {uint8_t(c>>16), uint8_t(c>>8), uint8_t(c)};
+        fwrite(rgb, 3, 1, file);
+    }
+
+    // LZW encode
+    uint8_t lzwMinCodeSize = 8; fwrite(&lzwMinCodeSize, 1, 1, file);
+    LZWEncoder encoder(lzwMinCodeSize);
+    std::vector<uint8_t> compressed = encoder.encode(indices);
+
+    // Sub-blocks (max 255 bytes each)
+    for (size_t pos = 0; pos < compressed.size(); ) {
+        size_t chunk = (compressed.size() - pos < 255) ? (compressed.size() - pos) : 255;
+        uint8_t len = static_cast<uint8_t>(chunk);
+        fwrite(&len, 1, 1, file);
+        fwrite(compressed.data() + pos, 1, chunk, file);
+        pos += chunk;
+    }
+    uint8_t term = 0; fwrite(&term, 1, 1, file);  // block terminator
 
     return IMAGE_ERROR_OK;
 }
 
-int GifGetFrameDelay(int index)
+int GifEndWrite(GifWriteCtx handle)
 {
-    return g_gifReader.frameDelay(index);
+    if (!handle) {
+        LOGE("GifEndWrite: null ctx");
+        return IMAGE_ERROR_NULL_POINTER;
+    }
+    GifWriteCtxImpl* ctx = static_cast<GifWriteCtxImpl*>(handle);
+
+    // Trailer
+    uint8_t trailer = 0x3B;
+    fwrite(&trailer, 1, 1, ctx->file);
+    fclose(ctx->file);
+
+    delete ctx;
+    return IMAGE_ERROR_OK;
 }
