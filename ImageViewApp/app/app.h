@@ -41,5 +41,5 @@ namespace Application
     APPStatus RenderUi();
     void CleanUp();
     void Initial();
-}; //namespace 
+}; //namespace
 #endif

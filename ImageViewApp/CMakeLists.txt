@@ -1,4 +1,4 @@
-﻿cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.16)
 
 project(ImageViewApp VERSION 1.0.0 LANGUAGES CXX)
 include(${PROJECT_SOURCE_DIR}/../config.cmake)
@@ -10,7 +10,7 @@ set(CMAKE_VERBOSE_MAKEFILE 1)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
- 
+
 FILE(GLOB SRC_FILE "app/*.cpp")
 
 set(ImageViewLibDir ${CMAKE_CURRENT_SOURCE_DIR}/../ImageViewLib)
@@ -31,5 +31,13 @@ link_directories(${ImageViewLibDir})
 add_subdirectory(${ImGuiLibDir})
 
 add_executable(${TARGET} ${SRC_FILE})
-target_link_libraries(${TARGET} ImageView opengl32 gdi32 dwmapi $<TARGET_OBJECTS:imgui>)
-set_target_properties(${TARGET} PROPERTIES WIN32_EXECUTABLE ON)
+
+# Platform-specific libraries
+if(WIN32)
+    target_link_libraries(${TARGET} ImageView opengl32 gdi32 dwmapi $<TARGET_OBJECTS:imgui>)
+    set_target_properties(${TARGET} PROPERTIES WIN32_EXECUTABLE ON)
+elseif(UNIX)
+    find_package(OpenGL REQUIRED)
+    find_package(glfw3 REQUIRED)
+    target_link_libraries(${TARGET} ImageView OpenGL::GL glfw $<TARGET_OBJECTS:imgui>)
+endif()

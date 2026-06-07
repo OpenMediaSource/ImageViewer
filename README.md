@@ -244,7 +244,7 @@ ImageViewer/
 
 - **CMake** ≥ 3.16
 - **C++17** 编译器
-  - Windows: MSVC 2022 或 MinGW-w64 (GCC ≥ 8)
+  - Windows: MSVC 2022,MinGW-Posix版本(GCC ≥ 8)或 MinGW-w64 (GCC ≥ 8)
   - Linux: GCC ≥ 8 或 Clang ≥ 10
 - **OpenGL** 开发库 (Linux 需安装 `libgl1-mesa-dev`)
 

@@ -7,13 +7,25 @@
 #include "imgui_impl_opengl3_loader.h"
 #include "imgui_impl_opengl3.h"
 #include "imgui_impl_win32.h"
-//opengl standard GL format defination
-#define GL_RED	0x1903 
+//opengl standard GL format defination (guarded for cross-platform compatibility)
+#ifndef GL_RED
+#define GL_RED	0x1903
+#endif
+#ifndef GL_RGB
 #define GL_RGB	0x1907
+#endif
+#ifndef GL_BGR
 #define GL_BGR	0x80E0
+#endif
+#ifndef GL_BGRA
 #define GL_BGRA	0x80E1
+#endif
+#ifndef GL_R8
 #define GL_R8	0x8229
+#endif
+#ifndef GL_LUMINANCE
 #define GL_LUMINANCE 0x1909
+#endif
 #ifndef IMGUI_DISABLE
 #include "imgui_internal.h"
 // System includes
@@ -137,13 +149,14 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 // ===================================================================
 // Cross-platform async primitives
 //   Windows → Win32 native threads (zero DLL dependency)
-//   Linux   → C++11 std::thread
+//   Linux   → POSIX pthreads
 // ===================================================================
 #ifdef _WIN32
 #include <windows.h>
 #else
-#include <thread>
+#include <pthread.h>
 #include <atomic>
+#include <sys/stat.h>
 #endif
 namespace Application
 {
@@ -336,7 +349,7 @@ namespace Application
         HANDLE loadThread = NULL;           // Win32 native thread
         volatile LONG loadComplete = 0;     // 0=pending, 1=done
 #else
-        std::thread loadThread;             // C++11 thread
+        pthread_t loadThread = 0;           // POSIX thread
         std::atomic<bool> loadComplete{false};
 #endif
         AsyncLoadResult loadResult;         // filled by worker thread
@@ -1055,7 +1068,7 @@ namespace Application
     inline void AsyncDoneReset(std::atomic<bool>& f)   { f.store(false); }
     inline void AsyncDoneSignal(std::atomic<bool>& f)  { f.store(true); }
     inline bool AsyncDoneIsReady(std::atomic<bool>& f) { return f.exchange(false); }
-    inline void AsyncThreadReap(std::thread& t)         { if (t.joinable()) t.join(); }
+    inline void AsyncThreadReap(pthread_t& t)            { if (t) { pthread_join(t, NULL); t = 0; } }
 #endif
 
     // Parameter block for worker thread (heap-allocated, freed by thread proc)
@@ -1084,6 +1097,10 @@ namespace Application
 #ifdef _WIN32
     static DWORD WINAPI LoadThreadProcWin32(LPVOID lpParam) {
         LoadThreadProcImpl(lpParam); return 0;
+    }
+#else
+    static void* LoadThreadProcPthread(void* arg) {
+        LoadThreadProcImpl(arg); return nullptr;
     }
 #endif
 
@@ -1243,7 +1260,7 @@ namespace Application
             imgCtx->loadThread = CreateThread(
                 NULL, 0, LoadThreadProcWin32, params, 0, NULL);
 #else
-            imgCtx->loadThread = std::thread(LoadThreadProcImpl, params);
+            pthread_create(&imgCtx->loadThread, NULL, LoadThreadProcPthread, params);
 #endif
         }
 
