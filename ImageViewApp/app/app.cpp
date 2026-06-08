@@ -1104,8 +1104,8 @@ namespace Application
                 imgCtx->image = NsImage::Mat(0, 0, 0);
                 imgCtx->hasImageProbed = false;
             }
-            ImGui::End();
         }
+        ImGui::End();
     }
 
     static void RenderFmtTransSettingWindow(ImageContext* imgCtx)
@@ -1776,8 +1776,8 @@ namespace Application
                     ImageInspect::inspect(width, height, channels, dataPtr, mouseUVCoord, displaySize);
                 }
             }
-            ImGui::End();
         }
+        ImGui::End();
         if (imgCtx->ctrlWindowOpen)
         {
             ImVec2 frameSize = ImGui::GetMainViewport()->Size;

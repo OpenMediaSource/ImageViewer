@@ -41,6 +41,8 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 基于 **Dear ImGui** + **OpenGL** 的跨平台桌面图像查看器，提供：
 
 - 图像文件打开与预览（支持缩放、平移）
+- **拖放打开**（从资源管理器拖放图片/文件夹到窗口直接打开）
+- **最近文件列表**（File 菜单显示最近 10 个文件，跨会话持久化）
 - 多种图像格式探测与读取
 - **异步图像加载**（后台线程 I/O + 主线程纹理上传，大图不卡 UI）
 - 实时格式转换与导出
@@ -296,7 +298,10 @@ cmake --build build --parallel 8
 
 启动后通过菜单操作：
 
+- **拖放文件/文件夹**: 从资源管理器拖放图片或文件夹到窗口直接打开
 - **File → Open** (`Ctrl+O`): 打开图像文件，自动探测格式
+- **File → Recent Files**: 最近打开的 10 个文件（灰显已删除的文件，Tooltip 显示完整路径）
+- **File → Clear Recent Files**: 清空最近文件列表
 - **Image Window → View → CtrlPanel**: 显示缩放/平移控制面板
 - **Image Window → View → HexPanel**: 打开像素级十六进制编辑器
 - **Image Window → Operation → Format Trans**: 格式转换与导出
