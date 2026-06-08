@@ -48,13 +48,8 @@ static void glfw_error_callback(int error, const char* description)
     fprintf(stderr, "GLFW Error %d: %s\n", error, description);
 }
 
-// GLFW drop callback — open dropped files directly
-static void glfw_drop_callback(GLFWwindow* window, int count, const char** paths)
-{
-    // Dropped files are handled via the Open File mechanism
-    (void)window; (void)count; (void)paths;
-    // TODO: implement file drop handling for Linux
-}
+// GLFW drop callback — forward declaration (implemented after Application header)
+static void glfw_drop_callback(GLFWwindow* window, int count, const char** paths);
 
 #endif // _WIN32 / Linux
 
@@ -320,10 +315,39 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
         ::PostQuitMessage(0);
         return 0;
     case WM_DROPFILES:
-        ::DragFinish((HDROP)wParam);
+    {
+        HDROP hDrop = (HDROP)wParam;
+        UINT fileCount = ::DragQueryFileA(hDrop, 0xFFFFFFFF, NULL, 0);
+        std::vector<std::string> paths;
+        paths.reserve(fileCount);
+        for (UINT i = 0; i < fileCount; i++)
+        {
+            char szFile[MAX_PATH];
+            if (::DragQueryFileA(hDrop, i, szFile, MAX_PATH) > 0)
+                paths.push_back(szFile);
+        }
+        ::DragFinish(hDrop);
+        Application::HandleDropFiles(paths);
         return 0;
+    }
     }
     return ::DefWindowProcW(hWnd, msg, wParam, lParam);
 }
 
 #endif // _WIN32
+
+// =========================================================================
+// GLFW drop callback implementation (Linux only)
+// Defined after Application header so it can call HandleDropFiles.
+// =========================================================================
+#ifndef _WIN32
+static void glfw_drop_callback(GLFWwindow* window, int count, const char** paths)
+{
+    (void)window;
+    std::vector<std::string> pathList;
+    pathList.reserve(count);
+    for (int i = 0; i < count; i++)
+        pathList.push_back(paths[i]);
+    Application::HandleDropFiles(pathList);
+}
+#endif

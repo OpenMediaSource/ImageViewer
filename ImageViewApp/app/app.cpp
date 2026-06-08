@@ -145,6 +145,16 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include <iostream>
 #include <utility>
 #include <memory>
+#include <fstream>
+#include <algorithm>
+#include <cctype>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <sys/stat.h>
+#include <dirent.h>
+#include <unistd.h>
+#endif
 
 // ===================================================================
 // Cross-platform async primitives
@@ -367,6 +377,228 @@ namespace Application
         int last_out_idx = 0;
         std::string outDir = ".\\output.bin";
     }ImageContext;
+
+    // Forward declaration (defined later in this file)
+    static void AppNoticeMessage(const char* title, const char* content,
+                                 ImGuiToastType type, int duration);
+
+    // Global application context (accessible from all Application functions)
+    static AppContext appContext = {};
+
+    // ========================================================================
+    // Cross-platform filesystem utility functions
+    // (replaces std::filesystem for MinGW GCC 8.x compatibility)
+    // ========================================================================
+
+    static bool FileExists(const std::string& path)
+    {
+#ifdef _WIN32
+        DWORD attrs = GetFileAttributesA(path.c_str());
+        return (attrs != INVALID_FILE_ATTRIBUTES);
+#else
+        struct stat st;
+        return (stat(path.c_str(), &st) == 0);
+#endif
+    }
+
+    static bool IsDirectoryPath(const std::string& path)
+    {
+#ifdef _WIN32
+        DWORD attrs = GetFileAttributesA(path.c_str());
+        return (attrs != INVALID_FILE_ATTRIBUTES &&
+                (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0);
+#else
+        struct stat st;
+        return (stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode));
+#endif
+    }
+
+    static std::string GetFileName(const std::string& path)
+    {
+        size_t pos = path.find_last_of("/\\");
+        if (pos != std::string::npos)
+            return path.substr(pos + 1);
+        return path;
+    }
+
+    // ========================================================================
+    // Image file extension check
+    // ========================================================================
+    static bool IsImageFile(const std::string& path)
+    {
+        static const std::vector<std::string> extensions = {
+            ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tiff", ".tif",
+            ".webp", ".heif", ".heic", ".avif", ".ppm", ".xbm", ".xpm",
+            ".ico", ".cur", ".qoi", ".dds", ".jp2", ".j2k", ".svg"
+        };
+        std::string lower = path;
+        std::transform(lower.begin(), lower.end(), lower.begin(),
+                       [](unsigned char c) { return (char)std::tolower(c); });
+        for (const auto& ext : extensions)
+        {
+            if (lower.size() >= ext.size() &&
+                lower.compare(lower.size() - ext.size(), ext.size(), ext) == 0)
+                return true;
+        }
+        return false;
+    }
+
+    // ========================================================================
+    // Scan directory for image files (non-recursive, current directory only)
+    // ========================================================================
+    static std::vector<std::string> ScanDirectoryForImages(const std::string& dirPath)
+    {
+        std::vector<std::string> imageFiles;
+#ifdef _WIN32
+        std::string searchPath = dirPath + "\\*";
+        WIN32_FIND_DATAA findData;
+        HANDLE hFind = FindFirstFileA(searchPath.c_str(), &findData);
+        if (hFind != INVALID_HANDLE_VALUE)
+        {
+            do
+            {
+                if (!(findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+                {
+                    std::string fullPath = dirPath + "\\" + findData.cFileName;
+                    if (IsImageFile(fullPath))
+                        imageFiles.push_back(fullPath);
+                }
+            } while (FindNextFileA(hFind, &findData));
+            FindClose(hFind);
+        }
+#else
+        DIR* dir = opendir(dirPath.c_str());
+        if (dir)
+        {
+            struct dirent* entry;
+            while ((entry = readdir(dir)) != nullptr)
+            {
+                std::string fullPath = dirPath + "/" + entry->d_name;
+                struct stat st;
+                if (stat(fullPath.c_str(), &st) == 0 && S_ISREG(st.st_mode))
+                {
+                    if (IsImageFile(fullPath))
+                        imageFiles.push_back(fullPath);
+                }
+            }
+            closedir(dir);
+        }
+#endif
+        return imageFiles;
+    }
+
+    // ========================================================================
+    // Recent files list — in-memory + recent_files.txt persistence
+    // ========================================================================
+    static void AddToRecentFiles(AppContext* APPCtx, const std::string& filePath)
+    {
+        // Deduplicate: remove existing entry if present
+        auto it = std::find(APPCtx->recentFiles.begin(), APPCtx->recentFiles.end(), filePath);
+        if (it != APPCtx->recentFiles.end())
+            APPCtx->recentFiles.erase(it);
+
+        // Insert at front of list
+        APPCtx->recentFiles.insert(APPCtx->recentFiles.begin(), filePath);
+
+        // Trim to max count
+        while (APPCtx->recentFiles.size() > AppContext::MAX_RECENT_FILES)
+            APPCtx->recentFiles.pop_back();
+    }
+
+    static void LoadRecentFiles(AppContext* APPCtx)
+    {
+        std::ifstream file("recent_files.txt");
+        if (!file.is_open())
+            return;
+        std::string line;
+        while (std::getline(file, line))
+        {
+            if (!line.empty())
+                APPCtx->recentFiles.push_back(line);
+        }
+        // Trim to max count
+        while (APPCtx->recentFiles.size() > AppContext::MAX_RECENT_FILES)
+            APPCtx->recentFiles.pop_back();
+    }
+
+    static void SaveRecentFiles(const AppContext* APPCtx)
+    {
+        std::ofstream file("recent_files.txt", std::ios::trunc);
+        if (!file.is_open())
+            return;
+        for (const auto& path : APPCtx->recentFiles)
+            file << path << "\n";
+    }
+
+    // ========================================================================
+    // Unified image file open entry (shared by dialog / drag-drop / recent files)
+    // ========================================================================
+    static void OpenImageFile(AppContext* APPCtx, const std::string& filePath)
+    {
+        // Check if the same file is already open (avoid duplicate windows)
+        for (std::size_t i = 0; i < APPCtx->imageBits.size(); ++i)
+        {
+            if (APPCtx->imageBits.test(i))
+            {
+                ImageContext* existing = APPCtx->imageContext[i];
+                if (existing && existing->path == filePath && existing->imgWindowOpen)
+                {
+                    char logBuf[256];
+                    snprintf(logBuf, sizeof(logBuf),
+                             "[info] file already open: %s\n", filePath.c_str());
+                    APPCtx->LogString.append(logBuf);
+                    return;
+                }
+            }
+        }
+
+        // Find free slot
+        int slot = find_first_zero_bit(APPCtx->imageBits);
+        if (slot < 0)
+        {
+            AppNoticeMessage("Error", "Maximum image window count (256) reached.",
+                             ImGuiToastType_Error, 3000);
+            return;
+        }
+
+        APPCtx->openPath = filePath;
+        ImageContext* imgCtx = new ImageContext();
+        imgCtx->path = filePath;
+        imgCtx->imageID = slot;
+        imgCtx->imgWindowOpen = true;
+        int ret = NsImage::ImProbe(filePath, imgCtx->width, imgCtx->height,
+                                    imgCtx->channels, imgCtx->format, imgCtx->fileSize);
+        imgCtx->hasImageProbed = (ret == 0);
+        APPCtx->imageBits.set(slot);
+        APPCtx->imageContext[slot] = imgCtx;
+
+        // Add to recent files list
+        AddToRecentFiles(APPCtx, filePath);
+    }
+
+    // ========================================================================
+    // Drag-and-drop file handling entry point
+    // (called from Win32 WM_DROPFILES / GLFW drop callback)
+    // ========================================================================
+    void HandleDropFiles(const std::vector<std::string>& paths)
+    {
+        for (const auto& path : paths)
+        {
+            if (IsDirectoryPath(path))
+            {
+                // Folder dropped: scan for all images inside
+                auto images = ScanDirectoryForImages(path);
+                for (const auto& img : images)
+                    OpenImageFile(&appContext, img);
+            }
+            else if (FileExists(path))
+            {
+                // Single file dropped: open directly
+                OpenImageFile(&appContext, path);
+            }
+            // Non-existent paths are silently ignored
+        }
+    }
     static void AppNoticeMessage(const char* title, const char* content, ImGuiToastType type, int duration)
     {
         ImGui::SetNextWindowPos({ 50, 50 }, ImGuiCond_Once);
@@ -690,7 +922,35 @@ namespace Application
                 }
                 if (ImGui::MenuItem("Save", "Ctrl+S")) {}
                 if (ImGui::MenuItem("Save As..")) {}
-
+                if (ImGui::BeginMenu("Recent Files"))
+                {
+                    // --- Recent files list ---
+                    if (!APPCtx->recentFiles.empty())
+                    {
+                        for (size_t i = 0; i < APPCtx->recentFiles.size(); i++)
+                        {
+                            std::string fileName = GetFileName(APPCtx->recentFiles[i]);
+                            std::string label = std::to_string(i + 1) + ". " + fileName;
+                            // Check if file still exists on disk
+                            bool exists = FileExists(APPCtx->recentFiles[i]);
+                            if (ImGui::MenuItem(label.c_str(), nullptr, false, exists))
+                            {
+                                OpenImageFile(APPCtx, APPCtx->recentFiles[i]);
+                            }
+                            if (ImGui::BeginItemTooltip())
+                            {
+                                ImGui::TextUnformatted(APPCtx->recentFiles[i].c_str());
+                                ImGui::EndTooltip();
+                            }
+                        }
+                    }
+                    ImGui::Separator();
+                    if (ImGui::MenuItem("Clear Recent Files"))
+                    {
+                        APPCtx->recentFiles.clear();
+                    }
+                    ImGui::EndMenu();
+                }
                 ImGui::Separator();
                 if (ImGui::MenuItem("Quit", "Alt+F4")) {
                     APPCtx->AppStatus = APPStatus::STATUS_QUIT;
@@ -766,19 +1026,7 @@ namespace Application
         if (ImGuiFileDialog::Instance()->Display("ChooseFileDlgKey")) {
             if (ImGuiFileDialog::Instance()->IsOk()) { // action if OK
                 std::string filePathName = ImGuiFileDialog::Instance()->GetFilePathName();
-                std::string filePath = ImGuiFileDialog::Instance()->GetCurrentPath();
-                //APPCtx->openPath = filePathName + "\\" + filePath;
-                APPCtx->openPath = filePathName;
-                ImageContext* imgCtx = new ImageContext();
-                imgCtx->path = filePathName;
-                imgCtx->imageID = find_first_zero_bit(APPCtx->imageBits);
-                imgCtx->imgWindowOpen = true;
-                int ret = NsImage::ImProbe(filePathName, imgCtx->width, imgCtx->height, imgCtx->channels,
-                    imgCtx->format, imgCtx->fileSize);
-                imgCtx->hasImageProbed = (ret == 0 ? true : false);
-                APPCtx->imageBits.set(imgCtx->imageID);
-                APPCtx->imageContext[imgCtx->imageID] = imgCtx;
-                // action
+                OpenImageFile(APPCtx, filePathName);
             }
             // close
             ImGuiFileDialog::Instance()->Close();
@@ -1577,7 +1825,6 @@ namespace Application
 
     }
 
-    static AppContext appContext = {};
     void Initial()
     {
         ImGuiIO* io = &ImGui::GetIO();
@@ -1593,6 +1840,7 @@ namespace Application
         //reservered log buffer space
         appContext.LogString.reserve(8192);
         appContext.ShowFontSize = DEFAULT_FONT_SIZE;
+        LoadRecentFiles(&appContext);
         appContext.imageBits.reset();
         memset(appContext.imageContext, 0, sizeof(appContext.imageContext));
 
@@ -1637,6 +1885,9 @@ namespace Application
     void CleanUp()
     {
         IMGUI_LOG_FINISH();
+
+        // Persist recent files list
+        SaveRecentFiles(&appContext);
 
         // Wait for any pending async image loads before destroying contexts
         for (std::size_t i = 0; i < appContext.imageBits.size(); ++i) {

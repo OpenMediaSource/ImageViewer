@@ -36,6 +36,8 @@ add_executable(${TARGET} ${SRC_FILE})
 if(WIN32)
     target_link_libraries(${TARGET} ImageView opengl32 gdi32 dwmapi $<TARGET_OBJECTS:imgui>)
     set_target_properties(${TARGET} PROPERTIES WIN32_EXECUTABLE ON)
+    # Statically link GCC runtime to avoid libgcc_s_sjlj-1.dll / libstdc++-6.dll dependency
+    target_link_options(${TARGET} PRIVATE -static-libgcc -static-libstdc++)
 elseif(UNIX)
     find_package(OpenGL REQUIRED)
     find_package(glfw3 REQUIRED)
