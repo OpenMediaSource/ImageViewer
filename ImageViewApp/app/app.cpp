@@ -369,6 +369,9 @@ namespace Application
         bool ctrlWindowOpen;
         bool hexWindowOpen;
         bool formatTransOpen;
+        //window initial position (cascaded to avoid overlap)
+        ImVec2 initialPos;
+        ImVec2 initialSize;
         //maximize / fullscreen state
         bool isMaximized = false;
         bool needsRestore = false;  // set after un-maximize to force pos/size
@@ -571,6 +574,14 @@ namespace Application
         imgCtx->path = filePath;
         imgCtx->imageID = slot;
         imgCtx->imgWindowOpen = true;
+
+        // Cascade offset: each new window shifts down-right by 30px from the last
+        int winOffsetPixel = 30;
+        int cascadeOffset = (slot * winOffsetPixel) % (winOffsetPixel * MAX_IMAGE_WINDOW_COUNT);
+        ImVec2 frameSize = ImGui::GetMainViewport()->Size;
+        imgCtx->initialPos = ImVec2(frameSize.x * 0.02f + cascadeOffset,
+                                     frameSize.y * 0.08f + cascadeOffset);
+        imgCtx->initialSize = ImVec2(frameSize.x * 0.5f, frameSize.y * 0.5f);
         int ret = NsImage::ImProbe(filePath, imgCtx->width, imgCtx->height,
                                     imgCtx->channels, imgCtx->format, imgCtx->fileSize);
         imgCtx->hasImageProbed = (ret == 0);
@@ -1040,11 +1051,15 @@ namespace Application
     static void RenderImageSettingWindow(ImageContext* imgCtx)
     {
         ImVec2 frameSize = ImGui::GetMainViewport()->Size;
-        ImVec2 imageWindowPos = ImVec2(frameSize.x * 0.7f, frameSize.y * 0.1f);
-        ImVec2 imageWindowSize = ImVec2(frameSize.x * 0.3f, frameSize.y * 0.2f);
-        // Create a window to display the test image
-        ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
-        ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
+        // Position setting panel to the right of the image window, using
+        // the same cascade offset so they stay together.
+        ImVec2 settingWindowPos = ImVec2(
+            imgCtx->initialPos.x + imgCtx->initialSize.x + 10,
+            imgCtx->initialPos.y);
+        ImVec2 settingWindowSize = ImVec2(frameSize.x * 0.3f, frameSize.y * 0.2f);
+        ImGui::SetNextWindowPos(settingWindowPos, ImGuiCond_Appearing);
+        ImGui::SetNextWindowSize(settingWindowSize, ImGuiCond_Appearing);
+
         char winTile[256] = {};
         sprintf(winTile, "Image ID %d Setting Window", imgCtx->imageID);
         if (ImGui::Begin(winTile))
@@ -1717,8 +1732,8 @@ namespace Application
         ImVec4 clearColor{ 0.45f, 0.55f, 0.60f, 1.00f };
         ImVec2 displaySize{ 0, 0 };
         ImVec2 frameSize = ImGui::GetMainViewport()->Size;
-        ImVec2 imageWindowPos = ImVec2(frameSize.x * 0.01f, frameSize.y * 0.1f);
-        ImVec2 imageWindowSize = ImVec2(frameSize.x * 0.5f, frameSize.y * 0.5f);
+        ImVec2& imageWindowPos = imgCtx->initialPos;
+        ImVec2& imageWindowSize = imgCtx->initialSize;
         // ---- Window flags (maximized = no decorations) ----
         ImGuiWindowFlags window_flags = 0;
         if (!imgCtx->isMaximized)
@@ -1851,11 +1866,14 @@ namespace Application
         if (imgCtx->ctrlWindowOpen)
         {
             ImVec2 frameSize = ImGui::GetMainViewport()->Size;
-            ImVec2 controlsWindowPos = ImVec2(frameSize.x * 0.5f, frameSize.y * 0.1f);
+            // Position controls panel to the right of the image window, using
+            // the same cascade offset so they stay together.
+            ImVec2 controlsWindowPos = ImVec2(
+                imgCtx->initialPos.x,
+                imgCtx->initialPos.y + imgCtx->initialSize.y + 30);
             ImVec2 controlsWindowSize = ImVec2(frameSize.x * 0.3f, frameSize.y * 0.4f);
-            // Create a window displaying information about the test image
-            ImGui::SetNextWindowPos(controlsWindowPos, ImGuiCond_Once);
-            ImGui::SetNextWindowSize(controlsWindowSize, ImGuiCond_Once);
+            ImGui::SetNextWindowPos(controlsWindowPos, ImGuiCond_Appearing);
+            ImGui::SetNextWindowSize(controlsWindowSize, ImGuiCond_Appearing);
             {
                 char windowTile[256] = {};
                 sprintf(windowTile, "ImageID %d Controls", imgCtx->imageID);
