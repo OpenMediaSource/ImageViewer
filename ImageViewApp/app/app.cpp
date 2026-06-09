@@ -369,6 +369,11 @@ namespace Application
         bool ctrlWindowOpen;
         bool hexWindowOpen;
         bool formatTransOpen;
+        //maximize / fullscreen state
+        bool isMaximized = false;
+        bool needsRestore = false;  // set after un-maximize to force pos/size
+        ImVec2 savedPos;
+        ImVec2 savedSize;
         //window ctrl ui middle value
         int last_selected_idx = 0;
         int cur_selected_idx = 0;
@@ -1714,10 +1719,38 @@ namespace Application
         ImVec2 frameSize = ImGui::GetMainViewport()->Size;
         ImVec2 imageWindowPos = ImVec2(frameSize.x * 0.01f, frameSize.y * 0.1f);
         ImVec2 imageWindowSize = ImVec2(frameSize.x * 0.5f, frameSize.y * 0.5f);
-        // Create a window to display the test image
-        ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
-        ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
-        ImGuiWindowFlags window_flags = ImGuiWindowFlags_MenuBar;
+        // ---- Window flags (maximized = no decorations) ----
+        ImGuiWindowFlags window_flags = 0;
+        if (!imgCtx->isMaximized)
+            window_flags |= ImGuiWindowFlags_MenuBar;
+        if (imgCtx->isMaximized)
+            window_flags |= ImGuiWindowFlags_NoTitleBar
+                         |  ImGuiWindowFlags_NoResize
+                         |  ImGuiWindowFlags_NoMove;
+
+        // ---- Window position / size (maximized = fill viewport) ----
+        if (imgCtx->isMaximized)
+        {
+            ImGuiViewport* vp = ImGui::GetMainViewport();
+            ImGui::SetNextWindowPos(vp->Pos);
+            ImGui::SetNextWindowSize(vp->Size);
+        }
+        else if (imgCtx->needsRestore)
+        {
+            // Force-restore saved position/size after un-maximize.
+            // ImGuiCond_Always is required because ImGuiCond_Once would
+            // be ignored (the window already has a stored position from
+            // the maximized state).
+            ImGui::SetNextWindowPos(imgCtx->savedPos, ImGuiCond_Always);
+            ImGui::SetNextWindowSize(imgCtx->savedSize, ImGuiCond_Always);
+            imgCtx->needsRestore = false;
+        }
+        else
+        {
+            ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
+            ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
+        }
+
         char winTitle[256] = {};
         sprintf(winTitle, "Image ID %d :%s%s",
                 imgCtx->imageID,
@@ -1726,13 +1759,50 @@ namespace Application
         if (ImGui::Begin(winTitle, &imgCtx->imgWindowOpen, window_flags))
         {
             IMGUI_APP_MARKER("Image");
-            if (ImGui::BeginMenuBar())
+
+            // ---- F11 / Ctrl+F: toggle maximize / restore ----
+            bool toggleMax = false;
+            if (ImGui::IsKeyPressed(ImGuiKey_F11))
+                toggleMax = true;
+            if (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_F))
+                toggleMax = true;
+
+            if (toggleMax)
+            {
+                if (imgCtx->isMaximized)
+                {
+                    imgCtx->isMaximized = false;
+                    imgCtx->needsRestore = true;
+                }
+                else
+                {
+                    imgCtx->savedPos  = ImGui::GetWindowPos();
+                    imgCtx->savedSize = ImGui::GetWindowSize();
+                    imgCtx->isMaximized = true;
+                }
+            }
+
+            // ---- Menu bar (hidden when maximized) ----
+            if (!imgCtx->isMaximized && ImGui::BeginMenuBar())
             {
                 if (ImGui::BeginMenu("View"))
                 {
                     IMGUI_APP_MARKER("Menu/View");
                     ImGui::MenuItem("CtrlPanel", "", &imgCtx->ctrlWindowOpen);
                     ImGui::MenuItem("HexPanel", "", &imgCtx->hexWindowOpen);
+                    ImGui::Separator();
+                    if (ImGui::MenuItem("Maximize (F11/Ctrl+F)", "F11", &imgCtx->isMaximized))
+                    {
+                        if (imgCtx->isMaximized)
+                        {
+                            imgCtx->savedPos  = ImGui::GetWindowPos();
+                            imgCtx->savedSize = ImGui::GetWindowSize();
+                        }
+                        else
+                        {
+                            imgCtx->needsRestore = true;
+                        }
+                    }
                     ImGui::EndMenu();
                 }
                 if (ImGui::BeginMenu("Operation"))
