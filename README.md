@@ -43,8 +43,12 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 - 图像文件打开与预览（支持缩放、平移）
 - **拖放打开**（从资源管理器拖放图片/文件夹到窗口直接打开）
 - **最近文件列表**（File 菜单显示最近 10 个文件，跨会话持久化）
+- **多窗口级联**（打开多个图像时窗口自动偏移，避免重叠）
+- **窗口最大化**（F11 / Ctrl+F 切换无边栏全屏模式）
 - 多种图像格式探测与读取
 - **异步图像加载**（后台线程 I/O + 主线程纹理上传，大图不卡 UI）
+- **GIF 动画支持**（多帧读取、帧延迟信息）
+- **多页 TIFF 支持**（读取全部页面）
 - 实时格式转换与导出
 - 像素级内存编辑器（Hex 视图）
 - 色域转换（sRGB ↔ XYZ）
@@ -60,7 +64,7 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 
 | 模块 | 路径 | 功能 |
 |------|------|------|
-| **图像 I/O** | `io/` | PNG / JPEG / BMP / GIF / TIFF / PPM / PGM / PBM / XPM 等格式的读写 |
+| **图像 I/O** | `io/` | PNG / JPEG / BMP / GIF / TIFF / PPM / PGM / PBM / XPM / WebP / HEIF(可选) 等格式的读写 |
 | **图像核心** | `image/` | Mat 类（类 OpenCV API）、格式定义、**统一错误码体系** |
 | **格式转换** | `process/` | RGB ↔ YUV ↔ RAW ↔ GRAY 全格式互转 |
 | **图像处理** | `process/` | 缩放、旋转、去噪、色彩空间转换 |
@@ -102,11 +106,14 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 | PNG | `.png` | ✅ | ✅ |
 | JPEG | `.jpg` `.jpeg` | ✅ | ✅ |
 | BMP | `.bmp` | ✅ | ✅ |
-| GIF | `.gif` | ✅ | ✅ |
-| TIFF | `.tiff` `.tif` | ✅ | ✅ |
+| GIF | `.gif` | ✅ (多帧) | ✅ |
+| TIFF | `.tiff` `.tif` | ✅ (多页) | ✅ |
 | PPM | `.ppm` | ✅ | ✅ |
 | PGM | `.pgm` | ✅ | ✅ |
 | PBM | `.pbm` | ✅ | ✅ |
+| WebP | `.webp` | ✅ | ✅ (需 libwebp) |
+| HEIF | `.heif` `.heic` | ✅ (需 libheif) | ✅ (需 libheif) |
+| AVIF | `.avif` | ✅ (需 libheif) | ✅ (需 libheif) |
 
 ### RGB 格式系列
 
@@ -177,13 +184,16 @@ ImageViewer/
 │   │   ├── imageyuv.cpp            # YUV 格式转换
 │   │   └── imageraw.cpp            # RAW Bayer 转换
 │   ├── io/                         # 图像文件读写
-│   │   ├── imageio.h / .cpp        # I/O 调度器
+│   │   ├── imageio.h / .cpp        # I/O 调度器（统一 readFrame 接口）
 │   │   ├── imageinfo.h             # 格式探测
-│   │   ├── imagegif.h / .cpp       # GIF 解码
+│   │   ├── imagegif.h / .cpp       # GIF 编解码（多帧、LZW 优化）
 │   │   ├── imageppm.h / .cpp       # PPM/PGM/PBM 编解码
-│   │   ├── imagetiff.h / .cpp      # TIFF 编解码 (TinyTIFF)
-│   │   ├── imagexpm.h              # XPM 编解码
-│   │   └── imagetiff/              # TinyTIFF 子库
+│   │   ├── imagetiff.h / .cpp      # TIFF 编解码（多页支持）
+│   │   ├── imagexpm.h              # XBM/XPM 编解码
+│   │   ├── imagewebp.h / .cpp      # WebP 编解码 (libwebp)
+│   │   ├── imageheif.h / .cpp      # HEIF/AVIF 编解码 (libheif)
+│   │   ├── imagetiff/              # TinyTIFF 子库
+│   │   └── libheif/                # libheif 子模块 (可选)
 │   ├── process/                    # 图像处理
 │   │   ├── imagefmttrans.h / .cpp  # 格式转换调度
 │   │   ├── imagecstrans.h / .cpp   # 色彩空间转换
@@ -281,6 +291,19 @@ cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 8
 ```
 
+### 可选功能
+
+| 功能 | CMake 选项 | 依赖 | 说明 |
+|------|------------|------|------|
+| WebP 支持 | 自动检测 | [libwebp](https://github.com/webmproject/libwebp) | WebP 编解码（stb_image 已提供解码回退） |
+| HEIF/AVIF 支持 | `-DWITH_LIBHEIF=ON` | [libheif](https://gitee.com/OpenMedia/libheif) (已作为 submodule 集成) | 需 GCC ≥ 10 / C++20 |
+
+```bash
+# 启用 HEIF/AVIF 支持
+cmake -S . -B build -G "MinGW Makefiles" -DWITH_LIBHEIF=ON
+cmake --build build --parallel 8
+```
+
 ### 构建产物
 
 | 目标 | 输出 |
@@ -302,6 +325,8 @@ cmake --build build --parallel 8
 - **File → Open** (`Ctrl+O`): 打开图像文件，自动探测格式
 - **File → Recent Files**: 最近打开的 10 个文件（灰显已删除的文件，Tooltip 显示完整路径）
 - **File → Clear Recent Files**: 清空最近文件列表
+- **F11 / Ctrl+F**: 切换图像窗口最大化（无边栏全屏）
+- **Image Window → View → Maximize (F11/Ctrl+F)**: 菜单切换最大化
 - **Image Window → View → CtrlPanel**: 显示缩放/平移控制面板
 - **Image Window → View → HexPanel**: 打开像素级十六进制编辑器
 - **Image Window → Operation → Format Trans**: 格式转换与导出
