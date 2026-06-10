@@ -18,7 +18,7 @@ namespace Application
         STATUS_QUIT,
         STATUS_CRASH
     }APPStatus;
-#define MAX_IMAGE_WINDOW_COUNT 256
+#define MAX_IMAGE_WINDOW_COUNT 32
     typedef struct _AppContext
     {
         bool ShowAppLog = false;
