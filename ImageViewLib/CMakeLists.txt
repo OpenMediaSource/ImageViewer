@@ -47,4 +47,20 @@ include_directories(
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/io)
 
 add_library(ImageView STATIC ${SRC_FILE} $<TARGET_OBJECTS:ImageIO>)
+
+# ---- libwebp linkage ----
+if(WebP_FOUND)
+    target_compile_definitions(ImageView PRIVATE HAS_LIBWEBP)
+    target_link_libraries(ImageView PRIVATE ${WebP_LIBRARIES})
+endif()
+
+# ---- libheif linkage ----
+if(TARGET heif)
+    target_include_directories(ImageView PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/io/libheif/libheif
+        ${CMAKE_CURRENT_SOURCE_DIR}/io/libheif/libheif/api)
+    target_compile_definitions(ImageView PRIVATE HAS_LIBHEIF)
+    target_link_libraries(ImageView PRIVATE heif)
+endif()
+
 # add_library(ImageView SHARED ${SRC_FILE})

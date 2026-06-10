@@ -107,9 +107,11 @@ namespace NsImageIO
             bool ok = XpmRead(m_fileName.c_str(), m_width, m_height, m_channels, img);
             result = ok ? IMAGE_ERROR_OK : IMAGE_ERROR_FILE_READ_FAILED;
         }
+#ifdef HAS_LIBWEBP
         else if (m_desc == "webp" || m_format == imageinfo::kFormatWebp) {
             result = WebpRead(m_fileName.c_str(), m_width, m_height, m_channels, img);
         }
+#endif
         else if (m_desc == "heif" || m_desc == "heic" || m_format == imageinfo::kFormatHeic ||
                  m_desc == "avif" || m_format == imageinfo::kFormatAvif) {
             result = HeifRead(m_fileName.c_str(), m_width, m_height, m_channels, img);
@@ -188,9 +190,12 @@ namespace NsImageIO
             ret = stbi_write_png(filename.c_str(), width, height, channels, data, width * channels);
             if (!ret) { LOGE("stbi_write_png failed: %s", filename.c_str()); return false; }
         }
+#ifdef HAS_LIBWEBP
         else if (subfix == "webp" || m_desc == "webp") {
-            WebpWrite(filename.c_str(), width, height, channels, (unsigned char*)data);
+            ret = WebpWrite(filename.c_str(), width, height, channels, (unsigned char*)data);
+            if (ret != IMAGE_ERROR_OK) { LOGE("WebpWrite failed: %s", filename.c_str()); return false; }
         }
+#endif
         else if (m_desc == "xbm") {
             XbmWrite(filename.c_str(), width, height, (unsigned char*)data);
         }

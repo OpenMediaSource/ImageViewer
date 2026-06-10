@@ -1,0 +1,6 @@
+[submodule "ImageViewLib/io/libheif"]
+	path = ImageViewLib/io/libheif
+	url = https://gitee.com/OpenMedia/libheif.git
+[submodule "ImageViewLib/io/libwebp"]
+	path = ImageViewLib/io/libwebp
+	url = https://gitee.com/OpenMedia/libwebp.git

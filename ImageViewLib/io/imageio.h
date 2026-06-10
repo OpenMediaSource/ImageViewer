@@ -13,6 +13,7 @@
 //
 // Supported formats (via stb_image):  JPEG, PNG, BMP, TGA, PSD, HDR
 // Supported formats (native):         TIFF, PPM/PGM/PBM, GIF, XBM, XPM
+// Supported formats (via libwebp):    WebP (when WITH_LIBWEBP is enabled)
 // ============================================================================
 
 namespace NsImageIO
@@ -103,8 +104,8 @@ namespace NsImageIO
      * @brief Universal image writer — encodes raw pixels to a file.
      *
      * The output format is selected by file extension (.png, .jpg, .bmp,
-     * .tiff, .ppm, .pgm, .pbm, .gif, .xbm, .xpm) or by passing a format
-     * hint to the constructor.
+     * .tiff, .ppm, .pgm, .pbm, .gif, .xbm, .xpm, .webp) or by passing a
+     * format hint to the constructor.
      *
      * Usage:
      * @code

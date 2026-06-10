@@ -228,6 +228,12 @@ namespace NsImage
             NsImageIO::ImageWriter writer("gif");
             writer.write(path, image.data(), image.rows(), image.cols(), image.channels());
         }
+        else if (format == IMAGE_FORMAT_WEBP )
+        {
+            NsImageIO::ImageWriter writer("webp");
+            if (!writer.write(path, image.data(), image.rows(), image.cols(), image.channels()))
+                return IMAGE_ERROR_FILE_WRITE_FAILED;
+        }
         else if (!NsFormat::isNormalFormat(format))
         {
             int width = image.rows();
@@ -467,7 +473,7 @@ namespace NsImage
         case imageinfo::kFormatPsd: { format = IMAGE_FORMAT_NONE; }break;
         case imageinfo::kFormatQoi: { format = IMAGE_FORMAT_NONE; }break;
         case imageinfo::kFormatTiff: { format = IMAGE_FORMAT_TIFF; }break;
-        case imageinfo::kFormatWebp: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatWebp: { format = IMAGE_FORMAT_WEBP; }break;
         case imageinfo::kFormatTga: { format = IMAGE_FORMAT_NONE; }break;
         case imageinfo::kFormatPpm: { format = IMAGE_FORMAT_PPM; }break;
         case imageinfo::kFormatPgm: { format = IMAGE_FORMAT_PGM; }break;

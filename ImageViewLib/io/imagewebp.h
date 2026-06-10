@@ -4,13 +4,9 @@
 #include "imagedefines.h"
 
 // ============================================================================
-// WebP image I/O — requires libwebp (optional, guarded by HAS_LIBWEBP).
+// WebP image I/O — requires libwebp (guarded by HAS_LIBWEBP).
 //
-// Decode fallback: stb_image already handles WebP in the default path of
-// ImageReader::readData, so WebpRead is only needed when HAS_LIBWEBP is
-// defined and the user wants libwebp-specific features (lossless, etc.).
-//
-// Encode: always uses libwebp since stb_image_write does not support WebP.
+// Decode and encode both use libwebp.
 // ============================================================================
 
 /**
