@@ -11,7 +11,12 @@
 // ============================================================================
 
 #ifdef HAS_LIBHEIF
+// Support both system-installed and bundled libheif include paths
+#ifdef HAS_LIBHEIF_BUNDLED
+#include <api/libheif/heif.h>
+#else
 #include <libheif/heif.h>
+#endif
 
 int HeifRead(const char* filename, int& width, int& height,
              int& channels, unsigned char*& image)
