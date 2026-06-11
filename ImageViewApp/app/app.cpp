@@ -148,25 +148,14 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include <fstream>
 #include <algorithm>
 #include <cctype>
+#include <thread>
+#include <atomic>
 #ifdef _WIN32
 #include <windows.h>
 #else
 #include <sys/stat.h>
 #include <dirent.h>
 #include <unistd.h>
-#endif
-
-// ===================================================================
-// Cross-platform async primitives
-//   Windows → Win32 native threads (zero DLL dependency)
-//   Linux   → POSIX pthreads
-// ===================================================================
-#ifdef _WIN32
-#include <windows.h>
-#else
-#include <pthread.h>
-#include <atomic>
-#include <sys/stat.h>
 #endif
 namespace Application
 {
@@ -355,13 +344,8 @@ namespace Application
 
         // Async loading state — cross-platform
         bool isLoading = false;
-#ifdef _WIN32
-        HANDLE loadThread = NULL;           // Win32 native thread
-        volatile LONG loadComplete = 0;     // 0=pending, 1=done
-#else
-        pthread_t loadThread = 0;           // POSIX thread
+        std::thread loadThread;
         std::atomic<bool> loadComplete{false};
-#endif
         AsyncLoadResult loadResult;         // filled by worker thread
 
         //window ctrl option
@@ -1326,18 +1310,10 @@ namespace Application
         std::string path, int width, int height,
         int format, bool hasProbed, unsigned long fileSize);
 
-    // Platform-dependent inline helpers for thread + atomic operations
-#ifdef _WIN32
-    inline void AsyncDoneReset(volatile LONG& f)    { InterlockedExchange(&f, 0); }
-    inline void AsyncDoneSignal(volatile LONG& f)   { InterlockedExchange(&f, 1); }
-    inline bool AsyncDoneIsReady(volatile LONG& f)  { return InterlockedExchange(&f, 0) == 1; }
-    inline void AsyncThreadReap(HANDLE& h)          { if (h) { WaitForSingleObject(h, INFINITE); CloseHandle(h); h = NULL; } }
-#else
     inline void AsyncDoneReset(std::atomic<bool>& f)   { f.store(false); }
     inline void AsyncDoneSignal(std::atomic<bool>& f)  { f.store(true); }
     inline bool AsyncDoneIsReady(std::atomic<bool>& f) { return f.exchange(false); }
-    inline void AsyncThreadReap(pthread_t& t)            { if (t) { pthread_join(t, NULL); t = 0; } }
-#endif
+    inline void AsyncThreadReap(std::thread& t)        { if (t.joinable()) t.join(); }
 
     // Parameter block for worker thread (heap-allocated, freed by thread proc)
     struct LoadThreadParams {
@@ -1351,10 +1327,8 @@ namespace Application
     };
 
     // Background thread procedure — CPU-only, no OpenGL, platform-independent
-    static void LoadThreadProcImpl(void* vp)
+    static void LoadThreadProc(LoadThreadParams* p)
     {
-        LoadThreadParams* p = (LoadThreadParams*)vp;
-
         p->imgCtx->loadResult = LoadImageDataAsync(
             p->path, p->width, p->height,
             p->format, p->hasProbed, p->fileSize);
@@ -1362,15 +1336,6 @@ namespace Application
         AsyncDoneSignal(p->imgCtx->loadComplete);
         delete p;
     }
-#ifdef _WIN32
-    static DWORD WINAPI LoadThreadProcWin32(LPVOID lpParam) {
-        LoadThreadProcImpl(lpParam); return 0;
-    }
-#else
-    static void* LoadThreadProcPthread(void* arg) {
-        LoadThreadProcImpl(arg); return nullptr;
-    }
-#endif
 
     // ========================================================================
     // Background-thread image loader — NO OpenGL calls, NO imgCtx mutation
@@ -1524,12 +1489,7 @@ namespace Application
             params->hasProbed   = imgCtx->hasImageProbed;
             params->fileSize    = imgCtx->fileSize;
 
-#ifdef _WIN32
-            imgCtx->loadThread = CreateThread(
-                NULL, 0, LoadThreadProcWin32, params, 0, NULL);
-#else
-            pthread_create(&imgCtx->loadThread, NULL, LoadThreadProcPthread, params);
-#endif
+            imgCtx->loadThread = std::thread(LoadThreadProc, params);
         }
 
         return false; // No data yet — caller shows default/loading
