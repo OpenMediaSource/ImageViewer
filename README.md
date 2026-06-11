@@ -17,6 +17,7 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 - [目录结构](#目录结构)
 - [第三方依赖](#第三方依赖)
 - [编译指南](#编译指南)
+- [绿色包打包](#绿色包打包)
 - [使用说明](#使用说明)
 - [参与贡献](#参与贡献)
 - [许可证](#许可证)
@@ -146,7 +147,9 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 ```
 ImageViewer/
 ├── CMakeLists.txt                  # 顶层 CMake 配置
-├── config.cmake                    # 构建时间配置脚本
+├── cmake/                          # CMake 辅助脚本
+│   ├── config.cmake                # 构建时间配置脚本
+│   └── package.cmake               # 绿色包打包脚本
 ├── LICENSE                         # MIT 许可证
 ├── README.md
 │
@@ -312,6 +315,38 @@ cmake --build build --parallel 8
 | `ImageView` | `libImageView.a` (静态库) |
 | `formattrans` | `formattrans(.exe)` (命令行工具) |
 | `ImageViewTest` | 单元测试可执行文件 |
+
+---
+
+## 绿色包打包
+
+项目提供 `package_ImageViewApp_portable` 目标，用于生成只包含 `ImageViewApp` 和必要运行时依赖的绿色包。
+
+### Windows
+
+```bash
+cmake -S . -B build_rel -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DWITH_LIBWEBP=ON -DWITH_LIBHEIF=OFF
+cmake --build build_rel --target package_ImageViewApp_portable
+```
+
+输出文件：
+
+```text
+build_rel/dist/ImageViewer-win64-portable.zip
+```
+
+### Linux
+
+```bash
+cmake -S . -B build_rel -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DWITH_LIBWEBP=ON -DWITH_LIBHEIF=OFF
+cmake --build build_rel --target package_ImageViewApp_portable
+```
+
+输出文件：
+
+```text
+build_rel/dist/ImageViewer-linux-x64-portable.tar.gz
+```
 
 ---
 

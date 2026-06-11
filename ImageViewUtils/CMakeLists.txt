@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.0)
 
 project(ImageViewUtils)
 
-include(${PROJECT_SOURCE_DIR}/../config.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/config.cmake)
 
 #set(CMAKE_BUILD_TYPE Debug)
 #set(CMAKE_BUILD_TYPE Release)

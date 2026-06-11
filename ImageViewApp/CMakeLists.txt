@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(ImageViewApp VERSION 1.0.0 LANGUAGES CXX)
-include(${PROJECT_SOURCE_DIR}/../config.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/config.cmake)
 set(TARGET ImageViewApp)
 
 #set(CMAKE_BUILD_TYPE "Debug")
@@ -36,10 +36,35 @@ add_executable(${TARGET} ${SRC_FILE})
 if(WIN32)
     target_link_libraries(${TARGET} ImageView opengl32 gdi32 dwmapi $<TARGET_OBJECTS:imgui>)
     set_target_properties(${TARGET} PROPERTIES WIN32_EXECUTABLE ON)
-    # Statically link GCC runtime to avoid libgcc_s_sjlj-1.dll / libstdc++-6.dll dependency
-    target_link_options(${TARGET} PRIVATE -static-libgcc -static-libstdc++)
+    # Statically link MinGW runtime to avoid libgcc/libstdc++/winpthread DLL dependencies
+    target_link_options(${TARGET} PRIVATE
+        -static-libgcc
+        -static-libstdc++
+        -static
+    )
+
+    add_custom_target(package_ImageViewApp_portable
+        COMMAND ${CMAKE_COMMAND}
+            -DAPP_EXE=$<TARGET_FILE:${TARGET}>
+            -DOUTPUT_ROOT=${CMAKE_BINARY_DIR}/dist
+            -DPACKAGE_NAME=ImageViewer-win64-portable
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/../cmake/package.cmake
+        DEPENDS ${TARGET}
+        COMMENT "Package ImageViewApp portable green package"
+    )
 elseif(UNIX)
     find_package(OpenGL REQUIRED)
     find_package(glfw3 REQUIRED)
     target_link_libraries(${TARGET} ImageView OpenGL::GL glfw $<TARGET_OBJECTS:imgui>)
+
+    add_custom_target(package_ImageViewApp_portable
+        COMMAND ${CMAKE_COMMAND}
+            -DAPP_EXE=$<TARGET_FILE:${TARGET}>
+            -DOUTPUT_ROOT=${CMAKE_BINARY_DIR}/dist
+            -DPACKAGE_NAME=ImageViewer-linux-x64-portable
+            -DPACKAGE_FORMAT=gnutar
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/../cmake/package.cmake
+        DEPENDS ${TARGET}
+        COMMENT "Package ImageViewApp portable package"
+    )
 endif()
