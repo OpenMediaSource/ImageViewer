@@ -3,6 +3,7 @@
 #include <string>
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 
 #include "imageformat.h"
 #include "log.h"
@@ -207,6 +208,8 @@ namespace NsFormat
 				return des.depth;
 			}
 		}
+		LOGI("unkown format");
+		return 0;
 	}
 	unsigned int getImageBitsPerPix(int format)
 	{
@@ -216,9 +219,16 @@ namespace NsFormat
 			FormatDesCription des = it->second;
 			if (des.format == format)
 			{
+				if (des.bits <= 0)
+				{
+					LOGI("format has no fixed bits-per-pixel");
+					return 0;
+				}
 				return des.bits;
 			}
 		}
+		LOGI("unkown format");
+		return 0;
 #if 0
 		unsigned int bitsPerPix = 0;
 		switch (format)
@@ -350,6 +360,8 @@ namespace NsFormat
 				return ALIGN_UP(width * bits / 8, alignemnt);
 			}
 		}
+		LOGI("unkown format");
+		return 0;
 #if 0
 		unsigned int	stride = ALIGN_UP(width, alignemnt);
 		switch (format)
@@ -444,14 +456,24 @@ namespace NsFormat
 	}
 	unsigned int caculateImageSize(unsigned int width, unsigned int height, int format)
 	{
-		unsigned int size = 0;
 		unsigned int bitsPerPix = getImageBitsPerPix(format);
-		size = width * height * bitsPerPix;
-		if (size % 8)
+		if (bitsPerPix == 0)
 		{
 			LOGI(" unsupport image size");
-			return -1;
+			return 0;
 		}
-		return size / 8;
+		uint64_t totalBits = (uint64_t)width * (uint64_t)height * (uint64_t)bitsPerPix;
+		if (totalBits % 8)
+		{
+			LOGI(" unsupport image size");
+			return 0;
+		}
+		uint64_t totalBytes = totalBits / 8;
+		if (totalBytes > (uint64_t)UINT32_MAX)
+		{
+			LOGI(" image size overflow");
+			return 0;
+		}
+		return (unsigned int)totalBytes;
 	}
 }

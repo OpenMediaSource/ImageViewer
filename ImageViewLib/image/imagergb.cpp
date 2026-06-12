@@ -73,18 +73,22 @@ int getRGBValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 	}
 	else if (rgb_format == IMAGE_FORMAT_RGBP)
 	{
-		unsigned char* pix_ptr_r = src + p_pos.y * width + p_pos.x;
-		unsigned char* pix_ptr_g = pix_ptr_r + width * height + p_pos.y * width + p_pos.x;
-		unsigned char* pix_ptr_b = pix_ptr_g + width * height * 2 + p_pos.y * width + p_pos.x;
+		unsigned int plane_size = width * height;
+		unsigned int offset = p_pos.y * width + p_pos.x;
+		unsigned char* pix_ptr_r = src + offset;
+		unsigned char* pix_ptr_g = src + plane_size + offset;
+		unsigned char* pix_ptr_b = src + plane_size * 2 + offset;
 		p_value.x = *pix_ptr_r;
 		p_value.y = *pix_ptr_g;
 		p_value.z = *pix_ptr_b;
 	}
 	else if (rgb_format == IMAGE_FORMAT_BGRP)
 	{
-		unsigned char* pix_ptr_b = src + p_pos.y * width + p_pos.x;
-		unsigned char* pix_ptr_g = pix_ptr_b + width * height + p_pos.y * width + p_pos.x;
-		unsigned char* pix_ptr_r = pix_ptr_g + width * height * 2 + p_pos.y * width + p_pos.x;
+		unsigned int plane_size = width * height;
+		unsigned int offset = p_pos.y * width + p_pos.x;
+		unsigned char* pix_ptr_b = src + offset;
+		unsigned char* pix_ptr_g = src + plane_size + offset;
+		unsigned char* pix_ptr_r = src + plane_size * 2 + offset;
 		p_value.x = *pix_ptr_r;
 		p_value.y = *pix_ptr_g;
 		p_value.z = *pix_ptr_b;
@@ -304,18 +308,22 @@ int setRGBValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 	}
 	else if (rgb_format == IMAGE_FORMAT_RGBP)
 	{
-		unsigned char* pix_ptr_r = src + p_pos.y * width + p_pos.x;
-		unsigned char* pix_ptr_g = pix_ptr_r + width * height + p_pos.y * width + p_pos.x;
-		unsigned char* pix_ptr_b = pix_ptr_g + width * height * 2 + p_pos.y * width + p_pos.x;
+		unsigned int plane_size = width * height;
+		unsigned int offset = p_pos.y * width + p_pos.x;
+		unsigned char* pix_ptr_r = src + offset;
+		unsigned char* pix_ptr_g = src + plane_size + offset;
+		unsigned char* pix_ptr_b = src + plane_size * 2 + offset;
 		*pix_ptr_r = p_value.x;
 		*pix_ptr_g = p_value.y;
 		*pix_ptr_b = p_value.z;
 	}
 	else if (rgb_format == IMAGE_FORMAT_BGRP)
 	{
-		unsigned char* pix_ptr_b = src + p_pos.y * width + p_pos.x;
-		unsigned char* pix_ptr_g = pix_ptr_b + width * height + p_pos.y * width + p_pos.x;
-		unsigned char* pix_ptr_r = pix_ptr_g + width * height * 2 + p_pos.y * width + p_pos.x;
+		unsigned int plane_size = width * height;
+		unsigned int offset = p_pos.y * width + p_pos.x;
+		unsigned char* pix_ptr_b = src + offset;
+		unsigned char* pix_ptr_g = src + plane_size + offset;
+		unsigned char* pix_ptr_r = src + plane_size * 2 + offset;
 		*pix_ptr_r = p_value.x;
 		*pix_ptr_g = p_value.y;
 		*pix_ptr_b = p_value.z;

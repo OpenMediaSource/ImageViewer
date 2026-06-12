@@ -103,23 +103,6 @@ int setYUVValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		*(src + (p_pos.y * width + p_pos.x) * pix_stride + 7) = y & 0xff;
 	}
 
-	else if (yuv_format == IMAGE_FORMAT_YUY2)
-	{
-		int pix_stride = 2;
-		int index = p_pos.x;
-		unsigned char* y = (src + (p_pos.y * width + index) * pix_stride);
-		unsigned char* uv = (src + (p_pos.y * width + index) * pix_stride + 1);
-		if (p_pos.y % 2 == 0)
-		{
-			*y = p_value.x;
-			*uv = p_value.y;
-		}
-		else
-		{
-			*y = p_value.x;
-			*uv = p_value.z;
-		}
-	}
 	else if (yuv_format == IMAGE_FORMAT_VYUY)
 	{
 		int pix_stride = 2;
@@ -158,7 +141,7 @@ int setYUVValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 	{
 		int pix_stride = 2;
 		int index = p_pos.x / 2;
-		unsigned char* y = (src + p_pos.y * width + p_pos.y);
+		unsigned char* y = (src + p_pos.y * width + p_pos.x);
 		unsigned char* u = (src + width * height + p_pos.y * width + index * pix_stride);
 		unsigned char* v = (src + width * height + p_pos.y * width + index * pix_stride + 1);
 		*y = p_value.x;
@@ -235,23 +218,6 @@ int setYUVValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 			*tfx1 = y & 0xff;
 			*tfy0 = v & 0xff00;
 			*tfy1 = v & 0xff;
-		}
-	}
-	else if (yuv_format == IMAGE_FORMAT_422H)
-	{
-		int index = p_pos.x / 2;
-		unsigned char* y = (src + p_pos.y * width + p_pos.x);
-		unsigned char* u = (src + width * height + p_pos.x * width + index);
-		unsigned char* v = (src + width * height + width * height / 2 + p_pos.y * width + index);
-		if (p_pos.x % 2)
-		{
-			*y = p_value.x;
-			*u = p_value.y;
-		}
-		else
-		{
-			*y = p_value.x;
-			*v = p_value.z;
 		}
 	}
 	else if (yuv_format == IMAGE_FORMAT_P010)
@@ -352,10 +318,10 @@ int setYUVValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 	}
 	else if (yuv_format == IMAGE_FORMAT_422V)
 	{
-		int index = p_pos.y / 4;
+		int index = p_pos.y / 2;
 		unsigned char* y = (src + p_pos.y * width + p_pos.x);
-		unsigned char* u = (src + width * height + index * width + index);
-		unsigned char* v = (src + width * height + width * height / 2 + index * width + index);
+		unsigned char* u = (src + width * height + index * width + p_pos.x);
+		unsigned char* v = (src + width * height + width * height / 2 + index * width + p_pos.x);
 		*y = p_value.x;
 		*u = p_value.y;
 		*v = p_value.z;
@@ -552,8 +518,8 @@ int getYUVValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 	{
 		int index = p_pos.x / 2;
 		p_value.x = *(src + p_pos.y * width + p_pos.x);
-		p_value.y = *(src + width * height + p_pos.y * width + index);
-		p_value.z = *(src + width * height + p_pos.y * width + index);
+		p_value.y = *(src + width * height + p_pos.y * width / 2 + index);
+		p_value.z = *(src + width * height + width * height / 2 + p_pos.y * width / 2 + index);
 		p_value.a = 0xff;
 	}
 	else if (yuv_format == IMAGE_FORMAT_Y210)
@@ -623,14 +589,6 @@ int getYUVValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 			p_value.y = u0 / factor;
 			p_value.z = v1 / factor;
 		}
-	}
-	else if (yuv_format == IMAGE_FORMAT_422H)
-	{
-		int index = p_pos.x / 2;
-		p_value.x = *(src + p_pos.y * width + p_pos.x);
-		p_value.z = *(src + width * height + p_pos.y * width + index);
-		p_value.y = *(src + width * height + width * height / 2 + p_pos.y * width + index);
-		p_value.a = 0xff;
 	}
 	else if (yuv_format == IMAGE_FORMAT_P010)
 	{
@@ -714,10 +672,10 @@ int getYUVValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 	}
 	else if (yuv_format == IMAGE_FORMAT_422V)
 	{
-		int index = p_pos.x / 2;
+		int index = p_pos.y / 2;
 		p_value.x = *(src + p_pos.y * width + p_pos.x);
-		p_value.z = *(src + width * height + index * width + p_pos.x);
-		p_value.y = *(src + width * height + width * height / 2 + index * width + p_pos.x);
+		p_value.y = *(src + width * height + index * width + p_pos.x);
+		p_value.z = *(src + width * height + width * height / 2 + index * width + p_pos.x);
 		p_value.a = 0xff;
 	}
 	else if (yuv_format == IMAGE_FORMAT_NV11)
