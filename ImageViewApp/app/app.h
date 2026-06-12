@@ -22,6 +22,7 @@ namespace Application
     typedef struct _AppContext
     {
         bool ShowAppLog = false;
+        bool ShowFps = true;
         bool ShowAppNotice = false;
         bool ShowAppColorPicker = false;
         APPStatus AppStatus = STATUS_OK;
@@ -45,6 +46,7 @@ namespace Application
     void CleanUp();
     void Initial();
     // Drag-and-drop and recent files
+    void OpenImageFiles(const std::vector<std::string>& paths);
     void HandleDropFiles(const std::vector<std::string>& paths);
     static void OpenImageFile(AppContext* APPCtx, const std::string& filePath);
     static void AddToRecentFiles(AppContext* APPCtx, const std::string& filePath);

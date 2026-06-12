@@ -75,7 +75,7 @@ int main(int, char**)
         L"ImGui Example", nullptr };
     ::RegisterClassExW(&wc);
     HWND hwnd = ::CreateWindowW(wc.lpszClassName,
-        L"Dear ImGui Win32+OpenGL3 Example",
+        L"ImageViewer",
         WS_OVERLAPPEDWINDOW, 100, 100,
         (int)(1280 * main_scale), (int)(800 * main_scale),
         nullptr, nullptr, wc.hInstance, nullptr);
@@ -115,7 +115,7 @@ int main(int, char**)
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
 
     // Create window with graphics context
-    g_Window = glfwCreateWindow(1280, 800, "Dear ImGui GLFW+OpenGL3 Example",
+    g_Window = glfwCreateWindow(1280, 800, "ImageViewer",
                                  nullptr, nullptr);
     if (g_Window == nullptr)
         return 1;

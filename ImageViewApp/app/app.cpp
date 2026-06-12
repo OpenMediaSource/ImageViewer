@@ -150,6 +150,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include <cctype>
 #include <thread>
 #include <atomic>
+#include <mutex>
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -580,24 +581,26 @@ namespace Application
     // Drag-and-drop file handling entry point
     // (called from Win32 WM_DROPFILES / GLFW drop callback)
     // ========================================================================
-    void HandleDropFiles(const std::vector<std::string>& paths)
+    void OpenImageFiles(const std::vector<std::string>& paths)
     {
         for (const auto& path : paths)
         {
             if (IsDirectoryPath(path))
             {
-                // Folder dropped: scan for all images inside
                 auto images = ScanDirectoryForImages(path);
                 for (const auto& img : images)
                     OpenImageFile(&appContext, img);
             }
             else if (FileExists(path))
             {
-                // Single file dropped: open directly
                 OpenImageFile(&appContext, path);
             }
-            // Non-existent paths are silently ignored
         }
+    }
+
+    void HandleDropFiles(const std::vector<std::string>& paths)
+    {
+        OpenImageFiles(paths);
     }
     static void AppNoticeMessage(const char* title, const char* content, ImGuiToastType type, int duration)
     {
@@ -918,7 +921,8 @@ namespace Application
                 {
                     IGFD::FileDialogConfig config;
                     config.path = ".";
-                    ImGuiFileDialog::Instance()->OpenDialog("ChooseFileDlgKey", "Choose File", ".*", config);
+                    config.countSelectionMax = 0;
+                    ImGuiFileDialog::Instance()->OpenDialog("ChooseFileDlgKey", "Choose Files", ".*", config);
                 }
                 if (ImGui::MenuItem("Save", "Ctrl+S")) {}
                 if (ImGui::MenuItem("Save As..")) {}
@@ -1010,7 +1014,12 @@ namespace Application
             if (ImGui::BeginMenu("Tools"))
             {
                 IMGUI_APP_MARKER("Help");
-                ImGui::MenuItem("DebugLog", "", &APPCtx->ShowAppLog);
+                if (ImGui::BeginMenu("DebugLog"))
+                {
+                    ImGui::MenuItem("Show Log", "", &APPCtx->ShowAppLog);
+                    ImGui::MenuItem("Show FPS", "", &APPCtx->ShowFps);
+                    ImGui::EndMenu();
+                }
                 ImGui::MenuItem("ColorPicker", "", &APPCtx->ShowAppColorPicker);
                 ImGui::EndMenu();
             }
@@ -1020,15 +1029,29 @@ namespace Application
                 ImGui::MenuItem("About ImageViewer", NULL, &APPCtx->ShowAbout);
                 ImGui::EndMenu();
             }
+
+            if (APPCtx->ShowFps)
+            {
+                ImGuiIO& io = ImGui::GetIO();
+                char fpsText[64] = {};
+                sprintf(fpsText, "FPS: %.1f (%.3f ms)", io.Framerate, 1000.0f / io.Framerate);
+                float fpsTextWidth = ImGui::CalcTextSize(fpsText).x;
+                ImGui::SameLine(ImGui::GetWindowWidth() - fpsTextWidth - ImGui::GetStyle().ItemSpacing.x);
+                ImGui::TextUnformatted(fpsText);
+            }
+
             ImGui::EndMainMenuBar();
         }
         // display
         if (ImGuiFileDialog::Instance()->Display("ChooseFileDlgKey")) {
-            if (ImGuiFileDialog::Instance()->IsOk()) { // action if OK
-                std::string filePathName = ImGuiFileDialog::Instance()->GetFilePathName();
-                OpenImageFile(APPCtx, filePathName);
+            if (ImGuiFileDialog::Instance()->IsOk()) {
+                auto selection = ImGuiFileDialog::Instance()->GetSelection();
+                std::vector<std::string> paths;
+                paths.reserve(selection.size());
+                for (const auto& item : selection)
+                    paths.push_back(item.second);
+                OpenImageFiles(paths);
             }
-            // close
             ImGuiFileDialog::Instance()->Close();
         }
     }
@@ -1310,6 +1333,20 @@ namespace Application
         std::string path, int width, int height,
         int format, bool hasProbed, unsigned long fileSize);
 
+    static std::mutex g_ImageReadMutex;
+
+    static NsImage::Mat ImReadThreadSafe(const std::string& path)
+    {
+        std::lock_guard<std::mutex> lock(g_ImageReadMutex);
+        return NsImage::ImRead(path);
+    }
+
+    static NsImage::Mat ImReadThreadSafe(const std::string& path, int width, int height, int format)
+    {
+        std::lock_guard<std::mutex> lock(g_ImageReadMutex);
+        return NsImage::ImRead(path, width, height, format);
+    }
+
     inline void AsyncDoneReset(std::atomic<bool>& f)   { f.store(false); }
     inline void AsyncDoneSignal(std::atomic<bool>& f)  { f.store(true); }
     inline bool AsyncDoneIsReady(std::atomic<bool>& f) { return f.exchange(false); }
@@ -1354,12 +1391,12 @@ namespace Application
             NsImage::Mat mat(0, 0, 0);
             if (NsFormat::isNormalFormat(format))
             {
-                mat = NsImage::ImRead(path);
+                mat = ImReadThreadSafe(path);
             }
             else if (format == NsFormat::IMAGE_FORMAT_RGBA ||
                      format == NsFormat::IMAGE_FORMAT_RGB24)
             {
-                mat = NsImage::ImRead(path, width, height, format);
+                mat = ImReadThreadSafe(path, width, height, format);
             }
 
             if (mat.cols() > 0 && mat.rows() > 0)
@@ -1388,7 +1425,7 @@ namespace Application
         if (format == NsFormat::IMAGE_FORMAT_RGBA ||
             format == NsFormat::IMAGE_FORMAT_RGB24)
         {
-            mat = NsImage::ImRead(path, width, height, format);
+            mat = ImReadThreadSafe(path, width, height, format);
         }
 
         if (mat.cols() > 0 && mat.rows() > 0)
@@ -1853,9 +1890,6 @@ namespace Application
                     zoomState.panOffset.y * height);
                 ImGui::Text("Mouse Pos: (%.2f, %.2f)", zoomState.mousePosition.x,
                     zoomState.mousePosition.y);
-                ImGui::Separator();
-                ImGui::Text("Application average %.3f ms/frame (%.1f FPS)",
-                    1000.0f / io.Framerate, io.Framerate);
                 ImGui::End();
             }
         }
