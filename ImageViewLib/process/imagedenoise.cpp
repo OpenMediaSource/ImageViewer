@@ -1,52 +1,166 @@
-#include <assert.h>
+#include <algorithm>
+#include <cstring>
+#include <cmath>
 #include "imagedenoise.h"
-#include "log.h"
+#include "imageprocess_common.h"
 
-static int denoise_algrithm = DENOISE_ALGRITHM_DEFAULT;
-static int denoise_by_kernel(unsigned char* image_in, int w, int h, unsigned char* image_out, double** kernel, int kern_w, int kern_h)
+namespace NsProcess
 {
-	assert(image_in != NULL);
-	assert(image_out != NULL);
-	return 0;
-}
-static int average_denosie(unsigned char* img, int width, int height, unsigned char* out)
-{
-	int kern_w = 3, kern_h = 3;
-	double kernel[3][3] = {
-		{1 / 9.0, 1 / 9.0, 1 / 9.0},
-		{1 / 9.0, 1 / 9.0, 1 / 9.0},
-		{1 / 9.0, 1 / 9.0, 1 / 9.0} };
-	return denoise_by_kernel(img, width, height, out, (double**)kernel, kern_w, kern_h);
-}
-static int gaussion_denosie(unsigned char* img, int width, int height, unsigned char* out)
-{
-	int kern_w = 3, kern_h = 3;
-	double kernel[3][3] = {
-		{1 / 16.0, 2 / 16.0, 1 / 16.0},
-		{2 / 16.0, 4 / 16.0, 2 / 16.0},
-		{1 / 16.0, 2 / 16.0, 1 / 16.0} };
-	return denoise_by_kernel(img, width, height, out, (double**)kernel, kern_w, kern_h);
-}
-int set_denoise_algrithm(int algrithm)
-{
-	denoise_algrithm = algrithm;
-	return 0;
-}
-int denoise_image(unsigned char* img, int width, int height, unsigned char* out)
-{
-	int ret = 0;
-	switch (denoise_algrithm)
-	{
-	case DENOISE_ALGRITHM_DEFAULT:
-	case DENOISE_ALGRITHM_AVERAGE:
-		ret = average_denosie(img, width, height, out);
-		break;
-	case DENOISE_ALGRITHM_GAUSSIAN:
-		ret = gaussion_denosie(img, width, height, out);
-		break;
-	default:
-		break;
-	}
 
-	return ret;
+static void ApplyAverage(const ConstImageBufferView& src, ImageBufferView& dst, int kernelSize, BorderMode borderMode)
+{
+    int halfK = kernelSize / 2;
+    float invK = 1.0f / static_cast<float>(kernelSize * kernelSize);
+
+    for (int y = 0; y < src.height; ++y)
+    {
+        for (int x = 0; x < src.width; ++x)
+        {
+            double sumX = 0.0, sumY = 0.0, sumZ = 0.0, sumA = 0.0;
+            for (int ky = -halfK; ky <= halfK; ++ky)
+            {
+                for (int kx = -halfK; kx <= halfK; ++kx)
+                {
+                    NsPixel::PixValue p = ReadPixel(src, x + kx, y + ky, borderMode);
+                    sumX += p.x;
+                    sumY += p.y;
+                    sumZ += p.z;
+                    sumA += p.a;
+                }
+            }
+            NsPixel::PixValue result;
+            result.x = ClampToByte(sumX * invK);
+            result.y = ClampToByte(sumY * invK);
+            result.z = ClampToByte(sumZ * invK);
+            result.a = ClampToByte(sumA * invK);
+            WritePixel(dst, x, y, result);
+        }
+    }
 }
+
+static void ApplyGaussian(const ConstImageBufferView& src, ImageBufferView& dst, int kernelSize, BorderMode borderMode)
+{
+    int halfK = kernelSize / 2;
+
+    auto gaussianWeight = [](int dx, int dy) -> float {
+        float sigma = 1.0f;
+        float invSigma2 = -0.5f / (sigma * sigma);
+        return std::exp(invSigma2 * static_cast<float>(dx * dx + dy * dy));
+    };
+
+    float totalWeight = 0.0f;
+    for (int ky = -halfK; ky <= halfK; ++ky)
+        for (int kx = -halfK; kx <= halfK; ++kx)
+            totalWeight += gaussianWeight(kx, ky);
+
+    for (int y = 0; y < src.height; ++y)
+    {
+        for (int x = 0; x < src.width; ++x)
+        {
+            double sumX = 0.0, sumY = 0.0, sumZ = 0.0, sumA = 0.0;
+            for (int ky = -halfK; ky <= halfK; ++ky)
+            {
+                for (int kx = -halfK; kx <= halfK; ++kx)
+                {
+                    float w = gaussianWeight(kx, ky) / totalWeight;
+                    NsPixel::PixValue p = ReadPixel(src, x + kx, y + ky, borderMode);
+                    sumX += p.x * w;
+                    sumY += p.y * w;
+                    sumZ += p.z * w;
+                    sumA += p.a * w;
+                }
+            }
+            NsPixel::PixValue result;
+            result.x = ClampToByte(sumX);
+            result.y = ClampToByte(sumY);
+            result.z = ClampToByte(sumZ);
+            result.a = ClampToByte(sumA);
+            WritePixel(dst, x, y, result);
+        }
+    }
+}
+
+static unsigned char ChannelMedian(unsigned char values[], int count)
+{
+    std::sort(values, values + count);
+    return values[count / 2];
+}
+
+static void ApplyMedian(const ConstImageBufferView& src, ImageBufferView& dst, int kernelSize, BorderMode borderMode)
+{
+    int halfK = kernelSize / 2;
+    int count = kernelSize * kernelSize;
+
+    for (int y = 0; y < src.height; ++y)
+    {
+        for (int x = 0; x < src.width; ++x)
+        {
+            unsigned char* valuesX = new unsigned char[count];
+            unsigned char* valuesY = new unsigned char[count];
+            unsigned char* valuesZ = new unsigned char[count];
+            unsigned char* valuesA = new unsigned char[count];
+            int idx = 0;
+
+            for (int ky = -halfK; ky <= halfK; ++ky)
+            {
+                for (int kx = -halfK; kx <= halfK; ++kx)
+                {
+                    NsPixel::PixValue p = ReadPixel(src, x + kx, y + ky, borderMode);
+                    valuesX[idx] = p.x;
+                    valuesY[idx] = p.y;
+                    valuesZ[idx] = p.z;
+                    valuesA[idx] = p.a;
+                    ++idx;
+                }
+            }
+
+            NsPixel::PixValue result;
+            result.x = ChannelMedian(valuesX, count);
+            result.y = ChannelMedian(valuesY, count);
+            result.z = ChannelMedian(valuesZ, count);
+            result.a = ChannelMedian(valuesA, count);
+            WritePixel(dst, x, y, result);
+
+            delete[] valuesX;
+            delete[] valuesY;
+            delete[] valuesZ;
+            delete[] valuesA;
+        }
+    }
+}
+
+int DenoiseImage(const ConstImageBufferView& src, ImageBufferView& dst, const DenoiseOptions& options)
+{
+    if (!ValidateImage(src) || !ValidateImage(dst))
+        return -1;
+    if (src.format != dst.format)
+        return -1;
+    if (src.width != dst.width || src.height != dst.height)
+        return -1;
+
+    int ks = options.kernelSize;
+    if (ks < 3) ks = 3;
+    if (ks % 2 == 0) ks += 1;  // ensure odd
+
+    DenoiseOptions effective = options;
+    effective.kernelSize = ks;
+
+    switch (effective.algorithm)
+    {
+    case DenoiseAlgorithm::Average:
+        ApplyAverage(src, dst, effective.kernelSize, effective.borderMode);
+        break;
+    case DenoiseAlgorithm::Gaussian:
+        ApplyGaussian(src, dst, effective.kernelSize, effective.borderMode);
+        break;
+    case DenoiseAlgorithm::Median:
+        ApplyMedian(src, dst, effective.kernelSize, effective.borderMode);
+        break;
+    default:
+        return -1;
+    }
+
+    return 0;
+}
+
+} // namespace NsProcess

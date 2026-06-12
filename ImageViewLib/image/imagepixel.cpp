@@ -28,7 +28,17 @@ namespace NsPixel
 		}
 		else if (isGRAYFormat((ImgFormat)format))
 		{
-			LOGI("this is unimplemented");
+			unsigned int offset = p_pos.y * width + p_pos.x;
+			if (format == IMAGE_FORMAT_Y16)
+			{
+				unsigned short value = reinterpret_cast<unsigned short*>(src)[offset];
+				p_value.x = p_value.y = p_value.z = static_cast<unsigned char>(value >> 8);
+			}
+			else
+			{
+				p_value.x = p_value.y = p_value.z = src[offset];
+			}
+			p_value.a = 255;
 		}
 		else
 		{
@@ -53,7 +63,15 @@ namespace NsPixel
 		}
 		else if (isGRAYFormat((ImgFormat)format))
 		{
-			LOGI("this is unimplemented");
+			unsigned int offset = p_pos.y * width + p_pos.x;
+			if (format == IMAGE_FORMAT_Y16)
+			{
+				reinterpret_cast<unsigned short*>(src)[offset] = static_cast<unsigned short>(p_value.x) << 8;
+			}
+			else
+			{
+				src[offset] = p_value.x;
+			}
 		}
 		else
 		{

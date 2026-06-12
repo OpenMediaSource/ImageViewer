@@ -10,6 +10,9 @@
 #include "imagefmttrans.h"
 #include "imagecstrans.h"
 #include "imagescale.h"
+#include "imagerotate.h"
+#include "imagedenoise.h"
+#include "imageprocess.h"
 #include "log.h"
 namespace NsImage
 {
@@ -439,7 +442,49 @@ namespace NsImage
     }
     int ImScale(int srcW, int srcH, unsigned char* src, int dstW, int dstH, int format, unsigned char* dst)
     {
-        return image_scale(src, srcW, srcH, dst, dstW, dstH, format);
+        NsProcess::ConstImageBufferView srcView{ src, srcW, srcH, format };
+        NsProcess::ImageBufferView dstView{ dst, dstW, dstH, format };
+        NsProcess::ScaleOptions options;
+        options.interpolation = NsProcess::Interpolation::Bicubic;
+        options.borderMode = NsProcess::BorderMode::Clamp;
+        return NsProcess::ScaleImage(srcView, dstView, options);
+    }
+
+    int ImRotate(int srcW, int srcH, unsigned char* src, int dstW, int dstH, int format, int angle, unsigned char* dst)
+    {
+        NsProcess::ConstImageBufferView srcView{ src, srcW, srcH, format };
+        NsProcess::ImageBufferView dstView{ dst, dstW, dstH, format };
+        NsProcess::RotateOptions options;
+        options.angleDegrees = static_cast<float>(angle);
+        options.interpolation = NsProcess::Interpolation::Bilinear;
+        options.borderMode = NsProcess::BorderMode::Constant;
+        options.fillValue = 0;
+        return NsProcess::RotateImage(srcView, dstView, options);
+    }
+
+    int ImDenoise(int width, int height, int format, unsigned char* src, unsigned char* dst, int algorithm)
+    {
+        NsProcess::ConstImageBufferView srcView{ src, width, height, format };
+        NsProcess::ImageBufferView dstView{ dst, width, height, format };
+        NsProcess::DenoiseOptions options;
+        switch (algorithm)
+        {
+        case 0: // legacy default
+        case 1: // legacy average
+            options.algorithm = NsProcess::DenoiseAlgorithm::Average;
+            break;
+        case 2: // legacy median
+            options.algorithm = NsProcess::DenoiseAlgorithm::Median;
+            break;
+        case 3: // legacy gaussian
+            options.algorithm = NsProcess::DenoiseAlgorithm::Gaussian;
+            break;
+        default:
+            return -1;
+        }
+        options.kernelSize = 3;
+        options.borderMode = NsProcess::BorderMode::Clamp;
+        return NsProcess::DenoiseImage(srcView, dstView, options);
     }
 
     int ImProbe(std::string path, int& width, int& height,int& channels, int& format, unsigned long& size)

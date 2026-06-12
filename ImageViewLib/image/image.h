@@ -526,5 +526,13 @@ namespace NsImage
      */
     int ImScale(int srcW, int srcH, unsigned char* src,
                 int dstW, int dstH, int format, unsigned char* dst);
+
+    int ImRotate(int srcW, int srcH, unsigned char* src,
+                 int dstW, int dstH, int format, int angle,
+                 unsigned char* dst);
+
+    int ImDenoise(int width, int height, int format,
+                  unsigned char* src, unsigned char* dst,
+                  int algorithm);
 };
 #endif

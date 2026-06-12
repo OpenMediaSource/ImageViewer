@@ -27,7 +27,7 @@ else()
     message(STATUS "Other compiler")
 endif()
 
-file(GLOB SRC_FILE 
+file(GLOB SRC_FILE CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/image/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/process/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/stb/*.cpp
