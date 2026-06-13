@@ -13,8 +13,9 @@
 #endif
 #include <windows.h>
 #include <shellapi.h>
-#include <GL/gl.h>
 #include <tchar.h>
+
+#include "glfuncs.h"
 
 // Data stored per platform window
 struct WGL_WindowData { HDC hDC; };
@@ -54,6 +55,11 @@ static void glfw_drop_callback(GLFWwindow* window, int count, const char** paths
 #endif // _WIN32 / Linux
 
 #include "app.h"
+
+// Forward declaration of ImGui's GL function pointer getter
+// (from imgui_impl_opengl3_loader.h — we don't include it here to avoid macro conflicts)
+typedef void (*GL3WglProc)(void);
+extern "C" GL3WglProc imgl3wGetProcAddress(const char* proc);
 
 // =========================================================================
 // Main code — platform-independent parts
@@ -152,6 +158,11 @@ int main(int, char**)
     ImGui_ImplGlfw_InitForOpenGL(g_Window, true);
 #endif
     ImGui_ImplOpenGL3_Init(glsl_version);
+
+    // Load OpenGL function pointers for ImageGL format converter.
+    // Register ImGui's loader callback first so we reuse its already-loaded pointers.
+    glSetGetProcCallback((GLGetProcCallback)imgl3wGetProcAddress);
+    glLoadFunctions();
 
     // Initialize application
     ImVec4 clear_color = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);

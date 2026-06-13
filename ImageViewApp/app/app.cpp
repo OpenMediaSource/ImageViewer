@@ -317,8 +317,12 @@ namespace Application
         int width;
         int height;
         int channels;
+        int format;              // original pixel format (for GPU conversion)
         int errorCode;
         std::string errorMessage;
+
+        // Raw pixel data (for GPU conversion on main thread)
+        std::vector<unsigned char> rawData;
     };
 
     typedef struct _ImageContext
@@ -1457,38 +1461,25 @@ namespace Application
             return result;
         }
 
-        result.oriImage = NsImage::Mat(width, height, format, srcImage);
-
-        unsigned int dstSize = NsFormat::caculateImageSize(width, height,
-            NsFormat::IMAGE_FORMAT_RGBA);
-        unsigned char* dstImage = (unsigned char*)malloc(dstSize);
-        if (!dstImage)
+        // Deep copy oriImage into owned storage (Mat wrapping external data
+        // would dangle after free(srcImage))
         {
-            free(srcImage);
-            result.errorCode = IMAGE_ERROR_OUT_OF_MEMORY;
-            result.errorMessage = "Out of memory";
-            return result;
+            int ch = (int)NsImage::formatChannels(format);
+            int depth = NsImage::formatDepth(format);
+            NsImage::Mat oriCopy(width, height, ch, depth);
+            std::memcpy(oriCopy.data(), srcImage, srcSize);
+            result.oriImage = oriCopy;
         }
 
-        ret = NsImage::ImConvert(width, height, format, srcImage,
-                                 NsFormat::IMAGE_FORMAT_RGBA, dstImage);
-        if (ret != 0)
-        {
-            free(srcImage);
-            free(dstImage);
-            result.errorCode = ret;
-            result.errorMessage = ImageErrorToString(ret);
-            return result;
-        }
-
-        result.image = NsImage::Mat(width, height, NsFormat::IMAGE_FORMAT_RGBA, dstImage);
+        // Store raw data for GPU conversion on main thread (requires OpenGL context)
+        result.rawData.assign(srcImage, srcImage + srcSize);
+        result.format = format;
         result.success = true;
         result.width = width;
         result.height = height;
-        result.channels = 4;
+        result.channels = 0; // Not yet converted
 
         free(srcImage);
-        free(dstImage);
         return result;
     }
 
@@ -1559,6 +1550,32 @@ namespace Application
 
             if (result.success)
             {
+                // Format conversion (ImConvert internally uses GPU for >1080p
+                // when OpenGL context is available, CPU otherwise)
+                if (!result.rawData.empty() && result.channels == 0)
+                {
+                    unsigned int dstSize = NsFormat::caculateImageSize(
+                        result.width, result.height, NsFormat::IMAGE_FORMAT_RGBA);
+                    std::vector<unsigned char> rgbaData(dstSize);
+
+                    int ret = NsImage::ImConvert(result.width, result.height,
+                        result.format, result.rawData.data(),
+                        NsFormat::IMAGE_FORMAT_RGBA, rgbaData.data());
+                    if (ret == 0)
+                    {
+                        NsImage::Mat rgbaMat(result.width, result.height, 4, NsImage::CV_8U);
+                        std::memcpy(rgbaMat.data(), rgbaData.data(), dstSize);
+                        result.image = rgbaMat;
+                        result.channels = 4;
+                    }
+                    else
+                    {
+                        result.success = false;
+                        result.errorCode = ret;
+                        result.errorMessage = ImageErrorToString(ret);
+                    }
+                }
+
                 imgCtx->image = result.image;
                 imgCtx->oriImage = result.oriImage;
                 imgCtx->width = result.width;

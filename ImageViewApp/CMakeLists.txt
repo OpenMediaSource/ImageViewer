@@ -34,7 +34,7 @@ add_executable(${TARGET} ${SRC_FILE})
 
 # Platform-specific libraries
 if(WIN32)
-    target_link_libraries(${TARGET} ImageView opengl32 gdi32 dwmapi $<TARGET_OBJECTS:imgui>)
+    target_link_libraries(${TARGET} ImageView ImageGL opengl32 gdi32 dwmapi $<TARGET_OBJECTS:imgui>)
     set_target_properties(${TARGET} PROPERTIES WIN32_EXECUTABLE ON)
     # Statically link MinGW runtime to avoid libgcc/libstdc++/winpthread DLL dependencies
     target_link_options(${TARGET} PRIVATE
