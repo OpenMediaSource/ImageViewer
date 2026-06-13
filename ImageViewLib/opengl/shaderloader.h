@@ -6,9 +6,8 @@
 
 class ShaderLoader {
 public:
-    // Constructor: reads and compiles vertex and fragment shaders from file paths
-    ShaderLoader(const std::string vertexPath, const std::string fragmentPath);
-    ShaderLoader(const std::string vertexCode, const std::string fragmentCode);
+    // Constructor: compiles vertex and fragment shaders from source strings
+    ShaderLoader(const std::string& vertexCode, const std::string& fragmentCode);
     // Destructor: deletes the shader program
     ~ShaderLoader();
 
@@ -24,10 +23,10 @@ public:
 
 private:
     unsigned int programID;
-    std::unordered_map<std::string, unsigned int> uniformLocationCache;
+    mutable std::unordered_map<std::string, unsigned int> uniformLocationCache;
 
-    // Helper to read a file into a string
-    std::string readFile(const std::string& filepath) const;
+    // Shared initialization: compile and link vertex + fragment shader source
+    void init(const std::string& vertexCode, const std::string& fragmentCode);
 
     // Helper to compile a shader from source code
     unsigned int compileShader(unsigned int type, const std::string& source) const;

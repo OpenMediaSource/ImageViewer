@@ -30,13 +30,13 @@ typedef enum _GLImageProType
     IMG_PRO_CGA_PALETTE,
     IMG_PRO_EGA_PALETTE,
     IMG_PRO_VGA_PALETTE
-}GLImageProType
+}GLImageProType;
 
-typedef struct GLImageProcess{
+typedef struct {
     GLImageProType proType;
     const char* desc;
-    char* fragString;
-}GLImageProDesc;
+    const char* fragString;
+} GLImageProDesc;
 /**
  * GLImageProcess only can process RGBA/RGB pixel data
  */
@@ -64,6 +64,6 @@ private:
     unsigned int channles;
     unsigned char* data;
     unsigned int proType;
-}
+};
 
 #endif // IMAGE_PRO_H

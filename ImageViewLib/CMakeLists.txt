@@ -46,7 +46,11 @@ include_directories(
 
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/io)
 
+# OpenGL module (optional, requires GLFW+GLAD)
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/opengl)
+
 add_library(ImageView STATIC ${SRC_FILE} $<TARGET_OBJECTS:ImageIO>)
+target_link_libraries(ImageView PUBLIC ImageGL)
 
 # ---- libwebp linkage ----
 if(WebP_FOUND)

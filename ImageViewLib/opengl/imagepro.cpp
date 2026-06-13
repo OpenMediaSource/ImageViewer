@@ -6,42 +6,42 @@
 #include "shaderloader.h"
 #include "shaders_string.h"
 
-// OpenGL loader and window management
-#include <glad/glad.h>
-#include <GLFW/glfw3.h>
+// OpenGL loader
+#include "glfuncs.h"
 
 #include <iostream>
 #include <vector>
+#include <cassert>
 
-static GLImageProDesc ImageProDesc = {
-    {IMG_PRO_DEFAULT              ,"default",default_content},
-    {IMG_PRO_DEFAULT_CODE         ,"default-code",default_code_content},
-    {IMG_PRO_CRT                  ,"crt-screen",crt_screen_content},
-    {IMG_PRO_GAUSSIAN_BLUR        ,"gaussian-blur",gaussian_blur_content},
-    {IMG_PRO_BLOOM                ,"bloom",bloom_content},
-    {IMG_PRO_GRAYSCALE            ,"grayscale",grayscale_content},
-    {IMG_PRO_BOX_BLUR             ,"box-blur",box_blur_content},
-    {IMG_PRO_CONVOLUTION          ,"convolution",convolution_content},
-    {IMG_PRO_NOISE_REMOVER        ,"noise-remover",noise_remover_content},
-    {IMG_PRO_RGBA                 ,"rgba",rgba_content},
-    {IMG_PRO_CARTOON              ,"cartoon",cartoon_content},
-    {IMG_PRO_EMBOSS_WHITE         ,"emboss-white",emboss_white_content},
-    {IMG_PRO_BUMP                 ,"bump",bump_content},
-    {IMG_PRO_MOTION_BLUR          ,"motion-blur",motion_blur_content},
-    {IMG_PRO_RADIAL_BLUR          ,"radial-blur",radial_blur_content},
-    {IMG_PRO_VIGNETTE             ,"vignette",vignette_content},
-    {IMG_PRO_SEPIA                ,"sepia",sepia_content},
-    {IMG_PRO_INVERSION            ,"inversion",inversion_content},
-    {IMG_PRO_FISH_EYE             ,"fish-eye",fish_eye_content},
-    {IMG_PRO_BARREL               ,"barrel",barrel_content},
-    {IMG_PRO_ANTI_FISH_EYE        ,"anti-fish-eye",anti_fish_eye_content},
-    {IMG_PRO_OUTLINES_WHITE       ,"outlines_white",outlines_white_content},
-    {IMG_PRO_COMIC                ,"comic",comic_content},
-    {IMG_PRO_SIMPLE_CARTOON       ,"simple_cartoon",simple_cartoon_content},
-    {IMG_PRO_MONOCHROME_PALETTE   ,"monochrome-palette",monochrome_palette_content},
-    {IMG_PRO_CGA_PALETTE          ,"cga-palette",cga_palette_content},
-    {IMG_PRO_EGA_PALETTE          ,"ega-palette",ega_palette_content},
-    {IMG_PRO_VGA_PALETTE          ,"vga-palette",vga_palette_content}
+static GLImageProDesc ImageProDesc[] = {
+    {IMG_PRO_DEFAULT              ,"default",process_default_content},
+    {IMG_PRO_DEFAULT_CODE         ,"default-code",process_default_code_content},
+    {IMG_PRO_CRT                  ,"crt-screen",process_crt_screen_content},
+    {IMG_PRO_GAUSSIAN_BLUR        ,"gaussian-blur",process_gaussian_blur_content},
+    {IMG_PRO_BLOOM                ,"bloom",process_bloom_content},
+    {IMG_PRO_GRAYSCALE            ,"grayscale",process_grayscale_content},
+    {IMG_PRO_BOX_BLUR             ,"box-blur",process_box_blur_content},
+    {IMG_PRO_CONVOLUTION          ,"convolution",process_convolution_content},
+    {IMG_PRO_NOISE_REMOVER        ,"noise-remover",process_noise_remover_content},
+    {IMG_PRO_RGBA                 ,"rgba",process_rgba_content},
+    {IMG_PRO_CARTOON              ,"cartoon",process_cartoon_content},
+    {IMG_PRO_EMBOSS_WHITE         ,"emboss-white",process_emboss_white_content},
+    {IMG_PRO_BUMP                 ,"bump",process_bump_content},
+    {IMG_PRO_MOTION_BLUR          ,"motion-blur",process_motion_blur_content},
+    {IMG_PRO_RADIAL_BLUR          ,"radial-blur",process_radial_blur_content},
+    {IMG_PRO_VIGNETTE             ,"vignette",process_vignette_content},
+    {IMG_PRO_SEPIA                ,"sepia",process_sepia_content},
+    {IMG_PRO_INVERSION            ,"inversion",process_inversion_content},
+    {IMG_PRO_FISH_EYE             ,"fish-eye",process_fish_eye_content},
+    {IMG_PRO_BARREL               ,"barrel",process_barrel_content},
+    {IMG_PRO_ANTI_FISH_EYE        ,"anti-fish-eye",process_anti_fish_eye_content},
+    {IMG_PRO_OUTLINES_WHITE       ,"outlines_white",process_outlines_white_content},
+    {IMG_PRO_COMIC                ,"comic",process_comic_content},
+    {IMG_PRO_SIMPLE_CARTOON       ,"simple_cartoon",process_simple_cartoon_content},
+    {IMG_PRO_MONOCHROME_PALETTE   ,"monochrome-palette",process_monochrome_palette_content},
+    {IMG_PRO_CGA_PALETTE          ,"cga-palette",process_cga_palette_content},
+    {IMG_PRO_EGA_PALETTE          ,"ega-palette",process_ega_palette_content},
+    {IMG_PRO_VGA_PALETTE          ,"vga-palette",process_vga_palette_content}
 };
 
 
@@ -68,10 +68,9 @@ void GLImageProcess::createOffScreenBuffer()
     glBindFramebuffer(GL_FRAMEBUFFER, fbo);
 
     // Create a texture to render into (same size as input image)
-    unsigned int renderTexture;
     glGenTextures(1, &renderTexture);
     glBindTexture(GL_TEXTURE_2D, renderTexture);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, imgWidth, imgHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, renderTexture, 0);
@@ -79,7 +78,7 @@ void GLImageProcess::createOffScreenBuffer()
     // Attach a renderbuffer for depth/stencil (not strictly needed for 2D image processing, but good practice)
     glGenRenderbuffers(1, &rbo);
     glBindRenderbuffer(GL_RENDERBUFFER, rbo);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, imgWidth, imgHeight);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, width, height);
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, rbo);
 
     // Check framebuffer completeness
@@ -146,8 +145,6 @@ unsigned int GLImageProcess::loadTexture(unsigned char* data, int channels)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    if (data)
-        free(data);
     return textureID;
 }
 
@@ -156,14 +153,15 @@ unsigned int GLImageProcess::loadTexture(unsigned char* data, int channels)
 // -----------------------------------------------------------------------------
 bool GLImageProcess::readPixel(unsigned char* pixels) {
     assert(pixels != NULL);
-    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    return true;
 }
 void GLImageProcess::render()
 {
     createOffScreenBuffer();
-    inputTexture = loadTexture(data, channels);
+    inputTexture = loadTexture(data, channles);
     // ---------- Load and compile shaders ----------
-    Shader shader(ImageProDesc[IMG_PRO_DEFAULT].fragString, ImageProDesc[proType].fragString);
+    ShaderLoader shader(process_default_content, ImageProDesc[proType].fragString);
     createQuad();
     // ---------- Render ----------
     // Bind the FBO as the rendering target
@@ -176,7 +174,7 @@ void GLImageProcess::render()
 
     // Use our shader program
     shader.use();
-    shader.setInt("uTexture", 0); // bind texture unit 0
+    shader.setInt("display", 0); // bind texture unit 0
 
     // Activate texture unit 0 and bind the input image
     glActiveTexture(GL_TEXTURE0);

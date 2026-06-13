@@ -1,0 +1,22 @@
+#version 330 core
+uniform usampler2D display;
+uniform vec2 res;
+in vec2 uv;
+out vec4 frag_col;
+void main() {
+    ivec2 coord = ivec2(gl_FragCoord.xy);
+    uvec4 texel = texelFetch(display, coord, 0);
+    // Y410 32-bit: U[9:0] | Y[9:0] | V[9:0] | A[1:0]
+    // byte0 = U[7:0], byte1 = U[9:8]|Y[5:0], byte2 = Y[9:6]|V[3:0], byte3 = V[9:4]|A[1:0]
+    uint u = texel.r | ((texel.g & 0x03u) << 8u);
+    uint y = ((texel.g >> 2u) & 0x0Fu) | ((texel.b & 0x0Fu) << 4u);
+    uint v = ((texel.b >> 4u) & 0x03u) | ((texel.a & 0x3Fu) << 2u);
+    uint a = texel.a >> 6u;
+    float yf = (float(y) - 16.0) / 219.0;
+    float uf = (float(u) - 128.0) / 224.0;
+    float vf = (float(v) - 128.0) / 224.0;
+    float r = clamp(yf + 1.402 * vf, 0.0, 1.0);
+    float g = clamp(yf - 0.344 * uf - 0.714 * vf, 0.0, 1.0);
+    float b = clamp(yf + 1.772 * uf, 0.0, 1.0);
+    frag_col = vec4(r, g, b, float(a) / 3.0);
+}

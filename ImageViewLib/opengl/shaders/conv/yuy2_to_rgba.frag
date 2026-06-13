@@ -1,0 +1,21 @@
+#version 330 core
+uniform usampler2D display;
+uniform vec2 res;
+in vec2 uv;
+out vec4 frag_col;
+void main() {
+    ivec2 coord = ivec2(gl_FragCoord.xy);
+    // YUY2: 2 pixels per 4 bytes, uploaded as GL_RGBA8UI (width/2 x height)
+    // Memory: Y0 U Y1 V  =>  texel = (Y0, U, Y1, V)
+    uvec4 texel = texelFetch(display, ivec2(coord.x / 2, coord.y), 0);
+    uint y = (coord.x % 2 == 0) ? texel.r : texel.b;
+    uint u = texel.g;
+    uint v = texel.a;
+    float yf = (float(y) - 16.0) / 219.0;
+    float uf = (float(u) - 128.0) / 224.0;
+    float vf = (float(v) - 128.0) / 224.0;
+    float r = clamp(yf + 1.402 * vf, 0.0, 1.0);
+    float g = clamp(yf - 0.344 * uf - 0.714 * vf, 0.0, 1.0);
+    float b = clamp(yf + 1.772 * uf, 0.0, 1.0);
+    frag_col = vec4(r, g, b, 1.0);
+}

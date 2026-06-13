@@ -14,6 +14,11 @@
 #include "imagedenoise.h"
 #include "imageprocess.h"
 #include "log.h"
+
+// GPU-accelerated format conversion (requires OpenGL context)
+#include "formatconv.h"
+#include "glfuncs.h"
+
 namespace NsImage
 {
     using namespace NsFormat;
@@ -376,6 +381,21 @@ namespace NsImage
     }
     int ImConvert(int width, int height, int srcFormat, unsigned char* src, int dstFormat, unsigned char* dst)
     {
+#if 0
+        // GPU-accelerated path: images > 1080p, RGBA output, GL context available
+        static constexpr long long k1080pThreshold = 1920LL * 1080;
+        if (dstFormat == IMAGE_FORMAT_RGBA &&
+            glEnable &&
+            static_cast<long long>(width) * height > k1080pThreshold)
+        {
+            static GLFormatConverter gpuConverter;
+            if (gpuConverter.convert(src, srcFormat, width, height, dst))
+            {
+                return IMAGE_ERROR_OK;
+            }
+            // GPU failed — fall through to CPU
+        }
+#endif
         if (isYUVFormat(srcFormat) && isRGBFormat(dstFormat))
         {
             if (yuv_to_rgb(src, srcFormat, dst, dstFormat, width, height))

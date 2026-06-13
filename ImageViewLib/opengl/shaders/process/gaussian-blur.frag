@@ -1,10 +1,10 @@
 #version 330 core
 
-in vec2 TexCoord;
-out vec4 FragColor;
+in vec2 uv;
+out vec4 frag_col;
 
-uniform sampler2D uTexture;
-uniform vec2 uTexelSize;
+uniform sampler2D display;
+uniform vec2 res;
 
 const float kernel[9] = float[](
     0.0947416, 0.118318, 0.0947416,
@@ -22,8 +22,8 @@ void main()
 
     vec3 color = vec3(0.0);
     for (int i = 0; i < 9; i++) {
-        vec2 sampleCoord = TexCoord + offset[i] * uTexelSize;
-        color += texture(uTexture, sampleCoord).rgb * kernel[i];
+        vec2 sampleCoord = uv + offset[i] / res;
+        color += texture(display, sampleCoord).rgb * kernel[i];
     }
-    FragColor = vec4(color, 1.0);
+    frag_col = vec4(color, 1.0);
 }

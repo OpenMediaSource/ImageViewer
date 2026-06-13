@@ -1,10 +1,9 @@
 // ShaderLoader.cpp
 #include "ShaderLoader.h"
-#include <fstream>
-#include <sstream>
+#include "glfuncs.h"
 #include <iostream>
 
-ShaderLoader::ShaderLoader(const std::string vertexCode, const std::string fragmentCode) {
+ShaderLoader::ShaderLoader(const std::string& vertexCode, const std::string& fragmentCode) {
     // Compile shaders
     unsigned int vertexShader = compileShader(GL_VERTEX_SHADER, vertexCode);
     unsigned int fragmentShader = compileShader(GL_FRAGMENT_SHADER, fragmentCode);
@@ -28,13 +27,6 @@ ShaderLoader::ShaderLoader(const std::string vertexCode, const std::string fragm
     glDeleteShader(vertexShader);
     glDeleteShader(fragmentShader);
 }
-ShaderLoader::ShaderLoader(const std::string& vertexPath, const std::string& fragmentPath) {
-    // 1. Read shader source code from files
-    std::string vertexCode = readFile(vertexPath);
-    std::string fragmentCode = readFile(fragmentPath);
-    ShaderLoader::ShaderLoader(vertexCode,fragmentCode);
-}
-
 ShaderLoader::~ShaderLoader() {
     glDeleteProgram(programID);
 }
@@ -61,17 +53,6 @@ void ShaderLoader::setVec3(const std::string& name, float x, float y, float z) c
 
 void ShaderLoader::setMat4(const std::string& name, const float* value) const {
     glUniformMatrix4fv(getUniformLocation(name), 1, GL_FALSE, value);
-}
-
-std::string ShaderLoader::readFile(const std::string& filepath) const {
-    std::ifstream file(filepath);
-    if (!file.is_open()) {
-        std::cerr << "ERROR::SHADER::FILE_NOT_FOUND: " << filepath << std::endl;
-        return "";
-    }
-    std::stringstream buffer;
-    buffer << file.rdbuf();
-    return buffer.str();
 }
 
 unsigned int ShaderLoader::compileShader(unsigned int type, const std::string& source) const {
