@@ -2,22 +2,12 @@
 #include "shaderloader.h"
 #include "shaders_string.h"
 #include "glfuncs.h"
+#include "imageformat.h"
 #include <cassert>
 #include <iostream>
 #include <vector>
 
-// ============================================================================
-// ImgFormat enum values (from imageformat.h)
-// ============================================================================
-// YUV:  15=YUV, 16=AYUV, 17=444P, 18=YV24, 19=YV32, 20=Y410, 21=Y416
-//       22=YUY2, 23=VYUY, 24=YVYU, 25=P208, 30=NV16, 31=NV61, 32=P010, 33=P016
-//       34=NV12, 35=NV21, 36=YV12, 37=I420, 38=I010, 39=422V, 40=NV11, 41=411P, 42=411R
-// RGB:  44=RGB24, 45=BGR24, 46=RGBA, 47=BGRA, 48=ARGB, 49=ABGR
-//       50=RGBX, 51=BGRX, 52=XRGB, 53=XBGR, 54=RGBP, 55=BGRP
-//       56=BGR565, 57=RGB565, 58=ARGB64, 59=ABGR64, 60=AR30, 61=AB30
-//       62=ARGB4, 63=XRGB4, 64=A1RGB5, 65=X1RGB5
-// GRAY: 67=Y16, 68=Y8, 69=Y800
-// RAW:  71=RAW8_RGGB, 72=RAW8_GRBG, 73=RAW8_BGGR, 74=RAW8_GBRG
+using namespace NsFormat;
 
 // ============================================================================
 // Plane descriptor for multi-texture formats
@@ -37,20 +27,20 @@ static PlaneDesc getPlaneDesc(int format, int w, int h) {
     PlaneDesc pd = {};
     switch (format) {
         // --- Two-texture semi-planar (8-bit) ---
-    case 34: // NV12
-    case 35: // NV21
+    case IMAGE_FORMAT_NV12:
+    case IMAGE_FORMAT_NV21:
         pd.count = 2;
         pd.planes[0] = { 0,          w,   h,     1, 1 };
         pd.planes[1] = { w * h,      w / 2,   h / 2, 1, 2 };
         break;
-    case 30: // NV16
-    case 31: // NV61
-    case 25: // P208 (semi-planar 4:2:2, same layout as NV16)
+    case IMAGE_FORMAT_NV16:
+    case IMAGE_FORMAT_NV61:
+    case IMAGE_FORMAT_P208: // semi-planar 4:2:2, same layout as NV16
         pd.count = 2;
         pd.planes[0] = { 0,          w,   h,     1, 1 };
         pd.planes[1] = { w * h,      w / 2,   h,     1, 2 };
         break;
-    case 40: // NV11
+    case IMAGE_FORMAT_NV11:
         pd.count = 2;
         pd.planes[0] = { 0,          w,     h,   1, 1 };
         pd.planes[1] = { w * h,      w / 4, h,   1, 2 };
@@ -58,67 +48,67 @@ static PlaneDesc getPlaneDesc(int format, int w, int h) {
         // --- Two-texture semi-planar (10/16-bit) ---
         // P010/P016: Y plane w*h*2 bytes; UV interleaved plane has (w/2)*(h/2)
         // pairs, each pair = 2 channels x 2 bytes = 4 bytes -> total w*h bytes.
-    case 32: // P010
-    case 33: // P016
+    case IMAGE_FORMAT_P010:
+    case IMAGE_FORMAT_P016:
         pd.count = 2;
         pd.planes[0] = { 0,              w,     h,     2, 1 };
         pd.planes[1] = { w * h * 2,      w / 2, h / 2, 2, 2 };
         break;
         // --- Three-texture planar (8-bit) ---
-    case 37: // I420
+    case IMAGE_FORMAT_I420:
         pd.count = 3;
         pd.planes[0] = { 0,                w,   h,     1, 1 };
         pd.planes[1] = { w * h,            w / 2, h / 2,   1, 1 };
         pd.planes[2] = { w * h + w * h / 4,    w / 2, h / 2,   1, 1 };
         break;
-    case 36: // YV12
+    case IMAGE_FORMAT_YV12:
         pd.count = 3;
         pd.planes[0] = { 0,                w,   h,     1, 1 };
         pd.planes[1] = { w * h,            w / 2, h / 2,   1, 1 }; // V
         pd.planes[2] = { w * h + w * h / 4,    w / 2, h / 2,   1, 1 }; // U
         break;
-    case 17: // 444P
-    case 18: // YV24
+    case IMAGE_FORMAT_444P:
+    case IMAGE_FORMAT_YV24:
         pd.count = 3;
         pd.planes[0] = { 0,            w,   h,   1, 1 };
         pd.planes[1] = { w * h,        w,   h,   1, 1 };
         pd.planes[2] = { w * h * 2,    w,   h,   1, 1 };
         break;
-    case 39: // 422V (440 subsampling)
+    case IMAGE_FORMAT_422V: // 440 subsampling
         pd.count = 3;
         pd.planes[0] = { 0,                w,   h,     1, 1 };
         pd.planes[1] = { w * h,            w,   h / 2,   1, 1 };
         pd.planes[2] = { w * h + w * h / 2,    w,   h / 2,   1, 1 };
         break;
-    case 41: // 411P
-    case 42: // 411R
+    case IMAGE_FORMAT_411P:
+    case IMAGE_FORMAT_411R:
         pd.count = 3;
         pd.planes[0] = { 0,                w,   h,     1, 1 };
         pd.planes[1] = { w * h,            w / 4, h,     1, 1 };
         pd.planes[2] = { w * h + w * h / 4,    w / 4, h,     1, 1 };
         break;
         // --- Three-texture planar (10-bit) ---
-    case 38: // I010
+    case IMAGE_FORMAT_I010:
         pd.count = 3;
         pd.planes[0] = { 0,                  w,   h,     2, 1 };
         pd.planes[1] = { w * h * 2,          w / 2, h / 2,   2, 1 };
         pd.planes[2] = { w * h * 2 + w * h / 2,  w / 2, h / 2,   2, 1 };
         break;
         // --- Three-texture planar RGB ---
-    case 54: // RGBP
+    case IMAGE_FORMAT_RGBP:
         pd.count = 3;
         pd.planes[0] = { 0,            w,   h,   1, 1 };
         pd.planes[1] = { w * h,        w,   h,   1, 1 };
         pd.planes[2] = { w * h * 2,    w,   h,   1, 1 };
         break;
-    case 55: // BGRP
+    case IMAGE_FORMAT_BGRP:
         pd.count = 3;
         pd.planes[0] = { 0,            w,   h,   1, 1 };
         pd.planes[1] = { w * h,        w,   h,   1, 1 };
         pd.planes[2] = { w * h * 2,    w,   h,   1, 1 };
         break;
         // --- Four-texture ---
-    case 19: // YV32
+    case IMAGE_FORMAT_YV32:
         pd.count = 4;
         pd.planes[0] = { 0,                w,   h,   1, 1 };
         pd.planes[1] = { w * h,            w,   h,   1, 1 };
@@ -319,73 +309,73 @@ void GLFormatConverter::renderQuad() {
 static const char* selectShaderName(int format) {
     switch (format) {
     // --- RGB passthrough (single sampler2D, 'display') ---
-    case 44: // RGB24  -> uploaded as GL_RGB8, sample.rgba already correct
-    case 46: // RGBA   -> uploaded as GL_RGBA8 (R,G,B,A)
-    case 50: // RGBX   -> same as RGBA, ignore X (alpha forced to 1 by shader)
+    case IMAGE_FORMAT_RGB24:  // uploaded as GL_RGB8, sample.rgba already correct
+    case IMAGE_FORMAT_RGBA:   // uploaded as GL_RGBA8 (R,G,B,A)
+    case IMAGE_FORMAT_RGBX:   // same as RGBA, ignore X (alpha forced to 1 by shader)
         return conv_rgb24_to_rgba_content;
 
     // --- RGB channel swizzle (single texture, sampler2D) ---
-    case 47: return conv_bgra_to_rgba_content;  // BGRA
-    case 48: return conv_argb_to_rgba_content;  // ARGB
-    case 49: return conv_abgr_to_rgba_content;  // ABGR
-    case 45: return conv_bgr24_to_rgba_content; // BGR24
-    case 51: return conv_bgra_to_rgba_content;  // BGRX (BGR + ignored X)
-    case 52: return conv_argb_to_rgba_content;  // XRGB
-    case 53: return conv_abgr_to_rgba_content;  // XBGR
+    case IMAGE_FORMAT_BGRA:  return conv_bgra_to_rgba_content;
+    case IMAGE_FORMAT_ARGB:  return conv_argb_to_rgba_content;
+    case IMAGE_FORMAT_ABGR:  return conv_abgr_to_rgba_content;
+    case IMAGE_FORMAT_BGR24: return conv_bgr24_to_rgba_content;
+    case IMAGE_FORMAT_BGRX:  return conv_bgra_to_rgba_content; // BGR + ignored X
+    case IMAGE_FORMAT_XRGB:  return conv_argb_to_rgba_content;
+    case IMAGE_FORMAT_XBGR:  return conv_abgr_to_rgba_content;
 
     // --- Packed RGB (usampler2D) ---
-    case 57: return conv_rgb565_to_rgba_content; // RGB565
-    case 56: return conv_bgr565_to_rgba_content; // BGR565
-    case 64: return conv_a1rgb5_to_rgba_content; // A1RGB5
-    case 65: return conv_a1rgb5_to_rgba_content; // X1RGB5
-    case 62: return conv_argb4_to_rgba_content;  // ARGB4
-    case 63: return conv_argb4_to_rgba_content;  // XRGB4
-    case 60: return conv_ar30_to_rgba_content;   // AR30
-    case 61: return conv_ab30_to_rgba_content;   // AB30
-    case 58: return conv_argb64_to_rgba_content; // ARGB64
-    case 59: return conv_abgr64_to_rgba_content; // ABGR64
+    case IMAGE_FORMAT_RGB565:  return conv_rgb565_to_rgba_content;
+    case IMAGE_FORMAT_BGR565:  return conv_bgr565_to_rgba_content;
+    case IMAGE_FORMAT_A1RGB5:  return conv_a1rgb5_to_rgba_content;
+    case IMAGE_FORMAT_X1RGB5:  return conv_a1rgb5_to_rgba_content;
+    case IMAGE_FORMAT_ARGB4:   return conv_argb4_to_rgba_content;
+    case IMAGE_FORMAT_XRGB4:   return conv_argb4_to_rgba_content;
+    case IMAGE_FORMAT_AR30:    return conv_ar30_to_rgba_content;
+    case IMAGE_FORMAT_AB30:    return conv_ab30_to_rgba_content;
+    case IMAGE_FORMAT_ARGB64:  return conv_argb64_to_rgba_content;
+    case IMAGE_FORMAT_ABGR64:  return conv_abgr64_to_rgba_content;
 
     // --- Grayscale ---
-    case 68:  // Y8
-    case 69:  // Y800
+    case IMAGE_FORMAT_Y8:
+    case IMAGE_FORMAT_Y800:
         return conv_y8_to_rgba_content;
-    case 67: return conv_y16_to_rgba_content;   // Y16
+    case IMAGE_FORMAT_Y16: return conv_y16_to_rgba_content;
 
     // --- Packed YUV (single texture) ---
-    case 15: return conv_yuv_to_rgba_content;   // YUV
-    case 16: return conv_ayuv_to_rgba_content;  // AYUV
-    case 22: return conv_yuy2_to_rgba_content;  // YUY2
-    case 23: return conv_vyuy_to_rgba_content;  // VYUY
-    case 24: return conv_yvyu_to_rgba_content;  // YVYU
-    case 20: return conv_y410_to_rgba_content;  // Y410
-    case 21: return conv_y416_to_rgba_content;  // Y416
+    case IMAGE_FORMAT_YUV:  return conv_yuv_to_rgba_content;
+    case IMAGE_FORMAT_AYUV: return conv_ayuv_to_rgba_content;
+    case IMAGE_FORMAT_YUY2: return conv_yuy2_to_rgba_content;
+    case IMAGE_FORMAT_VYUY: return conv_vyuy_to_rgba_content;
+    case IMAGE_FORMAT_YVYU: return conv_yvyu_to_rgba_content;
+    case IMAGE_FORMAT_Y410: return conv_y410_to_rgba_content;
+    case IMAGE_FORMAT_Y416: return conv_y416_to_rgba_content;
 
     // --- Multi-texture YUV ---
-    case 34: return conv_nv12_to_rgba_content;  // NV12
-    case 35: return conv_nv21_to_rgba_content;  // NV21
-    case 30: return conv_nv16_to_rgba_content;  // NV16
-    case 31: return conv_nv61_to_rgba_content;  // NV61
-    case 40: return conv_nv11_to_rgba_content;  // NV11
-    case 32: return conv_p010_to_rgba_content;  // P010
-    case 33: return conv_p016_to_rgba_content;  // P016
-    case 37: return conv_i420_to_rgba_content;  // I420
-    case 36: return conv_yv12_to_rgba_content;  // YV12
-    case 17: return conv_444p_to_rgba_content;  // 444P
-    case 18: return conv_yv24_to_rgba_content;  // YV24
-    case 39: return conv_422v_to_rgba_content;  // 422V
-    case 41: return conv_411p_to_rgba_content;  // 411P
-    case 42: return conv_411r_to_rgba_content;  // 411R
-    case 25: return conv_p208_to_rgba_content;  // P208
-    case 38: return conv_i010_to_rgba_content;  // I010
-    case 54: return conv_rgbp_to_rgba_content;  // RGBP
-    case 55: return conv_bgrp_to_rgba_content;  // BGRP
-    case 19: return conv_yv32_to_rgba_content;  // YV32
+    case IMAGE_FORMAT_NV12: return conv_nv12_to_rgba_content;
+    case IMAGE_FORMAT_NV21: return conv_nv21_to_rgba_content;
+    case IMAGE_FORMAT_NV16: return conv_nv16_to_rgba_content;
+    case IMAGE_FORMAT_NV61: return conv_nv61_to_rgba_content;
+    case IMAGE_FORMAT_NV11: return conv_nv11_to_rgba_content;
+    case IMAGE_FORMAT_P010: return conv_p010_to_rgba_content;
+    case IMAGE_FORMAT_P016: return conv_p016_to_rgba_content;
+    case IMAGE_FORMAT_I420: return conv_i420_to_rgba_content;
+    case IMAGE_FORMAT_YV12: return conv_yv12_to_rgba_content;
+    case IMAGE_FORMAT_444P: return conv_444p_to_rgba_content;
+    case IMAGE_FORMAT_YV24: return conv_yv24_to_rgba_content;
+    case IMAGE_FORMAT_422V: return conv_422v_to_rgba_content;
+    case IMAGE_FORMAT_411P: return conv_411p_to_rgba_content;
+    case IMAGE_FORMAT_411R: return conv_411r_to_rgba_content;
+    case IMAGE_FORMAT_P208: return conv_p208_to_rgba_content;
+    case IMAGE_FORMAT_I010: return conv_i010_to_rgba_content;
+    case IMAGE_FORMAT_RGBP: return conv_rgbp_to_rgba_content;
+    case IMAGE_FORMAT_BGRP: return conv_bgrp_to_rgba_content;
+    case IMAGE_FORMAT_YV32: return conv_yv32_to_rgba_content;
 
     // --- RAW Bayer ---
-    case 71: return conv_raw8_rggb_to_rgba_content; // RAW8_RGGB
-    case 72: return conv_raw8_grbg_to_rgba_content; // RAW8_GRBG
-    case 73: return conv_raw8_bggr_to_rgba_content; // RAW8_BGGR
-    case 74: return conv_raw8_gbrg_to_rgba_content; // RAW8_GBRG
+    case IMAGE_FORMAT_RAW8_RGGB: return conv_raw8_rggb_to_rgba_content;
+    case IMAGE_FORMAT_RAW8_GRBG: return conv_raw8_grbg_to_rgba_content;
+    case IMAGE_FORMAT_RAW8_BGGR: return conv_raw8_bggr_to_rgba_content;
+    case IMAGE_FORMAT_RAW8_GBRG: return conv_raw8_gbrg_to_rgba_content;
 
     default:
         return NULL;
@@ -434,54 +424,54 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
     } else {
         // --- Single-texture path ---
         switch (format) {
-        case 44: // RGB24
-        case 45: // BGR24
+        case IMAGE_FORMAT_RGB24:
+        case IMAGE_FORMAT_BGR24:
             uploadTexture8(data, width, height, 3);
             break;
-        case 46: // RGBA
-        case 47: // BGRA
-        case 48: // ARGB
-        case 49: // ABGR
-        case 50: // RGBX
-        case 51: // BGRX
-        case 52: // XRGB
-        case 53: // XBGR
-        case 15: // YUV
-        case 16: // AYUV
+        case IMAGE_FORMAT_RGBA:
+        case IMAGE_FORMAT_BGRA:
+        case IMAGE_FORMAT_ARGB:
+        case IMAGE_FORMAT_ABGR:
+        case IMAGE_FORMAT_RGBX:
+        case IMAGE_FORMAT_BGRX:
+        case IMAGE_FORMAT_XRGB:
+        case IMAGE_FORMAT_XBGR:
+        case IMAGE_FORMAT_YUV:
+        case IMAGE_FORMAT_AYUV:
             uploadTexture8(data, width, height, 4);
             break;
-        case 57: // RGB565
-        case 56: // BGR565
-        case 64: // A1RGB5
-        case 65: // X1RGB5
-        case 62: // ARGB4
-        case 63: // XRGB4
+        case IMAGE_FORMAT_RGB565:
+        case IMAGE_FORMAT_BGR565:
+        case IMAGE_FORMAT_A1RGB5:
+        case IMAGE_FORMAT_X1RGB5:
+        case IMAGE_FORMAT_ARGB4:
+        case IMAGE_FORMAT_XRGB4:
             uploadTextureUI8(data, width, height, 2);
             break;
-        case 60: // AR30
-        case 61: // AB30
-        case 20: // Y410
+        case IMAGE_FORMAT_AR30:
+        case IMAGE_FORMAT_AB30:
+        case IMAGE_FORMAT_Y410:
             uploadTextureUI8(data, width, height, 4);
             break;
-        case 58: // ARGB64
-        case 59: // ABGR64
-        case 21: // Y416
+        case IMAGE_FORMAT_ARGB64:
+        case IMAGE_FORMAT_ABGR64:
+        case IMAGE_FORMAT_Y416:
             uploadTextureUI16(data, width, height, 4);
             break;
-        case 22: // YUY2
-        case 23: // VYUY
-        case 24: // YVYU
+        case IMAGE_FORMAT_YUY2:
+        case IMAGE_FORMAT_VYUY:
+        case IMAGE_FORMAT_YVYU:
             uploadTextureUI8(data, width / 2, height, 4);
             break;
-        case 68:  // Y8
-        case 69:  // Y800
-        case 71:  // RAW8_RGGB
-        case 72:  // RAW8_GRBG
-        case 73:  // RAW8_BGGR
-        case 74:  // RAW8_GBRG
+        case IMAGE_FORMAT_Y8:
+        case IMAGE_FORMAT_Y800:
+        case IMAGE_FORMAT_RAW8_RGGB:
+        case IMAGE_FORMAT_RAW8_GRBG:
+        case IMAGE_FORMAT_RAW8_BGGR:
+        case IMAGE_FORMAT_RAW8_GBRG:
             uploadTexture8(data, width, height, 1);
             break;
-        case 67: // Y16
+        case IMAGE_FORMAT_Y16:
             uploadTexture16(data, width, height, 1);
             break;
         default:
@@ -518,34 +508,44 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
         }
         // Set sampler uniforms based on format
         switch (format) {
-        case 34: case 35: case 30: case 31: case 40: // NV12/NV21/NV16/NV61/NV11
-        case 32: case 33: // P010/P016
-        case 25: // P208 (semi-planar 4:2:2)
+        case IMAGE_FORMAT_NV12:
+        case IMAGE_FORMAT_NV21:
+        case IMAGE_FORMAT_NV16:
+        case IMAGE_FORMAT_NV61:
+        case IMAGE_FORMAT_NV11:
+        case IMAGE_FORMAT_P010:
+        case IMAGE_FORMAT_P016:
+        case IMAGE_FORMAT_P208: // semi-planar 4:2:2
             shader.setInt("uYtex", 0);
             shader.setInt("uUVtex", 1);
             break;
-        case 37: case 17: case 39: // I420/444P/422V
-        case 41: case 42: case 38: // 411P/411R/I010
+        case IMAGE_FORMAT_I420:
+        case IMAGE_FORMAT_444P:
+        case IMAGE_FORMAT_422V:
+        case IMAGE_FORMAT_411P:
+        case IMAGE_FORMAT_411R:
+        case IMAGE_FORMAT_I010:
             shader.setInt("uYtex", 0);
             shader.setInt("uUtex", 1);
             shader.setInt("uVtex", 2);
             break;
-        case 36: case 18: // YV12/YV24 (plane order Y/V/U)
+        case IMAGE_FORMAT_YV12:
+        case IMAGE_FORMAT_YV24: // plane order Y/V/U
             shader.setInt("uYtex", 0);
             shader.setInt("uVtex", 1);
             shader.setInt("uUtex", 2);
             break;
-        case 54: // RGBP
+        case IMAGE_FORMAT_RGBP:
             shader.setInt("uRtex", 0);
             shader.setInt("uGtex", 1);
             shader.setInt("uBtex", 2);
             break;
-        case 55: // BGRP
+        case IMAGE_FORMAT_BGRP:
             shader.setInt("uRtex", 2);
             shader.setInt("uGtex", 1);
             shader.setInt("uBtex", 0);
             break;
-        case 19: // YV32
+        case IMAGE_FORMAT_YV32:
             shader.setInt("uYtex", 0);
             shader.setInt("uVtex", 1);
             shader.setInt("uUtex", 2);

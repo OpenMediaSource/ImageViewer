@@ -29,7 +29,10 @@ file(GLOB OPENGL_SRC CONFIGURE_DEPENDS
 )
 
 add_library(ImageGL STATIC ${OPENGL_SRC})
-target_include_directories(ImageGL PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(ImageGL PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../image
+)
 
 # Link against system OpenGL library for symbol resolution
 if(WIN32)
