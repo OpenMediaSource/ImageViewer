@@ -1147,7 +1147,7 @@ namespace Application
         // Create a window to display the test image
         ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
         ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
-        int width = imgCtx->width, height = imgCtx->height, format = NsFormat::IMAGE_FORMAT_RGBA;
+        int width = imgCtx->width, height = imgCtx->height;
         ImGui::Begin("Format Trans Window");
         IMGUI_APP_MARKER("Image/FormatTrans");
         char w_hint[128] = "";
@@ -1163,11 +1163,14 @@ namespace Application
         static ImGuiComboFlags flags = 0;
         flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
         std::vector<int> items = NsFormat::querySupportFormats();
+        if (imgCtx->cur_out_idx < 0 || imgCtx->cur_out_idx >= (int)items.size())
+            imgCtx->cur_out_idx = 0;
+        int format = items[imgCtx->cur_out_idx];
         // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
         std::string combo_preview_value = NsFormat::mapFormatToString(format);
         if (ImGui::BeginCombo("format", combo_preview_value.c_str(), flags))
         {
-            for (int n = 0; n < items.size(); n++)
+            for (int n = 0; n < (int)items.size(); n++)
             {
                 const bool is_selected = (imgCtx->cur_out_idx == n);
                 std::string str = NsFormat::mapFormatToString(items[n]);
@@ -1179,11 +1182,8 @@ namespace Application
             }
             ImGui::EndCombo();
         }
-        if (imgCtx->last_out_idx != imgCtx->cur_out_idx)
-        {
-            imgCtx->last_out_idx = imgCtx->cur_out_idx;
-            format = items[imgCtx->cur_out_idx];
-        }
+        format = items[imgCtx->cur_out_idx];
+        imgCtx->last_out_idx = imgCtx->cur_out_idx;
         ImGui::SameLine(); HelpMarker("image format here\n");
         std::string defaultOutdir = imgCtx->outDir;
         char output[256] = "";
