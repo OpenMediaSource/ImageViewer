@@ -25,6 +25,9 @@ typedef void (APIENTRY* PFNGLCLEARCOLORPROC)(float r, float g, float b, float a)
 typedef void (APIENTRY* PFNGLCLEARPROC)(unsigned int mask);
 typedef void (APIENTRY* PFNGLVIEWPORTPROC)(int x, int y, int w, int h);
 typedef void (APIENTRY* PFNGLFINISHPROC)(void);
+typedef void (APIENTRY* PFNGLPIXELSTOREIPROC)(unsigned int pname, int param);
+typedef void (APIENTRY* PFNGLGETINTEGERVPROC)(unsigned int pname, int* params);
+typedef void (APIENTRY* PFNGLGETFLOATVPROC)(unsigned int pname, float* params);
 
 // ---------- OpenGL 1.1+ texture functions ----------
 typedef void (APIENTRY* PFNGLGENTEXTURESPROC)(int n, unsigned int* textures);
@@ -88,6 +91,9 @@ extern PFNGLCLEARCOLORPROC glClearColor;
 extern PFNGLCLEARPROC glClear;
 extern PFNGLVIEWPORTPROC glViewport;
 extern PFNGLFINISHPROC glFinish;
+extern PFNGLPIXELSTOREIPROC glPixelStorei;
+extern PFNGLGETINTEGERVPROC glGetIntegerv;
+extern PFNGLGETFLOATVPROC glGetFloatv;
 
 extern PFNGLGENTEXTURESPROC glGenTextures;
 extern PFNGLDELETETEXTURESPROC glDeleteTextures;
@@ -387,6 +393,35 @@ extern PFNGLUNIFORMMATRIX4FVPROC glUniformMatrix4fv;
 #endif
 #ifndef GL_RGBA_INTEGER
     #define GL_RGBA_INTEGER 0x8D99
+#endif
+
+// Pixel store / state query
+#ifndef GL_UNPACK_ALIGNMENT
+    #define GL_UNPACK_ALIGNMENT 0x0CF5
+#endif
+#ifndef GL_PACK_ALIGNMENT
+    #define GL_PACK_ALIGNMENT 0x0D05
+#endif
+#ifndef GL_RGB16
+    #define GL_RGB16 0x8054
+#endif
+#ifndef GL_DRAW_FRAMEBUFFER_BINDING
+    #define GL_DRAW_FRAMEBUFFER_BINDING 0x8CA6
+#endif
+#ifndef GL_CURRENT_PROGRAM
+    #define GL_CURRENT_PROGRAM 0x8B8D
+#endif
+#ifndef GL_VERTEX_ARRAY_BINDING
+    #define GL_VERTEX_ARRAY_BINDING 0x85B5
+#endif
+#ifndef GL_ACTIVE_TEXTURE
+    #define GL_ACTIVE_TEXTURE 0x84E0
+#endif
+#ifndef GL_VIEWPORT
+    #define GL_VIEWPORT 0x0BA2
+#endif
+#ifndef GL_COLOR_CLEAR_VALUE
+    #define GL_COLOR_CLEAR_VALUE 0x0C22
 #endif
 
 // ---------- Loader function ----------

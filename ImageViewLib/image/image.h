@@ -48,7 +48,7 @@ namespace NsImage
         }
     }
     inline size_t formatChannels(int format) {
-        return int(NsFormat::getImageBitsPerPix(format) / 8 + 0.5);
+        return int(NsFormat::getImageBitsPerPix(format) * 1.0 / 8 + 0.5);
     }
     inline size_t formatDepth(int format) {
         int imgdepth=NsFormat::getImageDepth(format);

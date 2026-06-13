@@ -36,43 +36,46 @@ struct PlaneDesc {
 static PlaneDesc getPlaneDesc(int format, int w, int h) {
     PlaneDesc pd = {};
     switch (format) {
-    // --- Two-texture semi-planar (8-bit) ---
+        // --- Two-texture semi-planar (8-bit) ---
     case 34: // NV12
     case 35: // NV21
         pd.count = 2;
         pd.planes[0] = { 0,          w,   h,     1, 1 };
-        pd.planes[1] = { w * h,      w,   h / 2, 1, 2 };
+        pd.planes[1] = { w * h,      w / 2,   h / 2, 1, 2 };
         break;
     case 30: // NV16
     case 31: // NV61
+    case 25: // P208 (semi-planar 4:2:2, same layout as NV16)
         pd.count = 2;
         pd.planes[0] = { 0,          w,   h,     1, 1 };
-        pd.planes[1] = { w * h,      w,   h,     1, 2 };
+        pd.planes[1] = { w * h,      w / 2,   h,     1, 2 };
         break;
     case 40: // NV11
         pd.count = 2;
         pd.planes[0] = { 0,          w,     h,   1, 1 };
         pd.planes[1] = { w * h,      w / 4, h,   1, 2 };
         break;
-    // --- Two-texture semi-planar (10/16-bit) ---
+        // --- Two-texture semi-planar (10/16-bit) ---
+        // P010/P016: Y plane w*h*2 bytes; UV interleaved plane has (w/2)*(h/2)
+        // pairs, each pair = 2 channels x 2 bytes = 4 bytes -> total w*h bytes.
     case 32: // P010
     case 33: // P016
         pd.count = 2;
-        pd.planes[0] = { 0,              w,   h,     2, 1 };
-        pd.planes[1] = { w * h * 2,      w,   h / 2, 2, 2 };
+        pd.planes[0] = { 0,              w,     h,     2, 1 };
+        pd.planes[1] = { w * h * 2,      w / 2, h / 2, 2, 2 };
         break;
-    // --- Three-texture planar (8-bit) ---
+        // --- Three-texture planar (8-bit) ---
     case 37: // I420
         pd.count = 3;
         pd.planes[0] = { 0,                w,   h,     1, 1 };
-        pd.planes[1] = { w * h,            w/2, h/2,   1, 1 };
-        pd.planes[2] = { w * h + w*h/4,    w/2, h/2,   1, 1 };
+        pd.planes[1] = { w * h,            w / 2, h / 2,   1, 1 };
+        pd.planes[2] = { w * h + w * h / 4,    w / 2, h / 2,   1, 1 };
         break;
     case 36: // YV12
         pd.count = 3;
         pd.planes[0] = { 0,                w,   h,     1, 1 };
-        pd.planes[1] = { w * h,            w/2, h/2,   1, 1 }; // V
-        pd.planes[2] = { w * h + w*h/4,    w/2, h/2,   1, 1 }; // U
+        pd.planes[1] = { w * h,            w / 2, h / 2,   1, 1 }; // V
+        pd.planes[2] = { w * h + w * h / 4,    w / 2, h / 2,   1, 1 }; // U
         break;
     case 17: // 444P
     case 18: // YV24
@@ -84,30 +87,24 @@ static PlaneDesc getPlaneDesc(int format, int w, int h) {
     case 39: // 422V (440 subsampling)
         pd.count = 3;
         pd.planes[0] = { 0,                w,   h,     1, 1 };
-        pd.planes[1] = { w * h,            w,   h/2,   1, 1 };
-        pd.planes[2] = { w * h + w*h/2,    w,   h/2,   1, 1 };
+        pd.planes[1] = { w * h,            w,   h / 2,   1, 1 };
+        pd.planes[2] = { w * h + w * h / 2,    w,   h / 2,   1, 1 };
         break;
     case 41: // 411P
     case 42: // 411R
         pd.count = 3;
         pd.planes[0] = { 0,                w,   h,     1, 1 };
-        pd.planes[1] = { w * h,            w/4, h,     1, 1 };
-        pd.planes[2] = { w * h + w*h/4,    w/4, h,     1, 1 };
+        pd.planes[1] = { w * h,            w / 4, h,     1, 1 };
+        pd.planes[2] = { w * h + w * h / 4,    w / 4, h,     1, 1 };
         break;
-    case 25: // P208
-        pd.count = 3;
-        pd.planes[0] = { 0,                w,   h,     1, 1 };
-        pd.planes[1] = { w * h,            w/2, h,     1, 1 };
-        pd.planes[2] = { w * h + w*h/2,    w/2, h,     1, 1 };
-        break;
-    // --- Three-texture planar (10-bit) ---
+        // --- Three-texture planar (10-bit) ---
     case 38: // I010
         pd.count = 3;
         pd.planes[0] = { 0,                  w,   h,     2, 1 };
-        pd.planes[1] = { w * h * 2,          w/2, h/2,   2, 1 };
-        pd.planes[2] = { w * h * 2 + w*h/2,  w/2, h/2,   2, 1 };
+        pd.planes[1] = { w * h * 2,          w / 2, h / 2,   2, 1 };
+        pd.planes[2] = { w * h * 2 + w * h / 2,  w / 2, h / 2,   2, 1 };
         break;
-    // --- Three-texture planar RGB ---
+        // --- Three-texture planar RGB ---
     case 54: // RGBP
         pd.count = 3;
         pd.planes[0] = { 0,            w,   h,   1, 1 };
@@ -120,7 +117,7 @@ static PlaneDesc getPlaneDesc(int format, int w, int h) {
         pd.planes[1] = { w * h,        w,   h,   1, 1 };
         pd.planes[2] = { w * h * 2,    w,   h,   1, 1 };
         break;
-    // --- Four-texture ---
+        // --- Four-texture ---
     case 19: // YV32
         pd.count = 4;
         pd.planes[0] = { 0,                w,   h,   1, 1 };
@@ -164,8 +161,15 @@ void GLFormatConverter::deleteTextures() {
 // ============================================================================
 
 unsigned int GLFormatConverter::uploadTexture8(const void* data, int w, int h, int channels) {
-    GLint internalFormat = (channels == 1) ? GL_R8 : (channels == 2) ? GL_RG8 :(channels == 3) ? GL_RGB : GL_RGBA8;
-    GLenum format = (channels == 1) ? GL_RED : (channels == 2) ? GL_RG : (channels == 3) ? GL_RGB : GL_RGBA8;
+    GLint internalFormat;
+    GLenum format;
+    switch (channels) {
+    case 1: internalFormat = GL_R8;    format = GL_RED; break;
+    case 2: internalFormat = GL_RG8;   format = GL_RG;  break;
+    case 3: internalFormat = GL_RGB8;  format = GL_RGB; break;
+    case 4: internalFormat = GL_RGBA8; format = GL_RGBA; break;
+    default: return 0;
+    }
     unsigned int tex;
     glGenTextures(1, &tex);
     glBindTexture(GL_TEXTURE_2D, tex);
@@ -173,15 +177,24 @@ unsigned int GLFormatConverter::uploadTexture8(const void* data, int w, int h, i
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, w, h, 0, format, GL_UNSIGNED_BYTE, data);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glBindTexture(GL_TEXTURE_2D, 0);
     textures.push_back(tex);
     return tex;
 }
 
 unsigned int GLFormatConverter::uploadTexture16(const void* data, int w, int h, int channels) {
-    GLint internalFormat = (channels == 1) ? GL_R16 : (channels == 2) ? GL_RG16 : GL_RGBA16;
-    GLenum format = (channels == 1) ? GL_RED : (channels == 2) ? GL_RG : GL_RGBA;
+    GLint internalFormat;
+    GLenum format;
+    switch (channels) {
+    case 1: internalFormat = GL_R16;    format = GL_RED; break;
+    case 2: internalFormat = GL_RG16;   format = GL_RG;  break;
+    case 3: internalFormat = GL_RGB16;  format = GL_RGB; break;
+    case 4: internalFormat = GL_RGBA16; format = GL_RGBA; break;
+    default: return 0;
+    }
     unsigned int tex;
     glGenTextures(1, &tex);
     glBindTexture(GL_TEXTURE_2D, tex);
@@ -189,7 +202,9 @@ unsigned int GLFormatConverter::uploadTexture16(const void* data, int w, int h, 
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, w, h, 0, format, GL_UNSIGNED_SHORT, data);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glBindTexture(GL_TEXTURE_2D, 0);
     textures.push_back(tex);
     return tex;
@@ -205,7 +220,9 @@ unsigned int GLFormatConverter::uploadTextureUI8(const void* data, int w, int h,
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, w, h, 0, format, GL_UNSIGNED_BYTE, data);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glBindTexture(GL_TEXTURE_2D, 0);
     textures.push_back(tex);
     return tex;
@@ -221,7 +238,9 @@ unsigned int GLFormatConverter::uploadTextureUI16(const void* data, int w, int h
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, w, h, 0, format, GL_UNSIGNED_SHORT, data);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glBindTexture(GL_TEXTURE_2D, 0);
     textures.push_back(tex);
     return tex;
@@ -236,7 +255,7 @@ bool GLFormatConverter::ensureFBO(int width, int height) {
 
     if (fbo) glDeleteFramebuffers(1, &fbo);
     if (fboTexture) glDeleteTextures(1, &fboTexture);
-    if (rbo) glDeleteRenderbuffers(1, &rbo);
+    if (rbo) { glDeleteRenderbuffers(1, &rbo); rbo = 0; }
 
     glGenFramebuffers(1, &fbo);
     glBindFramebuffer(GL_FRAMEBUFFER, fbo);
@@ -246,15 +265,14 @@ bool GLFormatConverter::ensureFBO(int width, int height) {
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glBindTexture(GL_TEXTURE_2D, 0);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fboTexture, 0);
 
-    glGenRenderbuffers(1, &rbo);
-    glBindRenderbuffer(GL_RENDERBUFFER, rbo);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, width, height);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, rbo);
+    // Color-only FBO: no depth/stencil needed for a full-screen quad pass.
 
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         std::cerr << "GLFormatConverter: FBO not complete" << std::endl;
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
         return false;
     }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -300,13 +318,18 @@ void GLFormatConverter::renderQuad() {
 
 static const char* selectShaderName(int format) {
     switch (format) {
+    // --- RGB passthrough (single sampler2D, 'display') ---
+    case 44: // RGB24  -> uploaded as GL_RGB8, sample.rgba already correct
+    case 46: // RGBA   -> uploaded as GL_RGBA8 (R,G,B,A)
+    case 50: // RGBX   -> same as RGBA, ignore X (alpha forced to 1 by shader)
+        return conv_rgb24_to_rgba_content;
+
     // --- RGB channel swizzle (single texture, sampler2D) ---
     case 47: return conv_bgra_to_rgba_content;  // BGRA
     case 48: return conv_argb_to_rgba_content;  // ARGB
     case 49: return conv_abgr_to_rgba_content;  // ABGR
     case 45: return conv_bgr24_to_rgba_content; // BGR24
-    case 50: return conv_bgra_to_rgba_content;  // RGBX (treat as RGBA)
-    case 51: return conv_bgra_to_rgba_content;  // BGRX
+    case 51: return conv_bgra_to_rgba_content;  // BGRX (BGR + ignored X)
     case 52: return conv_argb_to_rgba_content;  // XRGB
     case 53: return conv_abgr_to_rgba_content;  // XBGR
 
@@ -375,6 +398,22 @@ static const char* selectShaderName(int format) {
 
 bool GLFormatConverter::convert(unsigned char* data, int format, int width, int height, unsigned char* out_rgba) {
     if (!data || !out_rgba || width <= 0 || height <= 0) return false;
+
+    // Save GL state we will modify so we don't surprise the caller.
+    GLint prevFBO = 0;
+    GLint prevProgram = 0;
+    GLint prevVAO = 0;
+    GLint prevActiveTex = GL_TEXTURE0;
+    GLint prevViewport[4] = {0, 0, 0, 0};
+    GLfloat prevClearColor[4] = {0, 0, 0, 0};
+    GLint prevUnpackAlign = 4;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &prevFBO);
+    glGetIntegerv(GL_CURRENT_PROGRAM, &prevProgram);
+    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &prevVAO);
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &prevActiveTex);
+    glGetIntegerv(GL_VIEWPORT, prevViewport);
+    glGetFloatv(GL_COLOR_CLEAR_VALUE, prevClearColor);
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &prevUnpackAlign);
 
     deleteTextures();
 
@@ -481,14 +520,20 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
         switch (format) {
         case 34: case 35: case 30: case 31: case 40: // NV12/NV21/NV16/NV61/NV11
         case 32: case 33: // P010/P016
+        case 25: // P208 (semi-planar 4:2:2)
             shader.setInt("uYtex", 0);
             shader.setInt("uUVtex", 1);
             break;
-        case 37: case 36: case 17: case 18: case 39: // I420/YV12/444P/YV24/422V
-        case 41: case 42: case 25: case 38: // 411P/411R/P208/I010
+        case 37: case 17: case 39: // I420/444P/422V
+        case 41: case 42: case 38: // 411P/411R/I010
             shader.setInt("uYtex", 0);
             shader.setInt("uUtex", 1);
             shader.setInt("uVtex", 2);
+            break;
+        case 36: case 18: // YV12/YV24 (plane order Y/V/U)
+            shader.setInt("uYtex", 0);
+            shader.setInt("uVtex", 1);
+            shader.setInt("uUtex", 2);
             break;
         case 54: // RGBP
             shader.setInt("uRtex", 0);
@@ -521,9 +566,27 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
     renderQuad();
     glFinish();
 
-    // Read back
+    // Read back. Force tightly-packed rows so non-multiple-of-4 widths work.
+    GLint prevPackAlign = 4;
+    glGetIntegerv(GL_PACK_ALIGNMENT, &prevPackAlign);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, out_rgba);
+    glPixelStorei(GL_PACK_ALIGNMENT, prevPackAlign);
 
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    // Restore caller GL state.
+    for (int i = 0; i < (int)textures.size(); i++) {
+        glActiveTexture(GL_TEXTURE0 + i);
+        glBindTexture(GL_TEXTURE_2D, 0);
+    }
+    glActiveTexture((GLenum)prevActiveTex);
+    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)prevFBO);
+    glUseProgram((GLuint)prevProgram);
+    glBindVertexArray((GLuint)prevVAO);
+    glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
+    glClearColor(prevClearColor[0], prevClearColor[1], prevClearColor[2], prevClearColor[3]);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, prevUnpackAlign);
+
+    // Free input plane textures so repeated calls don't accumulate GPU memory.
+    deleteTextures();
     return true;
 }

@@ -14,6 +14,9 @@ PFNGLCLEARCOLORPROC DEFINE_PFN(glClearColor);
 PFNGLCLEARPROC DEFINE_PFN(glClear);
 PFNGLVIEWPORTPROC DEFINE_PFN(glViewport);
 PFNGLFINISHPROC DEFINE_PFN(glFinish);
+PFNGLPIXELSTOREIPROC DEFINE_PFN(glPixelStorei);
+PFNGLGETINTEGERVPROC DEFINE_PFN(glGetIntegerv);
+PFNGLGETFLOATVPROC DEFINE_PFN(glGetFloatv);
 
 // Texture
 PFNGLGENTEXTURESPROC DEFINE_PFN(glGenTextures);
@@ -168,6 +171,9 @@ int glLoadFunctions(void) {
     LOAD_PFN(glClear);
     LOAD_PFN(glViewport);
     LOAD_PFN(glFinish);
+    LOAD_PFN(glPixelStorei);
+    LOAD_PFN(glGetIntegerv);
+    LOAD_PFN(glGetFloatv);
 
     // Texture
     LOAD_PFN(glGenTextures);

@@ -5,11 +5,15 @@ uniform vec2 res;
 in vec2 uv;
 out vec4 frag_col;
 void main() {
-    // P010: 10-bit Y + interleaved UV, stored as 16-bit in GL_R16 / GL_RG16
-    float y = (texture(uYtex, uv).r * 65535.0 - 64.0) / 876.0;
-    vec2 uv_ = texture(uUVtex, uv).rg;
-    float u = (uv_.r * 65535.0 - 512.0) / 896.0;
-    float v = (uv_.g * 65535.0 - 512.0) / 896.0;
+    // P010: 10-bit Y + interleaved UV, each sample stored left-shifted by 6
+    // in a 16-bit container (high 10 bits used). GL_R16/GL_RG16 normalize the
+    // raw 16-bit value to [0,1], so texel*65535 == sample10<<6, i.e. the actual
+    // 10-bit code is (texel*65535)/64 == texel*1023.984375.
+    float y10 = texture(uYtex, uv).r * 65535.0 / 64.0;
+    vec2 uv16 = texture(uUVtex, uv).rg * 65535.0 / 64.0;
+    float y = (y10 - 64.0) / 876.0;
+    float u = (uv16.r - 512.0) / 896.0;
+    float v = (uv16.g - 512.0) / 896.0;
     float r = clamp(y + 1.402 * v, 0.0, 1.0);
     float g = clamp(y - 0.344 * u - 0.714 * v, 0.0, 1.0);
     float b = clamp(y + 1.772 * u, 0.0, 1.0);
