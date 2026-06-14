@@ -31,6 +31,7 @@ typedef void (APIENTRY* PFNGLGETFLOATVPROC)(unsigned int pname, float* params);
 typedef void (APIENTRY* PFNGLGETBOOLEANVPROC)(unsigned int pname, unsigned char* params);
 typedef unsigned char (APIENTRY* PFNGLISENABLEDPROC)(unsigned int cap);
 typedef void (APIENTRY* PFNGLCOLORMASKPROC)(unsigned char r, unsigned char g, unsigned char b, unsigned char a);
+typedef unsigned int (APIENTRY* PFNGLGETERRORPROC)(void);
 
 // ---------- OpenGL 1.1+ texture functions ----------
 typedef void (APIENTRY* PFNGLGENTEXTURESPROC)(int n, unsigned int* textures);
@@ -53,6 +54,7 @@ typedef void (APIENTRY* PFNGLBINDRENDERBUFFERPROC)(unsigned int target, unsigned
 typedef void (APIENTRY* PFNGLRENDERBUFFERSTORAGEPROC)(unsigned int target, unsigned int internalFormat, int width, int height);
 typedef void (APIENTRY* PFNGLFRAMEBUFFERRENDERBUFFERPROC)(unsigned int target, unsigned int attachment, unsigned int renderbuffertarget, unsigned int renderbuffer);
 typedef void (APIENTRY* PFNGLREADPIXELSPROC)(int x, int y, int width, int height, unsigned int format, unsigned int type, void* data);
+typedef void (APIENTRY* PFNGLGETTEXIMAGEPROC)(unsigned int target, int level, unsigned int format, unsigned int type, void* pixels);
 
 // ---------- VAO / VBO (OpenGL 3.0+) ----------
 typedef void (APIENTRY* PFNGLGENVERTEXARRAYSPROC)(int n, unsigned int* arrays);
@@ -87,6 +89,8 @@ typedef void (APIENTRY* PFNGLUNIFORM1FPROC)(int location, float v0);
 typedef void (APIENTRY* PFNGLUNIFORM2FPROC)(int location, float v0, float v1);
 typedef void (APIENTRY* PFNGLUNIFORM3FPROC)(int location, float v0, float v1, float v2);
 typedef void (APIENTRY* PFNGLUNIFORMMATRIX4FVPROC)(int location, int count, unsigned char transpose, const float* value);
+typedef void (APIENTRY* PFNGLDRAWBUFFERSPROC)(int n, const unsigned int* bufs);
+typedef void (APIENTRY* PFNGLBINDFRAGDATALOCATIONPROC)(unsigned int program, unsigned int color, const char* name);
 
 // ---------- Exported function pointers ----------
 extern PFNGLENABLEPROC glEnable;
@@ -101,6 +105,7 @@ extern PFNGLGETFLOATVPROC glGetFloatv;
 extern PFNGLGETBOOLEANVPROC glGetBooleanv;
 extern PFNGLISENABLEDPROC glIsEnabled;
 extern PFNGLCOLORMASKPROC glColorMask;
+extern PFNGLGETERRORPROC glGetError;
 
 extern PFNGLGENTEXTURESPROC glGenTextures;
 extern PFNGLDELETETEXTURESPROC glDeleteTextures;
@@ -121,6 +126,7 @@ extern PFNGLBINDRENDERBUFFERPROC glBindRenderbuffer;
 extern PFNGLRENDERBUFFERSTORAGEPROC glRenderbufferStorage;
 extern PFNGLFRAMEBUFFERRENDERBUFFERPROC glFramebufferRenderbuffer;
 extern PFNGLREADPIXELSPROC glReadPixels;
+extern PFNGLGETTEXIMAGEPROC glGetTexImage;
 
 extern PFNGLGENVERTEXARRAYSPROC glGenVertexArrays;
 extern PFNGLDELETEVERTEXARRAYSPROC glDeleteVertexArrays;
@@ -153,6 +159,8 @@ extern PFNGLUNIFORM1FPROC glUniform1f;
 extern PFNGLUNIFORM2FPROC glUniform2f;
 extern PFNGLUNIFORM3FPROC glUniform3f;
 extern PFNGLUNIFORMMATRIX4FVPROC glUniformMatrix4fv;
+extern PFNGLDRAWBUFFERSPROC glDrawBuffers;
+extern PFNGLBINDFRAGDATALOCATIONPROC glBindFragDataLocation;
 
 // ---------- GL constants (to avoid including gl.h) ----------
 #ifndef GL_FALSE
@@ -365,6 +373,9 @@ extern PFNGLUNIFORMMATRIX4FVPROC glUniformMatrix4fv;
 #ifndef GL_COLOR_ATTACHMENT0
     #define GL_COLOR_ATTACHMENT0 0x8CE0
 #endif
+#ifndef GL_NONE
+    #define GL_NONE 0
+#endif
 #ifndef GL_DEPTH_ATTACHMENT
     #define GL_DEPTH_ATTACHMENT 0x8D00
 #endif
@@ -421,6 +432,9 @@ extern PFNGLUNIFORMMATRIX4FVPROC glUniformMatrix4fv;
 #endif
 #ifndef GL_DRAW_FRAMEBUFFER_BINDING
     #define GL_DRAW_FRAMEBUFFER_BINDING 0x8CA6
+#endif
+#ifndef GL_READ_FRAMEBUFFER_BINDING
+    #define GL_READ_FRAMEBUFFER_BINDING 0x8CA8
 #endif
 #ifndef GL_CURRENT_PROGRAM
     #define GL_CURRENT_PROGRAM 0x8B8D

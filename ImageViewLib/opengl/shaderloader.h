@@ -14,6 +14,12 @@ public:
     // Activate the shader program
     void use() const;
 
+    // Check if the shader program linked successfully
+    bool isValid() const;
+
+    // Get the OpenGL program handle
+    unsigned int getProgramID() const { return programID; }
+
     // Utility methods to set uniform values
     void setInt(const std::string& name, int value) const;
     void setFloat(const std::string& name, float value) const;
@@ -23,6 +29,7 @@ public:
 
 private:
     unsigned int programID;
+    bool linked;
     mutable std::unordered_map<std::string, unsigned int> uniformLocationCache;
 
     // Shared initialization: compile and link vertex + fragment shader source

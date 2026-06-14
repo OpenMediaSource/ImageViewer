@@ -388,7 +388,7 @@ namespace NsImage
             glEnable &&
             static_cast<long long>(width) * height > k1080pThreshold)
         {
-            static GLFormatConverter gpuConverter;
+            GLFormatConverter gpuConverter;
             if (gpuConverter.convert(src, srcFormat, width, height, dst))
             {
                 return IMAGE_ERROR_OK;

@@ -20,6 +20,7 @@ PFNGLGETFLOATVPROC DEFINE_PFN(glGetFloatv);
 PFNGLGETBOOLEANVPROC DEFINE_PFN(glGetBooleanv);
 PFNGLISENABLEDPROC DEFINE_PFN(glIsEnabled);
 PFNGLCOLORMASKPROC DEFINE_PFN(glColorMask);
+PFNGLGETERRORPROC DEFINE_PFN(glGetError);
 
 // Texture
 PFNGLGENTEXTURESPROC DEFINE_PFN(glGenTextures);
@@ -42,6 +43,7 @@ PFNGLBINDRENDERBUFFERPROC DEFINE_PFN(glBindRenderbuffer);
 PFNGLRENDERBUFFERSTORAGEPROC DEFINE_PFN(glRenderbufferStorage);
 PFNGLFRAMEBUFFERRENDERBUFFERPROC DEFINE_PFN(glFramebufferRenderbuffer);
 PFNGLREADPIXELSPROC DEFINE_PFN(glReadPixels);
+PFNGLGETTEXIMAGEPROC DEFINE_PFN(glGetTexImage);
 
 // VAO / VBO
 PFNGLGENVERTEXARRAYSPROC DEFINE_PFN(glGenVertexArrays);
@@ -76,6 +78,8 @@ PFNGLUNIFORM1FPROC DEFINE_PFN(glUniform1f);
 PFNGLUNIFORM2FPROC DEFINE_PFN(glUniform2f);
 PFNGLUNIFORM3FPROC DEFINE_PFN(glUniform3f);
 PFNGLUNIFORMMATRIX4FVPROC DEFINE_PFN(glUniformMatrix4fv);
+PFNGLDRAWBUFFERSPROC DEFINE_PFN(glDrawBuffers);
+PFNGLBINDFRAGDATALOCATIONPROC DEFINE_PFN(glBindFragDataLocation);
 
 // ============================================================================
 // External callback (e.g. from ImGui's loader)
@@ -181,6 +185,7 @@ int glLoadFunctions(void) {
     LOAD_PFN(glGetBooleanv);
     LOAD_PFN(glIsEnabled);
     LOAD_PFN(glColorMask);
+    LOAD_PFN(glGetError);
 
     // Texture
     LOAD_PFN(glGenTextures);
@@ -203,6 +208,7 @@ int glLoadFunctions(void) {
     LOAD_PFN(glRenderbufferStorage);
     LOAD_PFN(glFramebufferRenderbuffer);
     LOAD_PFN(glReadPixels);
+    LOAD_PFN(glGetTexImage);
 
     // VAO / VBO
     LOAD_PFN(glGenVertexArrays);
@@ -237,6 +243,8 @@ int glLoadFunctions(void) {
     LOAD_PFN(glUniform2f);
     LOAD_PFN(glUniform3f);
     LOAD_PFN(glUniformMatrix4fv);
+    LOAD_PFN(glDrawBuffers);
+    LOAD_PFN(glBindFragDataLocation);
 
     return 1;
 }
