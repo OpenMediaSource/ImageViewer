@@ -510,8 +510,13 @@ namespace Application
         std::string line;
         while (std::getline(file, line))
         {
-            if (!line.empty())
-                APPCtx->recentFiles.push_back(line);
+            if (line.empty())
+                continue;
+            // Deduplicate: skip if the path already exists in the list
+            if (std::find(APPCtx->recentFiles.begin(), APPCtx->recentFiles.end(), line)
+                != APPCtx->recentFiles.end())
+                continue;
+            APPCtx->recentFiles.push_back(line);
         }
         // Trim to max count
         while (APPCtx->recentFiles.size() > AppContext::MAX_RECENT_FILES)
