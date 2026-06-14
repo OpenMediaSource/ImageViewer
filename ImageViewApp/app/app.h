@@ -22,7 +22,7 @@ namespace Application
     typedef struct _AppContext
     {
         bool ShowAppLog = false;
-        bool ShowFps = true;
+        bool ShowFps = false;
         bool ShowAppNotice = false;
         bool ShowAppColorPicker = false;
         APPStatus AppStatus = STATUS_OK;

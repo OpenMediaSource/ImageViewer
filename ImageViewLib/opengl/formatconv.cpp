@@ -279,10 +279,10 @@ bool GLFormatConverter::ensureFBO(int width, int height) {
 void GLFormatConverter::renderQuad() {
     if (!VAO) {
         float vertices[] = {
-            -1.0f, -1.0f, 0.0f,  0.0f, 0.0f,
-             1.0f, -1.0f, 0.0f,  1.0f, 0.0f,
-             1.0f,  1.0f, 0.0f,  1.0f, 1.0f,
-            -1.0f,  1.0f, 0.0f,  0.0f, 1.0f,
+            -1.0f, -1.0f,  0.0f, 0.0f,
+             1.0f, -1.0f,  1.0f, 0.0f,
+             1.0f,  1.0f,  1.0f, 1.0f,
+            -1.0f,  1.0f,  0.0f, 1.0f,
         };
         unsigned int indices[] = { 0, 1, 2, 0, 2, 3 };
         glGenVertexArrays(1, &VAO);
@@ -293,9 +293,9 @@ void GLFormatConverter::renderQuad() {
         glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)0);
+        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)0);
         glEnableVertexAttribArray(0);
-        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3 * sizeof(float)));
+        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)(2 * sizeof(float)));
         glEnableVertexAttribArray(1);
     }
     glBindVertexArray(VAO);
@@ -397,6 +397,12 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
     GLint prevViewport[4] = {0, 0, 0, 0};
     GLfloat prevClearColor[4] = {0, 0, 0, 0};
     GLint prevUnpackAlign = 4;
+    GLboolean prevDepthTest = GL_FALSE;
+    GLboolean prevBlend = GL_FALSE;
+    GLboolean prevCullFace = GL_FALSE;
+    GLboolean prevScissor = GL_FALSE;
+    GLboolean prevStencil = GL_FALSE;
+    GLboolean prevColorMask[4] = { GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE };
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &prevFBO);
     glGetIntegerv(GL_CURRENT_PROGRAM, &prevProgram);
     glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &prevVAO);
@@ -404,6 +410,21 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
     glGetIntegerv(GL_VIEWPORT, prevViewport);
     glGetFloatv(GL_COLOR_CLEAR_VALUE, prevClearColor);
     glGetIntegerv(GL_UNPACK_ALIGNMENT, &prevUnpackAlign);
+    prevDepthTest = glIsEnabled(GL_DEPTH_TEST);
+    prevBlend = glIsEnabled(GL_BLEND);
+    prevCullFace = glIsEnabled(GL_CULL_FACE);
+    prevScissor = glIsEnabled(GL_SCISSOR_TEST);
+    prevStencil = glIsEnabled(GL_STENCIL_TEST);
+    glGetBooleanv(GL_COLOR_WRITEMASK, prevColorMask);
+
+    // Force a clean fixed-function state for the full-screen quad pass so the
+    // conversion result doesn't depend on whatever the caller had enabled.
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_BLEND);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_STENCIL_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 
     deleteTextures();
 
@@ -496,7 +517,7 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    ShaderLoader shader(process_default_content, fragShader);
+    ShaderLoader shader(default_content, fragShader);
     shader.use();
 
     // Bind textures and set uniforms
@@ -585,6 +606,12 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
     glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
     glClearColor(prevClearColor[0], prevClearColor[1], prevClearColor[2], prevClearColor[3]);
     glPixelStorei(GL_UNPACK_ALIGNMENT, prevUnpackAlign);
+    if (prevDepthTest) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
+    if (prevBlend)     glEnable(GL_BLEND);      else glDisable(GL_BLEND);
+    if (prevCullFace)  glEnable(GL_CULL_FACE);  else glDisable(GL_CULL_FACE);
+    if (prevScissor)   glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
+    if (prevStencil)   glEnable(GL_STENCIL_TEST); else glDisable(GL_STENCIL_TEST);
+    glColorMask(prevColorMask[0], prevColorMask[1], prevColorMask[2], prevColorMask[3]);
 
     // Free input plane textures so repeated calls don't accumulate GPU memory.
     deleteTextures();

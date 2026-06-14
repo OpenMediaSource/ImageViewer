@@ -12,6 +12,8 @@ ShaderLoader::ShaderLoader(const std::string& vertexCode, const std::string& fra
     programID = glCreateProgram();
     glAttachShader(programID, vertexShader);
     glAttachShader(programID, fragmentShader);
+    glBindAttribLocation(programID, 0, "vert");
+    glBindAttribLocation(programID, 1, "texcoord");
     glLinkProgram(programID);
 
     // Check linking errors

@@ -14,7 +14,7 @@
 #include <cassert>
 
 static GLImageProDesc ImageProDesc[] = {
-    {IMG_PRO_DEFAULT              ,"default",process_default_content},
+    {IMG_PRO_DEFAULT              ,"default",default_content},
     {IMG_PRO_DEFAULT_CODE         ,"default-code",process_default_code_content},
     {IMG_PRO_CRT                  ,"crt-screen",process_crt_screen_content},
     {IMG_PRO_GAUSSIAN_BLUR        ,"gaussian-blur",process_gaussian_blur_content},
@@ -161,7 +161,7 @@ void GLImageProcess::render()
     createOffScreenBuffer();
     inputTexture = loadTexture(data, channles);
     // ---------- Load and compile shaders ----------
-    ShaderLoader shader(process_default_content, ImageProDesc[proType].fragString);
+    ShaderLoader shader(default_content, ImageProDesc[proType].fragString);
     createQuad();
     // ---------- Render ----------
     // Bind the FBO as the rendering target

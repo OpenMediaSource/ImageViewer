@@ -17,6 +17,9 @@ PFNGLFINISHPROC DEFINE_PFN(glFinish);
 PFNGLPIXELSTOREIPROC DEFINE_PFN(glPixelStorei);
 PFNGLGETINTEGERVPROC DEFINE_PFN(glGetIntegerv);
 PFNGLGETFLOATVPROC DEFINE_PFN(glGetFloatv);
+PFNGLGETBOOLEANVPROC DEFINE_PFN(glGetBooleanv);
+PFNGLISENABLEDPROC DEFINE_PFN(glIsEnabled);
+PFNGLCOLORMASKPROC DEFINE_PFN(glColorMask);
 
 // Texture
 PFNGLGENTEXTURESPROC DEFINE_PFN(glGenTextures);
@@ -67,6 +70,7 @@ PFNGLGETPROGRAMINFOLOGPROC DEFINE_PFN(glGetProgramInfoLog);
 PFNGLDELETEPROGRAMPROC DEFINE_PFN(glDeleteProgram);
 PFNGLUSEPROGRAMPROC DEFINE_PFN(glUseProgram);
 PFNGLGETUNIFORMLOCATIONPROC DEFINE_PFN(glGetUniformLocation);
+PFNGLBINDATTRIBLOCATIONPROC DEFINE_PFN(glBindAttribLocation);
 PFNGLUNIFORM1IPROC DEFINE_PFN(glUniform1i);
 PFNGLUNIFORM1FPROC DEFINE_PFN(glUniform1f);
 PFNGLUNIFORM2FPROC DEFINE_PFN(glUniform2f);
@@ -174,6 +178,9 @@ int glLoadFunctions(void) {
     LOAD_PFN(glPixelStorei);
     LOAD_PFN(glGetIntegerv);
     LOAD_PFN(glGetFloatv);
+    LOAD_PFN(glGetBooleanv);
+    LOAD_PFN(glIsEnabled);
+    LOAD_PFN(glColorMask);
 
     // Texture
     LOAD_PFN(glGenTextures);
@@ -224,6 +231,7 @@ int glLoadFunctions(void) {
     LOAD_PFN(glDeleteProgram);
     LOAD_PFN(glUseProgram);
     LOAD_PFN(glGetUniformLocation);
+    LOAD_PFN(glBindAttribLocation);
     LOAD_PFN(glUniform1i);
     LOAD_PFN(glUniform1f);
     LOAD_PFN(glUniform2f);

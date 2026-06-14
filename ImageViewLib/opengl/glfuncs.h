@@ -28,6 +28,9 @@ typedef void (APIENTRY* PFNGLFINISHPROC)(void);
 typedef void (APIENTRY* PFNGLPIXELSTOREIPROC)(unsigned int pname, int param);
 typedef void (APIENTRY* PFNGLGETINTEGERVPROC)(unsigned int pname, int* params);
 typedef void (APIENTRY* PFNGLGETFLOATVPROC)(unsigned int pname, float* params);
+typedef void (APIENTRY* PFNGLGETBOOLEANVPROC)(unsigned int pname, unsigned char* params);
+typedef unsigned char (APIENTRY* PFNGLISENABLEDPROC)(unsigned int cap);
+typedef void (APIENTRY* PFNGLCOLORMASKPROC)(unsigned char r, unsigned char g, unsigned char b, unsigned char a);
 
 // ---------- OpenGL 1.1+ texture functions ----------
 typedef void (APIENTRY* PFNGLGENTEXTURESPROC)(int n, unsigned int* textures);
@@ -78,6 +81,7 @@ typedef void (APIENTRY* PFNGLGETPROGRAMINFOLOGPROC)(unsigned int program, int bu
 typedef void (APIENTRY* PFNGLDELETEPROGRAMPROC)(unsigned int program);
 typedef void (APIENTRY* PFNGLUSEPROGRAMPROC)(unsigned int program);
 typedef int (APIENTRY* PFNGLGETUNIFORMLOCATIONPROC)(unsigned int program, const char* name);
+typedef void (APIENTRY* PFNGLBINDATTRIBLOCATIONPROC)(unsigned int program, unsigned int index, const char* name);
 typedef void (APIENTRY* PFNGLUNIFORM1IPROC)(int location, int v0);
 typedef void (APIENTRY* PFNGLUNIFORM1FPROC)(int location, float v0);
 typedef void (APIENTRY* PFNGLUNIFORM2FPROC)(int location, float v0, float v1);
@@ -94,6 +98,9 @@ extern PFNGLFINISHPROC glFinish;
 extern PFNGLPIXELSTOREIPROC glPixelStorei;
 extern PFNGLGETINTEGERVPROC glGetIntegerv;
 extern PFNGLGETFLOATVPROC glGetFloatv;
+extern PFNGLGETBOOLEANVPROC glGetBooleanv;
+extern PFNGLISENABLEDPROC glIsEnabled;
+extern PFNGLCOLORMASKPROC glColorMask;
 
 extern PFNGLGENTEXTURESPROC glGenTextures;
 extern PFNGLDELETETEXTURESPROC glDeleteTextures;
@@ -140,6 +147,7 @@ extern PFNGLGETPROGRAMINFOLOGPROC glGetProgramInfoLog;
 extern PFNGLDELETEPROGRAMPROC glDeleteProgram;
 extern PFNGLUSEPROGRAMPROC glUseProgram;
 extern PFNGLGETUNIFORMLOCATIONPROC glGetUniformLocation;
+extern PFNGLBINDATTRIBLOCATIONPROC glBindAttribLocation;
 extern PFNGLUNIFORM1IPROC glUniform1i;
 extern PFNGLUNIFORM1FPROC glUniform1f;
 extern PFNGLUNIFORM2FPROC glUniform2f;
@@ -198,6 +206,12 @@ extern PFNGLUNIFORMMATRIX4FVPROC glUniformMatrix4fv;
 #endif
 #ifndef GL_SCISSOR_TEST
     #define GL_SCISSOR_TEST 0x0C11
+#endif
+#ifndef GL_STENCIL_TEST
+    #define GL_STENCIL_TEST 0x0B90
+#endif
+#ifndef GL_COLOR_WRITEMASK
+    #define GL_COLOR_WRITEMASK 0x0C23
 #endif
 
 // Clear buffer bits
