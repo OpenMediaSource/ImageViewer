@@ -6,14 +6,16 @@
 #include <cassert>
 #include <cstdio>
 #include <iostream>
+#include <map>
 #include <vector>
 
 // ============================================================================
 // Debug logging — writes to file since stderr is invisible in Windows GUI
 // ============================================================================
 static FILE* g_debugLog = nullptr;
+static bool g_debugEn = false;
 static void dbg_init() {
-    if (!g_debugLog) g_debugLog = fopen("glconv_debug.log", "w");
+    if (!g_debugLog && g_debugEn) g_debugLog = fopen("glconv_debug.log", "w");
 }
 #define DBG(fmt, ...) do { dbg_init(); if (g_debugLog) fprintf(g_debugLog, fmt "\n", ##__VA_ARGS__); } while(0)
 #define DBG_FLUSH() do { if (g_debugLog) fflush(g_debugLog); } while(0)
@@ -144,7 +146,7 @@ static PlaneDesc getPlaneDesc(int format, int w, int h) {
 // ============================================================================
 
 GLFormatConverter::GLFormatConverter()
-    : VAO(0), VBO(0), EBO(0), fbo(0), fboTexture(0), rbo(0), fboWidth(0), fboHeight(0) {
+    : VAO(0), VBO(0), EBO(0), fbo(0), fboTexture(0), fboWidth(0), fboHeight(0) {
 }
 
 GLFormatConverter::~GLFormatConverter() {
@@ -154,7 +156,6 @@ GLFormatConverter::~GLFormatConverter() {
     if (EBO) glDeleteBuffers(1, &EBO);
     if (fbo) glDeleteFramebuffers(1, &fbo);
     if (fboTexture) glDeleteTextures(1, &fboTexture);
-    if (rbo) glDeleteRenderbuffers(1, &rbo);
 }
 
 void GLFormatConverter::deleteTextures() {
@@ -185,9 +186,11 @@ unsigned int GLFormatConverter::uploadTexture8(const void* data, int w, int h, i
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    GLint oldAlign;
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &oldAlign);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, w, h, 0, format, GL_UNSIGNED_BYTE, data);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, oldAlign);
     glBindTexture(GL_TEXTURE_2D, 0);
     textures.push_back(tex);
     return tex;
@@ -210,9 +213,11 @@ unsigned int GLFormatConverter::uploadTexture16(const void* data, int w, int h, 
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    GLint oldAlign;
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &oldAlign);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, w, h, 0, format, GL_UNSIGNED_SHORT, data);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, oldAlign);
     glBindTexture(GL_TEXTURE_2D, 0);
     textures.push_back(tex);
     return tex;
@@ -228,9 +233,11 @@ unsigned int GLFormatConverter::uploadTextureUI8(const void* data, int w, int h,
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    GLint oldAlign;
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &oldAlign);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, w, h, 0, format, GL_UNSIGNED_BYTE, data);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, oldAlign);
     glBindTexture(GL_TEXTURE_2D, 0);
     textures.push_back(tex);
     return tex;
@@ -246,9 +253,11 @@ unsigned int GLFormatConverter::uploadTextureUI16(const void* data, int w, int h
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    GLint oldAlign;
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &oldAlign);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, w, h, 0, format, GL_UNSIGNED_SHORT, data);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, oldAlign);
     glBindTexture(GL_TEXTURE_2D, 0);
     textures.push_back(tex);
     return tex;
@@ -258,7 +267,15 @@ unsigned int GLFormatConverter::uploadTextureUI16(const void* data, int w, int h
 // FBO management
 // ============================================================================
 
-bool GLFormatConverter::ensureFBO(int width, int height) {
+bool GLFormatConverter::generateFBO(int width, int height) {
+    // Reuse existing FBO if size matches
+    if (fbo != 0 && fboWidth == width && fboHeight == height)
+        return true;
+
+    // Clean up old FBO and texture if size changed
+    if (fbo) { glDeleteFramebuffers(1, &fbo); fbo = 0; }
+    if (fboTexture) { glDeleteTextures(1, &fboTexture); fboTexture = 0; }
+
     glGenFramebuffers(1, &fbo);
     dbg_check_gl_error("after glGenFramebuffers");
     glBindFramebuffer(GL_FRAMEBUFFER, fbo);
@@ -295,39 +312,45 @@ bool GLFormatConverter::ensureFBO(int width, int height) {
 // Full-screen quad rendering
 // ============================================================================
 
-void GLFormatConverter::renderQuad() {
+void GLFormatConverter::generateQuad() {
     if (!VAO) {
-        GLenum e1 = glGetError(); // clear stale errors
-        float vertices[] = {
-            -1.0f, -1.0f,  0.0f, 0.0f,
-             1.0f, -1.0f,  1.0f, 0.0f,
-             1.0f,  1.0f,  1.0f, 1.0f,
-            -1.0f,  1.0f,  0.0f, 1.0f,
-        };
-        unsigned int indices[] = { 0, 1, 2, 0, 2, 3 };
         glGenVertexArrays(1, &VAO);
-        DBG("  renderQuad: VAO=%u (glGetError=0x%X)", VAO, glGetError());
-        glGenBuffers(1, &VBO);
-        glGenBuffers(1, &EBO);
-        DBG("  renderQuad: VBO=%u EBO=%u (glGetError=0x%X)", VBO, EBO, glGetError());
-        glBindVertexArray(VAO);
-        DBG("  renderQuad: after BindVertexArray (glGetError=0x%X)", glGetError());
-        glBindBuffer(GL_ARRAY_BUFFER, VBO);
-        glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
-        DBG("  renderQuad: after VBO BufferData (glGetError=0x%X)", glGetError());
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
-        DBG("  renderQuad: after EBO BufferData (glGetError=0x%X)", glGetError());
-        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)0);
-        glEnableVertexAttribArray(0);
-        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)(2 * sizeof(float)));
-        glEnableVertexAttribArray(1);
-        DBG("  renderQuad: after VAO setup (glGetError=0x%X)", glGetError());
+        dbg_check_gl_error("after glGenVertexArrays(VAO)");
     }
+    if (!VBO)
+    {
+        glGenBuffers(1, &VBO);
+        dbg_check_gl_error("after glGenBuffers(VBO)");
+    }
+    if (!EBO)
+    {
+        glGenBuffers(1, &EBO);
+        dbg_check_gl_error("after glGenBuffers(EBO)");
+
+    }
+    DBG("  generateQuad: VBO=%u EBO=%u (glGetError=0x%X)", VBO, EBO, glGetError());
     glBindVertexArray(VAO);
-    DBG("  renderQuad: before DrawElements (glGetError=0x%X)", glGetError());
-    glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
-    DBG("  renderQuad: after DrawElements (glGetError=0x%X)", glGetError());
+    DBG("  generateQuad: after BindVertexArray (glGetError=0x%X)", glGetError());
+    float vertices[] = {
+        -1.0f, -1.0f,  0.0f, 0.0f,
+         1.0f, -1.0f,  1.0f, 0.0f,
+         1.0f,  1.0f,  1.0f, 1.0f,
+        -1.0f,  1.0f,  0.0f, 1.0f,
+    };
+    unsigned int indices[] = { 0, 1, 2, 0, 2, 3 };
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
+    DBG("  generateQuad: after VBO BufferData (glGetError=0x%X)", glGetError());
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
+    DBG("  generateQuad: after EBO BufferData (glGetError=0x%X)", glGetError());
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)0);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)(2 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+    DBG("  generateQuad: after VAO setup (glGetError=0x%X)", glGetError());
+    glBindVertexArray(0);
+    DBG("  generateQuad: before DrawElements (glGetError=0x%X)", glGetError());
 }
 
 // ============================================================================
@@ -451,35 +474,6 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
     }
     DBG_FLUSH();
 #endif
-
-    // Save GL state we will modify so we don't surprise the caller.
-    GLint prevFBO = 0;
-    GLint prevProgram = 0;
-    GLint prevVAO = 0;
-    GLint prevActiveTex = GL_TEXTURE0;
-    GLint prevViewport[4] = {0, 0, 0, 0};
-    GLfloat prevClearColor[4] = {0, 0, 0, 0};
-    GLint prevUnpackAlign = 4;
-    GLboolean prevDepthTest = GL_FALSE;
-    GLboolean prevBlend = GL_FALSE;
-    GLboolean prevCullFace = GL_FALSE;
-    GLboolean prevScissor = GL_FALSE;
-    GLboolean prevStencil = GL_FALSE;
-    GLboolean prevColorMask[4] = { GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE };
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &prevFBO);
-    glGetIntegerv(GL_CURRENT_PROGRAM, &prevProgram);
-    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &prevVAO);
-    glGetIntegerv(GL_ACTIVE_TEXTURE, &prevActiveTex);
-    glGetIntegerv(GL_VIEWPORT, prevViewport);
-    glGetFloatv(GL_COLOR_CLEAR_VALUE, prevClearColor);
-    glGetIntegerv(GL_UNPACK_ALIGNMENT, &prevUnpackAlign);
-    prevDepthTest = glIsEnabled(GL_DEPTH_TEST);
-    prevBlend = glIsEnabled(GL_BLEND);
-    prevCullFace = glIsEnabled(GL_CULL_FACE);
-    prevScissor = glIsEnabled(GL_SCISSOR_TEST);
-    prevStencil = glIsEnabled(GL_STENCIL_TEST);
-    glGetBooleanv(GL_COLOR_WRITEMASK, prevColorMask);
-
     // Force a clean fixed-function state for the full-screen quad pass so the
     // conversion result doesn't depend on whatever the caller had enabled.
     glDisable(GL_DEPTH_TEST);
@@ -574,68 +568,37 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
     }
 
     // Ensure FBO
-    if (!ensureFBO(width, height)) return false;
+    if (!generateFBO(width, height)) return false;
 
+    // --- Shader program cache: compile once per format, reuse across frames ---
+    static std::map<const char*, ShaderLoader*> shaderCache;
+    ShaderLoader* shader = nullptr;
+    auto it = shaderCache.find(fragShader);
+    if (it != shaderCache.end()) {
+        shader = it->second;
+    } else {
+        shader = new ShaderLoader(default_content, fragShader);
+        dbg_check_gl_error("after ShaderLoader constructor");
+        DBG("  Shader valid: %s", shader->isValid() ? "YES" : "NO");
+        if (!shader->isValid()) {
+            DBG("  ERROR: Shader compilation/linking failed for format %d", (int)format);
+            DBG_FLUSH();
+            delete shader;
+            return false;
+        }
+        shaderCache[fragShader] = shader;
+    }
+    // Draw
+    generateQuad();
+    dbg_check_gl_error("after generateQuad()");
     // Render to FBO
     glBindFramebuffer(GL_FRAMEBUFFER, fbo);
     dbg_check_gl_error("after BindFramebuffer(FBO)");
     glViewport(0, 0, width, height);
-    // Core Profile: user FBO draw buffers default to NONE — must set explicitly
-    GLenum drawBufs[] = { GL_COLOR_ATTACHMENT0 };
-    glDrawBuffers(1, drawBufs);
-    dbg_check_gl_error("after glDrawBuffers");
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    // ========================================================================
-    // DEBUG: FBO test — clear to red and read back 1 pixel
-    // ========================================================================
-    {
-        glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT);
-        glFinish();
-        unsigned char test[4] = { 0 };
-        glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, test);
-        GLenum err = glGetError();
-        DBG("  FBO test: R=%d G=%d B=%d A=%d (err=0x%X)",
-            (int)test[0], (int)test[1], (int)test[2], (int)test[3], err);
-        // Restore black clear color for actual render
-        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT);
-    }
-    dbg_check_gl_error("after FBO test (before ShaderLoader)");
-    {
-        GLint _rfb = 0; glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &_rfb);
-        DBG("  readFB after FBO test: %u", _rfb);
-    }
-
-    ShaderLoader shader(default_content, fragShader);
-    dbg_check_gl_error("after ShaderLoader constructor");
-    DBG("  Shader valid: %s", shader.isValid() ? "YES" : "NO");
-    if (!shader.isValid()) {
-        DBG("  ERROR: Shader compilation/linking failed for format %d", (int)format);
-        DBG_FLUSH();
-        return false;
-    }
-    // DEBUG: precise error check around shader.use()
-    {
-        GLenum pre = glGetError();
-        DBG("  pre-shader.use() stale err: 0x%X programID=%u", pre, shader.getProgramID());
-
-        // Test: does glUseProgram(0) also generate error?
-        glUseProgram(0);
-        GLenum err0 = glGetError();
-        DBG("  glUseProgram(0) err: 0x%X", err0);
-
-        shader.use();
-        GLenum post = glGetError();
-        DBG("  post-shader.use() err: 0x%X", post);
-    }
-    {
-        GLint _rfb = 0; glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &_rfb);
-        DBG("  readFB after shader.use(): %u", _rfb);
-    }
-
+    shader->use();
     // Bind textures and set uniforms
     if (pd.count > 0) {
         // Multi-texture: bind each plane to a separate texture unit
@@ -653,8 +616,8 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
         case IMAGE_FORMAT_P010:
         case IMAGE_FORMAT_P016:
         case IMAGE_FORMAT_P208: // semi-planar 4:2:2
-            shader.setInt("uYtex", 0);
-            shader.setInt("uUVtex", 1);
+            shader->setInt("uYtex", 0);
+            shader->setInt("uUVtex", 1);
             break;
         case IMAGE_FORMAT_I420:
         case IMAGE_FORMAT_444P:
@@ -662,31 +625,31 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
         case IMAGE_FORMAT_411P:
         case IMAGE_FORMAT_411R:
         case IMAGE_FORMAT_I010:
-            shader.setInt("uYtex", 0);
-            shader.setInt("uUtex", 1);
-            shader.setInt("uVtex", 2);
+            shader->setInt("uYtex", 0);
+            shader->setInt("uUtex", 1);
+            shader->setInt("uVtex", 2);
             break;
         case IMAGE_FORMAT_YV12:
         case IMAGE_FORMAT_YV24: // plane order Y/V/U
-            shader.setInt("uYtex", 0);
-            shader.setInt("uVtex", 1);
-            shader.setInt("uUtex", 2);
+            shader->setInt("uYtex", 0);
+            shader->setInt("uVtex", 1);
+            shader->setInt("uUtex", 2);
             break;
         case IMAGE_FORMAT_RGBP:
-            shader.setInt("uRtex", 0);
-            shader.setInt("uGtex", 1);
-            shader.setInt("uBtex", 2);
+            shader->setInt("uRtex", 0);
+            shader->setInt("uGtex", 1);
+            shader->setInt("uBtex", 2);
             break;
         case IMAGE_FORMAT_BGRP:
-            shader.setInt("uRtex", 2);
-            shader.setInt("uGtex", 1);
-            shader.setInt("uBtex", 0);
+            shader->setInt("uRtex", 2);
+            shader->setInt("uGtex", 1);
+            shader->setInt("uBtex", 0);
             break;
         case IMAGE_FORMAT_YV32:
-            shader.setInt("uYtex", 0);
-            shader.setInt("uVtex", 1);
-            shader.setInt("uUtex", 2);
-            shader.setInt("uAtex", 3);
+            shader->setInt("uYtex", 0);
+            shader->setInt("uVtex", 1);
+            shader->setInt("uUtex", 2);
+            shader->setInt("uAtex", 3);
             break;
         }
     }
@@ -694,88 +657,37 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
         // Single texture: bind to unit 0
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, textures[0]);
-        shader.setInt("display", 0);
+        shader->setInt("display", 0);
     }
 
     // Set resolution uniform (used by some shaders)
-    shader.setVec2("res", (float)width, (float)height);
-    {
-        GLint _rfb = 0; glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &_rfb);
-        DBG("  readFB before green-clear: %u", _rfb);
-    }
+    shader->setVec2("res", (float)width, (float)height);
 
-    // DEBUG: clear to green before draw, to test if shader overwrites
-    {
-        glClearColor(0.0f, 1.0f, 0.0f, 1.0f);  // green
-        glClear(GL_COLOR_BUFFER_BIT);
-        DBG("  pre-draw green-clear: test");
-        // Probe: was green actually written to FBO?
-        glFinish();
-        unsigned char probe1[4] = { 0 };
-        glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, probe1);
-        DBG("  post-green-clear FBO pixel: R=%d G=%d B=%d A=%d",
-            (int)probe1[0], (int)probe1[1], (int)probe1[2], (int)probe1[3]);
-        {
-            GLint _dr = 0, _rr = 0;
-            glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &_dr);
-            glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &_rr);
-            DBG("  post-green-clear drawFB=%u readFB=%u", _dr, _rr);
-        }
-    }
+    glBindVertexArray(VAO);
+    glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
 
-    // Draw
-    renderQuad();
-    dbg_check_gl_error("after renderQuad()");
-
-    // DEBUG: probe FBO right after draw, before final readback
-    {
-        GLint curDrawFB = 0, curReadFB = 0;
-        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &curDrawFB);
-        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &curReadFB);
-        glFinish();
-        unsigned char probe2[4] = { 0 };
-        glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, probe2);
-        DBG("  post-draw FBO pixel: R=%d G=%d B=%d A=%d (drawFB=%u readFB=%u shader=%u)",
-            (int)probe2[0], (int)probe2[1], (int)probe2[2], (int)probe2[3],
-            curDrawFB, curReadFB, shader.getProgramID());
-
-        // Also probe the DEFAULT framebuffer (0) to see if shader rendered there
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        unsigned char probeDef[4] = { 0 };
-        glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, probeDef);
-        DBG("  post-draw defaultFB pixel: R=%d G=%d B=%d A=%d",
-            (int)probeDef[0], (int)probeDef[1], (int)probeDef[2], (int)probeDef[3]);
-        // Re-bind our FBO
-        glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)curDrawFB);
-    }
-
-    // Read back. Force tightly-packed rows so non-multiple-of-4 widths work.
-    GLint prevPackAlign = 4;
+    // Read back FBO result. Wrangling GL_PACK_ALIGNMENT so non-multiple-of-4 widths work.
+    GLint prevPackAlign;
     glGetIntegerv(GL_PACK_ALIGNMENT, &prevPackAlign);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, out_rgba);
-    dbg_check_gl_error("after glReadPixels()");
+    glBindTexture(GL_TEXTURE_2D, fboTexture);
+    glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, out_rgba);
     glPixelStorei(GL_PACK_ALIGNMENT, prevPackAlign);
-
+    glBindVertexArray(0);
+    glUseProgram(0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    // Read back. Force tightly-packed rows so non-multiple-of-4 widths work.
+    // GLint prevPackAlign = 4;
+    // glGetIntegerv(GL_PACK_ALIGNMENT, &prevPackAlign);
+    // glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    // glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, out_rgba);
+    // dbg_check_gl_error("after glReadPixels()");
+    // glPixelStorei(GL_PACK_ALIGNMENT, prevPackAlign);
     // Restore caller GL state.
     for (int i = 0; i < (int)textures.size(); i++) {
         glActiveTexture(GL_TEXTURE0 + i);
         glBindTexture(GL_TEXTURE_2D, 0);
     }
-    glActiveTexture((GLenum)prevActiveTex);
-    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)prevFBO);
-    glUseProgram((GLuint)prevProgram);
-    glBindVertexArray((GLuint)prevVAO);
-    glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
-    glClearColor(prevClearColor[0], prevClearColor[1], prevClearColor[2], prevClearColor[3]);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, prevUnpackAlign);
-    if (prevDepthTest) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
-    if (prevBlend)     glEnable(GL_BLEND);      else glDisable(GL_BLEND);
-    if (prevCullFace)  glEnable(GL_CULL_FACE);  else glDisable(GL_CULL_FACE);
-    if (prevScissor)   glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
-    if (prevStencil)   glEnable(GL_STENCIL_TEST); else glDisable(GL_STENCIL_TEST);
-    glColorMask(prevColorMask[0], prevColorMask[1], prevColorMask[2], prevColorMask[3]);
-
     // Free input plane textures so repeated calls don't accumulate GPU memory.
     deleteTextures();
     DBG_FLUSH();

@@ -36,8 +36,8 @@ private:
     unsigned int uploadTextureUI16(const void* data, int w, int h, int channels);
 
     void deleteTextures();
-    bool ensureFBO(int width, int height);
-    void renderQuad();
+    bool generateFBO(int width, int height);
+    void generateQuad();
 
     // GL objects
     unsigned int VAO = 0;
@@ -45,7 +45,6 @@ private:
     unsigned int EBO = 0;
     unsigned int fbo = 0;
     unsigned int fboTexture = 0;
-    unsigned int rbo = 0;
     int fboWidth = 0;
     int fboHeight = 0;
 
