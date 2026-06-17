@@ -5,7 +5,7 @@ uniform vec2 res;
 uniform float DotSize = 1.48;
 
 in vec2 uv;
-out vec4 frag_col;
+layout(location=0) out vec4 frag_col;
 
 #define D2R(d) radians(d)
 #define MIN_S 4.0

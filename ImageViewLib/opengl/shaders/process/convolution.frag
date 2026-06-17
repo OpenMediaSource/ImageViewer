@@ -5,7 +5,7 @@ uniform mat3 kernel = mat3(0, 0, 0, 0, 1, 0, 0, 0, 0);
 uniform vec2 res;
 
 in vec2 uv;
-out vec4 frag_col;
+layout(location=0) out vec4 frag_col;
 
 const float direction[3] = float[3](-1.0, 0.0, 1.0);
 

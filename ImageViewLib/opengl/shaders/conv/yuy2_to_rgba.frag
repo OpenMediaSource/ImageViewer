@@ -2,7 +2,7 @@
 uniform usampler2D display;
 uniform vec2 res;
 in vec2 uv;
-out vec4 frag_col;
+layout(location=0) out vec4 frag_col;
 void main() {
     ivec2 coord = ivec2(gl_FragCoord.xy);
     // YUY2: 2 pixels per 4 bytes, uploaded as GL_RGBA8UI (width/2 x height)

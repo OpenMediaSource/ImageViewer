@@ -6,7 +6,8 @@
 
 // DEBUG: file-based error tracking
 static FILE* g_sldbg = nullptr;
-static void sldbg_init() { if (!g_sldbg) g_sldbg = fopen("glconv_debug.log", "a"); }
+static bool g_sldbg_en = true;
+static void sldbg_init() { if (!g_sldbg && g_sldbg_en) g_sldbg = fopen("glconv_debug.log", "a"); }
 #define SLDBG(fmt, ...) do { sldbg_init(); if (g_sldbg) fprintf(g_sldbg, "  [SL] " fmt "\n", ##__VA_ARGS__); } while(0)
 #define SL_ERR(step) do { GLenum _e = glGetError(); if (_e != GL_NO_ERROR) SLDBG("%s err=0x%X", step, _e); } while(0)
 
@@ -30,7 +31,8 @@ ShaderLoader::ShaderLoader(const std::string& vertexCode, const std::string& fra
     glAttachShader(programID, fragmentShader);
     SL_ERR("after glAttachShader(F)");
     // Core Profile: explicitly bind fragment output before linking
-    glBindFragDataLocation(programID, 0, "frag_col");
+    if (glBindFragDataLocation)
+        glBindFragDataLocation(programID, 0, "frag_col");
     SL_ERR("after glBindFragDataLocation");
     glLinkProgram(programID);
     SL_ERR("after glLinkProgram");

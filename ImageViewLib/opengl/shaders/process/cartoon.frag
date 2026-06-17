@@ -3,7 +3,7 @@
 uniform sampler2D display;
 
 in vec2 uv;
-out vec4 frag_col;
+layout(location=0) out vec4 frag_col;
 
 #define EPS 2.e-3
 

@@ -5,7 +5,7 @@ uniform sampler2D display;
 #define NB_COLORS 16
 
 in vec2 uv;
-out vec4 frag_col;
+layout(location=0) out vec4 frag_col;
 
 // Define EGA
 vec3 ega_palette[NB_COLORS] = vec3[](

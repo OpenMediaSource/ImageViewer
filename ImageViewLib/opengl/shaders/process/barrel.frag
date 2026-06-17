@@ -4,7 +4,7 @@ uniform sampler2D display;
 uniform float BarrelPower = 1.5;
 
 in vec2 uv;
-out vec4 frag_col;
+layout(location=0) out vec4 frag_col;
 
 const float PI = 3.1415926535;
 

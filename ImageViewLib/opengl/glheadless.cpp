@@ -2,6 +2,8 @@
 #include "glfuncs.h"
 #include <cstdio>
 
+static bool g_initialized = false;
+
 #ifdef _WIN32
 // ============================================================================
 // Windows: hidden window + WGL context
@@ -16,6 +18,9 @@ static HDC   g_hdc   = nullptr;
 static HGLRC g_hglrc = nullptr;
 
 int glInitHeadless() {
+    if (g_initialized)
+        return 0;
+
     // Register a minimal window class
     WNDCLASSEXA wc = {};
     wc.cbSize        = sizeof(WNDCLASSEXA);
@@ -59,7 +64,7 @@ int glInitHeadless() {
         return 1;
     }
 
-    // Create and activate WGL context
+    // Create WGL context and make it current temporarily for function loading
     g_hglrc = wglCreateContext(g_hdc);
     if (!g_hglrc) {
         std::fprintf(stderr, "glInitHeadless: wglCreateContext failed\n");
@@ -76,7 +81,24 @@ int glInitHeadless() {
         return 1;
     }
 
+    // Release context so other threads can acquire it
+    wglMakeCurrent(nullptr, nullptr);
+    g_initialized = true;
     return 0;
+}
+
+bool glHasHeadlessContext() {
+    return g_initialized;
+}
+
+bool glMakeHeadlessCurrent() {
+    if (!g_initialized || !g_hdc || !g_hglrc)
+        return false;
+    return wglMakeCurrent(g_hdc, g_hglrc);
+}
+
+void glMakeHeadlessNotCurrent() {
+    wglMakeCurrent(nullptr, nullptr);
 }
 
 void glShutdownHeadless() {
@@ -93,6 +115,7 @@ void glShutdownHeadless() {
         DestroyWindow(g_hwnd);
         g_hwnd = nullptr;
     }
+    g_initialized = false;
 }
 
 #else // Linux / Unix
@@ -136,7 +159,6 @@ int glInitHeadless() {
                                     vi->visual, AllocNone);
     XSetWindowAttributes swa = {};
     swa.colormap = cmap;
-    // Save Visual pointer before freeing vi
     Visual* visual = vi->visual;
     g_win = XCreateWindow(g_dpy, RootWindow(g_dpy, screen),
                           0, 0, 1, 1, 0, vi->depth, InputOutput, visual,
@@ -150,6 +172,7 @@ int glInitHeadless() {
         return 1;
     }
 
+    // Make context current temporarily for function loading
     if (!glXMakeCurrent(g_dpy, g_win, g_ctx)) {
         std::fprintf(stderr, "glInitHeadless: glXMakeCurrent failed\n");
         return 1;
@@ -161,7 +184,25 @@ int glInitHeadless() {
         return 1;
     }
 
+    // Release context so other threads can acquire it
+    glXMakeCurrent(g_dpy, None, nullptr);
+    g_initialized = true;
     return 0;
+}
+
+bool glHasHeadlessContext() {
+    return g_initialized;
+}
+
+bool glMakeHeadlessCurrent() {
+    if (!g_initialized || !g_dpy || !g_ctx)
+        return false;
+    return glXMakeCurrent(g_dpy, g_win, g_ctx);
+}
+
+void glMakeHeadlessNotCurrent() {
+    if (g_dpy)
+        glXMakeCurrent(g_dpy, None, nullptr);
 }
 
 void glShutdownHeadless() {
@@ -178,6 +219,7 @@ void glShutdownHeadless() {
         XCloseDisplay(g_dpy);
         g_dpy = nullptr;
     }
+    g_initialized = false;
 }
 
 #else  // !HAS_X11 — no X11 development headers available
@@ -186,6 +228,10 @@ int glInitHeadless() {
     std::fprintf(stderr, "glInitHeadless: X11 not available, cannot create GL context\n");
     return 1;
 }
+bool glHasHeadlessContext() { return false; }
+bool glMakeHeadlessCurrent() { return false; }
+void glMakeHeadlessNotCurrent() {}
+
 void glShutdownHeadless() {}
 
 #endif // HAS_X11

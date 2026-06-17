@@ -159,11 +159,6 @@ int main(int, char**)
 #endif
     ImGui_ImplOpenGL3_Init(glsl_version);
 
-    // Load OpenGL function pointers for ImageGL format converter.
-    // Register ImGui's loader callback first so we reuse its already-loaded pointers.
-    glSetGetProcCallback((GLGetProcCallback)imgl3wGetProcAddress);
-    glLoadFunctions();
-
     // Initialize application
     ImVec4 clear_color = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
     Application::Initial();

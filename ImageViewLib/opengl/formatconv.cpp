@@ -13,7 +13,7 @@
 // Debug logging — writes to file since stderr is invisible in Windows GUI
 // ============================================================================
 static FILE* g_debugLog = nullptr;
-static bool g_debugEn = false;
+static bool g_debugEn = true;
 static void dbg_init() {
     if (!g_debugLog && g_debugEn) g_debugLog = fopen("glconv_debug.log", "w");
 }
@@ -666,23 +666,16 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
     glBindVertexArray(VAO);
     glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
 
-    // Read back FBO result. Wrangling GL_PACK_ALIGNMENT so non-multiple-of-4 widths work.
+    // Read back FBO result. Force tightly-packed rows so non-multiple-of-4 widths work.
     GLint prevPackAlign;
     glGetIntegerv(GL_PACK_ALIGNMENT, &prevPackAlign);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glBindTexture(GL_TEXTURE_2D, fboTexture);
-    glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, out_rgba);
+    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, out_rgba);
+    dbg_check_gl_error("after glReadPixels()");
     glPixelStorei(GL_PACK_ALIGNMENT, prevPackAlign);
     glBindVertexArray(0);
     glUseProgram(0);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    // Read back. Force tightly-packed rows so non-multiple-of-4 widths work.
-    // GLint prevPackAlign = 4;
-    // glGetIntegerv(GL_PACK_ALIGNMENT, &prevPackAlign);
-    // glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    // glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, out_rgba);
-    // dbg_check_gl_error("after glReadPixels()");
-    // glPixelStorei(GL_PACK_ALIGNMENT, prevPackAlign);
     // Restore caller GL state.
     for (int i = 0; i < (int)textures.size(); i++) {
         glActiveTexture(GL_TEXTURE0 + i);

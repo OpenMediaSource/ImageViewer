@@ -6,7 +6,7 @@ uniform vec2 center = vec2(0.5);
 uniform float intensity = 0.1;
 
 in vec2 uv;
-out vec4 frag_col;
+layout(location=0) out vec4 frag_col;
 
 const int SampleCount = 64;
 

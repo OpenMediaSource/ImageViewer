@@ -18,6 +18,8 @@
 // GPU-accelerated format conversion (requires OpenGL context)
 #include "formatconv.h"
 #include "glfuncs.h"
+#include "glheadless.h"
+#include <thread>
 
 namespace NsImage
 {
@@ -381,16 +383,24 @@ namespace NsImage
     }
     int ImConvert(int width, int height, int srcFormat, unsigned char* src, int dstFormat, unsigned char* dst)
     {
-#if 1
+#if 0
         // GPU-accelerated path: images > 1080p, RGBA output, GL context available
         static constexpr long long k1080pThreshold = 1920LL * 1080;
-        if (dstFormat == IMAGE_FORMAT_RGBA &&
-            glEnable &&
+        if (glEnable &&
+            dstFormat == IMAGE_FORMAT_RGBA &&
             static_cast<long long>(width) * height > k1080pThreshold)
         {
-            GLFormatConverter gpuConverter;
-            if (gpuConverter.convert(src, srcFormat, width, height, dst))
-            {
+        bool gpuOk = false;
+        // Offload GPU work to a dedicated thread (avoids blocking caller)
+        std::thread gpuThread([&]() {
+            if (glInitHeadless() == 0 && glMakeHeadlessCurrent()) {
+                GLFormatConverter gpuConverter;
+                gpuOk = gpuConverter.convert(src, srcFormat, width, height, dst);
+                glMakeHeadlessNotCurrent();
+            }
+        });
+        gpuThread.join();
+        if (gpuOk) {
                 return IMAGE_ERROR_OK;
             }
             // GPU failed — fall through to CPU

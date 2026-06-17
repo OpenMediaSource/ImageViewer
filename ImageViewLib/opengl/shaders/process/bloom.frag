@@ -6,7 +6,7 @@ uniform float spread = 1;
 uniform float intensity = 0.5;
 
 in vec2 uv;
-out vec4 frag_col;
+layout(location=0) out vec4 frag_col;
 
 void main()
 {

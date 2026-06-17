@@ -5,7 +5,7 @@ uniform vec2 res;
 uniform float power = 0.4;
 
 in vec2 uv;
-out vec4 frag_col;
+layout(location=0) out vec4 frag_col;
 
 #define EPSILON 0.000011
 

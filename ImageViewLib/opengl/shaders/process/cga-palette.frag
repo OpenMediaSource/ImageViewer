@@ -5,7 +5,7 @@
 uniform sampler2D display;
 
 in vec2 uv;
-out vec4 frag_col;
+layout(location=0) out vec4 frag_col;
 
 // Define CGA
 vec3 cga_palette[NB_COLORS] = vec3[](

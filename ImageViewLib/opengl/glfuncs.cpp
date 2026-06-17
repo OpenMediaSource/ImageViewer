@@ -171,6 +171,20 @@ static void* getGLProc(const char* name) {
     } \
 } while(0)
 
+#define LOAD_PFN_OPTIONAL(name) do { \
+    if (!name) { \
+        if (g_getProcCallback) { \
+            *(void**)&name = g_getProcCallback(#name); \
+        } \
+        if (!name) { \
+            *(void**)&name = getGLProc(#name); \
+        } \
+        if (!name) { \
+            std::fprintf(stderr, "glfuncs: optional " #name " not available (will fall back)\n"); \
+        } \
+    } \
+} while(0)
+
 int glLoadFunctions(void) {
     // Core 1.1 (always available from opengl32/libGL)
     LOAD_PFN(glEnable);
@@ -244,7 +258,7 @@ int glLoadFunctions(void) {
     LOAD_PFN(glUniform3f);
     LOAD_PFN(glUniformMatrix4fv);
     LOAD_PFN(glDrawBuffers);
-    LOAD_PFN(glBindFragDataLocation);
+    LOAD_PFN_OPTIONAL(glBindFragDataLocation);
 
     return 1;
 }

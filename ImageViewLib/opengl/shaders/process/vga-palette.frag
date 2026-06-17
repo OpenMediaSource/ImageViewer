@@ -5,7 +5,7 @@ uniform sampler2D display;
 #define NB_COLORS 256
 
 in vec2 uv;
-out vec4 frag_col;
+layout(location=0) out vec4 frag_col;
 
 // VGA 256-color palette stored as 24-bit RGB values
 const uint kVGAPalette[NB_COLORS] = uint[NB_COLORS](

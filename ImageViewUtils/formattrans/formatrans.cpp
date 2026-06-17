@@ -146,11 +146,6 @@ std::string getSubfix(const std::string& filename)
 
 int main(int argc, char** argv)
 {
-    // Initialize headless OpenGL context for GPU-accelerated format conversion
-    if (glInitHeadless() != 0) {
-        fprintf(stderr, "WARNING: GPU OpenGL init failed, falling back to CPU conversion\n");
-    }
-
     MainContext* ctx = processCmdline(argc, argv);
     int width = ctx->src_width;
     int height = ctx->src_height;

@@ -3,7 +3,7 @@ uniform sampler2D uYtex;
 uniform sampler2D uUVtex;
 uniform vec2 res;
 in vec2 uv;
-out vec4 frag_col;
+layout(location=0) out vec4 frag_col;
 void main() {
     // P010: 10-bit Y + interleaved UV, each sample stored left-shifted by 6
     // in a 16-bit container (high 10 bits used). GL_R16/GL_RG16 normalize the

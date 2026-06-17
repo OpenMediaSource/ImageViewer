@@ -3,7 +3,7 @@ uniform sampler2D uYtex;
 uniform sampler2D uUVtex;
 uniform vec2 res;
 in vec2 uv;
-out vec4 frag_col;
+layout(location=0) out vec4 frag_col;
 void main() {
     // P016: full 16-bit Y + interleaved UV (BT.601 limited range scaled 8->16).
     // Limited range black/white scaled by 256: Y_black=4096, Y_white=60160 -> range 56064.
