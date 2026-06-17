@@ -18,13 +18,12 @@ using namespace std;
 typedef struct _MainContext
 {
     string src_file;
-    int src_width;
-    int src_height;
-    int src_format;
     string dst_file;
+    int width;
+    int height;
+    int format;
     int dst_width;
     int dst_height;
-    int dst_format;
     string config_file;
 } MainContext;
 
@@ -32,13 +31,17 @@ static int print_help(void)
 {
     std::vector<int> formatVec = NsFormat::querySupportFormats();
     printf("ImageViewUtils scale <options>\n");
-    printf("   --in,-i input file name (raw image)\n");
-    printf("   --cfg input config name (ini, [SCALE])\n");
-    printf("   --is input setting info,<width>x<height>@<format>\n");
-    printf("   --out,-o output file name\n");
-    printf("   --os output setting info,<width>x<height>@<format>\n");
-    printf("<options values>\n");
-    printf("\tformat :\n");
+    printf("   --in,-i    input file name (raw image)\n");
+    printf("   --out,-o   output file name\n");
+    printf("   --size,-s  input size, <width>x<height>\n");
+    printf("   --if       input format (e.g. NV12, RGB24, RGBA)\n");
+    printf("   --os       output size, <width>x<height>\n");
+    printf("   --cfg      input config file\n");
+    printf("   --help,-h  show this help\n");
+    printf("\n<examples>\n");
+    printf("  scale -i input.rgba -s 1920x1080 --if RGBA --os 3840x2160 -o output.rgba\n");
+    printf("  config file : scale --cfg scale.ini\n");
+    printf("\n<supported formats>\n");
     for (size_t i = 0; i < formatVec.size(); i++)
     {
 #define ITERM_COUNT_LINE 8
@@ -54,71 +57,62 @@ static int print_help(void)
 
 static MainContext* processCmdline(int argc, char* argv[])
 {
-    static MainContext mainCtx;
+    static MainContext mainCtx = {};
     int c;
     const struct xoption long_opts[] = {
-        {"help", xno_argument, NULL, 0},
-        {"in", xrequired_argument, NULL, 1},
-        {"is", xrequired_argument, NULL, 2},
-        {"os", xrequired_argument, NULL, 3},
-        {"out", xrequired_argument, NULL, 4},
-        {"cfg", xrequired_argument, NULL, 5},
-        {NULL, xno_argument, NULL, 0} };
+        {"help", xno_argument,       NULL, 'h'},
+        {"in",   xrequired_argument, NULL, 'i'},
+        {"out",  xrequired_argument, NULL, 'o'},
+        {"size", xrequired_argument, NULL, 's'},
+        {"if",   xrequired_argument, NULL, 1},
+        {"os",   xrequired_argument, NULL, 2},
+        {"cfg",  xrequired_argument, NULL, 3},
+        {NULL, xno_argument, NULL, 0}
+    };
     int long_index;
 
-    while ((c = xgetopt_long(argc, argv, "i:o:?", long_opts,
-        &long_index)) != EOF)
+    while ((c = xgetopt_long(argc, argv, "i:o:s:h?", long_opts, &long_index)) != EOF)
     {
         switch (c)
         {
-        case 1:
         case 'i':
             mainCtx.src_file = xoptarg;
             break;
-        case 2:
-        {
-            char format[256] = {};
-            sscanf(xoptarg, "%dx%d@%s", &mainCtx.src_width,
-                &mainCtx.src_height, format);
-            mainCtx.src_format = NsFormat::mapStringToFormat(std::string(format));
-        }
-        break;
-        case 3:
-        {
-            char format[256] = {};
-            sscanf(xoptarg, "%dx%d@%s", &mainCtx.dst_width,
-                &mainCtx.dst_height, format);
-            mainCtx.dst_format = NsFormat::mapStringToFormat(std::string(format));
-        }
-        break;
-        case 4:
         case 'o':
             mainCtx.dst_file = xoptarg;
             break;
-        case 5:
+        case 's':
+            sscanf(xoptarg, "%dx%d", &mainCtx.width, &mainCtx.height);
+            break;
+        case 1: // --if
+            mainCtx.format = NsFormat::mapStringToFormat(std::string(xoptarg));
+            break;
+        case 2: // --os
+            sscanf(xoptarg, "%dx%d", &mainCtx.dst_width, &mainCtx.dst_height);
+            break;
+        case 3: // --cfg
         {
             string configfile = xoptarg;
-            if (!access(configfile.c_str(), 0))
+            if (access(configfile.c_str(), 0))
                 break;
             char keyvalue[256] = {};
-            getToken(configfile, "SCALE", "srcWidth", keyvalue);
-            mainCtx.src_width = atoi(keyvalue);
-            getToken(configfile, "SCALE", "srcHeight", keyvalue);
-            mainCtx.src_height = atoi(keyvalue);
+
+            getToken(configfile, "SCALE", "width", keyvalue);
+            mainCtx.width = atoi(keyvalue);
+            getToken(configfile, "SCALE", "height", keyvalue);
+            mainCtx.height = atoi(keyvalue);
             getToken(configfile, "SCALE", "dstWidth", keyvalue);
             mainCtx.dst_width = atoi(keyvalue);
             getToken(configfile, "SCALE", "dstHeight", keyvalue);
             mainCtx.dst_height = atoi(keyvalue);
             getToken(configfile, "SCALE", "format", keyvalue);
-            mainCtx.src_format = NsFormat::mapStringToFormat(std::string(keyvalue));
-            mainCtx.dst_format = mainCtx.src_format;
+            mainCtx.format = NsFormat::mapStringToFormat(std::string(keyvalue));
             getToken(configfile, "SCALE", "infile", keyvalue);
             mainCtx.src_file = std::string(keyvalue);
             getToken(configfile, "SCALE", "outfile", keyvalue);
             mainCtx.dst_file = std::string(keyvalue);
         }
         break;
-        case 0:
         case 'h':
         case '?':
             print_help();
@@ -133,7 +127,7 @@ int main(int argc, char** argv)
     MainContext* ctx = processCmdline(argc, argv);
 
     if (ctx->src_file.empty() || ctx->dst_file.empty() ||
-        ctx->src_width <= 0 || ctx->src_height <= 0 ||
+        ctx->width <= 0 || ctx->height <= 0 ||
         ctx->dst_width <= 0 || ctx->dst_height <= 0)
     {
         printf("missing required arguments\n");
@@ -141,23 +135,15 @@ int main(int argc, char** argv)
         return -1;
     }
 
-    if (ctx->src_format != ctx->dst_format)
-    {
-        printf("scale requires the same format for src/dst (got %s -> %s)\n",
-            NsFormat::mapFormatToString(ctx->src_format).c_str(),
-            NsFormat::mapFormatToString(ctx->dst_format).c_str());
-        return -1;
-    }
-
-    int format = ctx->src_format;
-    unsigned int srcSize = NsFormat::caculateImageSize(ctx->src_width, ctx->src_height, format);
+    int format = ctx->format;
+    unsigned int srcSize = NsFormat::caculateImageSize(ctx->width, ctx->height, format);
     unsigned int dstSize = NsFormat::caculateImageSize(ctx->dst_width, ctx->dst_height, format);
     unsigned char* srcImage = (unsigned char*)malloc(srcSize);
     unsigned char* dstImage = (unsigned char*)malloc(dstSize);
 
-    NsImage::ImRead(ctx->src_file, ctx->src_width, ctx->src_height, format, srcImage);
+    NsImage::ImRead(ctx->src_file, ctx->width, ctx->height, format, srcImage);
 
-    int ret = NsImage::ImScale(ctx->src_width, ctx->src_height, srcImage,
+    int ret = NsImage::ImScale(ctx->width, ctx->height, srcImage,
         ctx->dst_width, ctx->dst_height, format, dstImage);
     if (ret != 0)
     {
@@ -170,7 +156,7 @@ int main(int argc, char** argv)
     NsImage::ImWrite(ctx->dst_file.c_str(), ctx->dst_width, ctx->dst_height, format, dstImage);
 
     printf("scale %dx%d -> %dx%d (%s) ok: %s -> %s\n",
-        ctx->src_width, ctx->src_height,
+        ctx->width, ctx->height,
         ctx->dst_width, ctx->dst_height,
         NsFormat::mapFormatToString(format).c_str(),
         ctx->src_file.c_str(), ctx->dst_file.c_str());
