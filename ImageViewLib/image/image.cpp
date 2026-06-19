@@ -17,7 +17,6 @@
 
 // GPU-accelerated format conversion (requires OpenGL context)
 #include "formatconv.h"
-#include "glfuncs.h"
 #include "glheadless.h"
 #include <thread>
 
@@ -383,11 +382,10 @@ namespace NsImage
     }
     int ImConvert(int width, int height, int srcFormat, unsigned char* src, int dstFormat, unsigned char* dst)
     {
-#if 0
+#if 1
         // GPU-accelerated path: images > 1080p, RGBA output, GL context available
         static constexpr long long k1080pThreshold = 1920LL * 1080;
-        if (glEnable &&
-            dstFormat == IMAGE_FORMAT_RGBA &&
+        if (dstFormat == IMAGE_FORMAT_RGBA &&
             static_cast<long long>(width) * height > k1080pThreshold)
         {
         bool gpuOk = false;

@@ -46,7 +46,7 @@ include_directories(
 
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/io)
 
-# OpenGL module (optional, requires GLFW+GLAD)
+# OpenGL module (uses glad2 generated sources + GLFW submodule)
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/opengl)
 
 add_library(ImageView STATIC ${SRC_FILE} $<TARGET_OBJECTS:ImageIO>)

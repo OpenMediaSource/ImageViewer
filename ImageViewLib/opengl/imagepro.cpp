@@ -1,16 +1,9 @@
 #include "imagepro.h"
-// Image processing using OpenGL shaders – full example
-// Dependencies: GLFW, GLAD, stb_image, stb_image_write
-// Compile with appropriate flags (see CMakeLists.txt or manual instructions)
-
 #include "shaderloader.h"
 #include "shaders_string.h"
+#include "gl_debug.h"
+#include <glad/glad.h>
 
-// OpenGL loader
-#include "glfuncs.h"
-
-#include <iostream>
-#include <vector>
 #include <cassert>
 
 static GLImageProDesc ImageProDesc[] = {
@@ -70,7 +63,7 @@ void GLImageProcess::createOffScreenBuffer()
     // Create a texture to render into (same size as input image)
     glGenTextures(1, &renderTexture);
     glBindTexture(GL_TEXTURE_2D, renderTexture);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, renderTexture, 0);
@@ -83,7 +76,7 @@ void GLImageProcess::createOffScreenBuffer()
 
     // Check framebuffer completeness
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-        std::cerr << "Framebuffer not complete!" << std::endl;
+        gl_log("Framebuffer not complete!\n");
     }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
@@ -136,14 +129,15 @@ unsigned int GLImageProcess::loadTexture(unsigned char* data, int channels)
     glGenTextures(1, &textureID);
     glBindTexture(GL_TEXTURE_2D, textureID);
 
-    int format = channels == 3 ? GL_RGB : GL_RGBA;
-    glTexImage2D(GL_TEXTURE_2D, 0, format, width, height, 0, format, GL_UNSIGNED_BYTE, data);
+    int internalFormat = channels == 3 ? GL_RGB8 : GL_RGBA8;
+    int pixelFormat = channels == 3 ? GL_RGB : GL_RGBA;
+    glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, width, height, 0, pixelFormat, GL_UNSIGNED_BYTE, data);
     //glGenerateMipmap(GL_TEXTURE_2D);
 
     // set texture filtering parameters
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     return textureID;
 }
@@ -188,49 +182,3 @@ void GLImageProcess::render()
     // Ensure all drawing commands have finished
     glFinish();
 }
-#if 0
-// -----------------------------------------------------------------------------
-//  Main
-// -----------------------------------------------------------------------------
-int main(int argc, char* argv[]) {
-    // ---------- Initialize GLFW and create OpenGL context ----------
-    if (!glfwInit()) {
-        std::cerr << "Failed to initialize GLFW" << std::endl;
-        return -1;
-    }
-    // Request OpenGL 3.3 core profile
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-
-    // Create a hidden window (we only do offscreen rendering)
-    glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
-    GLFWwindow* window = glfwCreateWindow(800, 600, "Image Processor", nullptr, nullptr);
-    if (!window) {
-        std::cerr << "Failed to create GLFW window" << std::endl;
-        glfwTerminate();
-        return -1;
-    }
-    glfwMakeContextCurrent(window);
-
-    // ---------- Load OpenGL function pointers with GLAD ----------
-    if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) {
-        std::cerr << "Failed to initialize GLAD" << std::endl;
-        glfwDestroyWindow(window);
-        glfwTerminate();
-        return -1;
-    }
-    //data, width,height,channles read from image
-    unsigned int type = IMG_PRO_GAUSSIAN_BLUR;
-    GLImageProcess imgPro(data,width,height,channels,type);
-
-    imgPro.render();
-    //output need has same size with data
-    imgPro.readPixel(output);
-    glfwDestroyWindow(window);
-    glfwTerminate();
-
-    std::cout << "Processing finished successfully." << std::endl;
-    return 0;
-}
-#endif

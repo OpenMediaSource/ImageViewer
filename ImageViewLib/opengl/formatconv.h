@@ -10,7 +10,7 @@
  * OpenGL textures, renders a full-screen quad with the appropriate conversion
  * fragment shader, and reads back RGBA result pixels.
  *
- * Uses dynamic OpenGL function pointer loading (glfuncs.h) — no GLAD/GLFW headers needed.
+ * Uses GLAD for OpenGL function loading and GLFW for headless context.
  */
 class GLFormatConverter {
 public:

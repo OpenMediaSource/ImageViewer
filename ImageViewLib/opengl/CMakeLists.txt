@@ -1,16 +1,31 @@
 # OpenGL module for ImageViewLib
-# Uses dynamic function pointer loading (glfuncs.h/cpp) — no GLAD/GLFW headers needed.
+# Uses glad2 for function loading and GLFW for headless context.
 
 cmake_minimum_required(VERSION 3.10)
 project(ImageGL)
 
-# Collect all shader files for dependency tracking
+set(GLAD_DIR ${CMAKE_CURRENT_SOURCE_DIR}/glad)
+add_library(glad STATIC
+    ${GLAD_DIR}/src/glad.c
+)
+target_include_directories(glad PUBLIC ${GLAD_DIR}/include)
+if(MSVC)
+    target_compile_options(glad PRIVATE /w)
+endif()
+
+# --- GLFW ---
+set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/glfw ${CMAKE_CURRENT_BINARY_DIR}/glfw EXCLUDE_FROM_ALL)
+
+# --- Shader generation ---
 file(GLOB_RECURSE SHADER_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.vert
     ${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.frag
 )
 
-# Custom command to regenerate shaders_string.h from .frag/.vert sources
 add_custom_command(
     OUTPUT ${CMAKE_CURRENT_SOURCE_DIR}/shaders_string.h
     COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/procshaders.py
@@ -22,7 +37,7 @@ add_custom_command(
     COMMENT "Generating shaders_string.h from shader sources"
 )
 
-# Collect all source files
+# --- ImageGL library ---
 file(GLOB OPENGL_SRC CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/*.h
@@ -33,21 +48,9 @@ target_include_directories(ImageGL PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../image
 )
+target_link_libraries(ImageGL PUBLIC glad glfw)
 
-# Link against system OpenGL library for symbol resolution
-if(WIN32)
-    target_link_libraries(ImageGL PUBLIC opengl32)
-else()
+# Platform-specific: GLFW needs these on Linux
+if(UNIX)
     target_link_libraries(ImageGL PUBLIC ${CMAKE_DL_LIBS})
-    find_library(LIBGL NAMES GL libGL.so.1 libGL.so)
-    if(LIBGL)
-        target_link_libraries(ImageGL PUBLIC ${LIBGL})
-    endif()
-    # X11 required by glheadless.cpp for headless GL context
-    find_package(X11)
-    if(X11_FOUND)
-        target_include_directories(ImageGL PRIVATE ${X11_INCLUDE_DIR})
-        target_link_libraries(ImageGL PRIVATE ${X11_LIBRARIES})
-        target_compile_definitions(ImageGL PRIVATE HAS_X11)
-    endif()
 endif()

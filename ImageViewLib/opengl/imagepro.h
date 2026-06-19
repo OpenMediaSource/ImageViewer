@@ -51,13 +51,13 @@ private:
     void createOffScreenBuffer();
     unsigned int loadTexture(unsigned char* data, int channels);
 
-    unsigned int VAO;
-    unsigned int VBO;
-    unsigned int EBO;
-    unsigned int fbo;
-    unsigned int renderTexture;
-    unsigned int inputTexture;
-    unsigned int rbo;
+    unsigned int VAO = 0;
+    unsigned int VBO = 0;
+    unsigned int EBO = 0;
+    unsigned int fbo = 0;
+    unsigned int renderTexture = 0;
+    unsigned int inputTexture = 0;
+    unsigned int rbo = 0;
 
     unsigned int width;
     unsigned int height;

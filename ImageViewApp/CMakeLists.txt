@@ -53,9 +53,7 @@ if(WIN32)
         COMMENT "Package ImageViewApp portable green package"
     )
 elseif(UNIX)
-    find_package(OpenGL REQUIRED)
-    find_package(glfw3 REQUIRED)
-    target_link_libraries(${TARGET} ImageView OpenGL::GL glfw $<TARGET_OBJECTS:imgui>)
+    target_link_libraries(${TARGET} ImageView ImageGL $<TARGET_OBJECTS:imgui>)
 
     add_custom_target(package_ImageViewApp_portable
         COMMAND ${CMAKE_COMMAND}

@@ -1,7 +1,8 @@
 #include "formatconv.h"
 #include "shaderloader.h"
 #include "shaders_string.h"
-#include "glfuncs.h"
+#include <glad/glad.h>
+#include <GLFW/glfw3.h>
 #include "imageformat.h"
 #include <cassert>
 #include <cstdio>
@@ -441,39 +442,38 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
     if (!data || !out_rgba || width <= 0 || height <= 0) return false;
 
     // === DEBUG: check GL context and source data ===
-#ifdef _WIN32
-    HGLRC ctx = wglGetCurrentContext();
-    HDC dc = wglGetCurrentDC();
-    DBG("=== GLFormatConverter::convert() entry ===");
-    DBG("  GL context: ctx=%p dc=%p", (void*)ctx, (void*)dc);
-    DBG("  format=%d size=%dx%d", format, width, height);
-    DBG("  src[0..15]: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x",
-        (unsigned)data[0], (unsigned)data[1], (unsigned)data[2], (unsigned)data[3],
-        (unsigned)data[4], (unsigned)data[5], (unsigned)data[6], (unsigned)data[7],
-        (unsigned)data[8], (unsigned)data[9], (unsigned)data[10], (unsigned)data[11],
-        (unsigned)data[12], (unsigned)data[13], (unsigned)data[14], (unsigned)data[15]);
-    // Check if Y plane is all zeros
-    bool yAllZero = true;
-    for (int i = 0; i < width * height && yAllZero; i++)
-        if (data[i] != 0) yAllZero = false;
-    DBG("  Y plane all-zero: %s", yAllZero ? "YES" : "NO");
-    // Check if UV plane is all zeros
-    bool uvAllZero = true;
-    int uvOff = width * height;
-    int uvSize = (width / 2) * (height / 2) * 2;
-    for (int i = 0; i < uvSize && uvAllZero; i++)
-        if (data[uvOff + i] != 0) uvAllZero = false;
-    DBG("  UV plane all-zero: %s", uvAllZero ? "YES" : "NO");
-    // Query GL version
     {
-        int major = 0, minor = 0;
-        glGetIntegerv(0x821B /* GL_MAJOR_VERSION */, &major);
-        glGetIntegerv(0x821C /* GL_MINOR_VERSION */, &minor);
-        GLenum verr = glGetError();
-        DBG("  GL version: %d.%d (err=0x%X)", major, minor, verr);
+        GLFWwindow* ctx = glfwGetCurrentContext();
+        DBG("=== GLFormatConverter::convert() entry ===");
+        DBG("  GL context: %p", (void*)ctx);
+        DBG("  format=%d size=%dx%d", format, width, height);
+        DBG("  src[0..15]: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x",
+            (unsigned)data[0], (unsigned)data[1], (unsigned)data[2], (unsigned)data[3],
+            (unsigned)data[4], (unsigned)data[5], (unsigned)data[6], (unsigned)data[7],
+            (unsigned)data[8], (unsigned)data[9], (unsigned)data[10], (unsigned)data[11],
+            (unsigned)data[12], (unsigned)data[13], (unsigned)data[14], (unsigned)data[15]);
+        // Check if Y plane is all zeros
+        bool yAllZero = true;
+        for (int i = 0; i < width * height && yAllZero; i++)
+            if (data[i] != 0) yAllZero = false;
+        DBG("  Y plane all-zero: %s", yAllZero ? "YES" : "NO");
+        // Check if UV plane is all zeros
+        bool uvAllZero = true;
+        int uvOff = width * height;
+        int uvSize = (width / 2) * (height / 2) * 2;
+        for (int i = 0; i < uvSize && uvAllZero; i++)
+            if (data[uvOff + i] != 0) uvAllZero = false;
+        DBG("  UV plane all-zero: %s", uvAllZero ? "YES" : "NO");
+        // Query GL version
+        {
+            int major = 0, minor = 0;
+            glGetIntegerv(GL_MAJOR_VERSION, &major);
+            glGetIntegerv(GL_MINOR_VERSION, &minor);
+            GLenum verr = glGetError();
+            DBG("  GL version: %d.%d (err=0x%X)", major, minor, verr);
+        }
+        DBG_FLUSH();
     }
-    DBG_FLUSH();
-#endif
     // Force a clean fixed-function state for the full-screen quad pass so the
     // conversion result doesn't depend on whatever the caller had enabled.
     glDisable(GL_DEPTH_TEST);
@@ -569,25 +569,9 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
 
     // Ensure FBO
     if (!generateFBO(width, height)) return false;
+    
+    ShaderLoader shader(default_content, fragShader);
 
-    // --- Shader program cache: compile once per format, reuse across frames ---
-    static std::map<const char*, ShaderLoader*> shaderCache;
-    ShaderLoader* shader = nullptr;
-    auto it = shaderCache.find(fragShader);
-    if (it != shaderCache.end()) {
-        shader = it->second;
-    } else {
-        shader = new ShaderLoader(default_content, fragShader);
-        dbg_check_gl_error("after ShaderLoader constructor");
-        DBG("  Shader valid: %s", shader->isValid() ? "YES" : "NO");
-        if (!shader->isValid()) {
-            DBG("  ERROR: Shader compilation/linking failed for format %d", (int)format);
-            DBG_FLUSH();
-            delete shader;
-            return false;
-        }
-        shaderCache[fragShader] = shader;
-    }
     // Draw
     generateQuad();
     dbg_check_gl_error("after generateQuad()");
@@ -598,7 +582,7 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    shader->use();
+    shader.use();
     // Bind textures and set uniforms
     if (pd.count > 0) {
         // Multi-texture: bind each plane to a separate texture unit
@@ -616,8 +600,8 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
         case IMAGE_FORMAT_P010:
         case IMAGE_FORMAT_P016:
         case IMAGE_FORMAT_P208: // semi-planar 4:2:2
-            shader->setInt("uYtex", 0);
-            shader->setInt("uUVtex", 1);
+            shader.setInt("uYtex", 0);
+            shader.setInt("uUVtex", 1);
             break;
         case IMAGE_FORMAT_I420:
         case IMAGE_FORMAT_444P:
@@ -625,31 +609,31 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
         case IMAGE_FORMAT_411P:
         case IMAGE_FORMAT_411R:
         case IMAGE_FORMAT_I010:
-            shader->setInt("uYtex", 0);
-            shader->setInt("uUtex", 1);
-            shader->setInt("uVtex", 2);
+            shader.setInt("uYtex", 0);
+            shader.setInt("uUtex", 1);
+            shader.setInt("uVtex", 2);
             break;
         case IMAGE_FORMAT_YV12:
         case IMAGE_FORMAT_YV24: // plane order Y/V/U
-            shader->setInt("uYtex", 0);
-            shader->setInt("uVtex", 1);
-            shader->setInt("uUtex", 2);
+            shader.setInt("uYtex", 0);
+            shader.setInt("uVtex", 1);
+            shader.setInt("uUtex", 2);
             break;
         case IMAGE_FORMAT_RGBP:
-            shader->setInt("uRtex", 0);
-            shader->setInt("uGtex", 1);
-            shader->setInt("uBtex", 2);
+            shader.setInt("uRtex", 0);
+            shader.setInt("uGtex", 1);
+            shader.setInt("uBtex", 2);
             break;
         case IMAGE_FORMAT_BGRP:
-            shader->setInt("uRtex", 2);
-            shader->setInt("uGtex", 1);
-            shader->setInt("uBtex", 0);
+            shader.setInt("uRtex", 2);
+            shader.setInt("uGtex", 1);
+            shader.setInt("uBtex", 0);
             break;
         case IMAGE_FORMAT_YV32:
-            shader->setInt("uYtex", 0);
-            shader->setInt("uVtex", 1);
-            shader->setInt("uUtex", 2);
-            shader->setInt("uAtex", 3);
+            shader.setInt("uYtex", 0);
+            shader.setInt("uVtex", 1);
+            shader.setInt("uUtex", 2);
+            shader.setInt("uAtex", 3);
             break;
         }
     }
@@ -657,11 +641,11 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
         // Single texture: bind to unit 0
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, textures[0]);
-        shader->setInt("display", 0);
+        shader.setInt("display", 0);
     }
 
     // Set resolution uniform (used by some shaders)
-    shader->setVec2("res", (float)width, (float)height);
+    shader.setVec2("res", (float)width, (float)height);
 
     glBindVertexArray(VAO);
     glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);

@@ -1,7 +1,7 @@
 // ShaderLoader.cpp
 #include "ShaderLoader.h"
-#include "glfuncs.h"
-#include <iostream>
+#include "gl_debug.h"
+#include <glad/glad.h>
 #include <cstdio>
 
 // DEBUG: file-based error tracking
@@ -46,7 +46,7 @@ ShaderLoader::ShaderLoader(const std::string& vertexCode, const std::string& fra
     if (!success) {
         glGetProgramInfoLog(programID, 512, NULL, infoLog);
         SLDBG("link FAILED: %s", infoLog);
-        std::cerr << "ERROR::SHADER::PROGRAM::LINKING_FAILED\n" << infoLog << std::endl;
+        gl_log("ERROR::SHADER::PROGRAM::LINKING_FAILED\n%s\n", infoLog);
     } else {
         linked = true;
     }
@@ -109,7 +109,8 @@ unsigned int ShaderLoader::compileShader(unsigned int type, const std::string& s
         glGetShaderInfoLog(shader, 512, NULL, infoLog);
         SLDBG("compile FAILED: %s", infoLog);
         std::string shaderType = (type == GL_VERTEX_SHADER) ? "VERTEX" : "FRAGMENT";
-        std::cerr << "ERROR::SHADER::" << shaderType << "::COMPILATION_FAILED\n" << infoLog << std::endl;
+        gl_log("ERROR::SHADER::%s::COMPILATION_FAILED\n%s\n",
+               shaderType.c_str(), infoLog);
     }
     return shader;
 }
@@ -120,7 +121,7 @@ unsigned int ShaderLoader::getUniformLocation(const std::string& name) const {
 
     int location = glGetUniformLocation(programID, name.c_str());
     if (location == -1)
-        std::cerr << "WARNING::UNIFORM::" << name << " not found in shader" << std::endl;
+        gl_log("WARNING::UNIFORM::%s not found in shader\n", name.c_str());
     uniformLocationCache[name] = location;
     return location;
 }
