@@ -12,6 +12,7 @@
 #include "imageformat.h"
 #include "inireader.h"
 #include "glheadless.h"
+#include "formatconv.h"
 
 using namespace std;
 
@@ -25,6 +26,7 @@ typedef struct _MainContext
     int dst_format;
     string normal_file;
     string config_file;
+    bool hw;
 } MainContext;
 
 static int print_help(void)
@@ -37,6 +39,7 @@ static int print_help(void)
     printf("   --if       input format  (e.g. NV12, RGB24, RGBA)\n");
     printf("   --of       output format (e.g. NV12, RGB24, RGBA)\n");
     printf("   --pic      output normal picture file, e.g. bmp, ppm, jpg\n");
+    printf("   --hw       use GPU (OpenGL) for format conversion\n");
     printf("   --cfg      input config file\n");
     printf("   --help,-h  show this help\n");
     printf("\n<examples>\n");
@@ -70,6 +73,7 @@ static MainContext* processCmdline(int argc, char* argv[])
         {"if",   xrequired_argument, NULL, 1},
         {"of",   xrequired_argument, NULL, 2},
         {"pic",  xrequired_argument, NULL, 3},
+        {"hw",   xno_argument,       NULL, 5},
         {"cfg",  xrequired_argument, NULL, 4},
         {NULL, xno_argument, NULL, 0}
     };
@@ -96,6 +100,9 @@ static MainContext* processCmdline(int argc, char* argv[])
             break;
         case 3: // --pic
             mainCtx.normal_file = xoptarg;
+            break;
+        case 5: // --hw
+            mainCtx.hw = true;
             break;
         case 4: // --cfg
         {
@@ -192,7 +199,44 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    NsImage::ImConvert(width, height, sformat, srcImage, dformat, dstImage);
+    if (ctx->hw)
+    {
+        // GPU-accelerated path: convert source → RGBA on GPU, then to destination
+        if (glInitHeadless() == 0 && glMakeHeadlessCurrent())
+        {
+            GLFormatConverter gpuConverter;
+            unsigned char* rgbaBuf = (unsigned char*)malloc(static_cast<size_t>(width) * height * 4);
+            if (rgbaBuf && gpuConverter.convert(srcImage, sformat, width, height, rgbaBuf))
+            {
+                if (dformat == NsFormat::IMAGE_FORMAT_RGBA)
+                {
+                    memcpy(dstImage, rgbaBuf, static_cast<size_t>(width) * height * 4);
+                }
+                else
+                {
+                    NsImage::ImConvert(width, height, NsFormat::IMAGE_FORMAT_RGBA,
+                                       rgbaBuf, dformat, dstImage);
+                }
+            }
+            else
+            {
+                printf("GPU conversion failed, fallback to CPU\n");
+                NsImage::ImConvert(width, height, sformat, srcImage, dformat, dstImage);
+            }
+            free(rgbaBuf);
+            glMakeHeadlessNotCurrent();
+        }
+        else
+        {
+            printf("GPU init failed, fallback to CPU\n");
+            NsImage::ImConvert(width, height, sformat, srcImage, dformat, dstImage);
+        }
+        glShutdownHeadless();
+    }
+    else
+    {
+        NsImage::ImConvert(width, height, sformat, srcImage, dformat, dstImage);
+    }
     NsImage::ImWrite(ctx->dst_file.c_str(), width, height, dformat, dstImage);
 
     if (!ctx->normal_file.empty())

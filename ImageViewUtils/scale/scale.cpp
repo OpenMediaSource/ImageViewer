@@ -12,6 +12,8 @@
 #include "image.h"
 #include "imageformat.h"
 #include "inireader.h"
+#include "glheadless.h"
+#include "formatconv.h"
 
 using namespace std;
 
@@ -25,6 +27,7 @@ typedef struct _MainContext
     int dst_width;
     int dst_height;
     string config_file;
+    bool hw;
 } MainContext;
 
 static int print_help(void)
@@ -36,6 +39,7 @@ static int print_help(void)
     printf("   --size,-s  input size, <width>x<height>\n");
     printf("   --if       input format (e.g. NV12, RGB24, RGBA)\n");
     printf("   --os       output size, <width>x<height>\n");
+    printf("   --hw       use GPU (OpenGL) for format conversion\n");
     printf("   --cfg      input config file\n");
     printf("   --help,-h  show this help\n");
     printf("\n<examples>\n");
@@ -66,6 +70,7 @@ static MainContext* processCmdline(int argc, char* argv[])
         {"size", xrequired_argument, NULL, 's'},
         {"if",   xrequired_argument, NULL, 1},
         {"os",   xrequired_argument, NULL, 2},
+        {"hw",   xno_argument,       NULL, 4},
         {"cfg",  xrequired_argument, NULL, 3},
         {NULL, xno_argument, NULL, 0}
     };
@@ -89,6 +94,9 @@ static MainContext* processCmdline(int argc, char* argv[])
             break;
         case 2: // --os
             sscanf(xoptarg, "%dx%d", &mainCtx.dst_width, &mainCtx.dst_height);
+            break;
+        case 4: // --hw
+            mainCtx.hw = true;
             break;
         case 3: // --cfg
         {
@@ -143,8 +151,52 @@ int main(int argc, char** argv)
 
     NsImage::ImRead(ctx->src_file, ctx->width, ctx->height, format, srcImage);
 
-    int ret = NsImage::ImScale(ctx->width, ctx->height, srcImage,
-        ctx->dst_width, ctx->dst_height, format, dstImage);
+    int ret = 0;
+    if (ctx->hw)
+    {
+        // GPU path: convert source → RGBA, scale RGBA, convert back
+        if (glInitHeadless() == 0 && glMakeHeadlessCurrent())
+        {
+            GLFormatConverter gpuConverter;
+            size_t rgbaSrcSize = static_cast<size_t>(ctx->width) * ctx->height * 4;
+            size_t rgbaDstSize = static_cast<size_t>(ctx->dst_width) * ctx->dst_height * 4;
+            unsigned char* rgbaSrc = (unsigned char*)malloc(rgbaSrcSize);
+            unsigned char* rgbaDst = (unsigned char*)malloc(rgbaDstSize);
+
+            if (rgbaSrc && rgbaDst &&
+                gpuConverter.convert(srcImage, format, ctx->width, ctx->height, rgbaSrc))
+            {
+                ret = NsImage::ImScale(ctx->width, ctx->height, rgbaSrc,
+                    ctx->dst_width, ctx->dst_height, NsFormat::IMAGE_FORMAT_RGBA, rgbaDst);
+                if (ret == 0)
+                {
+                    ret = NsImage::ImConvert(ctx->dst_width, ctx->dst_height,
+                        NsFormat::IMAGE_FORMAT_RGBA, rgbaDst, format, dstImage);
+                }
+            }
+            else
+            {
+                printf("GPU conversion failed, fallback to CPU\n");
+                ret = NsImage::ImScale(ctx->width, ctx->height, srcImage,
+                    ctx->dst_width, ctx->dst_height, format, dstImage);
+            }
+            free(rgbaSrc);
+            free(rgbaDst);
+            glMakeHeadlessNotCurrent();
+        }
+        else
+        {
+            printf("GPU init failed, fallback to CPU\n");
+            ret = NsImage::ImScale(ctx->width, ctx->height, srcImage,
+                ctx->dst_width, ctx->dst_height, format, dstImage);
+        }
+        glShutdownHeadless();
+    }
+    else
+    {
+        ret = NsImage::ImScale(ctx->width, ctx->height, srcImage,
+            ctx->dst_width, ctx->dst_height, format, dstImage);
+    }
     if (ret != 0)
     {
         printf("ImScale failed: %d\n", ret);
