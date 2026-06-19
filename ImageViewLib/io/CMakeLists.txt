@@ -83,9 +83,6 @@ endif()
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libwebp")
     list(FILTER SRC_FILE EXCLUDE REGEX ".*/libwebp/.*")
 endif()
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/glfw")
-    list(FILTER SRC_FILE EXCLUDE REGEX ".*/glfw/.*")
-endif()
 
 add_library(ImageIO OBJECT ${SRC_FILE} )
 

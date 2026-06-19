@@ -4,9 +4,12 @@
 #include <cstdio>
 #include <cstdarg>
 
+static bool gl_debug_en = false;
 // Shared debug log file for OpenGL module.  stderr is invisible in Windows GUI
 // apps, so all error/diagnostic output goes here for post-mortem analysis.
 inline FILE* gl_debug_file() {
+    if(!gl_debug_en)
+        return nullptr;
     static FILE* f = nullptr;
     if (!f) f = fopen("glconv_debug.log", "a");
     return f;
