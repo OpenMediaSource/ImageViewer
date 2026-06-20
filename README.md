@@ -171,11 +171,6 @@ ImageViewer/
 │   │       ├── memoryEditor/       # 内存十六进制编辑器
 │   │       ├── imgInspect/         # 像素探针
 │   │       └── imGuiNotify/        # Toast 通知
-│   └── src/                        # Qt 实验性版本 (开发中)
-│       ├── mainwindow.h/cpp
-│       ├── imageview.h/cpp
-│       ├── imagetabwidget.h/cpp
-│       └── ...
 │
 ├── ImageViewLib/                   # 图像处理核心库
 │   ├── CMakeLists.txt
