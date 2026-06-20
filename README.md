@@ -4,7 +4,7 @@
 [![C++ Standard](https://img.shields.io/badge/C%2B%2B-17-blue.svg)](https://en.cppreference.com/w/cpp/17)
 [![Build System](https://img.shields.io/badge/build-CMake-green.svg)](https://cmake.org/)
 
-ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图像查看器、图像处理核心库、命令行格式转换工具和单元测试框架。
+ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图像查看器、图像处理核心库、命令行工具集和单元测试框架。
 
 ---
 
@@ -39,7 +39,7 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 
 ### ImageViewApp — GUI 图像查看器
 
-基于 **Dear ImGui** + **OpenGL** 的跨平台桌面图像查看器，提供：
+基于 **Dear ImGui** + **OpenGL**（GLAD + GLFW）的跨平台桌面图像查看器，提供：
 
 - 图像文件打开与预览（支持缩放、平移）
 - **拖放打开**（从资源管理器拖放图片/文件夹到窗口直接打开）
@@ -69,16 +69,20 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 | **图像核心** | `image/` | Mat 类（类 OpenCV API）、格式定义、**统一错误码体系** |
 | **格式转换** | `process/` | RGB ↔ YUV ↔ RAW ↔ GRAY 全格式互转 |
 | **图像处理** | `process/` | 缩放、旋转、去噪、色彩空间转换 |
-| **OpenGL 工具** | `opengl/` | 着色器加载、GPU 图像处理 |
+| **OpenGL GPU 加速** | `opengl/` | GLAD2 函数加载 + GLFW 上下文、着色器驱动格式转换（GLFormatConverter）、无头渲染（glheadless） |
 | **工具函数** | `utils/` | 日志系统、文件工具、trace 调试 |
 
 ### ImageViewUtils — 命令行工具
 
-基于 ImageViewLib 的命令行图像处理工具 `formattrans`，支持：
+基于 ImageViewLib 的命令行图像处理工具集：
 
-- 批量图像格式转换
-- 自定义输入/输出分辨率与格式
-- 适用于自动化测试流水线
+| 工具 | 功能 | GPU 加速 |
+|------|------|----------|
+| `formattrans` | 图像格式转换 | `--hw` 选项 |
+| `scale` | 图像缩放 | `--hw` 选项 |
+| `rotate` | 图像旋转 | `--hw` 选项 |
+
+所有工具支持 `--size/-s` + `--if` 参数风格，可配合自动化流水线使用。
 
 ### ImageViewTest — 单元测试
 
@@ -102,19 +106,19 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 
 ### 标准图像格式（可读写）
 
-| 格式 | 扩展名 | 读 | 写 |
-|------|--------|----|-----|
-| PNG | `.png` | ✅ | ✅ |
-| JPEG | `.jpg` `.jpeg` | ✅ | ✅ |
-| BMP | `.bmp` | ✅ | ✅ |
-| GIF | `.gif` | ✅ (多帧) | ✅ |
-| TIFF | `.tiff` `.tif` | ✅ (多页) | ✅ |
-| PPM | `.ppm` | ✅ | ✅ |
-| PGM | `.pgm` | ✅ | ✅ |
-| PBM | `.pbm` | ✅ | ✅ |
-| WebP | `.webp` | ✅ | ✅ (需 libwebp) |
-| HEIF | `.heif` `.heic` | ✅ (需 libheif) | ✅ (需 libheif) |
-| AVIF | `.avif` | ✅ (需 libheif) | ✅ (需 libheif) |
+| 格式 | 扩展名 | 读 | 写 | 说明 |
+|------|--------|----|-----|------|
+| PNG | `.png` | ✅ | ✅ | |
+| JPEG | `.jpg` `.jpeg` | ✅ | ✅ | |
+| BMP | `.bmp` | ✅ | ✅ | |
+| GIF | `.gif` | ✅ (多帧) | ✅ | |
+| TIFF | `.tiff` `.tif` | ✅ (多页) | ✅ | |
+| PPM | `.ppm` | ✅ | ✅ | |
+| PGM | `.pgm` | ✅ | ✅ | |
+| PBM | `.pbm` | ✅ | ✅ | |
+| WebP | `.webp` | ✅ | ✅ | 需 libwebp |
+| HEIF | `.heif` `.heic` | ✅ | ✅ | 需 libheif（可选） |
+| AVIF | `.avif` | ✅ | ✅ | 需 libheif（可选） |
 
 ### RGB 格式系列
 
@@ -194,8 +198,9 @@ ImageViewer/
 │   │   ├── imagetiff.h / .cpp      # TIFF 编解码（多页支持）
 │   │   ├── imagexpm.h              # XBM/XPM 编解码
 │   │   ├── imagewebp.h / .cpp      # WebP 编解码 (libwebp)
-│   │   ├── imageheif.h / .cpp      # HEIF/AVIF 编解码 (libheif)
+│   │   ├── imageheif.h / .cpp      # HEIF/AVIF 编解码 (libheif, 可选)
 │   │   ├── imagetiff/              # TinyTIFF 子库
+│   │   ├── libwebp/                # libwebp 子模块
 │   │   └── libheif/                # libheif 子模块 (可选)
 │   ├── process/                    # 图像处理
 │   │   ├── imagefmttrans.h / .cpp  # 格式转换调度
@@ -203,10 +208,17 @@ ImageViewer/
 │   │   ├── imagescale.h / .cpp     # 图像缩放
 │   │   ├── imagerotate.h / .cpp    # 图像旋转
 │   │   └── imagedenoise.h / .cpp   # 图像去噪
-│   ├── opengl/                     # OpenGL 工具
+│   ├── opengl/                     # OpenGL GPU 加速
+│   │   ├── glad/                   # glad2 OpenGL 函数加载器
+│   │   ├── glfw/                   # GLFW 窗口/上下文管理
+│   │   ├── shaders/                # GLSL 着色器源文件
+│   │   ├── shaders_string.h        # 内嵌 GLSL 源码（自动生成）
+│   │   ├── procshaders.py          # 着色器代码生成脚本
+│   │   ├── formatconv.h / .cpp     # GPU 格式转换器
+│   │   ├── glheadless.h / .cpp     # 无头 OpenGL 上下文
 │   │   ├── imagepro.h / .cpp       # GPU 图像处理
 │   │   ├── shaderloader.h / .cpp   # 着色器加载器
-│   │   └── shaders_string.h        # 内嵌 GLSL 源码
+│   │   └── gl_debug.h              # OpenGL 调试日志
 │   ├── utils/                      # 工具函数
 │   │   ├── imageutils.h / .cpp     # 文件与字符串工具
 │   │   ├── log.h / .cpp            # 日志系统
@@ -218,8 +230,12 @@ ImageViewer/
 │   ├── common/
 │   │   ├── cmdline.h               # 命令行解析
 │   │   └── inireader.h / .cpp      # INI 配置读取
-│   └── formattrans/
-│       └── formatrans.cpp          # 格式转换主程序
+│   ├── formattrans/
+│   │   └── formatrans.cpp          # 格式转换主程序
+│   ├── scale/
+│   │   └── scale.cpp               # 图像缩放工具
+│   └── rotate/
+│       └── rotate.cpp              # 图像旋转工具
 │
 ├── ImageViewTest/                  # 单元测试
 │   ├── CMakeLists.txt
@@ -245,9 +261,13 @@ ImageViewer/
 | 库 | 版本 | 用途 | 许可 |
 |----|------|------|------|
 | [Dear ImGui](https://github.com/ocornut/imgui) | latest | GUI 框架 | MIT |
+| [GLAD2](https://github.com/Dav1dde/glad) | 2.x | OpenGL 函数加载 | MIT / Apache 2.0 |
+| [GLFW](https://github.com/glfw/glfw) | 3.x | 窗口与 OpenGL 上下文管理 | Zlib |
 | [Eigen](https://eigen.tuxfamily.org/) | 3.x | 线性代数 / 矩阵运算 | MPL 2.0 |
 | [stb](https://github.com/nothings/stb) | latest | 图像编解码 (PNG/JPEG/BMP) | MIT / Public Domain |
 | [TinyTIFF](https://github.com/jkriege2/TinyTIFF) | 3.x | TIFF 读写 | LGPL |
+| [libwebp](https://github.com/webmproject/libwebp) | latest | WebP 编解码 | BSD-3 |
+| [libheif](https://github.com/strukturag/libheif) | 1.x | HEIF/AVIF 编解码 (可选) | LGPL |
 | [Google Test](https://github.com/google/googletest) | 1.x | 单元测试框架 | BSD-3 |
 | [imageinfo](https://github.com/xiaozhuai/imageinfo) | latest | 图像格式探测 | MIT |
 
@@ -313,7 +333,9 @@ cmake --build build --parallel 8
 |------|------|
 | `ImageViewApp` | `ImageViewApp.exe` (Windows GUI) |
 | `ImageView` | `libImageView.a` (静态库) |
-| `formattrans` | `formattrans(.exe)` (命令行工具) |
+| `formattrans` | `formattrans(.exe)` (格式转换工具) |
+| `scale` | `scale(.exe)` (图像缩放工具) |
+| `rotate` | `rotate(.exe)` (图像旋转工具) |
 | `ImageViewTest` | 单元测试可执行文件 |
 
 ---
@@ -361,25 +383,48 @@ build_rel/dist/ImageViewer-linux-x64-portable.tar.gz
 - **File → Recent Files**: 最近打开的 10 个文件（灰显已删除的文件，Tooltip 显示完整路径）
 - **File → Clear Recent Files**: 清空最近文件列表
 - **F11 / Ctrl+F**: 切换图像窗口最大化（无边栏全屏）
-- **Image Window → View → Maximize (F11/Ctrl+F)**: 菜单切换最大化
-- **Image Window → View → CtrlPanel**: 显示缩放/平移控制面板
-- **Image Window → View → HexPanel**: 打开像素级十六进制编辑器
-- **Image Window → Operation → Format Trans**: 格式转换与导出
-- **Shift+Click**: 在图像上探针查看像素值
+- **图像窗口选项卡**:
+  - **View**: 图像显示区域（缩放/平移/Shift+Click 像素探针）
+  - **Info**: 图像信息（分辨率、格式、文件大小）
+  - **Hex**: 像素级十六进制编辑器
+  - **Convert**: 格式转换与导出
 - **Settings → FontSize**: 调整 UI 字体大小
 - **Tools → ColorPicker**: 取色器工具
 
-### formattrans (命令行)
+### formattrans — 格式转换
 
 ```bash
 # 基本格式转换
 formattrans -i input.rgb --is 1920x1080@RGB24 --os 1920x1080@NV12 -o output.yuv
 
+# GPU 加速转换
+formattrans -i input.rgb --is 1920x1080@RGB24 --os 1920x1080@NV12 -o output.yuv --hw
+
 # 转换并生成预览图
 formattrans -i input.yuv --is 640x480@NV12 --os 640x480@BGRA -o output.rgb --pic preview.bmp
 ```
 
-参数说明：
+### scale — 图像缩放
+
+```bash
+# CPU 缩放
+scale -i input.rgb --is 1920x1080@RGB24 --os 640x480@RGB24 -o output.rgb
+
+# GPU 加速缩放
+scale -i input.rgb --is 1920x1080@RGB24 --os 640x480@RGB24 -o output.rgb --hw
+```
+
+### rotate — 图像旋转
+
+```bash
+# CPU 旋转 (90/180/270 度)
+rotate -i input.rgb --is 1920x1080@RGB24 --os 1080x1920@RGB24 -o output.rgb
+
+# GPU 加速旋转
+rotate -i input.rgb --is 1920x1080@RGB24 --os 1080x1920@RGB24 -o output.rgb --hw
+```
+
+### 通用参数说明
 
 | 参数 | 说明 |
 |------|------|
@@ -388,6 +433,7 @@ formattrans -i input.yuv --is 640x480@NV12 --os 640x480@BGRA -o output.rgb --pic
 | `--os WxH@FORMAT` | 输出分辨率与格式 |
 | `-o <file>` | 输出文件路径 |
 | `--pic <file>` | 将输出同时保存为图片预览 |
+| `--hw` | 启用 OpenGL GPU 硬件加速 |
 
 ---
 
