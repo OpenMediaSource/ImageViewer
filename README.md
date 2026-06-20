@@ -57,7 +57,6 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 - 图像探针（Shift+点击查看像素值）
 - **跨平台支持**（Windows / Linux）
 
-> 另有一个基于 **Qt** 的实验性版本位于 [ImageViewApp/src/](ImageViewApp/src/)，目前开发中。
 
 ### ImageViewLib — 图像处理核心库
 
