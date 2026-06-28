@@ -25,6 +25,17 @@ if(WITH_LIBWEBP)
         endif()
         message(STATUS "WebP support: ENABLED (system libwebp)")
     elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libwebp/CMakeLists.txt")
+        # Suppress CLI tools and extras — we only need the webp library
+        set(WEBP_BUILD_ANIM_UTILS OFF CACHE BOOL "" FORCE)
+        set(WEBP_BUILD_CWEBP OFF CACHE BOOL "" FORCE)
+        set(WEBP_BUILD_DWEBP OFF CACHE BOOL "" FORCE)
+        set(WEBP_BUILD_GIF2WEBP OFF CACHE BOOL "" FORCE)
+        set(WEBP_BUILD_IMG2WEBP OFF CACHE BOOL "" FORCE)
+        set(WEBP_BUILD_VWEBP OFF CACHE BOOL "" FORCE)
+        set(WEBP_BUILD_WEBPINFO OFF CACHE BOOL "" FORCE)
+        set(WEBP_BUILD_LIBWEBPMUX OFF CACHE BOOL "" FORCE)
+        set(WEBP_BUILD_WEBPMUX OFF CACHE BOOL "" FORCE)
+        set(WEBP_BUILD_EXTRAS OFF CACHE BOOL "" FORCE)
         add_subdirectory(libwebp EXCLUDE_FROM_ALL)
         set(WebP_FOUND TRUE)
         set(WebP_LIBRARIES webp)
@@ -72,6 +83,8 @@ else()
 endif()
 
 # ---- LibRaw integration ----
+# LibRaw removed CMake support in 2014 (per README.cmake) — no CMakeLists.txt
+# in the submodule, so build logic must be inlined here.
 option(WITH_LIBRAW "Enable camera RAW support via LibRaw" ON)
 
 if(WITH_LIBRAW)
