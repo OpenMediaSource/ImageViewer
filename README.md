@@ -464,6 +464,12 @@ rotate -i input.rgb --is 1920x1080@RGB24 --os 1080x1920@RGB24 -o output.rgb --hw
 
 ---
 
+## 隐私策略
+
+本软件是完全离线的本地应用程序，不收集任何个人信息，不进行网络通信。详见 [隐私策略](doc/privacy-policy.md)。
+
+---
+
 ## 许可证
 
 本项目基于 [MIT License](LICENSE) 开源。
