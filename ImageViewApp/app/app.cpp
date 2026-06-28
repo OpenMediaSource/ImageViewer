@@ -1034,11 +1034,11 @@ namespace Application
                 IMGUI_APP_MARKER("Help");
                 if (ImGui::BeginMenu(_T("DebugLog")))
                 {
-                    ImGui::MenuItem(_T("Show Log"), "", &APPCtx->ShowAppLog);
+                    //ImGui::MenuItem(_T("Show Log"), "", &APPCtx->ShowAppLog);
                     ImGui::MenuItem(_T("Show FPS"), "", &APPCtx->ShowFps);
                     ImGui::EndMenu();
                 }
-                ImGui::MenuItem(_T("ColorPicker"), "", &APPCtx->ShowAppColorPicker);
+                //ImGui::MenuItem(_T("ColorPicker"), "", &APPCtx->ShowAppColorPicker);
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu(_T("Help")))
