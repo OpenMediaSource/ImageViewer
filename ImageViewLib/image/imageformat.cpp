@@ -32,6 +32,7 @@ namespace NsFormat
 		{"WEBP", {IMAGE_FORMAT_WEBP,-1,8,1}},
 		{"HEIF", {IMAGE_FORMAT_HEIF,-1,8,1}},
 		{"AVIF", {IMAGE_FORMAT_AVIF,-1,8,1}},
+		{"RAW", {IMAGE_FORMAT_RAW,-1,8,1}},
 		// YUV series
 		/*
 		YUV,AYUV,444P,YV24,YV32,Y410,Y416,YUY2

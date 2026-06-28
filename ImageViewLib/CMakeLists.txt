@@ -67,4 +67,10 @@ if(TARGET heif)
     target_link_libraries(ImageView PRIVATE heif)
 endif()
 
+# ---- LibRaw linkage ----
+if(LibRaw_FOUND)
+    target_compile_definitions(ImageView PRIVATE HAS_LIBRAW)
+    target_link_libraries(ImageView PRIVATE ${LibRaw_LIBRARIES})
+endif()
+
 # add_library(ImageView SHARED ${SRC_FILE})

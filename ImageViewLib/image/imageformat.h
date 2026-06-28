@@ -35,6 +35,7 @@ namespace NsFormat
         IMAGE_FORMAT_WEBP,
         IMAGE_FORMAT_HEIF,
         IMAGE_FORMAT_AVIF,
+        IMAGE_FORMAT_RAW,
         IMAGE_FORMAT_NORMAL_MAX,
         // YUV444 series
         IMAGE_FORMAT_YUV,

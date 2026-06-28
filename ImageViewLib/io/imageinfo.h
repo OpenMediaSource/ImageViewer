@@ -111,6 +111,7 @@ namespace imageinfo {
         kFormatI420,
         kFormatYuy2,
         kFormatYuyv,
+        kFormatRaw,
         //
         FORMAT_END,
         FORMAT_COUNT = FORMAT_END - 1,
@@ -1634,6 +1635,34 @@ namespace imageinfo {
 // Main heuristic guessing function.
 // Tries common formats and checks if the data size matches a known resolution.
 // -----------------------------------------------------------------------------
+inline bool try_raw(ReadInterface& ri, size_t length, ImageInfo& info) {
+    if (length < 8) return false;
+    auto buffer = ri.read_buffer(0, 8);
+
+    // TIFF-based RAW (CR2, NEF, DNG, ARW, ORF, etc.) — same header as TIFF
+    if (buffer.cmp(0, 4, "II\x1a\x00") || buffer.cmp(0, 4, "MM\x00\x2a")) {
+        info = ImageInfo(kFormatRaw, "raw", "raw", "image/x-raw");
+        info.set_size(-1, -1);
+        return true;
+    }
+
+    // MRW (Minolta raw)
+    if (buffer.cmp(0, 4, "\x00MRM")) {
+        info = ImageInfo(kFormatRaw, "raw", "raw", "image/x-raw");
+        info.set_size(-1, -1);
+        return true;
+    }
+
+    // RAF (Fujifilm raw)
+    if (buffer.cmp(0, 8, "FUJIFILM")) {
+        info = ImageInfo(kFormatRaw, "raw", "raw", "image/x-raw");
+        info.set_size(-1, -1);
+        return true;
+    }
+
+    return false;
+}
+
 inline bool try_img(ReadInterface& ri, size_t length, ImageInfo& info) {
     // Format specification: name, required alignment, and function to compute
     // expected data size from width and height.
@@ -1774,6 +1803,7 @@ inline bool try_img(ReadInterface& ri, size_t length, ImageInfo& info) {
         kDetectorIndexI420,
         kDetectorIndexYuy2,
         kDetectorIndexYuyv,
+        kDetectorIndexRaw,
         //
         DETECTOR_COUNT
     };
@@ -1847,7 +1877,8 @@ inline bool try_img(ReadInterface& ri, size_t length, ImageInfo& info) {
             { kFormatP010,                kDetectorIndexP010,                  try_img},
             { kFormatI420,                kDetectorIndexI420,                  try_img},
             { kFormatYuy2,                kDetectorIndexYuy2,                  try_img},
-            { kFormatYuyv,                kDetectorIndexYuyv,                  try_img}
+            { kFormatYuyv,                kDetectorIndexYuyv,                  try_img},
+            { kFormatRaw,              kDetectorIndexRaw,                 try_raw}
         };
         static_assert(FORMAT_COUNT == countof(dl), "FORMAT_COUNT != countof(dl)");
         static_assert(check_format_order(dl), "Format order is incorrect");

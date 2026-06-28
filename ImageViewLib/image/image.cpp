@@ -560,6 +560,7 @@ namespace NsImage
         case imageinfo::kFormatI420: { format = IMAGE_FORMAT_I420;}break;
         case imageinfo::kFormatYuy2: { format = IMAGE_FORMAT_YUY2;}break;
         case imageinfo::kFormatYuyv: { format = IMAGE_FORMAT_YUY2;}break;
+        case imageinfo::kFormatRaw: { format = IMAGE_FORMAT_RAW; }break;
         default:
             break;
         }

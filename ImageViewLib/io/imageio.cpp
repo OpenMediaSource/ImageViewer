@@ -7,6 +7,7 @@
 #include "imagexpm.h"
 #include "imagewebp.h"
 #include "imageheif.h"
+#include "imageraw.h"
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
 #define STB_IMAGE_IMPLEMENTATION
@@ -72,6 +73,14 @@ namespace NsImageIO
             int type = PPMType_FMT_P4;
             result = PpmRead(m_fileName.c_str(), m_width, m_height, m_channels, type, img);
         }
+#ifdef HAS_LIBRAW
+        else if (m_desc == "cr2" || m_desc == "nef" || m_desc == "arw" ||
+                 m_desc == "dng" || m_desc == "orf" || m_desc == "rw2" ||
+                 m_desc == "pef" || m_desc == "raf" || m_desc == "srw" ||
+                 m_desc == "crw" || m_format == imageinfo::kFormatRaw) {
+            result = RawRead(m_fileName.c_str(), m_width, m_height, m_channels, img);
+        }
+#endif
         else if (m_desc == "tiff" || m_desc == "tif" || m_format == imageinfo::kFormatTiff) {
             // Close previous handle if re-reading
             if (m_tiffHandle) { TiffUnload(m_tiffHandle); m_tiffHandle = nullptr; }

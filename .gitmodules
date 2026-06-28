@@ -12,3 +12,6 @@
 [submodule "ImageViewLib/opengl/glad"]
 	path = ImageViewLib/opengl/glad
 	url = https://gitee.com/open-linux/glad.git
+[submodule "ImageViewLib/io/libraw"]
+	path = ImageViewLib/io/libraw
+	url = https://gitee.com/OpenMedia/LibRaw.git
