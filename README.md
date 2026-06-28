@@ -54,6 +54,7 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 - 像素级内存编辑器（Hex 视图）
 - 色域转换（sRGB ↔ XYZ）
 - 可调节的字体大小与 UI 主题
+- **多语言支持**（中文/英文，启动时自动检测系统语言，支持运行时切换）
 - 图像探针（Shift+点击查看像素值）
 - **跨平台支持**（Windows / Linux）
 
@@ -158,10 +159,15 @@ ImageViewer/
 │
 ├── ImageViewApp/                   # GUI 应用程序
 │   ├── CMakeLists.txt
+│   ├── config.h.in                 # 构建配置模板
 │   ├── app/
 │   │   ├── app.h                   # 应用上下文与状态定义
 │   │   ├── app.cpp                 # UI 渲染逻辑 (Dear ImGui)
+│   │   ├── i18n.h                  # 多语言支持接口
+│   │   ├── i18n.cpp                # 多语言支持实现
 │   │   └── main.cpp                # Win32 + OpenGL 入口
+│   ├── res/
+│   │   └── i18n_zh_CN.lang         # 中文翻译文件
 │   ├── imgui/                      # Dear ImGui 库源码
 │   │   ├── imgui.cpp / imgui.h
 │   │   ├── backend/                # Win32 / OpenGL3 后端
@@ -383,6 +389,7 @@ build_rel/dist/ImageViewer-linux-x64-portable.tar.gz
   - **Hex**: 像素级十六进制编辑器
   - **Convert**: 格式转换与导出
 - **Settings → FontSize**: 调整 UI 字体大小
+- **Settings → Language**: 切换界面语言（中文/英文），启动时自动检测系统语言
 - **Tools → ColorPicker**: 取色器工具
 
 ### formattrans — 格式转换

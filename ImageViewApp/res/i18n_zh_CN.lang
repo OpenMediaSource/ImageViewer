@@ -1,0 +1,87 @@
+# ImageViewer Chinese (Simplified) translation
+# Format: English text=Chinese text
+# Lines starting with # are comments, blank lines are ignored
+
+File=文件
+Open=打开
+Ctrl+O=Ctrl+O
+Save=保存
+Ctrl+S=Ctrl+S
+Save As..=另存为..
+Recent Files=最近文件
+Clear Recent Files=清除最近文件
+Quit=退出
+Alt+F4=Alt+F4
+Settings=设置
+Background=背景
+FontSize=字体大小
+Language=语言
+English=English
+中文=中文
+Tools=工具
+DebugLog=调试日志
+Show Log=显示日志
+Show FPS=显示帧率
+ColorPicker=取色器
+Help=帮助
+About ImageViewer=关于 ImageViewer
+
+Choose Files=选择文件
+Choose Directory=选择目录
+
+About Dear ImGui=关于 Dear ImGui
+Config/Build Information=配置/构建信息
+Copy to clipboard=复制到剪贴板
+
+Debug: Log=调试: 日志
+Options=选项
+Auto-scroll=自动滚动
+Clear=清除
+Copy=复制
+Filter=过滤
+
+Image ID %d Setting Window=图像 ID %d 设置窗口
+Image ID %d :%s%s=图像 ID %d :%s%s
+ [Loading...]= [加载中...]
+View=视图
+CtrlPanel=控制面板
+HexPanel=十六进制面板
+Maximize (F11/Ctrl+F)=最大化 (F11/Ctrl+F)
+F11=F11
+Operation=操作
+Format Trans=格式转换
+width=宽度
+height=高度
+image width here\n=图像宽度\n
+image height here\n=图像高度\n
+format=格式
+image format here\n=图像格式\n
+output=输出
+Choose Dir=选择目录
+image output location\n=图像输出位置\n
+Image Trans=图像转换
+Loading image...=加载图像中...
+File: %s=文件: %s
+Enable Zoom/Pan=启用缩放/平移
+Maintain Aspect Ratio=保持纵横比
+Reset Zoom/Pan=重置缩放/平移
+Texture Size: %zu x %zu=纹理大小: %zu x %zu
+Display Size: %.0f x %.0f=显示大小: %.0f x %.0f
+Zoom Level: %.2f%%=缩放级别: %.2f%%
+Pan Offset: (%.2f, %.2f)=平移偏移: (%.2f, %.2f)
+Mouse Pos: (%.2f, %.2f)=鼠标位置: (%.2f, %.2f)
+ImageID %d Controls=图像ID %d 控制
+ImageID %d Memory Editor=图像ID %d 内存编辑器
+Format Trans Window=格式转换窗口
+
+Error=错误
+Maximum image window count (256) reached.=已达到最大图像窗口数 (256)。
+Load Failed=加载失败
+Load failed: %s=加载失败: %s
+File size mismatch with expected image dimensions=文件大小与预期图像尺寸不匹配
+Out of memory=内存不足
+
+[info] file already open: %s\n=[信息] 文件已打开: %s\n
+[info] font size %.1f, show font size %.1f\n=[信息] 字体大小 %.1f，显示字体大小 %.1f\n
+
+unkown=未知

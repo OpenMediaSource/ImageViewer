@@ -129,6 +129,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #define IMGUI_APP_MARKER(section)  do { ImGui::DemoMarker("app.cpp", __LINE__, section); } while (0)
 #endif
 #include "app.h"
+#include "i18n.h"
 
 #include "image.h"
 #include "imageformat.h"
@@ -227,21 +228,21 @@ namespace Application
             }
 
             // Options menu
-            if (ImGui::BeginPopup("Options"))
+            if (ImGui::BeginPopup(_T("Options")))
             {
-                ImGui::Checkbox("Auto-scroll", &AutoScroll);
+                ImGui::Checkbox(_T("Auto-scroll"), &AutoScroll);
                 ImGui::EndPopup();
             }
 
             // Main window
-            if (ImGui::Button("Options"))
-                ImGui::OpenPopup("Options");
+            if (ImGui::Button(_T("Options")))
+                ImGui::OpenPopup(_T("Options"));
             ImGui::SameLine();
-            bool clear = ImGui::Button("Clear");
+            bool clear = ImGui::Button(_T("Clear"));
             ImGui::SameLine();
-            bool copy = ImGui::Button("Copy");
+            bool copy = ImGui::Button(_T("Copy"));
             ImGui::SameLine();
-            Filter.Draw("Filter", -100.0f);
+            Filter.Draw(_T("Filter"), -100.0f);
 
             ImGui::Separator();
 
@@ -547,7 +548,7 @@ namespace Application
                 {
                     char logBuf[256];
                     snprintf(logBuf, sizeof(logBuf),
-                             "[info] file already open: %s\n", filePath.c_str());
+                             _T("[info] file already open: %s\n"), filePath.c_str());
                     APPCtx->LogString.append(logBuf);
                     return;
                 }
@@ -558,7 +559,7 @@ namespace Application
         int slot = find_first_zero_bit(APPCtx->imageBits);
         if (slot < 0)
         {
-            AppNoticeMessage("Error", "Maximum image window count (256) reached.",
+            AppNoticeMessage(_T("Error"), _T("Maximum image window count (256) reached."),
                              ImGuiToastType_Error, 3000);
             return;
         }
@@ -646,7 +647,7 @@ namespace Application
         ImGui::SetNextWindowPos(windowPos, ImGuiCond_Once);
         ImGui::SetNextWindowSize(windowSize, ImGuiCond_FirstUseEver);
         static ImVec4 color = ImVec4(114.0f / 255.0f, 144.0f / 255.0f, 154.0f / 255.0f, 255.0f / 255.0f);
-        ImGui::Begin("ColorPicker", isOpen);
+        ImGui::Begin(_T("ColorPicker"), isOpen);
         IMGUI_APP_MARKER("Tools/ColorPicker");
         float w = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.y) * 0.5f;
         ImGui::SetNextItemWidth(w);
@@ -682,7 +683,7 @@ namespace Application
         // We take advantage of a rarely used feature: multiple calls to Begin()/End() are appending to the _same_ window.
         // Most of the contents of the window will be added by the log.Draw() call.
         ImGui::SetNextWindowSize(ImVec2(500, 400), ImGuiCond_FirstUseEver);
-        ImGui::Begin("Debug: Log");
+        ImGui::Begin(_T("Debug: Log"));
         IMGUI_APP_MARKER("Debug/Log");
 #if 0
         if (ImGui::SmallButton("[Debug] Add 5 entries"))
@@ -703,12 +704,12 @@ namespace Application
         log.AddLog("%s\n", logString.c_str());
         ImGui::End();
         // Actually call in the regular Log helper (which will Begin() into the same window as we just did)
-        log.Draw("Debug: Log");
+        log.Draw(_T("Debug: Log"));
     }
 
     static void RenderAboutWindow(bool* p_open)
     {
-        if (!ImGui::Begin("About Dear ImGui", p_open, ImGuiWindowFlags_AlwaysAutoResize))
+        if (!ImGui::Begin(_T("About Dear ImGui"), p_open, ImGuiWindowFlags_AlwaysAutoResize))
         {
             ImGui::End();
             return;
@@ -735,13 +736,13 @@ namespace Application
         ImGui::Text("If your company uses this, please consider funding the project.");
 
         static bool show_config_info = false;
-        ImGui::Checkbox("Config/Build Information", &show_config_info);
+        ImGui::Checkbox(_T("Config/Build Information"), &show_config_info);
         if (show_config_info)
         {
             ImGuiIO& io = ImGui::GetIO();
             ImGuiStyle& style = ImGui::GetStyle();
 
-            bool copy_to_clipboard = ImGui::Button("Copy to clipboard");
+            bool copy_to_clipboard = ImGui::Button(_T("Copy to clipboard"));
             ImVec2 child_size = ImVec2(0, ImGui::GetTextLineHeightWithSpacing() * 18);
             ImGui::BeginChild(ImGui::GetID("cfg_infos"), child_size, ImGuiChildFlags_FrameStyle);
             if (copy_to_clipboard)
@@ -922,20 +923,20 @@ namespace Application
     {
         if (ImGui::BeginMainMenuBar())
         {
-            if (ImGui::BeginMenu("File"))
+            if (ImGui::BeginMenu(_T("File")))
             {
                 IMGUI_APP_MARKER("Menu/File");
                 //RenderWindowMenuBarFileOption(APPCtx);
-                if (ImGui::MenuItem("Open", "Ctrl+O"))
+                if (ImGui::MenuItem(_T("Open"), _T("Ctrl+O")))
                 {
                     IGFD::FileDialogConfig config;
                     config.path = ".";
                     config.countSelectionMax = 0;
-                    ImGuiFileDialog::Instance()->OpenDialog("ChooseFileDlgKey", "Choose Files", ".*", config);
+                    ImGuiFileDialog::Instance()->OpenDialog("ChooseFileDlgKey", _T("Choose Files"), ".*", config);
                 }
-                if (ImGui::MenuItem("Save", "Ctrl+S")) {}
-                if (ImGui::MenuItem("Save As..")) {}
-                if (ImGui::BeginMenu("Recent Files"))
+                if (ImGui::MenuItem(_T("Save"), _T("Ctrl+S"))) {}
+                if (ImGui::MenuItem(_T("Save As.."))) {}
+                if (ImGui::BeginMenu(_T("Recent Files")))
                 {
                     // --- Recent files list ---
                     if (!APPCtx->recentFiles.empty())
@@ -958,22 +959,22 @@ namespace Application
                         }
                     }
                     ImGui::Separator();
-                    if (ImGui::MenuItem("Clear Recent Files"))
+                    if (ImGui::MenuItem(_T("Clear Recent Files")))
                     {
                         APPCtx->recentFiles.clear();
                     }
                     ImGui::EndMenu();
                 }
                 ImGui::Separator();
-                if (ImGui::MenuItem("Quit", "Alt+F4")) {
+                if (ImGui::MenuItem(_T("Quit"), _T("Alt+F4"))) {
                     APPCtx->AppStatus = APPStatus::STATUS_QUIT;
                 }
                 ImGui::EndMenu();
             }
-            if (ImGui::BeginMenu("Settings"))
+            if (ImGui::BeginMenu(_T("Settings")))
             {
                 IMGUI_APP_MARKER("Menu/Settings");
-                if (ImGui::BeginMenu("Background"))
+                if (ImGui::BeginMenu(_T("Background")))
                 {
                     IMGUI_APP_MARKER("Memu/Background");
                     float sz = ImGui::GetTextLineHeight();
@@ -988,7 +989,7 @@ namespace Application
                     }
                     ImGui::EndMenu();
                 }
-                if (ImGui::BeginMenu("FontSize"))
+                if (ImGui::BeginMenu(_T("FontSize")))
                 {
                     IMGUI_APP_MARKER("Memu/FontSize");
 #define MAX_FONT_SIZE_CNT 12
@@ -1012,30 +1013,38 @@ namespace Application
                         ImGuiStyle& style = ImGui::GetStyle();
                         style.ScaleAllSizes(factor);
                         char logstr[256] = { 0 };
-                        sprintf(logstr, "[info] font size %.1f,show font size %.1f\n", ImGui::GetFontSize(), APPCtx->ShowFontSize);
+                        sprintf(logstr, _T("[info] font size %.1f, show font size %.1f\n"), ImGui::GetFontSize(), APPCtx->ShowFontSize);
                         APPCtx->LogString.append(logstr);
                     }
 
                     ImGui::EndMenu();
                 }
-                ImGui::EndMenu();
-            }
-            if (ImGui::BeginMenu("Tools"))
-            {
-                IMGUI_APP_MARKER("Help");
-                if (ImGui::BeginMenu("DebugLog"))
+                if (ImGui::BeginMenu(_T("Language")))
                 {
-                    ImGui::MenuItem("Show Log", "", &APPCtx->ShowAppLog);
-                    ImGui::MenuItem("Show FPS", "", &APPCtx->ShowFps);
+                    bool isEn = (i18n::GetLanguage() == i18n::LANG_EN);
+                    bool isZh = (i18n::GetLanguage() == i18n::LANG_ZH_CN);
+                    if (ImGui::MenuItem(_T("English"), "", &isEn))   i18n::SetLanguage(i18n::LANG_EN);
+                    if (ImGui::MenuItem(_T("中文"), "", &isZh))      i18n::SetLanguage(i18n::LANG_ZH_CN);
                     ImGui::EndMenu();
                 }
-                ImGui::MenuItem("ColorPicker", "", &APPCtx->ShowAppColorPicker);
                 ImGui::EndMenu();
             }
-            if (ImGui::BeginMenu("Help"))
+            if (ImGui::BeginMenu(_T("Tools")))
             {
                 IMGUI_APP_MARKER("Help");
-                ImGui::MenuItem("About ImageViewer", NULL, &APPCtx->ShowAbout);
+                if (ImGui::BeginMenu(_T("DebugLog")))
+                {
+                    ImGui::MenuItem(_T("Show Log"), "", &APPCtx->ShowAppLog);
+                    ImGui::MenuItem(_T("Show FPS"), "", &APPCtx->ShowFps);
+                    ImGui::EndMenu();
+                }
+                ImGui::MenuItem(_T("ColorPicker"), "", &APPCtx->ShowAppColorPicker);
+                ImGui::EndMenu();
+            }
+            if (ImGui::BeginMenu(_T("Help")))
+            {
+                IMGUI_APP_MARKER("Help");
+                ImGui::MenuItem(_T("About ImageViewer"), NULL, &APPCtx->ShowAbout);
                 ImGui::EndMenu();
             }
 
@@ -1077,7 +1086,7 @@ namespace Application
         ImGui::SetNextWindowSize(settingWindowSize, ImGuiCond_Appearing);
 
         char winTile[256] = {};
-        sprintf(winTile, "Image ID %d Setting Window", imgCtx->imageID);
+        sprintf(winTile, _T("Image ID %d Setting Window"), imgCtx->imageID);
         if (ImGui::Begin(winTile))
         {
             IMGUI_APP_MARKER("Image/Settings");
@@ -1088,28 +1097,28 @@ namespace Application
             bool imgSizeChanged = false;
             sprintf(w_hint, "%d", imgCtx->width);
             sprintf(h_hint, "%d", imgCtx->height);
-            ImGui::InputTextWithHint("width", w_hint, w_str, IM_COUNTOF(w_str), ImGuiInputTextFlags_EnterReturnsTrue);
+            ImGui::InputTextWithHint(_T("width"), w_hint, w_str, IM_COUNTOF(w_str), ImGuiInputTextFlags_EnterReturnsTrue);
             if (ImGui::IsItemDeactivatedAfterEdit() && strlen(w_str))
             {
                 imgCtx->width = atoi(w_str);
                 imgSizeChanged = true;
             }
             ImGui::SameLine(); HelpMarker(
-                "image width here\n");
-            ImGui::InputTextWithHint("height", h_hint, h_str, IM_COUNTOF(h_str), ImGuiInputTextFlags_EnterReturnsTrue);
+                _T("image width here\n"));
+            ImGui::InputTextWithHint(_T("height"), h_hint, h_str, IM_COUNTOF(h_str), ImGuiInputTextFlags_EnterReturnsTrue);
             if (ImGui::IsItemDeactivatedAfterEdit() && strlen(h_str))
             {
                 imgCtx->height = atoi(h_str);
                 imgSizeChanged = true;
             }
             ImGui::SameLine(); HelpMarker(
-                "image height here\n");
+                _T("image height here\n"));
             static ImGuiComboFlags flags = 0;
             flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
             std::vector<int> items = NsFormat::querySupportFormats();
             // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
             std::string combo_preview_value = NsFormat::mapFormatToString(imgCtx->format);
-            if (ImGui::BeginCombo("format", combo_preview_value.c_str(), flags))
+            if (ImGui::BeginCombo(_T("format"), combo_preview_value.c_str(), flags))
             {
                 for (int n = 0; n < items.size(); n++)
                 {
@@ -1133,7 +1142,7 @@ namespace Application
                 imgCtx->last_selected_idx = imgCtx->cur_selected_idx;
                 ImGui::EndCombo();
             }
-            ImGui::SameLine(); HelpMarker("image format here\n");
+            ImGui::SameLine(); HelpMarker(_T("image format here\n"));
             if (imgSizeChanged)
             {
                 imgCtx->hasImageLoaded = false;
@@ -1153,18 +1162,18 @@ namespace Application
         ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
         ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
         int width = imgCtx->width, height = imgCtx->height;
-        ImGui::Begin("Format Trans Window");
+        ImGui::Begin(_T("Format Trans Window"));
         IMGUI_APP_MARKER("Image/FormatTrans");
         char w_hint[128] = "";
         char h_hint[128] = "";
         sprintf(w_hint, "%d", width);
         sprintf(h_hint, "%d", height);
-        ImGui::InputText("width", w_hint, IM_COUNTOF(w_hint),ImGuiInputTextFlags_ReadOnly);
+        ImGui::InputText(_T("width"), w_hint, IM_COUNTOF(w_hint),ImGuiInputTextFlags_ReadOnly);
         ImGui::SameLine(); HelpMarker(
-            "image width here\n");
-        ImGui::InputText("height", h_hint, IM_COUNTOF(h_hint),ImGuiInputTextFlags_ReadOnly);
+            _T("image width here\n"));
+        ImGui::InputText(_T("height"), h_hint, IM_COUNTOF(h_hint),ImGuiInputTextFlags_ReadOnly);
         ImGui::SameLine(); HelpMarker(
-            "image height here\n");
+            _T("image height here\n"));
         static ImGuiComboFlags flags = 0;
         flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
         std::vector<int> items = NsFormat::querySupportFormats();
@@ -1173,7 +1182,7 @@ namespace Application
         int format = items[imgCtx->cur_out_idx];
         // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
         std::string combo_preview_value = NsFormat::mapFormatToString(format);
-        if (ImGui::BeginCombo("format", combo_preview_value.c_str(), flags))
+        if (ImGui::BeginCombo(_T("format"), combo_preview_value.c_str(), flags))
         {
             for (int n = 0; n < (int)items.size(); n++)
             {
@@ -1189,11 +1198,11 @@ namespace Application
         }
         format = items[imgCtx->cur_out_idx];
         imgCtx->last_out_idx = imgCtx->cur_out_idx;
-        ImGui::SameLine(); HelpMarker("image format here\n");
+        ImGui::SameLine(); HelpMarker(_T("image format here\n"));
         std::string defaultOutdir = imgCtx->outDir;
         char output[256] = "";
         strcpy(output,defaultOutdir.c_str());
-        ImGui::InputText("output", output, IM_COUNTOF(output), ImGuiInputTextFlags_ElideLeft);
+        ImGui::InputText(_T("output"), output, IM_COUNTOF(output), ImGuiInputTextFlags_ElideLeft);
         //ImGui::InputTextWithHint("output", defaultOutdir.c_str(), output, IM_COUNTOF(output),ImGuiInputTextFlags_AutoSelectAll);
         if (ImGui::IsItemDeactivatedAfterEdit() && strlen(output))
         {
@@ -1202,7 +1211,7 @@ namespace Application
         ImGui::SameLine();
         static std::string defaultFile = "output.yuv";
         static std::string defaultFilter = ".*";
-        if (ImGui::Button("Choose Dir"))
+        if (ImGui::Button(_T("Choose Dir")))
         {
 
             if (format == NsFormat::IMAGE_FORMAT_PNG)
@@ -1254,10 +1263,10 @@ namespace Application
             IGFD::FileDialogConfig config;
             config.path = defaultOutdir;
             config.fileName = defaultFile;
-            ImGuiFileDialog::Instance()->OpenDialog("ChooseDirDlgKey", "Choose Directory", defaultFilter.c_str(), config);
+            ImGuiFileDialog::Instance()->OpenDialog("ChooseDirDlgKey", _T("Choose Directory"), defaultFilter.c_str(), config);
         }
         ImGui::SameLine();
-        HelpMarker("image output location\n");
+        HelpMarker(_T("image output location\n"));
         // display
         if (ImGuiFileDialog::Instance()->Display("ChooseDirDlgKey")) {
             if (ImGuiFileDialog::Instance()->IsOk()) { // action if OK
@@ -1272,7 +1281,7 @@ namespace Application
             // close
             ImGuiFileDialog::Instance()->Close();
         }
-        if (ImGui::Button("Image Trans"))
+        if (ImGui::Button(_T("Image Trans")))
         {
             int ret = -1;
             if (imgCtx->image.format() == format)
@@ -1426,7 +1435,7 @@ namespace Application
         if (fileSize != srcSize)
         {
             result.errorCode = IMAGE_ERROR_INVALID_SIZE;
-            result.errorMessage = "File size mismatch with expected image dimensions";
+            result.errorMessage = _T("File size mismatch with expected image dimensions");
             return result;
         }
 
@@ -1453,7 +1462,7 @@ namespace Application
         if (!srcImage)
         {
             result.errorCode = IMAGE_ERROR_OUT_OF_MEMORY;
-            result.errorMessage = "Out of memory";
+            result.errorMessage = _T("Out of memory");
             return result;
         }
 
@@ -1595,9 +1604,9 @@ namespace Application
             {
                 imgCtx->hasImageLoaded = true;
                 char errBuf[512];
-                snprintf(errBuf, sizeof(errBuf), "Load failed: %s",
+                snprintf(errBuf, sizeof(errBuf), _T("Load failed: %s"),
                          result.errorMessage.c_str());
-                AppNoticeMessage("Load Failed", errBuf,
+                AppNoticeMessage(_T("Load Failed"), errBuf,
                                  ImGuiToastType_Error, 500);
             }
         }
@@ -1786,10 +1795,10 @@ namespace Application
         }
 
         char winTitle[256] = {};
-        sprintf(winTitle, "Image ID %d :%s%s",
+        sprintf(winTitle, _T("Image ID %d :%s%s"),
                 imgCtx->imageID,
                 imgCtx->path.c_str(),
-                imgCtx->isLoading ? " [Loading...]" : "");
+                imgCtx->isLoading ? _T(" [Loading...]") : "");
         if (ImGui::Begin(winTitle, &imgCtx->imgWindowOpen, window_flags))
         {
             IMGUI_APP_MARKER("Image");
@@ -1819,13 +1828,13 @@ namespace Application
             // ---- Menu bar (hidden when maximized) ----
             if (!imgCtx->isMaximized && ImGui::BeginMenuBar())
             {
-                if (ImGui::BeginMenu("View"))
+                if (ImGui::BeginMenu(_T("View")))
                 {
                     IMGUI_APP_MARKER("Menu/View");
-                    ImGui::MenuItem("CtrlPanel", "", &imgCtx->ctrlWindowOpen);
-                    ImGui::MenuItem("HexPanel", "", &imgCtx->hexWindowOpen);
+                    ImGui::MenuItem(_T("CtrlPanel"), "", &imgCtx->ctrlWindowOpen);
+                    ImGui::MenuItem(_T("HexPanel"), "", &imgCtx->hexWindowOpen);
                     ImGui::Separator();
-                    if (ImGui::MenuItem("Maximize (F11/Ctrl+F)", "F11", &imgCtx->isMaximized))
+                    if (ImGui::MenuItem(_T("Maximize (F11/Ctrl+F)"), _T("F11"), &imgCtx->isMaximized))
                     {
                         if (imgCtx->isMaximized)
                         {
@@ -1839,10 +1848,10 @@ namespace Application
                     }
                     ImGui::EndMenu();
                 }
-                if (ImGui::BeginMenu("Operation"))
+                if (ImGui::BeginMenu(_T("Operation")))
                 {
                     IMGUI_APP_MARKER("Menu/Operation");
-                    ImGui::MenuItem("Format Trans", "", &imgCtx->formatTransOpen);
+                    ImGui::MenuItem(_T("Format Trans"), "", &imgCtx->formatTransOpen);
                     ImGui::EndMenu();
                 }
                 ImGui::EndMenuBar();
@@ -1857,7 +1866,7 @@ namespace Application
                     avail.y * 0.3f));
                 ImGui::BeginGroup();
                 ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f),
-                                   "Loading image...");
+                                   _T("Loading image..."));
                 // Spinner animation using frame counter
                 static const char spinner[] = { '|', '/', '-', '\\' };
                 int frameIdx = (ImGui::GetFrameCount() / 10) % 4;
@@ -1865,7 +1874,7 @@ namespace Application
                 ImGui::Text("%c", spinner[frameIdx]);
 
                 ImGui::Spacing();
-                ImGui::TextWrapped("File: %s", imgCtx->path.c_str());
+                ImGui::TextWrapped(_T("File: %s"), imgCtx->path.c_str());
                 ImGui::EndGroup();
             }
             else
@@ -1895,22 +1904,22 @@ namespace Application
             ImGui::SetNextWindowSize(controlsWindowSize, ImGuiCond_Appearing);
             {
                 char windowTile[256] = {};
-                sprintf(windowTile, "ImageID %d Controls", imgCtx->imageID);
+                sprintf(windowTile, _T("ImageID %d Controls"), imgCtx->imageID);
                 ImGui::Begin(windowTile);
-                ImGui::Checkbox("Enable Zoom/Pan", &zoomState.zoomPanEnabled);
-                ImGui::Checkbox("Maintain Aspect Ratio", &zoomState.maintainAspectRatio);
-                if (ImGui::Button("Reset Zoom/Pan"))
+                ImGui::Checkbox(_T("Enable Zoom/Pan"), &zoomState.zoomPanEnabled);
+                ImGui::Checkbox(_T("Maintain Aspect Ratio"), &zoomState.maintainAspectRatio);
+                if (ImGui::Button(_T("Reset Zoom/Pan")))
                 {
                     zoomState.zoomLevel = 1.0f;
                     zoomState.panOffset = ImVec2(0.0f, 0.0f);
                 }
                 ImGui::Separator();
-                ImGui::Text("Texture Size: %zu x %zu", width, height);
-                ImGui::Text("Display Size: %.0f x %.0f", displaySize.x, displaySize.y);
-                ImGui::Text("Zoom Level: %.2f%%", zoomState.zoomLevel * 100.0f);
-                ImGui::Text("Pan Offset: (%.2f, %.2f)", zoomState.panOffset.x * width,
+                ImGui::Text(_T("Texture Size: %zu x %zu"), width, height);
+                ImGui::Text(_T("Display Size: %.0f x %.0f"), displaySize.x, displaySize.y);
+                ImGui::Text(_T("Zoom Level: %.2f%%"), zoomState.zoomLevel * 100.0f);
+                ImGui::Text(_T("Pan Offset: (%.2f, %.2f)"), zoomState.panOffset.x * width,
                     zoomState.panOffset.y * height);
-                ImGui::Text("Mouse Pos: (%.2f, %.2f)", zoomState.mousePosition.x,
+                ImGui::Text(_T("Mouse Pos: (%.2f, %.2f)"), zoomState.mousePosition.x,
                     zoomState.mousePosition.y);
                 ImGui::End();
             }
@@ -1920,7 +1929,7 @@ namespace Application
             static MemoryEditor memEditor;
             size_t dataSize = width * height * channels;
             char windowTile[256] = {};
-            sprintf(windowTile, "ImageID %d Memory Editor", imgCtx->imageID);
+            sprintf(windowTile, _T("ImageID %d Memory Editor"), imgCtx->imageID);
             memEditor.DrawWindow(windowTile, dataPtr, dataSize);
         }
         if (imgCtx->formatTransOpen) {
@@ -1931,6 +1940,9 @@ namespace Application
 
     void Initial()
     {
+        // Initialize translation system (detect system language)
+        i18n::Init();
+
         ImGuiIO* io = &ImGui::GetIO();
         // We must load a font before loading notify, because we cannot merge font-awesome with default font
         // FontDataOwnedByAtlas = false is required (also in ImGui::MergeIconsWithLatestFont())
@@ -1939,6 +1951,54 @@ namespace Application
         ImFontConfig font_cfg;
         font_cfg.FontDataOwnedByAtlas = false;
         io->Fonts->AddFontFromMemoryTTF((void*)tahoma, sizeof(tahoma), DEFAULT_FONT_SIZE, &font_cfg);
+
+        // Merge CJK font for Chinese UI (try system fonts first)
+        {
+            ImFontConfig cjk_cfg;
+            cjk_cfg.MergeMode = true;
+            cjk_cfg.FontDataOwnedByAtlas = false;
+            // Build glyph ranges for CJK (Simplified Chinese)
+            static const ImWchar cjk_ranges[] = {
+                0x0020, 0x00FF,   // Basic Latin + Latin Supplement
+                0x2000, 0x206F,   // General Punctuation
+                0x3000, 0x30FF,   // CJK Symbols and Punctuation, Hiragana, Katakana
+                0x4E00, 0x9FFF,   // CJK Unified Ideographs (common)
+                0xFF00, 0xFFEF,   // Halfwidth and Fullwidth Forms
+                0,
+            };
+            bool cjkLoaded = false;
+#ifdef _WIN32
+            const char* cjkFontPaths[] = {
+                "C:\\Windows\\Fonts\\msyh.ttc",
+                "C:\\Windows\\Fonts\\simhei.ttf",
+                "C:\\Windows\\Fonts\\simsun.ttc",
+                nullptr
+            };
+            for (int i = 0; cjkFontPaths[i] && !cjkLoaded; ++i) {
+                FILE* f = fopen(cjkFontPaths[i], "rb");
+                if (f) { fclose(f); cjkLoaded = true; }
+                if (cjkLoaded)
+                    io->Fonts->AddFontFromFileTTF(cjkFontPaths[i], DEFAULT_FONT_SIZE, &cjk_cfg, cjk_ranges);
+            }
+#else
+            const char* cjkFontPaths[] = {
+                "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+                "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+                nullptr
+            };
+            for (int i = 0; cjkFontPaths[i] && !cjkLoaded; ++i) {
+                FILE* f = fopen(cjkFontPaths[i], "rb");
+                if (f) { fclose(f); cjkLoaded = true; }
+                if (cjkLoaded)
+                    io->Fonts->AddFontFromFileTTF(cjkFontPaths[i], DEFAULT_FONT_SIZE, &cjk_cfg, cjk_ranges);
+            }
+#endif
+            if (!cjkLoaded) {
+                appContext.LogString += "[warn] CJK font not found; Chinese text may display as boxes\n";
+            }
+        }
+
         // Initialize notify
         ImGui::MergeIconsWithLatestFont(16.f, false);
         //reservered log buffer space
@@ -1959,7 +2019,7 @@ namespace Application
 
         RenderWindowMenuBar(&appContext);
         if (appContext.ShowAbout) { RenderAboutWindow(&appContext.ShowAbout); }
-        if (appContext.ShowAppLog) { RenderShowAppLog("unkown"); }
+        if (appContext.ShowAppLog) { RenderShowAppLog(_T("unkown")); }
         if (appContext.ShowAppColorPicker) { RenderColorPicker(&appContext.ShowAppColorPicker); }
         for (std::size_t i = 0; i < appContext.imageBits.size(); ++i) {
             if (appContext.imageBits.test(i)) {
