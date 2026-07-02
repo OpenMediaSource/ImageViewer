@@ -65,11 +65,11 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 
 | 模块 | 路径 | 功能 |
 |------|------|------|
-| **图像 I/O** | `io/` | PNG / JPEG / BMP / GIF / TIFF / PPM / PGM / PBM / XPM / WebP / HEIF(可选) 等格式的读写 |
+| **图像 I/O** | `io/` | PNG / JPEG / BMP / GIF / TIFF / PPM / PGM / PBM / XBM / XPM / WebP / HEIF(可选) / AVIF(可选) / RAW(可选) 等格式的读写 |
 | **图像核心** | `image/` | Mat 类（类 OpenCV API）、格式定义、**统一错误码体系** |
 | **格式转换** | `process/` | RGB ↔ YUV ↔ RAW ↔ GRAY 全格式互转 |
 | **图像处理** | `process/` | 缩放、旋转、去噪、色彩空间转换 |
-| **OpenGL GPU 加速** | `opengl/` | GLAD2 函数加载 + GLFW 上下文、着色器驱动格式转换（GLFormatConverter）、无头渲染（glheadless） |
+| **OpenGL GPU 加速** | `opengl/` | GLAD2 函数加载 + GLFW 上下文、着色器驱动格式转换（GLFormatConverter）、GPU 图像特效（GLImageProcess）、无头渲染（glheadless） |
 | **工具函数** | `utils/` | 日志系统、文件工具、trace 调试 |
 
 ### ImageViewUtils — 命令行工具
@@ -116,9 +116,12 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 | PPM | `.ppm` | ✅ | ✅ | |
 | PGM | `.pgm` | ✅ | ✅ | |
 | PBM | `.pbm` | ✅ | ✅ | |
+| XBM | `.xbm` | ✅ | ✅ | |
+| XPM | `.xpm` | ✅ | ✅ | |
 | WebP | `.webp` | ✅ | ✅ | 需 libwebp |
 | HEIF | `.heif` `.heic` | ✅ | ✅ | 需 libheif（可选） |
 | AVIF | `.avif` | ✅ | ✅ | 需 libheif（可选） |
+| Camera RAW | `.cr2` `.nef` `.arw` `.dng` 等 | ✅ | — | 需 LibRaw（可选） |
 
 ### RGB 格式系列
 
@@ -172,16 +175,18 @@ ImageViewer/
 │   │   ├── imgui.cpp / imgui.h
 │   │   ├── backend/                # Win32 / OpenGL3 后端
 │   │   └── plugins/                # 功能插件
+│   │       ├── ImGuiFD/            # 文件拖放回调
 │   │       ├── imGuiFileDialog/    # 文件对话框
 │   │       ├── zoomableImage/      # 可缩放图像控件
 │   │       ├── memoryEditor/       # 内存十六进制编辑器
 │   │       ├── imgInspect/         # 像素探针
+│   │       ├── textEditor/         # 文本编辑器
 │   │       └── imGuiNotify/        # Toast 通知
 │
 ├── ImageViewLib/                   # 图像处理核心库
 │   ├── CMakeLists.txt
 │   ├── common/
-│   │   └── imagedefines.h          # 平台宏与通用定义
+│   │   └── imagedefines.h          # 平台宏、统一错误码、通用定义
 │   ├── image/                      # 图像核心
 │   │   ├── image.h / image.cpp     # Mat 类 (类 OpenCV API)
 │   │   ├── imageformat.h / .cpp    # 格式枚举与元数据
@@ -199,15 +204,20 @@ ImageViewer/
 │   │   ├── imagexpm.h              # XBM/XPM 编解码
 │   │   ├── imagewebp.h / .cpp      # WebP 编解码 (libwebp)
 │   │   ├── imageheif.h / .cpp      # HEIF/AVIF 编解码 (libheif, 可选)
+│   │   ├── imageraw.h / .cpp       # Camera RAW 解码 (LibRaw, 可选)
+│   │   ├── tinyjpg.h / .cpp        # Tiny JPEG 编码器
 │   │   ├── imagetiff/              # TinyTIFF 子库
 │   │   ├── libwebp/                # libwebp 子模块
-│   │   └── libheif/                # libheif 子模块 (可选)
+│   │   ├── libheif/                # libheif 子模块 (可选)
+│   │   └── libraw/                 # LibRaw 子模块 (可选)
 │   ├── process/                    # 图像处理
 │   │   ├── imagefmttrans.h / .cpp  # 格式转换调度
-│   │   ├── imagecstrans.h / .cpp   # 色彩空间转换
+│   │   ├── imagecstrans.h / .cpp   # 色彩空间转换 (sRGB ↔ XYZ)
 │   │   ├── imagescale.h / .cpp     # 图像缩放
 │   │   ├── imagerotate.h / .cpp    # 图像旋转
-│   │   └── imagedenoise.h / .cpp   # 图像去噪
+│   │   ├── imagedenoise.h / .cpp   # 图像去噪
+│   │   ├── imageprocess.h          # 图像处理接口 (Scale/Rotate/Denoise)
+│   │   └── imageprocess_common.h   # 图像处理公共函数
 │   ├── opengl/                     # OpenGL GPU 加速
 │   │   ├── glad/                   # glad2 OpenGL 函数加载器
 │   │   ├── glfw/                   # GLFW 窗口/上下文管理
@@ -216,7 +226,7 @@ ImageViewer/
 │   │   ├── procshaders.py          # 着色器代码生成脚本
 │   │   ├── formatconv.h / .cpp     # GPU 格式转换器
 │   │   ├── glheadless.h / .cpp     # 无头 OpenGL 上下文
-│   │   ├── imagepro.h / .cpp       # GPU 图像处理
+│   │   ├── imagepro.h / .cpp       # GPU 图像特效（CRT/模糊/卡通等 20+ 种）
 │   │   ├── shaderloader.h / .cpp   # 着色器加载器
 │   │   └── gl_debug.h              # OpenGL 调试日志
 │   ├── utils/                      # 工具函数
@@ -228,8 +238,10 @@ ImageViewer/
 ├── ImageViewUtils/                 # 命令行工具
 │   ├── CMakeLists.txt
 │   ├── common/
-│   │   ├── cmdline.h               # 命令行解析
-│   │   └── inireader.h / .cpp      # INI 配置读取
+│   │   ├── cmdline.h               # 命令行解析库
+│   │   ├── xgetopt.h / xgetopt.c   # GNU getopt 兼容实现
+│   │   ├── inireader.h / .cpp      # INI 配置读取
+│   │   └── config.ini              # 示例配置文件
 │   ├── formattrans/
 │   │   └── formatrans.cpp          # 格式转换主程序
 │   ├── scale/
@@ -268,6 +280,8 @@ ImageViewer/
 | [TinyTIFF](https://github.com/jkriege2/TinyTIFF) | 3.x | TIFF 读写 | LGPL |
 | [libwebp](https://github.com/webmproject/libwebp) | latest | WebP 编解码 | BSD-3 |
 | [libheif](https://github.com/strukturag/libheif) | 1.x | HEIF/AVIF 编解码 (可选) | LGPL |
+| [LibRaw](https://github.com/LibRaw/LibRaw) | latest | Camera RAW 解码 (可选) | LGPL / CDDL |
+| [Tiny JPEG Encoder](https://github.com/serge-rgb/TinyJPEG) | latest | JPEG 编码 | Public Domain |
 | [Google Test](https://github.com/google/googletest) | 1.x | 单元测试框架 | BSD-3 |
 | [imageinfo](https://github.com/xiaozhuai/imageinfo) | latest | 图像格式探测 | MIT |
 
@@ -320,6 +334,7 @@ cmake --build build --parallel 8
 |------|------------|------|------|
 | WebP 支持 | 自动检测 | [libwebp](https://github.com/webmproject/libwebp) | WebP 编解码（stb_image 已提供解码回退） |
 | HEIF/AVIF 支持 | `-DWITH_LIBHEIF=ON` | [libheif](https://gitee.com/OpenMedia/libheif) (已作为 submodule 集成) | 需 GCC ≥ 10 / C++20 |
+| Camera RAW 支持 | 自动检测 | [LibRaw](https://github.com/LibRaw/LibRaw) (已作为 submodule 集成) | 支持 .cr2 .nef .arw .dng 等格式 |
 
 ```bash
 # 启用 HEIF/AVIF 支持
@@ -360,7 +375,7 @@ build_rel/dist/ImageViewer-win64-portable.zip
 ### Linux
 
 ```bash
-cmake -S . -B build_rel -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DWITH_LIBWEBP=ON -DWITH_LIBHEIF=OFF
+cmake -S . -B build_rel -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DWITH_LIBWEBP=ON -DWITH_LIBHEIF=OFF -DWITH_LIBRAW=ON
 cmake --build build_rel --target package_ImageViewApp_portable
 ```
 
@@ -390,51 +405,54 @@ build_rel/dist/ImageViewer-linux-x64-portable.tar.gz
   - **Convert**: 格式转换与导出
 - **Settings → FontSize**: 调整 UI 字体大小
 - **Settings → Language**: 切换界面语言（中文/英文），启动时自动检测系统语言
-- **Tools → ColorPicker**: 取色器工具
 
 ### formattrans — 格式转换
 
 ```bash
 # 基本格式转换
-formattrans -i input.rgb --is 1920x1080@RGB24 --os 1920x1080@NV12 -o output.yuv
+formattrans -i input.rgb -s 1920x1080 --if RGB24 --of NV12 -o output.yuv
 
 # GPU 加速转换
-formattrans -i input.rgb --is 1920x1080@RGB24 --os 1920x1080@NV12 -o output.yuv --hw
+formattrans -i input.rgb -s 1920x1080 --if RGB24 --of NV12 -o output.yuv --hw
 
 # 转换并生成预览图
-formattrans -i input.yuv --is 640x480@NV12 --os 640x480@BGRA -o output.rgb --pic preview.bmp
+formattrans -i input.yuv -s 640x480 --if NV12 --of BGRA -o output.rgb --pic preview.bmp
 ```
 
 ### scale — 图像缩放
 
 ```bash
 # CPU 缩放
-scale -i input.rgb --is 1920x1080@RGB24 --os 640x480@RGB24 -o output.rgb
+scale -i input.rgb -s 1920x1080 --if RGB24 --os 640x480 -o output.rgb
 
 # GPU 加速缩放
-scale -i input.rgb --is 1920x1080@RGB24 --os 640x480@RGB24 -o output.rgb --hw
+scale -i input.rgb -s 1920x1080 --if RGB24 --os 640x480 -o output.rgb --hw
 ```
 
 ### rotate — 图像旋转
 
 ```bash
-# CPU 旋转 (90/180/270 度)
-rotate -i input.rgb --is 1920x1080@RGB24 --os 1080x1920@RGB24 -o output.rgb
+# CPU 旋转 (90/180/270 度或任意角度)
+rotate -i input.rgb -s 1920x1080 --if RGB24 --angle 90 -o output.rgb
 
 # GPU 加速旋转
-rotate -i input.rgb --is 1920x1080@RGB24 --os 1080x1920@RGB24 -o output.rgb --hw
+rotate -i input.rgb -s 1920x1080 --if RGB24 --angle 90 -o output.rgb --hw
 ```
 
 ### 通用参数说明
 
-| 参数 | 说明 |
-|------|------|
-| `-i <file>` | 输入文件路径 |
-| `--is WxH@FORMAT` | 输入分辨率与格式 |
-| `--os WxH@FORMAT` | 输出分辨率与格式 |
-| `-o <file>` | 输出文件路径 |
-| `--pic <file>` | 将输出同时保存为图片预览 |
-| `--hw` | 启用 OpenGL GPU 硬件加速 |
+| 参数 | 适用工具 | 说明 |
+|------|---------|------|
+| `-i <file>` | 全部 | 输入文件路径 |
+| `-o <file>` | 全部 | 输出文件路径 |
+| `-s WxH` | 全部 | 输入图像尺寸，格式为 `<宽度>x<高度>` |
+| `--if <FORMAT>` | 全部 | 输入图像格式（如 NV12, RGB24, RGBA） |
+| `--of <FORMAT>` | formattrans | 输出图像格式 |
+| `--os WxH` | scale | 输出图像尺寸 |
+| `--angle <度>` | rotate | 旋转角度（0/90/180/270 或任意角度） |
+| `--pic <file>` | formattrans | 将输出同时保存为图片预览（支持 bmp/jpg/ppm） |
+| `--hw` | 全部 | 启用 OpenGL GPU 硬件加速 |
+| `--cfg <file>` | 全部 | 从 INI 配置文件读取参数 |
 
 ---
 
