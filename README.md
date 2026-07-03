@@ -297,6 +297,13 @@ ImageViewer/
   - Linux: GCC ≥ 8 或 Clang ≥ 10
 - **OpenGL** 开发库 (Linux 需安装 `libgl1-mesa-dev`)
 
+### 子模块同步(可选)
+
+```bash
+cd ImageViewer
+git submodule update --init --recursive
+```
+
 ### Windows
 
 #### MinGW-w64
