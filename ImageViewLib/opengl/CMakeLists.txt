@@ -1,7 +1,7 @@
 # OpenGL module for ImageViewLib
 # Uses glad2 for function loading and GLFW for headless context.
 
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.16)
 project(ImageGL)
 
 set(GLAD_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../ThirdParty/glad)

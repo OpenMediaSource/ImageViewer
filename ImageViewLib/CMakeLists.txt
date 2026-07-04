@@ -1,7 +1,7 @@
 
 project(ImageViewLib)
 
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.16)
 include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/config.cmake)
 
 #set(CMAKE_BUILD_TYPE Debug)
