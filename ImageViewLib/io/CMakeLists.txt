@@ -177,19 +177,6 @@ target_include_directories(ImageIO PRIVATE
     ${TINYTIFF_GEN_DIR}
 )
 
-# MinGW MSVCRT has Annex K inline functions (sprintf_s, strcpy_s, strcat_s)
-# but no libssp. Pre-define these so tinytiff uses _s variants instead of
-# __builtin___sprintf_chk / __builtin___strcpy_chk / __builtin___strcat_chk.
-# memcpy_s / memset_s are NOT available as linkable symbols; __memcpy_chk and
-# __memset_chk are still provided via fortify_shims.c.
-if(MINGW)
-    target_compile_definitions(ImageIO PRIVATE
-        HAVE_SPRINTF_S
-        HAVE_STRCPY_S
-        HAVE_STRCAT_S
-    )
-endif()
-
 if(WebP_FOUND)
     target_compile_definitions(ImageIO PRIVATE HAS_LIBWEBP)
     if(WebP_INCLUDE_DIRS)
