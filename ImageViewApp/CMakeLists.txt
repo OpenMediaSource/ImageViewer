@@ -76,6 +76,13 @@ else()
     list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_dx")
     list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_metal")
     list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_osx")
+    list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_glut\\.")
+    list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_android\\.")
+    list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_allegro")
+    list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_vulkan")
+    list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_wgpu")
+    list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_null")
+    list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_sdl")
 endif()
 
 # Exclude freetype (pulled in by GLOB_RECURSE from misc/)
@@ -109,7 +116,8 @@ if(WIN32)
         COMMENT "Package ImageViewApp portable green package"
     )
 elseif(UNIX)
-    target_link_libraries(${TARGET} ImageView ImageGL $<TARGET_OBJECTS:imgui>)
+    find_package(OpenGL REQUIRED)
+    target_link_libraries(${TARGET} ImageView ImageGL OpenGL::GL $<TARGET_OBJECTS:imgui>)
 
     add_custom_target(package_ImageViewApp_portable
         COMMAND ${CMAKE_COMMAND}

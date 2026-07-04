@@ -78,8 +78,13 @@ static void statDirEnt(ImGuiFD::DirEntry* entry) {
 	struct _stat64 st;
 	int ret = __stat64(path.c_str(), &st);
 #else
+#  ifdef __linux__
+	struct stat st;
+	int ret = stat(path.c_str(), &st);
+#  else
 	struct _stat st;
 	int ret = _stat(path.c_str(), &st);
+#  endif
 #endif
 
 	if (ret != 0)

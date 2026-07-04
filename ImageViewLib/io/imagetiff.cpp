@@ -8,8 +8,8 @@
 #include "imagetiff.h"
 
 #define TinyTIFF_EXPORTS
-#include "imagetiff/tinytiffreader.hxx"
-#include "imagetiff/tinytiff_tools.hxx"
+#include "tinytiffreader.hxx"
+#include "tinytiff_tools.hxx"
 
 // ============================================================================
 // TiffSession — Read handle (bundles reader + buffer ownership)

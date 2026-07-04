@@ -138,7 +138,12 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libraw")
     list(FILTER SRC_FILE EXCLUDE REGEX ".*/libraw/.*")
 endif()
 
+# Exclude tinytiff tests (they pull in libtiff dependency)
+list(FILTER SRC_FILE EXCLUDE REGEX ".*/tinytiff/tests/.*")
+
 add_library(ImageIO OBJECT ${SRC_FILE} )
+
+target_include_directories(ImageIO PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tinytiff/src)
 
 if(WebP_FOUND)
     target_compile_definitions(ImageIO PRIVATE HAS_LIBWEBP)

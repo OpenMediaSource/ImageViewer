@@ -1,5 +1,5 @@
 // ShaderLoader.cpp
-#include "ShaderLoader.h"
+#include "shaderloader.h"
 #include "gl_debug.h"
 #include <glad/glad.h>
 #include <cstdio>

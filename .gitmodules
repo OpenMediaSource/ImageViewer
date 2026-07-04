@@ -16,3 +16,6 @@
 [submodule "ImageViewApp/imgui"]
 	path = ImageViewApp/imgui
 	url = https://gitee.com/OpenMedia/imgui.git
+[submodule "ImageViewLib/io/tinytiff"]
+	path = ImageViewLib/io/tinytiff
+	url = https://gitee.com/OpenMedia/TinyTIFF.git

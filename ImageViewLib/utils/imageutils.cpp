@@ -11,6 +11,8 @@
 #include <iostream>
 #ifdef _WIN32
 #define F_OK 0
+#else
+#include <sys/time.h>
 #endif
 namespace NsUtils
 {

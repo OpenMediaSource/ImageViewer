@@ -9,6 +9,11 @@
 #ifndef DIRENT_H
 #define DIRENT_H
 
+#ifndef _WIN32
+/* On non-Windows, delegate to the system dirent.h */
+#  include_next <dirent.h>
+#else
+
 /* Hide warnings about unreferenced local functions */
 #if defined(__clang__)
 #   pragma clang diagnostic ignored "-Wunused-function"
@@ -1158,3 +1163,5 @@ dirent_set_errno(
 }
 #endif
 #endif /*DIRENT_H*/
+
+#endif /* _WIN32 */
