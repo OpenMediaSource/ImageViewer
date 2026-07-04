@@ -165,6 +165,11 @@ endif()
 # Exclude tinytiff tests (they pull in libtiff dependency)
 list(FILTER SRC_FILE EXCLUDE REGEX ".*/tinytiff/tests/.*")
 
+# Exclude fortify shims on non-MinGW (system libc provides _chk symbols)
+if(NOT MINGW)
+    list(FILTER SRC_FILE EXCLUDE REGEX ".*/fortify_shims\\.")
+endif()
+
 add_library(ImageIO OBJECT ${SRC_FILE} )
 
 target_include_directories(ImageIO PRIVATE
