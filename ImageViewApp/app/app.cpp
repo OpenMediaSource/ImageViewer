@@ -6,7 +6,7 @@
 #include "imgui.h"
 #include "imgui_impl_opengl3_loader.h"
 #include "imgui_impl_opengl3.h"
-#include "imgui_impl_win32.h"
+#include "imgui_impl_glfw.h"
 //opengl standard GL format defination (guarded for cross-platform compatibility)
 #ifndef GL_RED
 #define GL_RED	0x1903
