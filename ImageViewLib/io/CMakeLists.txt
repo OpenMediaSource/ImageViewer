@@ -122,6 +122,30 @@ else()
     message(STATUS "LibRaw support: DISABLED (WITH_LIBRAW=OFF)")
 endif()
 
+# ---- TinyTIFF generated headers ----
+# tinytiff_export.h (generate_export_header) and tinytiff_version.h
+# (configure_file) are normally produced by TinyTIFF's CMakeLists.txt.
+# Since we compile tinytiff sources inline (avoiding add_subdirectory,
+# which requires CMake 3.23+), we generate these two headers ourselves.
+set(TINYTIFF_GEN_DIR ${CMAKE_CURRENT_BINARY_DIR}/tinytiff_gen)
+
+# tinytiff_export.h — static build, no dllexport/dllimport needed
+file(WRITE ${TINYTIFF_GEN_DIR}/tinytiff_export.h
+"#ifndef TINYTIFF_EXPORT_H
+#define TINYTIFF_EXPORT_H
+#define TINYTIFF_EXPORT
+#define TINYTIFF_NO_EXPORT
+#endif
+")
+
+# tinytiff_version.h — configure from the .in template in the submodule
+set(TINYTIFF_GITVERSION "bundled")
+string(TIMESTAMP TINYTIFF_COMPILETIME "%Y-%m-%d %H:%M:%S")
+configure_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/tinytiff/src/tinytiff_version.h.in
+    ${TINYTIFF_GEN_DIR}/tinytiff_version.h
+)
+
 file(GLOB_RECURSE SRC_FILE
     ${CMAKE_CURRENT_SOURCE_DIR}/*.c
     ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp
@@ -143,7 +167,10 @@ list(FILTER SRC_FILE EXCLUDE REGEX ".*/tinytiff/tests/.*")
 
 add_library(ImageIO OBJECT ${SRC_FILE} )
 
-target_include_directories(ImageIO PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tinytiff/src)
+target_include_directories(ImageIO PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/tinytiff/src
+    ${TINYTIFF_GEN_DIR}
+)
 
 if(WebP_FOUND)
     target_compile_definitions(ImageIO PRIVATE HAS_LIBWEBP)
