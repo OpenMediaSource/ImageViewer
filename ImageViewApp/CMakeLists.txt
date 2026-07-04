@@ -15,12 +15,26 @@ FILE(GLOB SRC_FILE "app/*.cpp")
 
 set(ImageViewLibDir ${CMAKE_CURRENT_SOURCE_DIR}/../ImageViewLib)
 set(ImGuiLibDir ${CMAKE_CURRENT_SOURCE_DIR}/imgui)
+set(ImGuiPluginsDir ${CMAKE_CURRENT_SOURCE_DIR}/plugins)
 
+# ---- Dear ImGui include paths ----
+# Core imgui (submodule)
 include_directories(${ImGuiLibDir})
+include_directories(${ImGuiLibDir}/backends)
 include_directories(${ImGuiLibDir}/misc)
-include_directories(${ImGuiLibDir}/backend)
-include_directories(${ImGuiLibDir}/plugins)
-
+include_directories(${ImGuiLibDir}/misc/cpp)
+# Custom plugins (standalone, extracted from submodule)
+include_directories(${ImGuiPluginsDir})
+include_directories(${ImGuiPluginsDir}/imGuiFileDialog)
+include_directories(${ImGuiPluginsDir}/imGuiFileDialog/dirent)
+include_directories(${ImGuiPluginsDir}/imGuiFileDialog/stb)
+include_directories(${ImGuiPluginsDir}/ImGuiFD)
+include_directories(${ImGuiPluginsDir}/imGuiNotify)
+include_directories(${ImGuiPluginsDir}/imgInspect)
+include_directories(${ImGuiPluginsDir}/memoryEditor)
+include_directories(${ImGuiPluginsDir}/textEditor)
+include_directories(${ImGuiPluginsDir}/zoomableImage)
+# ImageViewLib
 include_directories(${ImageViewLibDir}/image)
 include_directories(${ImageViewLibDir}/utils)
 include_directories(${ImageViewLibDir}/io)
@@ -28,15 +42,54 @@ include_directories(${ImageViewLibDir}/common)
 include_directories(${ImageViewLibDir})
 link_directories(${ImageViewLibDir})
 
-add_subdirectory(${ImGuiLibDir})
+# ---- Inline imgui OBJECT library ----
+# (NOT in submodule dir — per submodule-cmake-pitfall rule)
+file(GLOB_RECURSE IMGUI_SRC
+    ${ImGuiLibDir}/*.cpp
+    ${ImGuiLibDir}/*.h
+    ${ImGuiPluginsDir}/*.cpp
+    ${ImGuiPluginsDir}/*.h
+)
 
+# Exclude examples, docs from imgui submodule
+list(FILTER IMGUI_SRC EXCLUDE REGEX "/examples/")
+list(FILTER IMGUI_SRC EXCLUDE REGEX "/docs/")
+
+# Exclude platform-inappropriate backends
+if(WIN32)
+    list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_glfw\\.")
+    list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_glut\\.")
+    list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_sdl")
+    list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_allegro")
+    list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_android")
+    list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_osx")
+    list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_metal")
+    list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_dx")
+    list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_vulkan")
+    list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_wgpu")
+    list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_null")
+else()
+    list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_win32\\.")
+    list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_dx")
+    list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_metal")
+    list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_impl_osx")
+endif()
+
+# Exclude freetype (pulled in by GLOB_RECURSE from misc/)
+list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_freetype\\.")
+# Exclude tools in misc/fonts/ (have their own main)
+list(FILTER IMGUI_SRC EXCLUDE REGEX "misc/fonts/")
+
+add_library(imgui OBJECT ${IMGUI_SRC})
+
+# ---- ImageViewApp executable ----
 add_executable(${TARGET} ${SRC_FILE})
 
 # Platform-specific libraries
 if(WIN32)
     target_link_libraries(${TARGET} ImageView ImageGL opengl32 gdi32 dwmapi $<TARGET_OBJECTS:imgui>)
     set_target_properties(${TARGET} PROPERTIES WIN32_EXECUTABLE ON)
-    # Statically link MinGW runtime to avoid libgcc/libstdc++/winpthread DLL dependencies
+    # Statically link MinGW runtime
     target_link_options(${TARGET} PRIVATE
         -static-libgcc
         -static-libstdc++

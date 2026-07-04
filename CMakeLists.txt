@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.4.1)
 
 project(ImageViewer)
+
+# Required by libwebp (>= Windows Vista)
+if(WIN32)
+    add_compile_definitions(_WIN32_WINNT=0x0601)
+endif()
 #set(CMAKE_BUILD_TYPE "Debug")
 #set(CMAKE_BUILD_TYPE Release)
 

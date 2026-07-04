@@ -4,7 +4,7 @@
 cmake_minimum_required(VERSION 3.10)
 project(ImageGL)
 
-set(GLAD_DIR ${CMAKE_CURRENT_SOURCE_DIR}/glad)
+set(GLAD_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../ThirdParty/glad)
 add_library(glad STATIC
     ${GLAD_DIR}/src/glad.c
 )
@@ -14,12 +14,13 @@ if(MSVC)
 endif()
 
 # --- GLFW ---
+set(GLFW_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../ThirdParty/glfw)
 set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_WAYLAND OFF CACHE BOOL "" FORCE)
 set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
-add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/glfw ${CMAKE_CURRENT_BINARY_DIR}/glfw EXCLUDE_FROM_ALL)
+add_subdirectory(${GLFW_DIR} ${CMAKE_CURRENT_BINARY_DIR}/glfw EXCLUDE_FROM_ALL)
 
 # --- Shader generation ---
 file(GLOB_RECURSE SHADER_SOURCES CONFIGURE_DEPENDS

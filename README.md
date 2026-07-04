@@ -171,17 +171,18 @@ ImageViewer/
 │   │   └── main.cpp                # Win32 + OpenGL 入口
 │   ├── res/
 │   │   └── i18n_zh_CN.lang         # 中文翻译文件
-│   ├── imgui/                      # Dear ImGui 库源码
+│   ├── imgui/                      # Dear ImGui 子模块 (核心库)
 │   │   ├── imgui.cpp / imgui.h
-│   │   ├── backend/                # Win32 / OpenGL3 后端
-│   │   └── plugins/                # 功能插件
-│   │       ├── ImGuiFD/            # 文件拖放回调
-│   │       ├── imGuiFileDialog/    # 文件对话框
-│   │       ├── zoomableImage/      # 可缩放图像控件
-│   │       ├── memoryEditor/       # 内存十六进制编辑器
-│   │       ├── imgInspect/         # 像素探针
-│   │       ├── textEditor/         # 文本编辑器
-│   │       └── imGuiNotify/        # Toast 通知
+│   │   ├── backends/               # Win32 / OpenGL3 后端
+│   │   └── misc/                   # 杂项 (stdlib, freetype 等)
+│   └── plugins/                    # 独立插件 (已从 imgui 子模块中提取)
+│       ├── ImGuiFD/                # 文件拖放回调
+│       ├── imGuiFileDialog/        # 文件对话框
+│       ├── zoomableImage/          # 可缩放图像控件
+│       ├── memoryEditor/           # 内存十六进制编辑器
+│       ├── imgInspect/             # 像素探针
+│       ├── textEditor/             # 文本编辑器
+│       └── imGuiNotify/            # Toast 通知
 │
 ├── ImageViewLib/                   # 图像处理核心库
 │   ├── CMakeLists.txt
@@ -219,8 +220,6 @@ ImageViewer/
 │   │   ├── imageprocess.h          # 图像处理接口 (Scale/Rotate/Denoise)
 │   │   └── imageprocess_common.h   # 图像处理公共函数
 │   ├── opengl/                     # OpenGL GPU 加速
-│   │   ├── glad/                   # glad2 OpenGL 函数加载器
-│   │   ├── glfw/                   # GLFW 窗口/上下文管理
 │   │   ├── shaders/                # GLSL 着色器源文件
 │   │   ├── shaders_string.h        # 内嵌 GLSL 源码（自动生成）
 │   │   ├── procshaders.py          # 着色器代码生成脚本
@@ -259,6 +258,10 @@ ImageViewer/
 │           ├── test.h
 │           ├── testdata.h
 │           └── testdef.h
+│
+├── ThirdParty/                     # 第三方子模块
+│   ├── glad/                       # glad2 OpenGL 函数加载器
+│   └── glfw/                       # GLFW 窗口/上下文管理
 │
 └── resource/                       # 测试资源
     ├── testImage/                  # 测试用图片

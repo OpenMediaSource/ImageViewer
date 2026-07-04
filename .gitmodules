@@ -4,14 +4,15 @@
 [submodule "ImageViewLib/io/libwebp"]
 	path = ImageViewLib/io/libwebp
 	url = https://gitee.com/OpenMedia/libwebp.git
-
-[submodule "ImageViewLib/opengl/glfw"]
-	path = ImageViewLib/opengl/glfw
-	url = https://gitee.com/open-linux/glfw.git
-
-[submodule "ImageViewLib/opengl/glad"]
-	path = ImageViewLib/opengl/glad
-	url = https://gitee.com/open-linux/glad.git
 [submodule "ImageViewLib/io/libraw"]
 	path = ImageViewLib/io/libraw
 	url = https://gitee.com/OpenMedia/LibRaw.git
+[submodule "ThirdParty/glfw"]
+	path = ThirdParty/glfw
+	url = https://gitee.com/open-linux/glfw.git
+[submodule "ThirdParty/glad"]
+	path = ThirdParty/glad
+	url = https://gitee.com/open-linux/glad.git
+[submodule "ImageViewApp/imgui"]
+	path = ImageViewApp/imgui
+	url = https://gitee.com/OpenMedia/imgui.git
