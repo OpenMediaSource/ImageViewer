@@ -330,6 +330,11 @@ cmake --build build --parallel 8 --config Release
 
 ### Linux
 
+#### 预安装
+```
+apt install libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
+```
+
 ```bash
 cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 8
