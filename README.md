@@ -207,7 +207,7 @@ ImageViewer/
 │   │   ├── imageheif.h / .cpp      # HEIF/AVIF 编解码 (libheif, 可选)
 │   │   ├── imageraw.h / .cpp       # Camera RAW 解码 (LibRaw, 可选)
 │   │   ├── tinyjpg.h / .cpp        # Tiny JPEG 编码器
-│   │   ├── imagetiff/              # TinyTIFF 子库
+│   │   ├── tinytiff/               # TinyTIFF 子模块
 │   │   ├── libwebp/                # libwebp 子模块
 │   │   ├── libheif/                # libheif 子模块 (可选)
 │   │   └── libraw/                 # LibRaw 子模块 (可选)
@@ -334,8 +334,8 @@ cmake --build build --parallel 8 --config Release
 ### Linux
 
 #### 预安装
-```
-apt install libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
+```bash
+apt install libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev
 ```
 
 ```bash
