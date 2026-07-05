@@ -1,5 +1,7 @@
 #include <map>
 #include <vector>
+#include <algorithm>
+#include <cctype>
 #include <math.h>
 #include <assert.h>
 #include <malloc.h>
@@ -29,7 +31,10 @@ namespace NsUtils
         if (lastDot == nameStart) {
             return "";
         }
-        return filename.substr(lastDot + 1);
+        std::string ext = filename.substr(lastDot + 1);
+        std::transform(ext.begin(), ext.end(), ext.begin(),
+                       [](unsigned char c) { return (char)std::tolower(c); });
+        return ext;
     }
     unsigned long getCurrentTime()
     {

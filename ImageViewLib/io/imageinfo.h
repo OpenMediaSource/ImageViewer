@@ -96,6 +96,7 @@ namespace imageinfo {
         kFormatPng,
         kFormatPsd,
         kFormatQoi,
+        kFormatRaw,
         kFormatTiff,
         kFormatWebp,
         kFormatTga,
@@ -111,7 +112,6 @@ namespace imageinfo {
         kFormatI420,
         kFormatYuy2,
         kFormatYuyv,
-        kFormatRaw,
         //
         FORMAT_END,
         FORMAT_COUNT = FORMAT_END - 1,
@@ -1639,11 +1639,30 @@ inline bool try_raw(ReadInterface& ri, size_t length, ImageInfo& info) {
     if (length < 8) return false;
     auto buffer = ri.read_buffer(0, 8);
 
-    // TIFF-based RAW (CR2, NEF, DNG, ARW, ORF, etc.) — same header as TIFF
+    // TIFF-based RAW (CR2, NEF, DNG, ARW, ORF, etc.) — same header as TIFF.
+    // Distinguish from plain TIFF by checking IFD0 for camera-specific tags:
+    // Make (271), Model (272), or MakerNote (0x927C).
     if (buffer.cmp(0, 4, "II\x1a\x00") || buffer.cmp(0, 4, "MM\x00\x2a")) {
-        info = ImageInfo(kFormatRaw, "raw", "raw", "image/x-raw");
-        info.set_size(-1, -1);
-        return true;
+        bool swap_endian = (buffer[0] == 0x4D);
+        auto offset = buffer.read_int<uint32_t>(4, swap_endian);
+        if (uint64_t(length) >= uint64_t(offset) + 2) {
+            buffer = ri.read_buffer(offset, 2);
+            auto num_entry = buffer.read_int<uint16_t>(0, swap_endian);
+            offset += 2;
+            for (uint16_t i = 0; i < num_entry; ++i, offset += 12) {
+                if (uint64_t(length) < uint64_t(offset) + 12) break;
+                buffer = ri.read_buffer(offset, 12);
+                auto tag = buffer.read_int<uint16_t>(0, swap_endian);
+                // Make (271), Model (272), MakerNote (37500)
+                if (tag == 271 || tag == 272 || tag == 0x927C) {
+                    info = ImageInfo(kFormatRaw, "raw", "raw", "image/x-raw");
+                    info.set_size(-1, -1);
+                    return true;
+                }
+            }
+        }
+        // TIFF header matched but no camera tags — not a RAW file
+        return false;
     }
 
     // MRW (Minolta raw)
@@ -1863,6 +1882,7 @@ inline bool try_img(ReadInterface& ri, size_t length, ImageInfo& info) {
             { kFormatPng,                kDetectorIndexPng,                  try_png},
             { kFormatPsd,                kDetectorIndexPsd,                  try_psd},
             { kFormatQoi,                kDetectorIndexQoi,                  try_qoi},
+            { kFormatRaw,              kDetectorIndexRaw,                 try_raw},
             {kFormatTiff,               kDetectorIndexTiff,                 try_tiff},
             {kFormatWebp,               kDetectorIndexWebp,                 try_webp},
             { kFormatTga,                kDetectorIndexTga,                  try_tga},
@@ -1877,8 +1897,7 @@ inline bool try_img(ReadInterface& ri, size_t length, ImageInfo& info) {
             { kFormatP010,                kDetectorIndexP010,                  try_img},
             { kFormatI420,                kDetectorIndexI420,                  try_img},
             { kFormatYuy2,                kDetectorIndexYuy2,                  try_img},
-            { kFormatYuyv,                kDetectorIndexYuyv,                  try_img},
-            { kFormatRaw,              kDetectorIndexRaw,                 try_raw}
+            { kFormatYuyv,                kDetectorIndexYuyv,                  try_img}
         };
         static_assert(FORMAT_COUNT == countof(dl), "FORMAT_COUNT != countof(dl)");
         static_assert(check_format_order(dl), "Format order is incorrect");
