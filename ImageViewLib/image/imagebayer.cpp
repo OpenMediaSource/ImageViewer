@@ -65,8 +65,8 @@ int bayerBilinear(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int tile)
 	   int blue = tile == CV_BayerBG2BGR || tile == CV_BayerGB2BGR ? -1 : 1;
 	   int start_with_green = tile == CV_BayerGB2BGR || tile == CV_BayerGR2BGR;
 	 */
-	int blue = tile == IMAGE_FORMAT_RAW8_BGGR || tile == IMAGE_FORMAT_RAW8_GBRG ? -1 : 1;
-	int start_with_green = tile == IMAGE_FORMAT_RAW8_GBRG || tile == IMAGE_FORMAT_RAW8_GRBG;
+	int blue = tile == IMAGE_FORMAT_BAYER8_BGGR || tile == IMAGE_FORMAT_BAYER8_GBRG ? -1 : 1;
+	int start_with_green = tile == IMAGE_FORMAT_BAYER8_GBRG || tile == IMAGE_FORMAT_BAYER8_GRBG;
 
 	ClearBorders(rgb, sx, sy, 1);
 	rgb += rgbStep + 3 + 1;
@@ -170,8 +170,8 @@ int bayerNearest(const uint8_t* bayer, uint8_t* rgb888, int width, int height, i
 	int bayerlineWidth = width;
 	int rgblineWidth = width * 3;
 	int rgbSize = width * height * 3;
-	int isStartGreen = (tile == IMAGE_FORMAT_RAW8_GBRG || tile == IMAGE_FORMAT_RAW8_GRBG) ? 1 : 0;
-	int isRedFirst = (tile == IMAGE_FORMAT_RAW8_RGGB || tile == IMAGE_FORMAT_RAW8_GRBG) ? 1 : 0;
+	int isStartGreen = (tile == IMAGE_FORMAT_BAYER8_GBRG || tile == IMAGE_FORMAT_BAYER8_GRBG) ? 1 : 0;
+	int isRedFirst = (tile == IMAGE_FORMAT_BAYER8_RGGB || tile == IMAGE_FORMAT_BAYER8_GRBG) ? 1 : 0;
 	// add black border
 
 	// left
@@ -266,8 +266,8 @@ int bayerHQLinear(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int tile)
 	const int rgbStep = 3 * sx;
 	int width = sx;
 	int height = sy;
-	int blue = tile == IMAGE_FORMAT_RAW8_BGGR || tile == IMAGE_FORMAT_RAW8_GBRG ? -1 : 1;
-	int start_with_green = tile == IMAGE_FORMAT_RAW8_GBRG || tile == IMAGE_FORMAT_RAW8_GRBG;
+	int blue = tile == IMAGE_FORMAT_BAYER8_BGGR || tile == IMAGE_FORMAT_BAYER8_GBRG ? -1 : 1;
+	int start_with_green = tile == IMAGE_FORMAT_BAYER8_GBRG || tile == IMAGE_FORMAT_BAYER8_GRBG;
 
 	ClearBorders(rgb, sx, sy, 2);
 	rgb += 2 * rgbStep + 6 + 1;
@@ -434,14 +434,14 @@ int bayerEdgeSense(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int tile)
 	// sx and sy should be even
 	switch (tile)
 	{
-	case IMAGE_FORMAT_RAW8_GRBG:
-	case IMAGE_FORMAT_RAW8_BGGR:
+	case IMAGE_FORMAT_BAYER8_GRBG:
+	case IMAGE_FORMAT_BAYER8_BGGR:
 		outR = &rgb[0];
 		outG = &rgb[1];
 		outB = &rgb[2];
 		break;
-	case IMAGE_FORMAT_RAW8_GBRG:
-	case IMAGE_FORMAT_RAW8_RGGB:
+	case IMAGE_FORMAT_BAYER8_GBRG:
+	case IMAGE_FORMAT_BAYER8_RGGB:
 		outR = &rgb[2];
 		outG = &rgb[1];
 		outB = &rgb[0];
@@ -452,8 +452,8 @@ int bayerEdgeSense(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int tile)
 
 	switch (tile)
 	{
-	case IMAGE_FORMAT_RAW8_GRBG: //---------------------------------------------------------
-	case IMAGE_FORMAT_RAW8_GBRG:
+	case IMAGE_FORMAT_BAYER8_GRBG: //---------------------------------------------------------
+	case IMAGE_FORMAT_BAYER8_GBRG:
 		// copy original RGB data to output images
 		for (i = 0, i3 = 0; i < sy * sx; i += (sx << 1), i3 += (sx3 << 1))
 		{
@@ -597,8 +597,8 @@ int bayerEdgeSense(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int tile)
 		}
 		break;
 
-	case IMAGE_FORMAT_RAW8_BGGR: //---------------------------------------------------------
-	case IMAGE_FORMAT_RAW8_RGGB:
+	case IMAGE_FORMAT_BAYER8_BGGR: //---------------------------------------------------------
+	case IMAGE_FORMAT_BAYER8_RGGB:
 		// copy original RGB data to output images
 		for (i = 0, i3 = 0; i < sy * sx; i += (sx << 1), i3 += (sx3 << 1))
 		{
@@ -755,7 +755,7 @@ int getRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		return -1;
 	}
 #if 1
-	if (raw_format == IMAGE_FORMAT_RAW8_RGGB)
+	if (raw_format == IMAGE_FORMAT_BAYER8_RGGB)
 	{
 		if (p_pos.x == 0)
 		{
@@ -980,7 +980,7 @@ int getRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 			}
 		}
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW8_GRBG)
+	else if (raw_format == IMAGE_FORMAT_BAYER8_GRBG)
 	{
 		if (p_pos.x == 0)
 		{
@@ -1163,7 +1163,7 @@ int getRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 			}
 		}
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW8_BGGR)
+	else if (raw_format == IMAGE_FORMAT_BAYER8_BGGR)
 	{
 		if (p_pos.x == 0)
 		{
@@ -1346,7 +1346,7 @@ int getRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 			}
 		}
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW8_GBRG)
+	else if (raw_format == IMAGE_FORMAT_BAYER8_GBRG)
 	{
 
 		if (p_pos.x == 0)
@@ -1527,40 +1527,40 @@ int getRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 			}
 		}
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW10_RGGB)
+	else if (raw_format == IMAGE_FORMAT_BAYER10_RGGB)
 	{
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW10_GRBG)
+	else if (raw_format == IMAGE_FORMAT_BAYER10_GRBG)
 	{
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW10_BGGR)
+	else if (raw_format == IMAGE_FORMAT_BAYER10_BGGR)
 	{
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW10_GBRG)
+	else if (raw_format == IMAGE_FORMAT_BAYER10_GBRG)
 	{
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW12_RGGB)
+	else if (raw_format == IMAGE_FORMAT_BAYER12_RGGB)
 	{
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW12_GRBG)
+	else if (raw_format == IMAGE_FORMAT_BAYER12_GRBG)
 	{
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW12_BGGR)
+	else if (raw_format == IMAGE_FORMAT_BAYER12_BGGR)
 	{
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW12_GBRG)
+	else if (raw_format == IMAGE_FORMAT_BAYER12_GBRG)
 	{
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW16_RGGB)
+	else if (raw_format == IMAGE_FORMAT_BAYER16_RGGB)
 	{
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW16_GRBG)
+	else if (raw_format == IMAGE_FORMAT_BAYER16_GRBG)
 	{
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW16_BGGR)
+	else if (raw_format == IMAGE_FORMAT_BAYER16_BGGR)
 	{
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW16_GBRG)
+	else if (raw_format == IMAGE_FORMAT_BAYER16_GBRG)
 	{
 	}
 	else
@@ -1580,7 +1580,7 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		LOGE("only support raw formats to set");
 		return -1;
 	}
-	if (raw_format == IMAGE_FORMAT_RAW8_RGGB)
+	if (raw_format == IMAGE_FORMAT_BAYER8_RGGB)
 	{
 		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
 		{
@@ -1599,7 +1599,7 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 			*(src + p_pos.y * width + p_pos.x) = p_value.z;
 		}
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW8_GRBG)
+	else if (raw_format == IMAGE_FORMAT_BAYER8_GRBG)
 	{
 		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
 		{
@@ -1618,7 +1618,7 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 			*(src + p_pos.y * width + p_pos.x) = p_value.y;
 		}
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW8_BGGR)
+	else if (raw_format == IMAGE_FORMAT_BAYER8_BGGR)
 	{
 		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
 		{
@@ -1637,7 +1637,7 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 			*(src + p_pos.y * width + p_pos.x) = p_value.x;
 		}
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW8_GBRG)
+	else if (raw_format == IMAGE_FORMAT_BAYER8_GBRG)
 	{
 		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
 		{
@@ -1656,7 +1656,7 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 			*(src + p_pos.y * width + p_pos.x) = p_value.y;
 		}
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW10_RGGB)
+	else if (raw_format == IMAGE_FORMAT_BAYER10_RGGB)
 	{
 		unsigned short* short_src = (unsigned short*)src;
 		unsigned short r = p_value.x;
@@ -1679,7 +1679,7 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 			*(src + p_pos.y * width + p_pos.x) = (b << 2) | (b >> 6);
 		}
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW10_GRBG)
+	else if (raw_format == IMAGE_FORMAT_BAYER10_GRBG)
 	{
 		unsigned short* short_src = (unsigned short*)src;
 		unsigned short r = p_value.x;
@@ -1702,7 +1702,7 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 			*(src + p_pos.y * width + p_pos.x) = (b << 2) | (b >> 6);
 		}
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW10_BGGR)
+	else if (raw_format == IMAGE_FORMAT_BAYER10_BGGR)
 	{
 		unsigned short* short_src = (unsigned short*)src;
 		unsigned short r = p_value.x;
@@ -1725,7 +1725,7 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 			*(src + p_pos.y * width + p_pos.x) = (r << 2) | (r >> 6);
 		}
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW10_GBRG)
+	else if (raw_format == IMAGE_FORMAT_BAYER10_GBRG)
 	{
 		unsigned short* short_src = (unsigned short*)src;
 		unsigned short r = p_value.x;
@@ -1748,7 +1748,7 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 			*(src + p_pos.y * width + p_pos.x) = (g << 2) | (g >> 6);
 		}
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW12_RGGB)
+	else if (raw_format == IMAGE_FORMAT_BAYER12_RGGB)
 	{
 		unsigned short* short_src = (unsigned short*)src;
 		unsigned short r = p_value.x;
@@ -1771,7 +1771,7 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 			*(src + p_pos.y * width + p_pos.x) = (b << 4) | (b >> 4);
 		}
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW12_GRBG)
+	else if (raw_format == IMAGE_FORMAT_BAYER12_GRBG)
 	{
 		unsigned short* short_src = (unsigned short*)src;
 		unsigned short r = p_value.x;
@@ -1794,7 +1794,7 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 			*(src + p_pos.y * width + p_pos.x) = (g << 4) | (g >> 4);
 		}
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW12_BGGR)
+	else if (raw_format == IMAGE_FORMAT_BAYER12_BGGR)
 	{
 		unsigned short* short_src = (unsigned short*)src;
 		unsigned short r = p_value.x;
@@ -1817,7 +1817,7 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 			*(src + p_pos.y * width + p_pos.x) = (r << 4) | (r >> 4);
 		}
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW12_GBRG)
+	else if (raw_format == IMAGE_FORMAT_BAYER12_GBRG)
 	{
 		unsigned short* short_src = (unsigned short*)src;
 		unsigned short r = p_value.x;
@@ -1840,7 +1840,7 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 			*(src + p_pos.y * width + p_pos.x) = (g << 4) | (g >> 4);
 		}
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW16_RGGB)
+	else if (raw_format == IMAGE_FORMAT_BAYER16_RGGB)
 	{
 		unsigned short* short_src = (unsigned short*)src;
 		unsigned short r = p_value.x;
@@ -1863,7 +1863,7 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 			*(src + p_pos.y * width + p_pos.x) = (b << 8) | b;
 		}
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW16_GRBG)
+	else if (raw_format == IMAGE_FORMAT_BAYER16_GRBG)
 	{
 		unsigned short* short_src = (unsigned short*)src;
 		unsigned short r = p_value.x;
@@ -1886,7 +1886,7 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 			*(src + p_pos.y * width + p_pos.x) = (g << 8) | g;
 		}
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW16_BGGR)
+	else if (raw_format == IMAGE_FORMAT_BAYER16_BGGR)
 	{
 		unsigned short* short_src = (unsigned short*)src;
 		unsigned short r = p_value.x;
@@ -1909,7 +1909,7 @@ int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 			*(src + p_pos.y * width + p_pos.x) = (r << 8) | r;
 		}
 	}
-	else if (raw_format == IMAGE_FORMAT_RAW16_GBRG)
+	else if (raw_format == IMAGE_FORMAT_BAYER16_GBRG)
 	{
 		unsigned short* short_src = (unsigned short*)src;
 		unsigned short r = p_value.x;

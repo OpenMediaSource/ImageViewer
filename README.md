@@ -137,9 +137,9 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 | **YUV 4:4:0** | `422V` |
 | **YUV 4:1:1** | `NV11` `411P` `411R` |
 
-### RAW Bayer 格式系列
+### BAYER 格式系列
 
-`RAW8` / `RAW10` / `RAW12` / `RAW16` 各支持 4 种 Bayer 排列：
+`BAYER8` / `BAYER10` / `BAYER12` / `BAYER16` 各支持 4 种 Bayer 排列：
 
 `RGGB` `GRBG` `BGGR` `GBRG`
 
@@ -195,7 +195,7 @@ ImageViewer/
 │   │   ├── imagepixel.h / .cpp     # 像素级操作
 │   │   ├── imagergb.cpp            # RGB 格式转换
 │   │   ├── imageyuv.cpp            # YUV 格式转换
-│   │   └── imageraw.cpp            # RAW Bayer 转换
+│   │   └── imagebayer.cpp           # BAYER 转换
 │   ├── io/                         # 图像文件读写
 │   │   ├── imageio.h / .cpp        # I/O 调度器（统一 readFrame 接口）
 │   │   ├── imageinfo.h             # 格式探测

@@ -424,10 +424,10 @@ static const char* selectShaderName(int format) {
     case IMAGE_FORMAT_YV32: return conv_yv32_to_rgba_content;
 
         // --- RAW Bayer ---
-    case IMAGE_FORMAT_RAW8_RGGB: return conv_raw8_rggb_to_rgba_content;
-    case IMAGE_FORMAT_RAW8_GRBG: return conv_raw8_grbg_to_rgba_content;
-    case IMAGE_FORMAT_RAW8_BGGR: return conv_raw8_bggr_to_rgba_content;
-    case IMAGE_FORMAT_RAW8_GBRG: return conv_raw8_gbrg_to_rgba_content;
+    case IMAGE_FORMAT_BAYER8_RGGB: return conv_bayer8_rggb_to_rgba_content;
+    case IMAGE_FORMAT_BAYER8_GRBG: return conv_bayer8_grbg_to_rgba_content;
+    case IMAGE_FORMAT_BAYER8_BGGR: return conv_bayer8_bggr_to_rgba_content;
+    case IMAGE_FORMAT_BAYER8_GBRG: return conv_bayer8_gbrg_to_rgba_content;
 
     default:
         return NULL;
@@ -545,10 +545,10 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
             break;
         case IMAGE_FORMAT_Y8:
         case IMAGE_FORMAT_Y800:
-        case IMAGE_FORMAT_RAW8_RGGB:
-        case IMAGE_FORMAT_RAW8_GRBG:
-        case IMAGE_FORMAT_RAW8_BGGR:
-        case IMAGE_FORMAT_RAW8_GBRG:
+        case IMAGE_FORMAT_BAYER8_RGGB:
+        case IMAGE_FORMAT_BAYER8_GRBG:
+        case IMAGE_FORMAT_BAYER8_BGGR:
+        case IMAGE_FORMAT_BAYER8_GBRG:
             uploadTexture8(data, width, height, 1);
             break;
         case IMAGE_FORMAT_Y16:

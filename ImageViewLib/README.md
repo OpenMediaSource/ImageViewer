@@ -55,22 +55,22 @@
 | AR30| 32 |32  |1  | 像素的数据顺序位A,R,G,B数据占用[31:30],[29:20], [19:10],[9:0]|
 | AB30| 32 |32  |1  |像素的数据顺序位A,B,G,R数据占用[31:30],[29:20], [19:10],[9:0]|
 
-## RAW系列图像格式
+## BAYER系列图像格式
 | 图像格式(gotmat) | 占用物理空间(bits)/像素(pix) | 有效物理空间(bits)/像素(pix)  | 使用平面（planes）| 说明(description)|
 |--|--|--|--|--|
-| RAW8_RGGB| 8 |8  |1 | none|
-| RAW8_GBGR| 8 |8  |1 | none|
-| RAW8_BGGR| 8 |8  |1 | none|
-| RAW8_GBRG| 8 |8  |1 | none|
-| RAW10_RGGB| 16 |10  |1 | none|
-| RAW10_GBGR| 16 |10  |1 | none|
-| RAW10_BGGR| 16 |10  |1 | none|
-| RAW10_GBRG| 16 |10  |1 | none|
-| RAW12_RGGB| 16 |12  |1 | none|
-| RAW12_GBGR| 16 |12  |1 | none|
-| RAW12_BGGR| 16 |12  |1 | none|
-| RAW12_GBRG| 16 |12  |1 | none|
-| RAW16_RGGB| 16 |16  |1 | none|
-| RAW16_GBGR| 16 |16  |1 | none|
-| RAW16_BGGR| 16 |16  |1 | none|
-| RAW16_GBRG| 16 |16  |1 | none|
+| BAYER8_RGGB| 8 |8  |1 | none|
+| BAYER8_GBGR| 8 |8  |1 | none|
+| BAYER8_BGGR| 8 |8  |1 | none|
+| BAYER8_GBRG| 8 |8  |1 | none|
+| BAYER10_RGGB| 16 |10  |1 | none|
+| BAYER10_GBGR| 16 |10  |1 | none|
+| BAYER10_BGGR| 16 |10  |1 | none|
+| BAYER10_GBRG| 16 |10  |1 | none|
+| BAYER12_RGGB| 16 |12  |1 | none|
+| BAYER12_GBGR| 16 |12  |1 | none|
+| BAYER12_BGGR| 16 |12  |1 | none|
+| BAYER12_GBRG| 16 |12  |1 | none|
+| BAYER16_RGGB| 16 |16  |1 | none|
+| BAYER16_GBGR| 16 |16  |1 | none|
+| BAYER16_BGGR| 16 |16  |1 | none|
+| BAYER16_GBRG| 16 |16  |1 | none|

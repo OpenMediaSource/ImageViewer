@@ -8,4 +8,4 @@
 终端运行ImageUtils.exe -h查看使用方法
 e.g:
    将rgb24格式的图片转化为raw8_bggr格式的图片
-   ImageViewUtils.exe -t 1 --is 640x480@RGB24 -i test_rgb24.rgb --os 640x480@RAW8_BGGR -o test_bggr8.bayer
+   ImageViewUtils.exe -t 1 --is 640x480@RGB24 -i test_rgb24.rgb --os 640x480@BAYER8_BGGR -o test_bggr8.bayer

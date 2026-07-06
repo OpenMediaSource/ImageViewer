@@ -70,7 +70,7 @@ DECLARE_TRANSTR_ALGORITHM_CALL(rgb, raw)
  * @param src        Source RGB buffer.
  * @param src_format Source ImgFormat.
  * @param dst        Destination RAW buffer (pre-allocated).
- * @param dst_format Target RAW ImgFormat (e.g. IMAGE_FORMAT_RAW8_RGGB).
+ * @param dst_format Target RAW ImgFormat (e.g. IMAGE_FORMAT_BAYER8_RGGB).
  * @param width      Image width.
  * @param height     Image height.
  * @return 0 on success, non-zero on failure.
@@ -109,7 +109,7 @@ DECLARE_TRANSTR_ALGORITHM_CALL(raw, rgb)
 /**
  * @brief Demosaic Bayer RAW to RGB.
  * @param src        Source RAW buffer.
- * @param src_format Source RAW ImgFormat (e.g. IMAGE_FORMAT_RAW8_RGGB).
+ * @param src_format Source RAW ImgFormat (e.g. IMAGE_FORMAT_BAYER8_RGGB).
  * @param dst        Destination RGB buffer (pre-allocated).
  * @param dst_format Target RGB ImgFormat.
  * @return 0 on success, non-zero on failure.
