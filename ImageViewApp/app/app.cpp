@@ -33,6 +33,7 @@
 #include <limits.h>         // INT_MIN, INT_MAX
 #include <math.h>           // sqrtf, powf, cosf, sinf, floorf, ceilf
 #include <stdio.h>          // vsnprintf, sscanf, printf
+#include <fstream>          // ifstream (debug auto-load from open_files.txt)
 #include <stdlib.h>         // NULL, malloc, free, atoi
 #include <stdint.h>         // intptr_t
 #if !defined(_MSC_VER) || _MSC_VER >= 1800
@@ -1945,6 +1946,35 @@ namespace Application
 
     }
 
+    #ifndef NDEBUG
+    // ========================================================================
+    // Debug only: auto-load image files listed in open_files.txt
+    // (one file path per line; lines starting with '#' are skipped)
+    // ========================================================================
+    static void LoadFilesFromFileList()
+    {
+        std::ifstream file("open_files.txt");
+        if (!file.is_open())
+            return; // no file list — proceed normally
+
+        appContext.LogString += "[debug] loading open_files.txt\n";
+        std::vector<std::string> paths;
+        std::string line;
+        while (std::getline(file, line))
+        {
+            // Trim trailing whitespace/carriage return
+            while (!line.empty() && (line.back() == ' ' || line.back() == '\t' || line.back() == '\r'))
+                line.pop_back();
+            // Skip empty lines and comments
+            if (line.empty() || line[0] == '#')
+                continue;
+            paths.push_back(line);
+        }
+        if (!paths.empty())
+            OpenImageFiles(paths);
+    }
+#endif
+
     void Initial()
     {
         // Initialize translation system (detect system language)
@@ -2015,6 +2045,9 @@ namespace Application
         appContext.imageBits.reset();
         memset(appContext.imageContext, 0, sizeof(appContext.imageContext));
 
+#ifndef NDEBUG
+        LoadFilesFromFileList();
+#endif
     }
 
     APPStatus RenderUi()
