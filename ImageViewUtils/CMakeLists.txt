@@ -28,15 +28,18 @@ set(FORMATTRANS_SRC_FILE ${COMMON_FILE})
 aux_source_directory(${CMAKE_CURRENT_SOURCE_DIR}/formattrans FORMATTRANS_FILE)
 aux_source_directory(${CMAKE_CURRENT_SOURCE_DIR}/scale       SCALE_FILE)
 aux_source_directory(${CMAKE_CURRENT_SOURCE_DIR}/rotate      ROTATE_FILE)
+aux_source_directory(${CMAKE_CURRENT_SOURCE_DIR}/imgproc     IMGPROC_FILE)
 
 list(APPEND FORMATTRANS_SRC_FILE ${FORMATTRANS_FILE})
 set(SCALE_SRC_FILE  ${COMMON_FILE} ${SCALE_FILE})
 set(ROTATE_SRC_FILE ${COMMON_FILE} ${ROTATE_FILE})
+set(IMGPROC_SRC_FILE ${COMMON_FILE} ${IMGPROC_FILE})
 
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/common)
 
 include_directories(${ImageViewLibDir}/image)
 include_directories(${ImageViewLibDir}/utils)
+include_directories(${ImageViewLibDir}/common)
 include_directories(${ImageViewLibDir})
 link_directories(${ImageViewLibDir})
 
@@ -49,9 +52,12 @@ target_link_libraries(scale ImageView)
 add_executable(rotate ${ROTATE_SRC_FILE})
 target_link_libraries(rotate ImageView)
 
+add_executable(imgproc ${IMGPROC_SRC_FILE})
+target_link_libraries(imgproc ImageView)
+
 # Statically link MinGW runtime to avoid libgcc/libstdc++/winpthread DLL dependencies
 if(WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    foreach(util_target formattrans scale rotate)
+    foreach(util_target formattrans scale rotate imgproc)
         target_link_options(${util_target} PRIVATE
             -static-libgcc
             -static-libstdc++
