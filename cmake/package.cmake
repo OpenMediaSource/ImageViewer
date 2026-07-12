@@ -14,6 +14,10 @@ if(NOT DEFINED PACKAGE_NAME)
     endif()
 endif()
 
+if(NOT DEFINED RESOURCE_DIR)
+    message(STATUS "RESOURCE_DIR not set, skipping resource files")
+endif()
+
 if(NOT DEFINED PACKAGE_FORMAT)
     if(WIN32)
         set(PACKAGE_FORMAT "zip")
@@ -59,6 +63,53 @@ endforeach()
 
 if(UNRESOLVED_RUNTIME_FILES)
     message(WARNING "Unresolved runtime dependencies: ${UNRESOLVED_RUNTIME_FILES}")
+endif()
+
+# ---- Copy resource files (language files, etc.) ----
+if(DEFINED RESOURCE_DIR AND EXISTS "${RESOURCE_DIR}")
+    file(GLOB LANG_FILES "${RESOURCE_DIR}/*.lang")
+    foreach(LANG_FILE ${LANG_FILES})
+        file(COPY "${LANG_FILE}" DESTINATION "${PACKAGE_DIR}")
+        get_filename_component(LANG_NAME "${LANG_FILE}" NAME)
+        message(STATUS "Packaged resource: ${LANG_NAME}")
+    endforeach()
+endif()
+
+# ---- Copy additional utility executables ----
+if(DEFINED UTILS_EXES)
+    # Convert pipe-separated list to CMake list
+    string(REPLACE "|" ";" UTILS_EXES "${UTILS_EXES}")
+    foreach(UTIL_EXE ${UTILS_EXES})
+        if(EXISTS "${UTIL_EXE}")
+            file(COPY "${UTIL_EXE}" DESTINATION "${PACKAGE_DIR}")
+            get_filename_component(UTIL_NAME "${UTIL_EXE}" NAME)
+            message(STATUS "Packaged utility: ${UTIL_NAME}")
+
+            # Resolve runtime dependencies for each utility
+            file(GET_RUNTIME_DEPENDENCIES
+                EXECUTABLES "${UTIL_EXE}"
+                RESOLVED_DEPENDENCIES_VAR UTIL_RESOLVED
+                UNRESOLVED_DEPENDENCIES_VAR UTIL_UNRESOLVED
+                POST_EXCLUDE_REGEXES
+                    ".*[Ww]indows[/\\\\].*"
+                    ".*[Ss]ystem32[/\\\\].*"
+                    "api-ms-.*"
+                    "ext-ms-.*"
+                    "^/lib/.*"
+                    "^/lib64/.*"
+                    "^/usr/lib/.*"
+                    "^/usr/lib64/.*"
+            )
+            foreach(RUNTIME_FILE ${UTIL_RESOLVED})
+                file(COPY "${RUNTIME_FILE}" DESTINATION "${PACKAGE_DIR}")
+            endforeach()
+            if(UTIL_UNRESOLVED)
+                message(STATUS "Unresolved dependencies for ${UTIL_NAME}: ${UTIL_UNRESOLVED}")
+            endif()
+        else()
+            message(WARNING "Utility executable not found: ${UTIL_EXE}")
+        endif()
+    endforeach()
 endif()
 
 file(REMOVE "${PACKAGE_FILE}")

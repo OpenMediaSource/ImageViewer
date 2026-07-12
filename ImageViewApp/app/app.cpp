@@ -1037,6 +1037,17 @@ namespace Application
                 }
                 ImGui::EndMenu();
             }
+            if (ImGui::BeginMenu(_T("Mode")))
+            {
+                IMGUI_APP_MARKER("Menu/Mode");
+                bool isViewer = (APPCtx->currentMode == MODE_VIEWER);
+                bool isConvert = (APPCtx->currentMode == MODE_CONVERT);
+                if (ImGui::MenuItem(_T("Viewer Mode"), "", &isViewer))
+                    APPCtx->currentMode = MODE_VIEWER;
+                if (ImGui::MenuItem(_T("Convert Mode"), "", &isConvert))
+                    APPCtx->currentMode = MODE_CONVERT;
+                ImGui::EndMenu();
+            }
             if (ImGui::BeginMenu(_T("Tools")))
             {
                 IMGUI_APP_MARKER("Help");
@@ -1069,6 +1080,8 @@ namespace Application
             ImGui::EndMainMenuBar();
         }
         // display
+        ImVec2 dialogSize = ImGui::GetMainViewport()->Size * 0.65f;
+        ImGui::SetNextWindowSize(dialogSize, ImGuiCond_FirstUseEver);
         if (ImGuiFileDialog::Instance()->Display("ChooseFileDlgKey")) {
             if (ImGuiFileDialog::Instance()->IsOk()) {
                 auto selection = ImGuiFileDialog::Instance()->GetSelection();
@@ -1946,9 +1959,304 @@ namespace Application
 
     }
 
-    #ifndef NDEBUG
     // ========================================================================
-    // Debug only: auto-load image files listed in open_files.txt
+    // Batch Conversion Mode — thread procedure
+    // ========================================================================
+    static void BatchConvertThreadProc(AppContext* APPCtx)
+    {
+        int total = 0, done = 0;
+        // Count selected files
+        for (size_t i = 0; i < APPCtx->batchFileSelected.size(); i++)
+            if (APPCtx->batchFileSelected[i]) total++;
+        APPCtx->batchTotal = total;
+        APPCtx->batchCurrent = 0;
+        APPCtx->batchSuccessCount = 0;
+        APPCtx->batchFailCount = 0;
+
+        int outFormat = APPCtx->batchOutputFormat;
+        std::string outDir = APPCtx->batchOutputDir;
+
+        for (size_t i = 0; i < APPCtx->batchFileList.size(); i++)
+        {
+            if (!APPCtx->batchRunning.load())
+                break; // cancelled
+
+            if (!APPCtx->batchFileSelected[i])
+                continue;
+
+            const std::string& inPath = APPCtx->batchFileList[i];
+            std::string fileName = GetFileName(inPath);
+            std::string outPath = outDir + "/" + fileName;
+
+            // Change extension to match output format
+            std::string outExt = NsFormat::mapFormatToString(outFormat);
+            std::transform(outExt.begin(), outExt.end(), outExt.begin(),
+                           [](unsigned char c) { return (char)std::tolower(c); });
+            size_t dotPos = outPath.find_last_of('.');
+            if (dotPos != std::string::npos)
+                outPath = outPath.substr(0, dotPos) + "." + outExt;
+            else
+                outPath = outPath + "." + outExt;
+
+            // Read the source image
+            NsImage::Mat img = NsImage::ImRead(inPath);
+            if (img.cols() <= 0 || img.rows() <= 0)
+            {
+                // Try with probed format
+                int w = 0, h = 0, ch = 0, fmt = 0;
+                unsigned long fsize = 0;
+                if (NsImage::ImProbe(inPath, w, h, ch, fmt, fsize) == 0)
+                    img = NsImage::ImRead(inPath, w, h, fmt);
+            }
+
+            if (img.cols() > 0 && img.rows() > 0)
+            {
+                int ret = NsImage::ImWrite(outPath, img, outFormat);
+                if (ret == 0)
+                {
+                    APPCtx->batchLog += "[OK] " + fileName + " -> " + GetFileName(outPath) + "\n";
+                    APPCtx->batchSuccessCount++;
+                }
+                else
+                {
+                    char errBuf[128];
+                    snprintf(errBuf, sizeof(errBuf), "%d", ret);
+                    APPCtx->batchLog += "[FAIL] " + fileName + " -> " + GetFileName(outPath)
+                                        + " (error: " + errBuf + ")\n";
+                    APPCtx->batchFailCount++;
+                }
+            }
+            else
+            {
+                APPCtx->batchLog += "[FAIL] " + fileName + " (cannot read)\n";
+                APPCtx->batchFailCount++;
+            }
+
+            done++;
+            APPCtx->batchCurrent = done;
+            APPCtx->batchProgress = (total > 0) ? (done * 100 / total) : 0;
+        }
+
+        APPCtx->batchProgress = 100;
+        APPCtx->batchRunning = false;
+    }
+
+    // ========================================================================
+    // Batch Conversion UI
+    // ========================================================================
+    static void RenderBatchConvertWindow(AppContext* APPCtx)
+    {
+        static ImGuiComboFlags comboFlags = 0;
+        bool running = APPCtx->batchRunning.load();
+        ImVec2 viewportSize = ImGui::GetMainViewport()->Size;
+        float menuBarHeight = ImGui::GetFrameHeight();
+        ImGui::SetNextWindowPos(ImVec2(0, menuBarHeight), ImGuiCond_Always);
+        ImGui::SetNextWindowSize(ImVec2(viewportSize.x, viewportSize.y - menuBarHeight), ImGuiCond_Always);
+        ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar
+                               | ImGuiWindowFlags_NoResize
+                               | ImGuiWindowFlags_NoMove
+                               | ImGuiWindowFlags_NoCollapse
+                               | ImGuiWindowFlags_NoSavedSettings;
+        if (!ImGui::Begin(_T("Batch Image Convert"), nullptr, flags))
+        {
+            ImGui::End();
+            return;
+        }
+
+        // ---- Input section ----
+        ImGui::SeparatorText("Input");
+        ImGui::TextUnformatted(_T("Input Directory"));
+        ImGui::SameLine();
+        char inputDirBuf[512] = {};
+        strncpy(inputDirBuf, APPCtx->batchInputDir.c_str(), sizeof(inputDirBuf) - 1);
+        ImGui::PushItemWidth(400);
+        if (ImGui::InputText("##inputDir", inputDirBuf, sizeof(inputDirBuf),
+                              ImGuiInputTextFlags_EnterReturnsTrue))
+            APPCtx->batchInputDir = inputDirBuf;
+        ImGui::PopItemWidth();
+        ImGui::SameLine();
+        if (ImGui::Button(_T("Browse##input")))
+        {
+            IGFD::FileDialogConfig config;
+            config.path = APPCtx->batchInputDir.empty() ? "." : APPCtx->batchInputDir;
+            ImGuiFileDialog::Instance()->OpenDialog("BatchInputDirDlgKey",
+                                                     _T("Choose Directory"), nullptr, config);
+        }
+
+        std::vector<int> fmtItems = NsFormat::querySupportFormats();
+        ImGui::TextUnformatted(_T("Input Format"));
+        ImGui::SameLine();
+        std::string previewInFmt = NsFormat::mapFormatToString(fmtItems[APPCtx->batchInputFormat]);
+        ImGui::PushItemWidth(200);
+        if (ImGui::BeginCombo("##inFormat", previewInFmt.c_str(), comboFlags))
+        {
+            for (int n = 0; n < (int)fmtItems.size(); n++)
+            {
+                bool sel = (APPCtx->batchInputFormat == n);
+                std::string s = NsFormat::mapFormatToString(fmtItems[n]);
+                if (ImGui::Selectable(s.c_str(), sel))
+                    APPCtx->batchInputFormat = n;
+                if (sel) ImGui::SetItemDefaultFocus();
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::PopItemWidth();
+
+        // ---- Output section ----
+        ImGui::SeparatorText("Output");
+        ImGui::TextUnformatted(_T("Output Directory"));
+        ImGui::SameLine();
+        char outputDirBuf[512] = {};
+        strncpy(outputDirBuf, APPCtx->batchOutputDir.c_str(), sizeof(outputDirBuf) - 1);
+        ImGui::PushItemWidth(400);
+        if (ImGui::InputText("##outputDir", outputDirBuf, sizeof(outputDirBuf),
+                              ImGuiInputTextFlags_EnterReturnsTrue))
+            APPCtx->batchOutputDir = outputDirBuf;
+        ImGui::PopItemWidth();
+        ImGui::SameLine();
+        if (ImGui::Button(_T("Browse##output")))
+        {
+            IGFD::FileDialogConfig config;
+            config.path = APPCtx->batchOutputDir.empty() ? "." : APPCtx->batchOutputDir;
+            ImGuiFileDialog::Instance()->OpenDialog("BatchOutputDirDlgKey",
+                                                     _T("Choose Directory"), nullptr, config);
+        }
+
+        ImGui::TextUnformatted(_T("Output Format"));
+        ImGui::SameLine();
+        if (APPCtx->batchOutputFormat < 0 || APPCtx->batchOutputFormat >= (int)fmtItems.size())
+            APPCtx->batchOutputFormat = 0;
+        std::string previewOutFmt = NsFormat::mapFormatToString(fmtItems[APPCtx->batchOutputFormat]);
+        ImGui::PushItemWidth(200);
+        if (ImGui::BeginCombo("##outFormat", previewOutFmt.c_str(), comboFlags))
+        {
+            for (int n = 0; n < (int)fmtItems.size(); n++)
+            {
+                bool sel = (APPCtx->batchOutputFormat == n);
+                std::string s = NsFormat::mapFormatToString(fmtItems[n]);
+                if (ImGui::Selectable(s.c_str(), sel))
+                    APPCtx->batchOutputFormat = n;
+                if (sel) ImGui::SetItemDefaultFocus();
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::PopItemWidth();
+
+        // ---- Scan files ----
+        ImGui::SeparatorText(_T("Dir Operattion"));
+        if (ImGui::Button(_T("Scan Files"), ImVec2(200, 0)))
+        {
+            if (!APPCtx->batchInputDir.empty())
+            {
+                auto files = ScanDirectoryForImages(APPCtx->batchInputDir);
+                APPCtx->batchFileList = files;
+                APPCtx->batchFileSelected.assign(files.size(), true);
+                char logBuf[256];
+                snprintf(logBuf, sizeof(logBuf), _T("[info] Found %zu image files in %s\n"),
+                         files.size(), APPCtx->batchInputDir.c_str());
+                APPCtx->batchLog += logBuf;
+            }
+        }
+
+        // ---- File list ----
+        {
+            float listHeight = ImGui::GetContentRegionAvail().y - 200;
+            if (listHeight < 100) listHeight = 100;
+            ImGui::BeginChild("##batchFileList", ImVec2(0, listHeight), ImGuiChildFlags_Borders);
+            if (!APPCtx->batchFileList.empty())
+            {
+                ImGui::Text(_T("Total: %zu files"), APPCtx->batchFileList.size());
+                ImGui::Separator();
+                for (size_t i = 0; i < APPCtx->batchFileList.size(); i++)
+                {
+                    bool selected = APPCtx->batchFileSelected[i];
+                    std::string fname = GetFileName(APPCtx->batchFileList[i]);
+                    ImGui::Checkbox(("##sel" + std::to_string(i)).c_str(), &selected);
+                    APPCtx->batchFileSelected[i] = selected;
+                    ImGui::SameLine();
+                    ImGui::TextUnformatted(fname.c_str());
+                    if (ImGui::BeginItemTooltip())
+                    {
+                        ImGui::TextUnformatted(APPCtx->batchFileList[i].c_str());
+                        ImGui::EndTooltip();
+                    }
+                }
+            }
+            else
+            {
+                ImGui::TextDisabled(_T("No files. Select input directory and click 'Scan Files'."));
+            }
+            ImGui::EndChild();
+        }
+
+        // ---- Conversion controls ----
+        if (running)
+            ImGui::BeginDisabled();
+        if (ImGui::Button(_T("Start Convert"), ImVec2(200, 30)))
+        {
+            if (!APPCtx->batchFileList.empty() && !APPCtx->batchOutputDir.empty())
+            {
+                APPCtx->batchLog.clear();
+                APPCtx->batchProgress = 0;
+                APPCtx->batchCurrent = 0;
+                APPCtx->batchTotal = 0;
+                APPCtx->batchRunning = true;
+                APPCtx->batchThread = std::thread(BatchConvertThreadProc, APPCtx);
+                APPCtx->batchThread.detach();
+            }
+        }
+        if (running)
+            ImGui::EndDisabled();
+        ImGui::SameLine();
+        if (running)
+        {
+            if (ImGui::Button(_T("Cancel"), ImVec2(100, 30)))
+                APPCtx->batchRunning = false;
+        }
+
+        // ---- Progress bar ----
+        if (APPCtx->batchTotal > 0 || running)
+        {
+            ImGui::ProgressBar((float)APPCtx->batchProgress / 100.0f,
+                               ImVec2(-1, 20),
+                               _T(""));
+            int cur = APPCtx->batchCurrent.load();
+            int tot = APPCtx->batchTotal.load();
+            ImGui::Text(_T("Progress: %d / %d"), cur, tot);
+            if (!running && APPCtx->batchProgress >= 100)
+            {
+                ImGui::TextColored(ImVec4(0, 1, 0, 1),
+                    _T("Complete! Success: %d, Failed: %d"),
+                    APPCtx->batchSuccessCount, APPCtx->batchFailCount);
+            }
+        }
+
+        // ---- Log output ----
+        float logHeight = 150;
+        ImGui::BeginChild("##batchLog", ImVec2(0, logHeight), ImGuiChildFlags_Borders);
+        ImGui::TextUnformatted(APPCtx->batchLog.c_str());
+        if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY())
+            ImGui::SetScrollHereY(1.0f);
+        ImGui::EndChild();
+
+        // ---- File dialog handling ----
+        if (ImGuiFileDialog::Instance()->Display("BatchInputDirDlgKey"))
+        {
+            if (ImGuiFileDialog::Instance()->IsOk())
+                APPCtx->batchInputDir = ImGuiFileDialog::Instance()->GetCurrentPath();
+            ImGuiFileDialog::Instance()->Close();
+        }
+        if (ImGuiFileDialog::Instance()->Display("BatchOutputDirDlgKey"))
+        {
+            if (ImGuiFileDialog::Instance()->IsOk())
+                APPCtx->batchOutputDir = ImGuiFileDialog::Instance()->GetCurrentPath();
+            ImGuiFileDialog::Instance()->Close();
+        }
+
+        ImGui::End();
+    }
+
+    #ifndef NDEBUG
     // (one file path per line; lines starting with '#' are skipped)
     // ========================================================================
     static void LoadFilesFromFileList()
@@ -2061,26 +2369,36 @@ namespace Application
         if (appContext.ShowAbout) { RenderAboutWindow(&appContext.ShowAbout); }
         if (appContext.ShowAppLog) { RenderShowAppLog(_T("unkown")); }
         if (appContext.ShowAppColorPicker) { RenderColorPicker(&appContext.ShowAppColorPicker); }
-        for (std::size_t i = 0; i < appContext.imageBits.size(); ++i) {
-            if (appContext.imageBits.test(i)) {
-                ImageContext* imgCtx = appContext.imageContext[i];
-                if (imgCtx->imgWindowOpen)
-                {
-                    RenderImageWindow(imgCtx);
-                }
-                else {
-                    // Async load still in progress — wait for completion
-                    if (imgCtx->isLoading) {
-                        AsyncThreadReap(imgCtx->loadThread);
-                        imgCtx->isLoading = false;
+
+        if (appContext.currentMode == MODE_CONVERT)
+        {
+            // ---- Batch Convert Mode ----
+            RenderBatchConvertWindow(&appContext);
+        }
+        else
+        {
+            // ---- Viewer Mode (existing behavior) ----
+            for (std::size_t i = 0; i < appContext.imageBits.size(); ++i) {
+                if (appContext.imageBits.test(i)) {
+                    ImageContext* imgCtx = appContext.imageContext[i];
+                    if (imgCtx->imgWindowOpen)
+                    {
+                        RenderImageWindow(imgCtx);
                     }
-                    if (imgCtx->textureId)
-                        glDeleteTextures(1, &imgCtx->textureId);
-                    if (imgCtx->demoTextureId)
-                        glDeleteTextures(1, &imgCtx->demoTextureId);
-                    appContext.imageContext[i] = NULL;
-                    appContext.imageBits.set(i, false);
-                    delete imgCtx;
+                    else {
+                        // Async load still in progress — wait for completion
+                        if (imgCtx->isLoading) {
+                            AsyncThreadReap(imgCtx->loadThread);
+                            imgCtx->isLoading = false;
+                        }
+                        if (imgCtx->textureId)
+                            glDeleteTextures(1, &imgCtx->textureId);
+                        if (imgCtx->demoTextureId)
+                            glDeleteTextures(1, &imgCtx->demoTextureId);
+                        appContext.imageContext[i] = NULL;
+                        appContext.imageBits.set(i, false);
+                        delete imgCtx;
+                    }
                 }
             }
         }
@@ -2092,6 +2410,11 @@ namespace Application
 
         // Persist recent files list
         SaveRecentFiles(&appContext);
+
+        // Cancel any running batch conversion
+        appContext.batchRunning = false;
+        if (appContext.batchThread.joinable())
+            appContext.batchThread.join();
 
         // Wait for any pending async image loads before destroying contexts
         for (std::size_t i = 0; i < appContext.imageBits.size(); ++i) {

@@ -29,6 +29,25 @@ About ImageViewer=关于 ImageViewer
 Choose Files=选择文件
 Choose Directory=选择目录
 
+Mode=模式
+Viewer Mode=查看模式
+Convert Mode=转换模式
+Batch Image Convert=批量图片转换
+Input Directory=输入目录
+Output Directory=输出目录
+Output Format=输出格式
+Input Format=输入格式
+Browse##input=浏览
+Browse##output=浏览
+Scan Files=扫描文件
+Total: %zu files=共 %zu 个文件
+No files. Select input directory and click 'Scan Files'.=暂无文件，请选择输入目录并点击"扫描文件"
+Start Convert=开始转换
+Cancel=取消
+Progress: %d / %d=进度: %d / %d
+Complete! Success: %d, Failed: %d=完成！成功: %d, 失败: %d
+[info] Found %zu image files in %s=[信息] 在 %s 中找到 %zu 个图像文件
+
 About Dear ImGui=关于 Dear ImGui
 Config/Build Information=配置/构建信息
 Copy to clipboard=复制到剪贴板

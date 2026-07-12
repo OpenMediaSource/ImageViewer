@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 #include <bitset>
+#include <atomic>
+#include <thread>
 
 
 namespace Application
@@ -18,6 +20,12 @@ namespace Application
         STATUS_QUIT,
         STATUS_CRASH
     }APPStatus;
+
+    typedef enum _AppMode
+    {
+        MODE_VIEWER,
+        MODE_CONVERT
+    }AppMode;
 #define MAX_IMAGE_WINDOW_COUNT 32
     typedef struct _AppContext
     {
@@ -39,6 +47,25 @@ namespace Application
         // Recent files list (max 10, persisted to recent_files.txt)
         std::vector<std::string> recentFiles;
         static const int MAX_RECENT_FILES = 10;
+
+        // ---- Application mode ----
+        AppMode currentMode = MODE_VIEWER;
+
+        // ---- Batch conversion state ----
+        std::string batchInputDir;
+        std::string batchOutputDir;
+        int batchInputFormat = 0; // NsFormat index, set at runtime
+        int batchOutputFormat = 0; // NsFormat index, set at runtime
+        std::vector<std::string> batchFileList;
+        std::vector<bool> batchFileSelected;
+        std::atomic<bool> batchRunning{false};
+        std::atomic<int> batchProgress{0};  // 0-100
+        std::atomic<int> batchCurrent{0};
+        std::atomic<int> batchTotal{0};
+        int batchSuccessCount = 0;
+        int batchFailCount = 0;
+        std::string batchLog;
+        std::thread batchThread;
     }AppContext;
     static void RenderWindowMenuBarFileOption(AppContext* APPCtx);
     static void RenderWindowMenuBar(AppContext* APPCtx);

@@ -111,8 +111,10 @@ if(WIN32)
             -DAPP_EXE=$<TARGET_FILE:${TARGET}>
             -DOUTPUT_ROOT=${CMAKE_BINARY_DIR}/dist
             -DPACKAGE_NAME=ImageViewer-win64-portable
+            -DRESOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/res
+            -DUTILS_EXES="$<TARGET_FILE:formattrans>|$<TARGET_FILE:scale>|$<TARGET_FILE:rotate>|$<TARGET_FILE:imgproc>"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/../cmake/package.cmake
-        DEPENDS ${TARGET}
+        DEPENDS ${TARGET} formattrans scale rotate imgproc
         COMMENT "Package ImageViewApp portable green package"
     )
 elseif(UNIX)
@@ -125,8 +127,10 @@ elseif(UNIX)
             -DOUTPUT_ROOT=${CMAKE_BINARY_DIR}/dist
             -DPACKAGE_NAME=ImageViewer-linux-x64-portable
             -DPACKAGE_FORMAT=gnutar
+            -DRESOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/res
+            -DUTILS_EXES="$<TARGET_FILE:formattrans>|$<TARGET_FILE:scale>|$<TARGET_FILE:rotate>|$<TARGET_FILE:imgproc>"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/../cmake/package.cmake
-        DEPENDS ${TARGET}
+        DEPENDS ${TARGET} formattrans scale rotate imgproc
         COMMENT "Package ImageViewApp portable package"
     )
 endif()

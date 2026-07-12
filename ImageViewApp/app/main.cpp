@@ -57,6 +57,7 @@ int main(int, char**)
     glfwSetDropCallback(g_Window, glfw_drop_callback);
 
     float main_scale = 1.0f;
+    bool show_demo_window = false;
 
     // Setup Dear ImGui context
     IMGUI_CHECKVERSION();
@@ -95,6 +96,18 @@ int main(int, char**)
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
 
+        if (show_demo_window)
+            ImGui::ShowDemoWindow(&show_demo_window);
+#ifndef NDEBUG
+        {
+            static float f = 0.0f;
+            static int counter = 0;
+            ImGui::Begin("Hello, world!");                          // Create a window called "Hello, world!" and append into it.
+            ImGui::Text("This is some useful text.");               // Display some text (you can use a format strings too)
+            ImGui::Checkbox("Demo Window", &show_demo_window);      // Edit bools storing our window open/close state
+            ImGui::End();
+        }
+#endif
         if (Application::RenderUi() == Application::APPStatus::STATUS_QUIT)
             done = true;
 
