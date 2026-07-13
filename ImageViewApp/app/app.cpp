@@ -2082,7 +2082,7 @@ namespace Application
             ImGuiFileDialog::Instance()->OpenDialog("BatchInputDirDlgKey",
                                                      _T("Choose Directory"), nullptr, config);
         }
-
+        ImGui::SameLine();
         std::vector<int> fmtItems = NsFormat::querySupportFormats();
         ImGui::TextUnformatted(_T("Input Format"));
         ImGui::SameLine();
@@ -2121,7 +2121,7 @@ namespace Application
             ImGuiFileDialog::Instance()->OpenDialog("BatchOutputDirDlgKey",
                                                      _T("Choose Directory"), nullptr, config);
         }
-
+        ImGui::SameLine();
         ImGui::TextUnformatted(_T("Output Format"));
         ImGui::SameLine();
         if (APPCtx->batchOutputFormat < 0 || APPCtx->batchOutputFormat >= (int)fmtItems.size())
@@ -2157,7 +2157,24 @@ namespace Application
                 APPCtx->batchLog += logBuf;
             }
         }
-
+        ImGui::SameLine();
+        if (running)
+            ImGui::BeginDisabled();
+        if (ImGui::Button(_T("Start Convert"), ImVec2(200, 30)))
+        {
+            if (!APPCtx->batchFileList.empty() && !APPCtx->batchOutputDir.empty())
+            {
+                APPCtx->batchLog.clear();
+                APPCtx->batchProgress = 0;
+                APPCtx->batchCurrent = 0;
+                APPCtx->batchTotal = 0;
+                APPCtx->batchRunning = true;
+                APPCtx->batchThread = std::thread(BatchConvertThreadProc, APPCtx);
+                APPCtx->batchThread.detach();
+            }
+        }
+        if (running)
+            ImGui::EndDisabled();
         // ---- File list ----
         {
             float listHeight = ImGui::GetContentRegionAvail().y - 200;
@@ -2190,23 +2207,6 @@ namespace Application
         }
 
         // ---- Conversion controls ----
-        if (running)
-            ImGui::BeginDisabled();
-        if (ImGui::Button(_T("Start Convert"), ImVec2(200, 30)))
-        {
-            if (!APPCtx->batchFileList.empty() && !APPCtx->batchOutputDir.empty())
-            {
-                APPCtx->batchLog.clear();
-                APPCtx->batchProgress = 0;
-                APPCtx->batchCurrent = 0;
-                APPCtx->batchTotal = 0;
-                APPCtx->batchRunning = true;
-                APPCtx->batchThread = std::thread(BatchConvertThreadProc, APPCtx);
-                APPCtx->batchThread.detach();
-            }
-        }
-        if (running)
-            ImGui::EndDisabled();
         ImGui::SameLine();
         if (running)
         {
