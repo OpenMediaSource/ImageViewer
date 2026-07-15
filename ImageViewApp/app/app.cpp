@@ -703,7 +703,8 @@ namespace Application
             }
         }
 #endif
-        log.AddLog("%s\n", logString.c_str());
+        // Note: log is populated by the caller via log.AddLog() elsewhere.
+        // Do NOT add logString here — it would re-append the same text every frame.
         ImGui::End();
         // Actually call in the regular Log helper (which will Begin() into the same window as we just did)
         log.Draw(_T("Debug: Log"));
@@ -1003,7 +1004,7 @@ namespace Application
 #define MAX_FONT_SIZE_CNT 12
                     int sz[MAX_FONT_SIZE_CNT] = { 10,11,12,13,14,15,16,17,18,19,20,21 };
                     float oldFontSize = APPCtx->ShowFontSize;
-                    for (int i = 0; i < sizeof(sz) / sizeof(float); i++)
+                    for (int i = 0; i < MAX_FONT_SIZE_CNT; i++)
                     {
                         bool isSelected = (int(APPCtx->ShowFontSize) == sz[i]);
                         char buffer[64];
@@ -1053,7 +1054,7 @@ namespace Application
                 IMGUI_APP_MARKER("Help");
                 if (ImGui::BeginMenu(_T("DebugLog")))
                 {
-                    //ImGui::MenuItem(_T("Show Log"), "", &APPCtx->ShowAppLog);
+                    ImGui::MenuItem(_T("Show Log"), "", &APPCtx->ShowAppLog);
                     ImGui::MenuItem(_T("Show FPS"), "", &APPCtx->ShowFps);
                     ImGui::EndMenu();
                 }
@@ -1222,7 +1223,7 @@ namespace Application
         ImGui::SameLine(); HelpMarker(_T("image format here\n"));
         std::string defaultOutdir = imgCtx->outDir;
         char output[256] = "";
-        strcpy(output,defaultOutdir.c_str());
+        snprintf(output, sizeof(output), "%s", defaultOutdir.c_str());
         ImGui::InputText(_T("output"), output, IM_COUNTOF(output), ImGuiInputTextFlags_ElideLeft);
         //ImGui::InputTextWithHint("output", defaultOutdir.c_str(), output, IM_COUNTOF(output),ImGuiInputTextFlags_AutoSelectAll);
         if (ImGui::IsItemDeactivatedAfterEdit() && strlen(output))
@@ -1294,9 +1295,9 @@ namespace Application
                 std::string filePathName = ImGuiFileDialog::Instance()->GetFilePathName();
                 std::string filePath = ImGuiFileDialog::Instance()->GetCurrentPath();
                 if (filePathName.empty())
-                    imgCtx->outDir = filePath + "\\" + defaultFile;
+                    imgCtx->outDir = filePath + "/" + defaultFile;
                 else
-                    imgCtx->outDir = filePath + "\\" + filePathName;
+                    imgCtx->outDir = filePath + "/" + filePathName;
                 // action
             }
             // close
@@ -1443,8 +1444,8 @@ namespace Application
                 result.success = true;
                 result.image = mat;
                 result.oriImage = mat;
-                result.width = mat.rows();
-                result.height = mat.cols();
+                result.width = mat.cols();
+                result.height = mat.rows();
                 result.channels = mat.channels();
                 return result;
             }
@@ -1472,8 +1473,8 @@ namespace Application
             result.success = true;
             result.image = mat;
             result.oriImage = mat;
-            result.width = mat.rows();
-            result.height = mat.cols();
+            result.width = mat.cols();
+            result.height = mat.rows();
             result.channels = mat.channels();
             return result;
         }
@@ -2014,21 +2015,30 @@ namespace Application
                 int ret = NsImage::ImWrite(outPath, img, outFormat);
                 if (ret == 0)
                 {
+                    {
+                    std::lock_guard<std::mutex> lock(APPCtx->batchLogMutex);
                     APPCtx->batchLog += "[OK] " + fileName + " -> " + GetFileName(outPath) + "\n";
+                }
                     APPCtx->batchSuccessCount++;
                 }
                 else
                 {
                     char errBuf[128];
                     snprintf(errBuf, sizeof(errBuf), "%d", ret);
-                    APPCtx->batchLog += "[FAIL] " + fileName + " -> " + GetFileName(outPath)
-                                        + " (error: " + errBuf + ")\n";
+                    {
+                        std::lock_guard<std::mutex> lock(APPCtx->batchLogMutex);
+                        APPCtx->batchLog += "[FAIL] " + fileName + " -> " + GetFileName(outPath)
+                                            + " (error: " + errBuf + ")\n";
+                    }
                     APPCtx->batchFailCount++;
                 }
             }
             else
             {
-                APPCtx->batchLog += "[FAIL] " + fileName + " (cannot read)\n";
+                {
+                    std::lock_guard<std::mutex> lock(APPCtx->batchLogMutex);
+                    APPCtx->batchLog += "[FAIL] " + fileName + " (cannot read)\n";
+                }
                 APPCtx->batchFailCount++;
             }
 
@@ -2046,6 +2056,7 @@ namespace Application
     // ========================================================================
     static void RenderBatchConvertWindow(AppContext* APPCtx)
     {
+        std::vector<int> fmtItems = NsFormat::querySupportFormats();
         static ImGuiComboFlags comboFlags = 0;
         bool running = APPCtx->batchRunning.load();
         ImVec2 viewportSize = ImGui::GetMainViewport()->Size;
@@ -2062,48 +2073,106 @@ namespace Application
             ImGui::End();
             return;
         }
-
-        // ---- Input section ----
-        ImGui::SeparatorText("Input");
-        ImGui::TextUnformatted(_T("Input Directory"));
-        ImGui::SameLine();
-        char inputDirBuf[512] = {};
-        strncpy(inputDirBuf, APPCtx->batchInputDir.c_str(), sizeof(inputDirBuf) - 1);
-        ImGui::PushItemWidth(400);
-        if (ImGui::InputText("##inputDir", inputDirBuf, sizeof(inputDirBuf),
-                              ImGuiInputTextFlags_EnterReturnsTrue))
-            APPCtx->batchInputDir = inputDirBuf;
-        ImGui::PopItemWidth();
-        ImGui::SameLine();
-        if (ImGui::Button(_T("Browse##input")))
+#define RENDER_INPUT_UI(batchInputDir) do{ \
+                    ImGui::TextUnformatted(_T("Input Directory"));\
+                    ImGui::SameLine();\
+                    char inputDirBuf[512] = {};\
+                    strncpy(inputDirBuf, batchInputDir.c_str(), sizeof(inputDirBuf) - 1);\
+                    ImGui::PushItemWidth(400);\
+                    if (ImGui::InputText("##inputDir", inputDirBuf, sizeof(inputDirBuf),\
+                                        ImGuiInputTextFlags_EnterReturnsTrue))\
+                        batchInputDir = inputDirBuf;\
+                    ImGui::PopItemWidth();\
+                    ImGui::SameLine();\
+                    if (ImGui::Button(_T("Browse##input")))\
+                    {\
+                        IGFD::FileDialogConfig config;\
+                        config.path = batchInputDir.empty() ? "." : batchInputDir;\
+                        ImGuiFileDialog::Instance()->OpenDialog("BatchInputDirDlgKey",\
+                                                                _T("Choose Directory"), nullptr, config);\
+                    }\
+}while(0);
+        // ---- Format Settings (tab-based) ----
+        ImGui::SeparatorText(_T("Src Settings"));
         {
-            IGFD::FileDialogConfig config;
-            config.path = APPCtx->batchInputDir.empty() ? "." : APPCtx->batchInputDir;
-            ImGuiFileDialog::Instance()->OpenDialog("BatchInputDirDlgKey",
-                                                     _T("Choose Directory"), nullptr, config);
-        }
-        ImGui::SameLine();
-        std::vector<int> fmtItems = NsFormat::querySupportFormats();
-        ImGui::TextUnformatted(_T("Input Format"));
-        ImGui::SameLine();
-        std::string previewInFmt = NsFormat::mapFormatToString(fmtItems[APPCtx->batchInputFormat]);
-        ImGui::PushItemWidth(200);
-        if (ImGui::BeginCombo("##inFormat", previewInFmt.c_str(), comboFlags))
-        {
-            for (int n = 0; n < (int)fmtItems.size(); n++)
-            {
-                bool sel = (APPCtx->batchInputFormat == n);
-                std::string s = NsFormat::mapFormatToString(fmtItems[n]);
-                if (ImGui::Selectable(s.c_str(), sel))
-                    APPCtx->batchInputFormat = n;
-                if (sel) ImGui::SetItemDefaultFocus();
+            // Map current output format to tab index
+            static const int tabFormats[] = {
+                NsFormat::IMAGE_FORMAT_JPEG,
+                NsFormat::IMAGE_FORMAT_PNG,
+                NsFormat::IMAGE_FORMAT_TIFF,
+                NsFormat::IMAGE_FORMAT_WEBP
+            };
+            int currentTab = 4; // "Other"
+            int curFmt = fmtItems[APPCtx->batchOutputFormat];
+            for (int i = 0; i < 4; i++) {
+                if (curFmt == tabFormats[i]) {
+                    currentTab = i;
+                    break;
+                }
             }
-            ImGui::EndCombo();
+            if (ImGui::BeginTabBar("##formatTabs"))
+            {
+                // JPEG
+                if (ImGui::BeginTabItem(_T("JPEG")))
+                {
+                    if (currentTab != 0)
+                        for (int n = 0; n < (int)fmtItems.size(); n++)
+                            if (fmtItems[n] == NsFormat::IMAGE_FORMAT_JPEG)
+                                { APPCtx->batchInputFormat = n; break; }
+                    RENDER_INPUT_UI(APPCtx->batchInputDir)
+                    ImGui::SliderInt(_T("Quality"), &APPCtx->jpegQuality, 1, 100);
+                    ImGui::SameLine(); HelpMarker(_T("JPEG quality (1-100, higher = better quality, larger file)"));
+                    ImGui::EndTabItem();
+                }
+                // PNG
+                if (ImGui::BeginTabItem(_T("PNG")))
+                {
+                    if (currentTab != 1)
+                        for (int n = 0; n < (int)fmtItems.size(); n++)
+                            if (fmtItems[n] == NsFormat::IMAGE_FORMAT_PNG)
+                                { APPCtx->batchInputFormat = n; break; }
+                    RENDER_INPUT_UI(APPCtx->batchInputDir)
+                    ImGui::SliderInt(_T("Compression"), &APPCtx->pngCompression, 0, 9);
+                    ImGui::SameLine(); HelpMarker(_T("PNG compression level (0 = none / uncompressed, 9 = maximum)"));
+                    ImGui::EndTabItem();
+                }
+                // TIFF
+                if (ImGui::BeginTabItem(_T("TIFF")))
+                {
+                    if (currentTab != 2)
+                        for (int n = 0; n < (int)fmtItems.size(); n++)
+                            if (fmtItems[n] == NsFormat::IMAGE_FORMAT_TIFF)
+                                { APPCtx->batchInputFormat = n; break; }
+                    RENDER_INPUT_UI(APPCtx->batchInputDir)
+                    ImGui::Combo(_T("Compression"), &APPCtx->tiffCompression,
+                                 "None\0LZW\0Deflate\0");
+                    ImGui::SameLine(); HelpMarker(_T("TIFF compression type"));
+                    ImGui::EndTabItem();
+                }
+                // WebP
+                if (ImGui::BeginTabItem(_T("WebP")))
+                {
+                    if (currentTab != 3)
+                        for (int n = 0; n < (int)fmtItems.size(); n++)
+                            if (fmtItems[n] == NsFormat::IMAGE_FORMAT_WEBP)
+                                { APPCtx->batchInputFormat = n; break; }
+                    RENDER_INPUT_UI(APPCtx->batchInputDir)
+                    ImGui::SliderInt(_T("Quality"), &APPCtx->webpQuality, 1, 100);
+                    ImGui::SameLine(); HelpMarker(_T("WebP quality (1-100, higher = better quality, larger file)"));
+                    ImGui::EndTabItem();
+                }
+                // Other
+                if (ImGui::BeginTabItem(_T("Other")))
+                {
+                    RENDER_INPUT_UI(APPCtx->batchInputDir)
+                    ImGui::TextUnformatted(_T("No additional settings for this format."));
+                    ImGui::EndTabItem();
+                }
+                ImGui::EndTabBar();
+            }
         }
-        ImGui::PopItemWidth();
-
         // ---- Output section ----
-        ImGui::SeparatorText("Output");
+        ImGui::SeparatorText(_T("Dst Settings"));
         ImGui::TextUnformatted(_T("Output Directory"));
         ImGui::SameLine();
         char outputDirBuf[512] = {};
@@ -2141,9 +2210,8 @@ namespace Application
             ImGui::EndCombo();
         }
         ImGui::PopItemWidth();
-
         // ---- Scan files ----
-        ImGui::SeparatorText(_T("Dir Operattion"));
+        ImGui::SeparatorText(_T("Dir Operation"));
         if (ImGui::Button(_T("Scan Files"), ImVec2(200, 0)))
         {
             if (!APPCtx->batchInputDir.empty())
@@ -2154,23 +2222,31 @@ namespace Application
                 char logBuf[256];
                 snprintf(logBuf, sizeof(logBuf), _T("[info] Found %zu image files in %s\n"),
                          files.size(), APPCtx->batchInputDir.c_str());
-                APPCtx->batchLog += logBuf;
+                {
+                    std::lock_guard<std::mutex> lock(APPCtx->batchLogMutex);
+                    APPCtx->batchLog += logBuf;
+                }
             }
         }
         ImGui::SameLine();
         if (running)
             ImGui::BeginDisabled();
-        if (ImGui::Button(_T("Start Convert"), ImVec2(200, 30)))
+        if (ImGui::Button(_T("Start Convert"), ImVec2(200, 0)))
         {
             if (!APPCtx->batchFileList.empty() && !APPCtx->batchOutputDir.empty())
             {
-                APPCtx->batchLog.clear();
+                {
+                    std::lock_guard<std::mutex> lock(APPCtx->batchLogMutex);
+                    APPCtx->batchLog.clear();
+                }
                 APPCtx->batchProgress = 0;
                 APPCtx->batchCurrent = 0;
                 APPCtx->batchTotal = 0;
                 APPCtx->batchRunning = true;
+                // Join previous batch thread if it finished (safety for re-click)
+                if (APPCtx->batchThread.joinable())
+                    APPCtx->batchThread.join();
                 APPCtx->batchThread = std::thread(BatchConvertThreadProc, APPCtx);
-                APPCtx->batchThread.detach();
             }
         }
         if (running)
@@ -2234,7 +2310,10 @@ namespace Application
         // ---- Log output ----
         float logHeight = 150;
         ImGui::BeginChild("##batchLog", ImVec2(0, logHeight), ImGuiChildFlags_Borders);
-        ImGui::TextUnformatted(APPCtx->batchLog.c_str());
+        {
+            std::lock_guard<std::mutex> lock(APPCtx->batchLogMutex);
+            ImGui::TextUnformatted(APPCtx->batchLog.c_str());
+        }
         if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY())
             ImGui::SetScrollHereY(1.0f);
         ImGui::EndChild();
@@ -2360,8 +2439,6 @@ namespace Application
 
     APPStatus RenderUi()
     {
-        IMGUI_LOG_START(1);
-
         // Finalize any completed async image loads before rendering
         PollAsyncLoads(&appContext);
 
@@ -2406,8 +2483,6 @@ namespace Application
     }
     void CleanUp()
     {
-        IMGUI_LOG_FINISH();
-
         // Persist recent files list
         SaveRecentFiles(&appContext);
 

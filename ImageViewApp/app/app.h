@@ -5,6 +5,7 @@
 #include <vector>
 #include <bitset>
 #include <atomic>
+#include <mutex>
 #include <thread>
 
 
@@ -15,7 +16,7 @@ namespace Application
 
     typedef enum _APPStatus
     {
-        STATUS_UNKOWN,
+        STATUS_UNKNOWN,
         STATUS_OK,
         STATUS_QUIT,
         STATUS_CRASH
@@ -64,10 +65,15 @@ namespace Application
         std::atomic<int> batchTotal{0};
         int batchSuccessCount = 0;
         int batchFailCount = 0;
+        // Format-specific conversion settings
+        int jpegQuality = 95;
+        int pngCompression = 6;
+        int tiffCompression = 0; // 0=None, 1=LZW, 2=Deflate
+        int webpQuality = 80;
         std::string batchLog;
+        std::mutex batchLogMutex;
         std::thread batchThread;
     }AppContext;
-    static void RenderWindowMenuBarFileOption(AppContext* APPCtx);
     static void RenderWindowMenuBar(AppContext* APPCtx);
     APPStatus RenderUi();
     void CleanUp();
