@@ -7,6 +7,8 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#else
+#include <unistd.h>
 #endif
 
 namespace i18n {
@@ -124,8 +126,20 @@ void Init()
     if (lastSep != std::string::npos)
         g_basePath = full.substr(0, lastSep);
 #else
-    // For Linux we rely on CWD or a known install prefix
-    g_basePath = ".";
+    // Resolve executable directory via /proc/self/exe for reliable .lang lookup
+    char buf[4096];
+    ssize_t len = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
+    if (len != -1) {
+        buf[len] = '\0';
+        std::string exePath(buf);
+        size_t lastSep = exePath.find_last_of("/");
+        if (lastSep != std::string::npos)
+            g_basePath = exePath.substr(0, lastSep);
+        else
+            g_basePath = ".";
+    } else {
+        g_basePath = ".";
+    }
 #endif
 
     if (IsChineseSystem()) {

@@ -229,7 +229,7 @@ namespace Application
             }
 
             // Options menu
-            if (ImGui::BeginPopup(_T("Options")))
+            if (ImGui::BeginPopup("Options"))
             {
                 ImGui::Checkbox(_T("Auto-scroll"), &AutoScroll);
                 ImGui::EndPopup();
@@ -237,7 +237,7 @@ namespace Application
 
             // Main window
             if (ImGui::Button(_T("Options")))
-                ImGui::OpenPopup(_T("Options"));
+                ImGui::OpenPopup("Options");
             ImGui::SameLine();
             bool clear = ImGui::Button(_T("Clear"));
             ImGui::SameLine();
@@ -649,7 +649,8 @@ namespace Application
         ImGui::SetNextWindowPos(windowPos, ImGuiCond_Once);
         ImGui::SetNextWindowSize(windowSize, ImGuiCond_FirstUseEver);
         static ImVec4 color = ImVec4(114.0f / 255.0f, 144.0f / 255.0f, 154.0f / 255.0f, 255.0f / 255.0f);
-        ImGui::Begin(_T("ColorPicker"), isOpen);
+        { char winBuf[64]; snprintf(winBuf, sizeof(winBuf), "%s##colorPicker", _T("ColorPicker"));
+        ImGui::Begin(winBuf, isOpen); }
         IMGUI_APP_MARKER("Tools/ColorPicker");
         float w = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.y) * 0.5f;
         ImGui::SetNextItemWidth(w);
@@ -685,7 +686,7 @@ namespace Application
         // We take advantage of a rarely used feature: multiple calls to Begin()/End() are appending to the _same_ window.
         // Most of the contents of the window will be added by the log.Draw() call.
         ImGui::SetNextWindowSize(ImVec2(500, 400), ImGuiCond_FirstUseEver);
-        ImGui::Begin(_T("Debug: Log"));
+        { char winBuf[64]; snprintf(winBuf, sizeof(winBuf), "%s##debugLog", _T("Debug: Log")); ImGui::Begin(winBuf); }
         IMGUI_APP_MARKER("Debug/Log");
 #if 0
         if (ImGui::SmallButton("[Debug] Add 5 entries"))
@@ -712,7 +713,7 @@ namespace Application
 
     static void RenderAboutWindow(bool* p_open)
     {
-        if (!ImGui::Begin(_T("About Dear ImGui"), p_open, ImGuiWindowFlags_AlwaysAutoResize))
+        { char winBuf[64]; snprintf(winBuf, sizeof(winBuf), "%s##about", _T("About Dear ImGui")); if (!ImGui::Begin(winBuf, p_open, ImGuiWindowFlags_AlwaysAutoResize))
         {
             ImGui::End();
             return;
@@ -926,6 +927,7 @@ namespace Application
             ImGui::EndChild();
         }
         ImGui::End();
+        }
     }
 
     static void RenderWindowMenuBar(AppContext* APPCtx)
@@ -1033,7 +1035,7 @@ namespace Application
                     bool isEn = (i18n::GetLanguage() == i18n::LANG_EN);
                     bool isZh = (i18n::GetLanguage() == i18n::LANG_ZH_CN);
                     if (ImGui::MenuItem(_T("English"), "", &isEn))   i18n::SetLanguage(i18n::LANG_EN);
-                    if (ImGui::MenuItem(_T("中文"), "", &isZh))      i18n::SetLanguage(i18n::LANG_ZH_CN);
+                    if (ImGui::MenuItem(_T("Chinese"), "", &isZh))      i18n::SetLanguage(i18n::LANG_ZH_CN);
                     ImGui::EndMenu();
                 }
                 ImGui::EndMenu();
@@ -1108,7 +1110,11 @@ namespace Application
         ImGui::SetNextWindowSize(settingWindowSize, ImGuiCond_Appearing);
 
         char winTile[256] = {};
-        sprintf(winTile, _T("Image ID %d Setting Window"), imgCtx->imageID);
+        {
+            char display[128];
+            sprintf(display, _T("Image ID %d Setting Window"), imgCtx->imageID);
+            snprintf(winTile, sizeof(winTile), "%s##imgSettings", display);
+        }
         if (ImGui::Begin(winTile))
         {
             IMGUI_APP_MARKER("Image/Settings");
@@ -1184,7 +1190,7 @@ namespace Application
         ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
         ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
         int width = imgCtx->width, height = imgCtx->height;
-        ImGui::Begin(_T("Format Trans Window"));
+        { char winBuf[64]; snprintf(winBuf, sizeof(winBuf), "%s##formatTrans", _T("Format Trans Window")); ImGui::Begin(winBuf); }
         IMGUI_APP_MARKER("Image/FormatTrans");
         char w_hint[128] = "";
         char h_hint[128] = "";
@@ -1817,10 +1823,14 @@ namespace Application
         }
 
         char winTitle[256] = {};
-        sprintf(winTitle, _T("Image ID %d :%s%s"),
-                imgCtx->imageID,
-                imgCtx->path.c_str(),
-                imgCtx->isLoading ? _T(" [Loading...]") : "");
+        {
+            char display[128];
+            sprintf(display, _T("Image ID %d :%s%s"),
+                    imgCtx->imageID,
+                    imgCtx->path.c_str(),
+                    imgCtx->isLoading ? _T(" [Loading...]") : "");
+            snprintf(winTitle, sizeof(winTitle), "%s##imgViewer%d", display, imgCtx->imageID);
+        }
         if (ImGui::Begin(winTitle, &imgCtx->imgWindowOpen, window_flags))
         {
             IMGUI_APP_MARKER("Image");
@@ -1926,7 +1936,11 @@ namespace Application
             ImGui::SetNextWindowSize(controlsWindowSize, ImGuiCond_Appearing);
             {
                 char windowTile[256] = {};
-                sprintf(windowTile, _T("ImageID %d Controls"), imgCtx->imageID);
+                {
+                    char display[128];
+                    sprintf(display, _T("ImageID %d Controls"), imgCtx->imageID);
+                    snprintf(windowTile, sizeof(windowTile), "%s##imgCtrls", display);
+                }
                 ImGui::Begin(windowTile);
                 ImGui::Checkbox(_T("Enable Zoom/Pan"), &zoomState.zoomPanEnabled);
                 ImGui::Checkbox(_T("Maintain Aspect Ratio"), &zoomState.maintainAspectRatio);
@@ -1951,7 +1965,11 @@ namespace Application
             static MemoryEditor memEditor;
             size_t dataSize = width * height * channels;
             char windowTile[256] = {};
-            sprintf(windowTile, _T("ImageID %d Memory Editor"), imgCtx->imageID);
+            {
+                char display[128];
+                sprintf(display, _T("ImageID %d Memory Editor"), imgCtx->imageID);
+                snprintf(windowTile, sizeof(windowTile), "%s##imgMemEd", display);
+            }
             memEditor.DrawWindow(windowTile, dataPtr, dataSize);
         }
         if (imgCtx->formatTransOpen) {
@@ -2068,7 +2086,7 @@ namespace Application
                                | ImGuiWindowFlags_NoMove
                                | ImGuiWindowFlags_NoCollapse
                                | ImGuiWindowFlags_NoSavedSettings;
-        if (!ImGui::Begin(_T("Batch Image Convert"), nullptr, flags))
+        { char winBuf[64]; snprintf(winBuf, sizeof(winBuf), "%s##batchConvert", _T("Batch Image Convert")); if (!ImGui::Begin(winBuf, nullptr, flags))
         {
             ImGui::End();
             return;
@@ -2120,8 +2138,7 @@ namespace Application
                             if (fmtItems[n] == NsFormat::IMAGE_FORMAT_JPEG)
                                 { APPCtx->batchInputFormat = n; break; }
                     RENDER_INPUT_UI(APPCtx->batchInputDir)
-                    ImGui::SliderInt(_T("Quality"), &APPCtx->jpegQuality, 1, 100);
-                    ImGui::SameLine(); HelpMarker(_T("JPEG quality (1-100, higher = better quality, larger file)"));
+                    ImGui::SameLine(); HelpMarker(_T("ensure dir contain all files with format of jpeg "));
                     ImGui::EndTabItem();
                 }
                 // PNG
@@ -2132,8 +2149,7 @@ namespace Application
                             if (fmtItems[n] == NsFormat::IMAGE_FORMAT_PNG)
                                 { APPCtx->batchInputFormat = n; break; }
                     RENDER_INPUT_UI(APPCtx->batchInputDir)
-                    ImGui::SliderInt(_T("Compression"), &APPCtx->pngCompression, 0, 9);
-                    ImGui::SameLine(); HelpMarker(_T("PNG compression level (0 = none / uncompressed, 9 = maximum)"));
+                    ImGui::SameLine(); HelpMarker(_T("ensure dir contain all files with format of png "));
                     ImGui::EndTabItem();
                 }
                 // TIFF
@@ -2144,9 +2160,7 @@ namespace Application
                             if (fmtItems[n] == NsFormat::IMAGE_FORMAT_TIFF)
                                 { APPCtx->batchInputFormat = n; break; }
                     RENDER_INPUT_UI(APPCtx->batchInputDir)
-                    ImGui::Combo(_T("Compression"), &APPCtx->tiffCompression,
-                                 "None\0LZW\0Deflate\0");
-                    ImGui::SameLine(); HelpMarker(_T("TIFF compression type"));
+                    ImGui::SameLine(); HelpMarker(_T("ensure dir contain all files with format of tiff "));
                     ImGui::EndTabItem();
                 }
                 // WebP
@@ -2157,14 +2171,14 @@ namespace Application
                             if (fmtItems[n] == NsFormat::IMAGE_FORMAT_WEBP)
                                 { APPCtx->batchInputFormat = n; break; }
                     RENDER_INPUT_UI(APPCtx->batchInputDir)
-                    ImGui::SliderInt(_T("Quality"), &APPCtx->webpQuality, 1, 100);
-                    ImGui::SameLine(); HelpMarker(_T("WebP quality (1-100, higher = better quality, larger file)"));
+                    ImGui::SameLine(); HelpMarker(_T("ensure dir contain all files with format of webp "));
                     ImGui::EndTabItem();
                 }
                 // Other
-                if (ImGui::BeginTabItem(_T("Other")))
+                if (ImGui::BeginTabItem(_T("YUV")))
                 {
                     RENDER_INPUT_UI(APPCtx->batchInputDir)
+                    ImGui::SameLine();
                     ImGui::TextUnformatted(_T("No additional settings for this format."));
                     ImGui::EndTabItem();
                 }
@@ -2295,7 +2309,7 @@ namespace Application
         {
             ImGui::ProgressBar((float)APPCtx->batchProgress / 100.0f,
                                ImVec2(-1, 20),
-                               _T(""));
+                               "");
             int cur = APPCtx->batchCurrent.load();
             int tot = APPCtx->batchTotal.load();
             ImGui::Text(_T("Progress: %d / %d"), cur, tot);
@@ -2333,6 +2347,7 @@ namespace Application
         }
 
         ImGui::End();
+        }
     }
 
     #ifndef NDEBUG
@@ -2444,7 +2459,7 @@ namespace Application
 
         RenderWindowMenuBar(&appContext);
         if (appContext.ShowAbout) { RenderAboutWindow(&appContext.ShowAbout); }
-        if (appContext.ShowAppLog) { RenderShowAppLog(_T("unkown")); }
+        if (appContext.ShowAppLog) { RenderShowAppLog(""); }
         if (appContext.ShowAppColorPicker) { RenderColorPicker(&appContext.ShowAppColorPicker); }
 
         if (appContext.currentMode == MODE_CONVERT)

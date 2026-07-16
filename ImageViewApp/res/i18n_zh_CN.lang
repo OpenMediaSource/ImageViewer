@@ -17,7 +17,7 @@ Background=背景
 FontSize=字体大小
 Language=语言
 English=English
-中文=中文
+Chinese=中文
 Tools=工具
 DebugLog=调试日志
 Show Log=显示日志
@@ -102,5 +102,22 @@ Out of memory=内存不足
 
 [info] file already open: %s\n=[信息] 文件已打开: %s\n
 [info] font size %.1f, show font size %.1f\n=[信息] 字体大小 %.1f，显示字体大小 %.1f\n
+
+Src Settings=源文件设置
+Dst Settings=目标设置
+Dir Operation=目录操作
+YUV=YUV
+Quality=质量
+Compression=压缩级别
+No additional settings for this format.=此格式无额外设置。
+TIFF compression type=TIFF 压缩类型
+JPEG quality (1-100, higher = better quality, larger file)=JPEG 质量 (1-100，越高画质越好，文件越大)
+PNG compression level (0 = none / uncompressed, 9 = maximum)=PNG 压缩级别 (0 = 不压缩，9 = 最大压缩)
+WebP quality (1-100, higher = better quality, larger file)=WebP 质量 (1-100，越高画质越好，文件越大)
+
+ensure dir contain all files with format of jpeg =确保目录包含所有 jpeg 格式的文件
+ensure dir contain all files with format of png =确保目录包含所有 png 格式的文件
+ensure dir contain all files with format of tiff =确保目录包含所有 tiff 格式的文件
+ensure dir contain all files with format of webp =确保目录包含所有 webp 格式的文件
 
 unkown=未知
