@@ -379,12 +379,22 @@ namespace Application
     }ImageContext;
 
     typedef struct _BatchContext{
+        typedef struct _BatchProStatus
+        {
+#define BATCH_PRO_STATUS_NONE 0xFF
+#define BATCH_PRO_STATUS_FAILED -1
+#define BATCH_PRO_STATUS_SUCCESS 0
+            int prostatus=BATCH_PRO_STATUS_NONE;
+            std::string inFile="";
+            std::string outFile="";
+        }BatchProStatus;
         // ---- Batch conversion state ----
         std::string batchInputDir;
         std::string batchOutputDir;
 
         std::vector<std::string> batchInFileList;
         std::vector<std::string> batchOutFileList;
+        std::vector<BatchProStatus> batchProStatus;
         std::atomic<bool> batchRunning{false};
         std::atomic<int> batchProgress{0};  // 0-100
         std::atomic<int> batchCurrent{0};
@@ -411,6 +421,7 @@ namespace Application
         int last_out_idx = 0;
 
         std::vector<int> supportedFormats;
+        std::vector<bool> batchFileSelected;
     }BatchContext;
 
     // Forward declaration (defined later in this file)
@@ -522,20 +533,24 @@ namespace Application
 #endif
         return imageFiles;
     }
-    static std::vector<std::string> ScanDirectoryFiltersForImages(const std::string& dirPath,std::vector<std::string> filters)
+    static std::vector<std::string> ScanDirectoryFiltersForImages(const std::string& dirPath,const std::vector<std::string>& filters)
     {
         auto files = ScanDirectoryForImages(dirPath);
-        if(!filters.size())
+        if(filters.empty())
         {
             return files;
         }
         std::vector<std::string> filterFiles;
-        for(auto item:files)
+        for(const auto& item:files)
         {
-            for(auto subfix:filters)
+            std::string ext = NsUtils::getFileExtension(item);
+            for(const auto& subfix:filters)
             {
-            if(item.find(subfix) != std::string::npos)
+            if(ext == subfix)
+            {
                 filterFiles.push_back(item);
+                break;
+            }
             }
         }
         return filterFiles;
@@ -2036,36 +2051,31 @@ namespace Application
     // ========================================================================
     static void BatchConvertThreadProc(BatchContext* batchCtx)
     {
-        int total = 0, done = 0;
-        batchCtx->batchTotal = total;
-        batchCtx->batchCurrent = 0;
-        batchCtx->batchSuccessCount = 0;
-        batchCtx->batchFailCount = 0;
-
         int outFormat = batchCtx->batchOutputFormat;
+        int inFormat = batchCtx->batchInputFormat;
         std::string outDir = batchCtx->batchOutputDir;
-
         for (size_t i = 0; i < batchCtx->batchInFileList.size(); i++)
         {
             if (!batchCtx->batchRunning.load())
                 break; // cancelled
 
             const std::string& inPath = batchCtx->batchInFileList[i];
-            std::string fileName = GetFileName(inPath);
-            std::string outPath = outDir + "/" + fileName;
-
-            // Change extension to match output format
-            std::string outExt = NsFormat::mapFormatToString(outFormat);
-            std::transform(outExt.begin(), outExt.end(), outExt.begin(),
-                           [](unsigned char c) { return (char)std::tolower(c); });
-            size_t dotPos = outPath.find_last_of('.');
-            if (dotPos != std::string::npos)
-                outPath = outPath.substr(0, dotPos) + "." + outExt;
-            else
-                outPath = outPath + "." + outExt;
-
+            const std::string& outPath = batchCtx->batchOutFileList[i];
+            BatchContext::BatchProStatus status;
+            status.inFile=inPath;
+            status.outFile=outPath;
             // Read the source image
-            NsImage::Mat img = NsImage::ImRead(inPath);
+            NsImage::Mat img;
+            if(NsFormat::isNormalFormat(inFormat))
+            {
+                img = NsImage::ImRead(inPath);
+            }
+            else if (NsFormat::isYUVFormat(inFormat)||
+            NsFormat::isRGBFormat(inFormat)||
+            NsFormat::isRAWFormat(inFormat))
+            {
+                img = NsImage::ImRead(inPath, batchCtx->batchInputWidth, batchCtx->batchInputHeight, inFormat);
+            }
             if (img.cols() <= 0 || img.rows() <= 0)
             {
                 // Try with probed format
@@ -2074,48 +2084,55 @@ namespace Application
                 if (NsImage::ImProbe(inPath, w, h, ch, fmt, fsize) == 0)
                     img = NsImage::ImRead(inPath, w, h, fmt);
             }
-
             if (img.cols() > 0 && img.rows() > 0)
             {
-                int ret = NsImage::ImWrite(outPath, img, outFormat);
+                int ret = -1;
+                if(NsFormat::isNormalFormat(outFormat))
+                {
+                    unsigned char*srcImage = img.data();
+                    int width = batchCtx->batchOutputWidth;
+                    int height = batchCtx->batchOutputHeight;
+                    int dstSize = NsFormat::caculateImageSize(width,height, NsFormat::IMAGE_FORMAT_RGBA);
+                    std::vector<unsigned char> dstBuf(dstSize);
+                    unsigned char* dstImage = dstBuf.data();
+                    ret = NsImage::ImConvert(width, height, inFormat, srcImage, NsFormat::IMAGE_FORMAT_RGBA, dstImage);
+                    NsImage::Mat img(width, height, NsFormat::IMAGE_FORMAT_RGBA, dstImage);
+                    NsImage::ImWrite(outPath.c_str(), img, outFormat);
+                }
+                else if (NsFormat::isYUVFormat(outFormat)||
+                NsFormat::isRGBFormat(outFormat)||
+                NsFormat::isRAWFormat(outFormat))
+                {
+                    unsigned char*srcImage = img.data();
+                    int width=batchCtx->batchOutputWidth;
+                    int height=batchCtx->batchOutputHeight;
+                    int dstSize = NsFormat::caculateImageSize(width,height, outFormat);
+                    std::vector<unsigned char> dstBuf(dstSize);
+                    unsigned char* dstImage = dstBuf.data();
+                    ret = NsImage::ImConvert(width, height, inFormat, srcImage, outFormat, dstImage);
+                    NsImage::Mat img(width, height, outFormat, dstImage);
+                    NsImage::ImWrite(outPath.c_str(), img, outFormat);
+                }
                 if (ret == 0)
                 {
-                    {
-                    std::lock_guard<std::mutex> lock(batchCtx->batchLogMutex);
-                    batchCtx->batchLog += "[OK] " + fileName + " -> " + GetFileName(outPath) + "\n";
-                }
+                    status.prostatus=BATCH_PRO_STATUS_SUCCESS;
                     batchCtx->batchSuccessCount++;
                 }
                 else
                 {
-                    char errBuf[128];
-                    snprintf(errBuf, sizeof(errBuf), "%d", ret);
-                    {
-                        std::lock_guard<std::mutex> lock(batchCtx->batchLogMutex);
-                        batchCtx->batchLog += "[FAIL] " + fileName + " -> " + GetFileName(outPath)
-                                            + " (error: " + errBuf + ")\n";
-                    }
+                    status.prostatus = BATCH_PRO_STATUS_FAILED;
                     batchCtx->batchFailCount++;
                 }
             }
             else
             {
-                {
-                    std::lock_guard<std::mutex> lock(batchCtx->batchLogMutex);
-                    batchCtx->batchLog += "[FAIL] " + fileName + " (cannot read)\n";
-                }
+                status.prostatus = BATCH_PRO_STATUS_FAILED;
                 batchCtx->batchFailCount++;
             }
-
-            done++;
-            batchCtx->batchCurrent = done;
-            batchCtx->batchProgress = (total > 0) ? (done * 100 / total) : 0;
+            batchCtx->batchProStatus.push_back(status);
         }
-
-        batchCtx->batchProgress = 100;
         batchCtx->batchRunning = false;
     }
-
     // ========================================================================
     // Batch Conversion UI
     // ========================================================================
@@ -2159,30 +2176,12 @@ namespace Application
         // ---- Format Settings (tab-based) ----
         ImGui::SeparatorText(_T("Src Settings"));
         {
-            // Map current output format to tab index
-            static const int tabFormats[] = {
-                NsFormat::IMAGE_FORMAT_JPEG,
-                NsFormat::IMAGE_FORMAT_PNG,
-                NsFormat::IMAGE_FORMAT_TIFF,
-                NsFormat::IMAGE_FORMAT_WEBP
-            };
-            int currentTab = 4; // "Other"
-            int curFmt = fmtItems[batchCtx->batchOutputFormat];
-            for (int i = 0; i < 4; i++) {
-                if (curFmt == tabFormats[i]) {
-                    currentTab = i;
-                    break;
-                }
-            }
             if (ImGui::BeginTabBar("##formatTabs"))
             {
                 // JPEG
                 if (ImGui::BeginTabItem(_T("JPEG")))
                 {
-                    if (currentTab != 0)
-                        for (int n = 0; n < (int)fmtItems.size(); n++)
-                            if (fmtItems[n] == NsFormat::IMAGE_FORMAT_JPEG)
-                                { batchCtx->batchInputFormat = n; break; }
+                    batchCtx->batchInputFormat = NsFormat::IMAGE_FORMAT_JPEG;
                     RENDER_INPUT_UI(batchCtx->batchInputDir)
                     ImGui::SameLine(); HelpMarker(_T("ensure dir contain all files with format of jpeg "));
                     ImGui::EndTabItem();
@@ -2190,10 +2189,7 @@ namespace Application
                 // PNG
                 if (ImGui::BeginTabItem(_T("PNG")))
                 {
-                    if (currentTab != 1)
-                        for (int n = 0; n < (int)fmtItems.size(); n++)
-                            if (fmtItems[n] == NsFormat::IMAGE_FORMAT_PNG)
-                                { batchCtx->batchInputFormat = n; break; }
+                    batchCtx->batchInputFormat = NsFormat::IMAGE_FORMAT_PNG;
                     RENDER_INPUT_UI(batchCtx->batchInputDir)
                     ImGui::SameLine(); HelpMarker(_T("ensure dir contain all files with format of png "));
                     ImGui::EndTabItem();
@@ -2201,10 +2197,7 @@ namespace Application
                 // TIFF
                 if (ImGui::BeginTabItem(_T("TIFF")))
                 {
-                    if (currentTab != 2)
-                        for (int n = 0; n < (int)fmtItems.size(); n++)
-                            if (fmtItems[n] == NsFormat::IMAGE_FORMAT_TIFF)
-                                { batchCtx->batchInputFormat = n; break; }
+                    batchCtx->batchInputFormat = NsFormat::IMAGE_FORMAT_TIFF;
                     RENDER_INPUT_UI(batchCtx->batchInputDir)
                     ImGui::SameLine(); HelpMarker(_T("ensure dir contain all files with format of tiff "));
                     ImGui::EndTabItem();
@@ -2212,10 +2205,7 @@ namespace Application
                 // WebP
                 if (ImGui::BeginTabItem(_T("WebP")))
                 {
-                    if (currentTab != 3)
-                        for (int n = 0; n < (int)fmtItems.size(); n++)
-                            if (fmtItems[n] == NsFormat::IMAGE_FORMAT_WEBP)
-                                { batchCtx->batchInputFormat = n; break; }
+                    batchCtx->batchInputFormat = NsFormat::IMAGE_FORMAT_WEBP;
                     RENDER_INPUT_UI(batchCtx->batchInputDir)
                     ImGui::SameLine(); HelpMarker(_T("ensure dir contain all files with format of webp "));
                     ImGui::EndTabItem();
@@ -2229,14 +2219,12 @@ namespace Application
                     char w_hint[128] = "";
                     char h_str[128] = "";
                     char h_hint[128] = "";
-                    bool imgSizeChanged = false;
                     sprintf(w_hint, "%d", batchCtx->batchInputWidth);
                     sprintf(h_hint, "%d", batchCtx->batchInputHeight);
                     ImGui::InputTextWithHint(_T("width"), w_hint, w_str, IM_COUNTOF(w_str), ImGuiInputTextFlags_EnterReturnsTrue);
                     if (ImGui::IsItemDeactivatedAfterEdit() && strlen(w_str))
                     {
                         batchCtx->batchInputWidth = atoi(w_str);
-                        imgSizeChanged = true;
                     }
                     ImGui::SameLine(); HelpMarker(
                         _T("image width here\n"));
@@ -2268,7 +2256,6 @@ namespace Application
                         }
                         if (batchCtx->last_in_idx != batchCtx->cur_in_idx)
                         {
-                            imgSizeChanged = true;
                             batchCtx->batchInputFormat = items[batchCtx->cur_in_idx];
                         }
                         batchCtx->last_in_idx = batchCtx->cur_in_idx;
@@ -2336,11 +2323,14 @@ namespace Application
                 std::vector<std::string> subfixVec=NsFormat::getSubfixFromFormat(batchCtx->batchInputFormat);
                 auto files = ScanDirectoryFiltersForImages(batchCtx->batchInputDir,subfixVec);
                 batchCtx->batchInFileList = files;
+                batchCtx->batchFileSelected.assign(files.size(), true);
+                batchCtx->batchOutFileList.clear();
                 for(auto item : files)
                 {
-                    auto subfix=NsFormat::mapFormatToString(batchCtx->batchOutputFormat);
-                    std::string filename = item +"."+subfix;
-                    batchCtx->batchOutFileList.push_back(filename);
+                    std::string fileName = GetFileName(item);
+                    auto subfix = NsFormat::mapFormatToString(batchCtx->batchOutputFormat);
+                    std::string dstfile = fileName +"."+subfix;
+                    batchCtx->batchOutFileList.push_back(dstfile);
                 }
             }
         }
@@ -2351,28 +2341,22 @@ namespace Application
         {
             if (!batchCtx->batchInFileList.empty() && !batchCtx->batchOutputDir.empty())
             {
-                {
-                    std::lock_guard<std::mutex> lock(batchCtx->batchLogMutex);
-                    batchCtx->batchLog.clear();
-                }
-                batchCtx->batchProgress = 0;
-                batchCtx->batchCurrent = 0;
-                batchCtx->batchTotal = 0;
                 batchCtx->batchRunning = true;
-                // Join previous batch thread if it finished (safety for re-click)
-                if (batchCtx->batchThread.joinable())
-                    batchCtx->batchThread.join();
                 batchCtx->batchThread = std::thread(BatchConvertThreadProc, batchCtx);
             }
         }
         if (running)
             ImGui::EndDisabled();
         // ---- Conversion controls ----
-        ImGui::SameLine();
         if (running)
         {
             if (ImGui::Button(_T("Cancel"), ImVec2(100, 30)))
+            {
                 batchCtx->batchRunning = false;
+                // Join previous batch thread if it finished (safety for re-click)
+                if (batchCtx->batchThread.joinable())
+                    batchCtx->batchThread.join();
+            }
         }
         // When using ScrollX or ScrollY we need to specify a size for our table container!
         // Otherwise by default the table will fit all available space, like a BeginChild() call.
@@ -2393,7 +2377,7 @@ namespace Application
                 ImGui::TableHeadersRow();
                 // Demonstrate using clipper for large vertical lists
                 ImGuiListClipper clipper;
-                clipper.Begin(1000);
+                clipper.Begin(fileCnt);
                 while (clipper.Step())
                 {
                     for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; row++)
