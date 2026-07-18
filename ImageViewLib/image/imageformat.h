@@ -185,5 +185,11 @@ namespace NsFormat
      * @return Vector of format enum values.
      */
     std::vector<int> querySupportFormats();
+    /**
+     * @brief Get the supported file extensions for a format.
+     * @param value  ImgFormat value.
+     * @return Space-separated lowercase extensions (e.g. "jpg jpeg jpe jfif").
+     */
+    std::vector<std::string> getSubfixFromFormat(int value);
 }
 #endif // IMAGESTRUCT_H

@@ -16,23 +16,24 @@ namespace NsFormat
 		int bits;
 		int depth;
 		int planes;
+		std::vector<std::string> subfix;
 	}FormatDesCription;
 
 	std::map<std::string, FormatDesCription> formatStringMap = {
-		{"PNG", {IMAGE_FORMAT_PNG,-1,8,1}},
-		{"JPEG", {IMAGE_FORMAT_JPEG,-1,8,1}},
-		{"BMP", {IMAGE_FORMAT_BMP,-1,8,1}},
-		{"GIF", {IMAGE_FORMAT_GIF,-1,8,1}},
-		{"PPM", {IMAGE_FORMAT_PPM,-1,8,1}},
-		{"PGM", {IMAGE_FORMAT_PGM,-1,8,1}},
-		{"PBM", {IMAGE_FORMAT_PBM,-1,8,1}},
-		{"XBM", {IMAGE_FORMAT_XBM,-1,8,1}},
-		{"XPM", {IMAGE_FORMAT_XPM,-1,8,1}},
-		{"TIFF", {IMAGE_FORMAT_TIFF,-1,8,1}},
-		{"WEBP", {IMAGE_FORMAT_WEBP,-1,8,1}},
-		{"HEIF", {IMAGE_FORMAT_HEIF,-1,8,1}},
-		{"AVIF", {IMAGE_FORMAT_AVIF,-1,8,1}},
-		{"RAW", {IMAGE_FORMAT_RAW,-1,8,1}},
+		{"PNG", {IMAGE_FORMAT_PNG,-1,8,1, {"png"}}},
+		{"JPEG", {IMAGE_FORMAT_JPEG,-1,8,1, {"jpg", "jpeg", "jpe", "jfif"}}},
+		{"BMP", {IMAGE_FORMAT_BMP,-1,8,1, {"bmp", "dib"}}},
+		{"GIF", {IMAGE_FORMAT_GIF,-1,8,1, {"gif"}}},
+		{"PPM", {IMAGE_FORMAT_PPM,-1,8,1, {"ppm"}}},
+		{"PGM", {IMAGE_FORMAT_PGM,-1,8,1, {"pgm"}}},
+		{"PBM", {IMAGE_FORMAT_PBM,-1,8,1, {"pbm"}}},
+		{"XBM", {IMAGE_FORMAT_XBM,-1,8,1, {"xbm"}}},
+		{"XPM", {IMAGE_FORMAT_XPM,-1,8,1, {"xpm"}}},
+		{"TIFF", {IMAGE_FORMAT_TIFF,-1,8,1, {"tif", "tiff"}}},
+		{"WEBP", {IMAGE_FORMAT_WEBP,-1,8,1, {"webp"}}},
+		{"HEIF", {IMAGE_FORMAT_HEIF,-1,8,1, {"heif", "heic", "hif"}}},
+		{"AVIF", {IMAGE_FORMAT_AVIF,-1,8,1, {"avif"}}},
+		{"RAW", {IMAGE_FORMAT_RAW,-1,8,1, {"raw", "arw", "cr2", "cr3", "dng", "nef", "orf", "rw2", "srw"}}},
 		// YUV series
 		/*
 		YUV,AYUV,444P,YV24,YV32,Y410,Y416,YUY2
@@ -40,35 +41,35 @@ namespace NsFormat
 		P016,NV12,NV21,YV12,I420,I010,422V,NV11
 		411P,411R
 		*/
-		{"YUV", {IMAGE_FORMAT_YUV,24,8,1}},
-		{"AYUV", {IMAGE_FORMAT_AYUV,32,8,1}},
-		{"444P", {IMAGE_FORMAT_444P,24,8,3}},
-		{"YV24", {IMAGE_FORMAT_YV24,24,8,3}},
-		{"YV32", {IMAGE_FORMAT_YV32,32,8,4}},
-		{"Y410", {IMAGE_FORMAT_Y410,32,8,1}},
-		{"Y416", {IMAGE_FORMAT_Y416,64,8,1}},
-		{"YUY2", {IMAGE_FORMAT_YUY2,16,8,1}},
-		{"VYUY", {IMAGE_FORMAT_VYUY,16,8,1}},
-		{"YVYU", {IMAGE_FORMAT_YVYU,16,8,1}},
-		{"P208", {IMAGE_FORMAT_P208,16,8,2}},
-		{"422H", {IMAGE_FORMAT_422H,24,8,3}},
-		{"Y210", {IMAGE_FORMAT_Y210,24,8,1}},
-		{"Y216", {IMAGE_FORMAT_Y216,24,8,1}},
-		{"YV16", {IMAGE_FORMAT_YV16,24,8,3}},
-		{"NV16", {IMAGE_FORMAT_NV16,16,8,2}},
-		{"NV61", {IMAGE_FORMAT_NV61,16,8,2}},
-		{"P010", {IMAGE_FORMAT_P010,24,8,2}},
-		{"P016", {IMAGE_FORMAT_P016,24,8,2}},
-		{"NV12", {IMAGE_FORMAT_NV12,12,8,2}},
-		{"NV21", {IMAGE_FORMAT_NV21,12,8,2}},
-		{"YV12", {IMAGE_FORMAT_YV12,12,8,3}},
-		{"I420", {IMAGE_FORMAT_I420,12,8,3}},
-		{"I010", {IMAGE_FORMAT_I010,24,8,3}},
-		{"422V", {IMAGE_FORMAT_422V,16,8,3}},
-		{"NV11", {IMAGE_FORMAT_NV11,12,8,2}},
-		{"411P", {IMAGE_FORMAT_411P,12,8,3}},
-		{"411R", {IMAGE_FORMAT_411R,12,8,3}},
-		{"AI44", {IMAGE_FORMAT_AI44,8,8,3}},
+		{"YUV", {IMAGE_FORMAT_YUV,24,8,1, {"yuv"}}},
+		{"AYUV", {IMAGE_FORMAT_AYUV,32,8,1, {"ayuv", "yuv"}}},
+		{"444P", {IMAGE_FORMAT_444P,24,8,3, {"444p", "yuv"}}},
+		{"YV24", {IMAGE_FORMAT_YV24,24,8,3, {"yv24", "yuv"}}},
+		{"YV32", {IMAGE_FORMAT_YV32,32,8,4, {"yv32", "yuv"}}},
+		{"Y410", {IMAGE_FORMAT_Y410,32,8,1, {"y410", "yuv"}}},
+		{"Y416", {IMAGE_FORMAT_Y416,64,8,1, {"y416", "yuv"}}},
+		{"YUY2", {IMAGE_FORMAT_YUY2,16,8,1, {"yuyv", "yuy2", "yuv"}}},
+		{"VYUY", {IMAGE_FORMAT_VYUY,16,8,1, {"vyuy", "yuv"}}},
+		{"YVYU", {IMAGE_FORMAT_YVYU,16,8,1, {"yvyu", "yuv"}}},
+		{"P208", {IMAGE_FORMAT_P208,16,8,2, {"p208", "yuv"}}},
+		{"422H", {IMAGE_FORMAT_422H,24,8,3, {"422h", "yuv"}}},
+		{"Y210", {IMAGE_FORMAT_Y210,24,8,1, {"y210", "yuv"}}},
+		{"Y216", {IMAGE_FORMAT_Y216,24,8,1, {"y216", "yuv"}}},
+		{"YV16", {IMAGE_FORMAT_YV16,24,8,3, {"yv16", "yuv"}}},
+		{"NV16", {IMAGE_FORMAT_NV16,16,8,2, {"nv16", "yuv"}}},
+		{"NV61", {IMAGE_FORMAT_NV61,16,8,2, {"nv61", "yuv"}}},
+		{"P010", {IMAGE_FORMAT_P010,24,8,2, {"p010", "yuv"}}},
+		{"P016", {IMAGE_FORMAT_P016,24,8,2, {"p016", "yuv"}}},
+		{"NV12", {IMAGE_FORMAT_NV12,12,8,2, {"nv12", "yuv"}}},
+		{"NV21", {IMAGE_FORMAT_NV21,12,8,2, {"nv21", "yuv"}}},
+		{"YV12", {IMAGE_FORMAT_YV12,12,8,3, {"yv12", "yuv"}}},
+		{"I420", {IMAGE_FORMAT_I420,12,8,3, {"i420", "yuv"}}},
+		{"I010", {IMAGE_FORMAT_I010,24,8,3, {"i010", "yuv"}}},
+		{"422V", {IMAGE_FORMAT_422V,16,8,3, {"422v", "yuv"}}},
+		{"NV11", {IMAGE_FORMAT_NV11,12,8,2, {"nv11", "yuv"}}},
+		{"411P", {IMAGE_FORMAT_411P,12,8,3, {"411p", "yuv"}}},
+		{"411R", {IMAGE_FORMAT_411R,12,8,3, {"411r", "yuv"}}},
+		{"AI44", {IMAGE_FORMAT_AI44,8,8,3, {"ai44", "yuv"}}},
 
 		// RGB series
 		/*
@@ -77,55 +78,55 @@ namespace NsFormat
 		ARGB64,ABGR64,AR30,AB30,A1RGB5,X1RGB5
 		ARGB4,XRGB4
 		*/
-		{"RGB24", {IMAGE_FORMAT_RGB24,24,8,1}},
-		{"BGR24", {IMAGE_FORMAT_BGR24,24,8,1}},
-		{"RGBA", {IMAGE_FORMAT_RGBA,32,8,1}},
-		{"BGRA", {IMAGE_FORMAT_BGRA,32,8,1}},
-		{"ARGB", {IMAGE_FORMAT_ARGB,32,8,1}},
-		{"ABGR", {IMAGE_FORMAT_ABGR,32,8,1}},
-		{"RGBX", {IMAGE_FORMAT_RGBX,32,8,1}},
-		{"BGRX", {IMAGE_FORMAT_BGRX,32,8,1}},
-		{"XRGB", {IMAGE_FORMAT_XRGB,32,8,1}},
-		{"XBGR", {IMAGE_FORMAT_XBGR,32,8,1}},
-		{"RGBP", {IMAGE_FORMAT_RGBP,24,8,3}},
-		{"BGRP", {IMAGE_FORMAT_BGRP,24,8,3}},
-		{"BGR565", {IMAGE_FORMAT_BGR565,16,8,1}},
-		{"RGB565", {IMAGE_FORMAT_RGB565,16,8,1}},
-		{"ARGB64", {IMAGE_FORMAT_ARGB64,64,8,1}}, // A16B16G16R16
-		{"ABGR64", {IMAGE_FORMAT_ABGR64,64,8,1}}, // X16B16G16R16
-		{"AR30", {IMAGE_FORMAT_AR30,32,8,1}},     // A2R10G10B10
-		{"AB30", {IMAGE_FORMAT_AB30,32,8,1}},     // A2B10G10R10
-		{"A1RGB5", {IMAGE_FORMAT_A1RGB5,16,4,1}}, // A1B5G5R5
-		{"X1RGB5", {IMAGE_FORMAT_X1RGB5,16,4,1}}, // X1B5G5R5
-		{"ARGB4", {IMAGE_FORMAT_ARGB4,16,4,1}},   // A1B5G5R5
-		{"XRGB4", {IMAGE_FORMAT_XRGB4,16,4,1}},   // X1B5G5R5
+		{"RGB24", {IMAGE_FORMAT_RGB24,24,8,1, {"rgb"}}},
+		{"BGR24", {IMAGE_FORMAT_BGR24,24,8,1, {"bgr", "rgb"}}},
+		{"RGBA", {IMAGE_FORMAT_RGBA,32,8,1, {"rgba", "rgb"}}},
+		{"BGRA", {IMAGE_FORMAT_BGRA,32,8,1, {"bgra", "rgb"}}},
+		{"ARGB", {IMAGE_FORMAT_ARGB,32,8,1, {"argb", "rgb"}}},
+		{"ABGR", {IMAGE_FORMAT_ABGR,32,8,1, {"abgr", "rgb"}}},
+		{"RGBX", {IMAGE_FORMAT_RGBX,32,8,1, {"rgbx", "rgb"}}},
+		{"BGRX", {IMAGE_FORMAT_BGRX,32,8,1, {"bgrx", "rgb"}}},
+		{"XRGB", {IMAGE_FORMAT_XRGB,32,8,1, {"xrgb", "rgb"}}},
+		{"XBGR", {IMAGE_FORMAT_XBGR,32,8,1, {"xbgr", "rgb"}}},
+		{"RGBP", {IMAGE_FORMAT_RGBP,24,8,3, {"rgbp", "rgb"}}},
+		{"BGRP", {IMAGE_FORMAT_BGRP,24,8,3, {"bgrp", "bgr", "rgb"}}},
+		{"BGR565", {IMAGE_FORMAT_BGR565,16,8,1, {"bgr565", "rgb"}}},
+		{"RGB565", {IMAGE_FORMAT_RGB565,16,8,1, {"rgb565", "rgb"}}},
+		{"ARGB64", {IMAGE_FORMAT_ARGB64,64,8,1, {"argb64", "rgb"}}}, // A16B16G16R16
+		{"ABGR64", {IMAGE_FORMAT_ABGR64,64,8,1, {"abgr64", "rgb"}}}, // X16B16G16R16
+		{"AR30", {IMAGE_FORMAT_AR30,32,8,1, {"ar30", "rgb"}}},     // A2R10G10B10
+		{"AB30", {IMAGE_FORMAT_AB30,32,8,1, {"ab30", "rgb"}}},     // A2B10G10R10
+		{"A1RGB5", {IMAGE_FORMAT_A1RGB5,16,4,1, {"a1rgb5", "rgb"}}}, // A1B5G5R5
+		{"X1RGB5", {IMAGE_FORMAT_X1RGB5,16,4,1, {"x1rgb5", "rgb"}}}, // X1B5G5R5
+		{"ARGB4", {IMAGE_FORMAT_ARGB4,16,4,1, {"argb4", "rgb"}}},   // A1B5G5R5
+		{"XRGB4", {IMAGE_FORMAT_XRGB4,16,4,1, {"xrgb4", "rgb"}}},   // X1B5G5R5
 		// gray series
 		/*
 		Y16,Y8
 		*/
-		{"Y16", {IMAGE_FORMAT_Y16,16,16,1}},
-		{"Y8", {IMAGE_FORMAT_Y8,8,8,1}},
-		{"Y800", {IMAGE_FORMAT_Y800,8,8,1}},
+		{"Y16", {IMAGE_FORMAT_Y16,16,16,1, {"y16", "raw"}}},
+		{"Y8", {IMAGE_FORMAT_Y8,8,8,1, {"y", "gray", "raw"}}},
+		{"Y800", {IMAGE_FORMAT_Y800,8,8,1, {"y800", "raw"}}},
 		// BAYER series
 		/*
 		Y16,Y8
 		*/
-		{"BAYER8_RGGB", {IMAGE_FORMAT_BAYER8_RGGB,8,8,1}},
-		{"BAYER8_GRBG", {IMAGE_FORMAT_BAYER8_GRBG,8,8,1}},
-		{"BAYER8_BGGR", {IMAGE_FORMAT_BAYER8_BGGR,8,8,1}},
-		{"BAYER8_GBRG", {IMAGE_FORMAT_BAYER8_GBRG,8,8,1}},
-		{"BAYER10_RGGB", {IMAGE_FORMAT_BAYER10_RGGB,16,10,1}},
-		{"BAYER10_GRBG", {IMAGE_FORMAT_BAYER10_GRBG,16,10,1}},
-		{"BAYER10_BGGR", {IMAGE_FORMAT_BAYER10_BGGR,16,10,1}},
-		{"BAYER10_GBRG", {IMAGE_FORMAT_BAYER10_GBRG,16,10,1}},
-		{"BAYER12_RGGB", {IMAGE_FORMAT_BAYER12_RGGB,16,12,1}},
-		{"BAYER12_GRBG", {IMAGE_FORMAT_BAYER12_GRBG,16,12,1}},
-		{"BAYER12_BGGR", {IMAGE_FORMAT_BAYER12_BGGR,16,12,1}},
-		{"BAYER12_GBRG", {IMAGE_FORMAT_BAYER12_GBRG,16,12,1}},
-		{"BAYER16_RGGB", {IMAGE_FORMAT_BAYER16_RGGB,16,16,1}},
-		{"BAYER16_GRBG", {IMAGE_FORMAT_BAYER16_GRBG,16,16,1}},
-		{"BAYER16_BGGR", {IMAGE_FORMAT_BAYER16_BGGR,16,16,1}},
-		{"BAYER16_GBRG", {IMAGE_FORMAT_BAYER16_GBRG,16,16,1}}
+		{"BAYER8_RGGB", {IMAGE_FORMAT_BAYER8_RGGB,8,8,1, {"raw", "bay", "bayer"}}},
+		{"BAYER8_GRBG", {IMAGE_FORMAT_BAYER8_GRBG,8,8,1, {"raw", "bay", "bayer"}}},
+		{"BAYER8_BGGR", {IMAGE_FORMAT_BAYER8_BGGR,8,8,1, {"raw", "bay", "bayer"}}},
+		{"BAYER8_GBRG", {IMAGE_FORMAT_BAYER8_GBRG,8,8,1, {"raw", "bay", "bayer"}}},
+		{"BAYER10_RGGB", {IMAGE_FORMAT_BAYER10_RGGB,16,10,1, {"raw", "bay", "bayer"}}},
+		{"BAYER10_GRBG", {IMAGE_FORMAT_BAYER10_GRBG,16,10,1, {"raw", "bay", "bayer"}}},
+		{"BAYER10_BGGR", {IMAGE_FORMAT_BAYER10_BGGR,16,10,1, {"raw", "bay", "bayer"}}},
+		{"BAYER10_GBRG", {IMAGE_FORMAT_BAYER10_GBRG,16,10,1, {"raw", "bay", "bayer"}}},
+		{"BAYER12_RGGB", {IMAGE_FORMAT_BAYER12_RGGB,16,12,1, {"raw", "bay", "bayer"}}},
+		{"BAYER12_GRBG", {IMAGE_FORMAT_BAYER12_GRBG,16,12,1, {"raw", "bay", "bayer"}}},
+		{"BAYER12_BGGR", {IMAGE_FORMAT_BAYER12_BGGR,16,12,1, {"raw", "bay", "bayer"}}},
+		{"BAYER12_GBRG", {IMAGE_FORMAT_BAYER12_GBRG,16,12,1, {"raw", "bay", "bayer"}}},
+		{"BAYER16_RGGB", {IMAGE_FORMAT_BAYER16_RGGB,16,16,1, {"raw", "bay", "bayer"}}},
+		{"BAYER16_GRBG", {IMAGE_FORMAT_BAYER16_GRBG,16,16,1, {"raw", "bay", "bayer"}}},
+		{"BAYER16_BGGR", {IMAGE_FORMAT_BAYER16_BGGR,16,16,1, {"raw", "bay", "bayer"}}},
+		{"BAYER16_GBRG", {IMAGE_FORMAT_BAYER16_GBRG,16,16,1, {"raw", "bay", "bayer"}}}
 	};
 
 
@@ -184,6 +185,20 @@ namespace NsFormat
 			}
 		}
 		return -1;
+	}
+	
+	std::vector<std::string> getSubfixFromFormat(int value)
+	{
+		std::map<std::string, FormatDesCription>::iterator it;
+		for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)
+		{
+			FormatDesCription des = it->second;
+			if (des.format == value)
+			{
+				return des.subfix;
+			}
+		}
+		return {};
 	}
 	std::string mapFormatToString(int value)
 	{

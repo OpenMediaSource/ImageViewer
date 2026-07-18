@@ -13,6 +13,7 @@ namespace Application
 {
     // Forward declaration — full definition in app.cpp
     struct _ImageContext;
+    struct _BatchContext;
 
     typedef enum _APPStatus
     {
@@ -52,22 +53,9 @@ namespace Application
         // ---- Application mode ----
         AppMode currentMode = MODE_VIEWER;
 
-        // ---- Batch conversion state ----
-        std::string batchInputDir;
-        std::string batchOutputDir;
-        int batchInputFormat = 0; // NsFormat index, set at runtime
-        int batchOutputFormat = 0; // NsFormat index, set at runtime
-        std::vector<std::string> batchFileList;
-        std::vector<bool> batchFileSelected;
-        std::atomic<bool> batchRunning{false};
-        std::atomic<int> batchProgress{0};  // 0-100
-        std::atomic<int> batchCurrent{0};
-        std::atomic<int> batchTotal{0};
-        int batchSuccessCount = 0;
-        int batchFailCount = 0;
-        std::string batchLog;
-        std::mutex batchLogMutex;
-        std::thread batchThread;
+        struct _BatchContext* batchContext;
+        
+        std::vector<int> supportedFormats;
     }AppContext;
     static void RenderWindowMenuBar(AppContext* APPCtx);
     APPStatus RenderUi();
