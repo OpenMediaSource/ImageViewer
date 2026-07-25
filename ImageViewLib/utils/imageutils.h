@@ -39,5 +39,12 @@ namespace NsUtils
      * @return File size in bytes, or -1 on error.
      */
     long long getFileSize(const std::string& filePath);
+
+    /**
+     * @brief Extract the file name (with extension) from a full path.
+     * @param path  File path (e.g. "/home/user/image.png" or "C:\\dir\\file.txt").
+     * @return File name portion after the last separator, or the input itself if no separator found.
+     */
+    std::string GetFileName(const std::string& path);
 };
 #endif // IMAGEUTILS_H

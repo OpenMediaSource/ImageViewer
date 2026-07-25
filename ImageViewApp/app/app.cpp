@@ -352,7 +352,7 @@ namespace Application
         // Async loading state — cross-platform
         bool isLoading = false;
         std::thread loadThread;
-        std::atomic<bool> loadComplete{false};
+        std::atomic<bool> loadComplete{ false };
         AsyncLoadResult loadResult;         // filled by worker thread
 
         //window ctrl option
@@ -378,27 +378,27 @@ namespace Application
         std::vector<int> supportedFormats;
     }ImageContext;
 
-    typedef struct _BatchContext{
+    typedef struct _BatchContext {
         typedef struct _BatchProStatus
         {
 #define BATCH_PRO_STATUS_NONE 0xFF
 #define BATCH_PRO_STATUS_FAILED -1
 #define BATCH_PRO_STATUS_SUCCESS 0
-            int prostatus=BATCH_PRO_STATUS_NONE;
-            std::string inFile="";
-            std::string outFile="";
+            int proStatus = BATCH_PRO_STATUS_NONE;
+            std::string inFile = "";
+            std::string outFile = "";
         }BatchProStatus;
         // ---- Batch conversion state ----
-        std::string batchInputDir;
-        std::string batchOutputDir;
+        std::string batchInputDir = ".";
+        std::string batchOutputDir = ".";
 
         std::vector<std::string> batchInFileList;
         std::vector<std::string> batchOutFileList;
         std::vector<BatchProStatus> batchProStatus;
-        std::atomic<bool> batchRunning{false};
-        std::atomic<int> batchProgress{0};  // 0-100
-        std::atomic<int> batchCurrent{0};
-        std::atomic<int> batchTotal{0};
+        std::atomic<bool> batchRunning{ false };
+        std::atomic<int> batchProgress{ 0 };  // 0-100
+        std::atomic<int> batchCurrent{ 0 };
+        std::atomic<int> batchTotal{ 0 };
         int batchSuccessCount = 0;
         int batchFailCount = 0;
         std::string batchLog;
@@ -421,12 +421,11 @@ namespace Application
         int last_out_idx = 0;
 
         std::vector<int> supportedFormats;
-        std::vector<bool> batchFileSelected;
     }BatchContext;
 
     // Forward declaration (defined later in this file)
     static void AppNoticeMessage(const char* title, const char* content,
-                                 ImGuiToastType type, int duration);
+        ImGuiToastType type, int duration);
 
     // Global application context (accessible from all Application functions)
     static AppContext appContext = {};
@@ -452,21 +451,12 @@ namespace Application
 #ifdef _WIN32
         DWORD attrs = GetFileAttributesA(path.c_str());
         return (attrs != INVALID_FILE_ATTRIBUTES &&
-                (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0);
+            (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0);
 #else
         struct stat st;
         return (stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode));
 #endif
     }
-
-    static std::string GetFileName(const std::string& path)
-    {
-        size_t pos = path.find_last_of("/\\");
-        if (pos != std::string::npos)
-            return path.substr(pos + 1);
-        return path;
-    }
-
     // ========================================================================
     // Image file extension check
     // ========================================================================
@@ -480,7 +470,7 @@ namespace Application
         };
         std::string lower = path;
         std::transform(lower.begin(), lower.end(), lower.begin(),
-                       [](unsigned char c) { return (char)std::tolower(c); });
+            [](unsigned char c) { return (char)std::tolower(c); });
         for (const auto& ext : extensions)
         {
             if (lower.size() >= ext.size() &&
@@ -533,24 +523,24 @@ namespace Application
 #endif
         return imageFiles;
     }
-    static std::vector<std::string> ScanDirectoryFiltersForImages(const std::string& dirPath,const std::vector<std::string>& filters)
+    static std::vector<std::string> ScanDirectoryFiltersForImages(const std::string& dirPath, const std::vector<std::string>& filters)
     {
         auto files = ScanDirectoryForImages(dirPath);
-        if(filters.empty())
+        if (filters.empty())
         {
             return files;
         }
         std::vector<std::string> filterFiles;
-        for(const auto& item:files)
+        for (const auto& item : files)
         {
             std::string ext = NsUtils::getFileExtension(item);
-            for(const auto& subfix:filters)
+            for (const auto& subfix : filters)
             {
-            if(ext == subfix)
-            {
-                filterFiles.push_back(item);
-                break;
-            }
+                if (ext == subfix)
+                {
+                    filterFiles.push_back(item);
+                    break;
+                }
             }
         }
         return filterFiles;
@@ -618,7 +608,7 @@ namespace Application
                 {
                     char logBuf[256];
                     snprintf(logBuf, sizeof(logBuf),
-                             _T("[info] file already open: %s\n"), filePath.c_str());
+                        _T("[info] file already open: %s\n"), filePath.c_str());
                     APPCtx->LogString.append(logBuf);
                     return;
                 }
@@ -630,7 +620,7 @@ namespace Application
         if (slot < 0)
         {
             AppNoticeMessage(_T("Error"), _T("Maximum image window count (256) reached."),
-                             ImGuiToastType_Error, 3000);
+                ImGuiToastType_Error, 3000);
             return;
         }
 
@@ -645,10 +635,10 @@ namespace Application
         int cascadeOffset = (slot * winOffsetPixel) % (winOffsetPixel * MAX_IMAGE_WINDOW_COUNT);
         ImVec2 frameSize = ImGui::GetMainViewport()->Size;
         imgCtx->initialPos = ImVec2(frameSize.x * 0.02f + cascadeOffset,
-                                     frameSize.y * 0.08f + cascadeOffset);
+            frameSize.y * 0.08f + cascadeOffset);
         imgCtx->initialSize = ImVec2(frameSize.x * 0.5f, frameSize.y * 0.5f);
         int ret = NsImage::ImProbe(filePath, imgCtx->width, imgCtx->height,
-                                    imgCtx->channels, imgCtx->format, imgCtx->fileSize);
+            imgCtx->channels, imgCtx->format, imgCtx->fileSize);
         imgCtx->hasImageProbed = (ret == 0);
         APPCtx->imageBits.set(slot);
         APPCtx->imageContext[slot] = imgCtx;
@@ -717,8 +707,10 @@ namespace Application
         ImGui::SetNextWindowPos(windowPos, ImGuiCond_Once);
         ImGui::SetNextWindowSize(windowSize, ImGuiCond_FirstUseEver);
         static ImVec4 color = ImVec4(114.0f / 255.0f, 144.0f / 255.0f, 154.0f / 255.0f, 255.0f / 255.0f);
-        { char winBuf[64]; snprintf(winBuf, sizeof(winBuf), "%s##colorPicker", _T("ColorPicker"));
-        ImGui::Begin(winBuf, isOpen); }
+        {
+            char winBuf[64]; snprintf(winBuf, sizeof(winBuf), "%s##colorPicker", _T("ColorPicker"));
+            ImGui::Begin(winBuf, isOpen);
+        }
         IMGUI_APP_MARKER("Tools/ColorPicker");
         float w = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.y) * 0.5f;
         ImGui::SetNextItemWidth(w);
@@ -781,220 +773,221 @@ namespace Application
 
     static void RenderAboutWindow(bool* p_open)
     {
-        { char winBuf[64]; snprintf(winBuf, sizeof(winBuf), "%s##about", _T("About Dear ImGui")); if (!ImGui::Begin(winBuf, p_open, ImGuiWindowFlags_AlwaysAutoResize))
         {
-            ImGui::End();
-            return;
-        }
-        IMGUI_APP_MARKER("Tools/About Dear ImGui");
-        ImGui::Text("Dear ImGui %s (%d)", IMGUI_VERSION, IMGUI_VERSION_NUM);
-
-        ImGui::TextLinkOpenURL("Homepage", "https://github.com/ocornut/imgui");
-        ImGui::SameLine();
-        ImGui::TextLinkOpenURL("FAQ", "https://github.com/ocornut/imgui/blob/master/docs/FAQ.md");
-        ImGui::SameLine();
-        ImGui::TextLinkOpenURL("Wiki", "https://github.com/ocornut/imgui/wiki");
-        ImGui::SameLine();
-        ImGui::TextLinkOpenURL("Extensions", "https://github.com/ocornut/imgui/wiki/Useful-Extensions");
-        ImGui::SameLine();
-        ImGui::TextLinkOpenURL("Releases", "https://github.com/ocornut/imgui/releases");
-        ImGui::SameLine();
-        ImGui::TextLinkOpenURL("Funding", "https://github.com/ocornut/imgui/wiki/Funding");
-
-        ImGui::Separator();
-        ImGui::Text("(c) 2014-2026 Omar Cornut");
-        ImGui::Text("Developed by Omar Cornut and all Dear ImGui contributors.");
-        ImGui::Text("Dear ImGui is licensed under the MIT License, see LICENSE for more information.");
-        ImGui::Text("If your company uses this, please consider funding the project.");
-
-        static bool show_config_info = false;
-        ImGui::Checkbox(_T("Config/Build Information"), &show_config_info);
-        if (show_config_info)
-        {
-            ImGuiIO& io = ImGui::GetIO();
-            ImGuiStyle& style = ImGui::GetStyle();
-
-            bool copy_to_clipboard = ImGui::Button(_T("Copy to clipboard"));
-            ImVec2 child_size = ImVec2(0, ImGui::GetTextLineHeightWithSpacing() * 18);
-            ImGui::BeginChild(ImGui::GetID("cfg_infos"), child_size, ImGuiChildFlags_FrameStyle);
-            if (copy_to_clipboard)
+            char winBuf[64]; snprintf(winBuf, sizeof(winBuf), "%s##about", _T("About Dear ImGui")); if (!ImGui::Begin(winBuf, p_open, ImGuiWindowFlags_AlwaysAutoResize))
             {
-                ImGui::LogToClipboard();
-                ImGui::LogText("// (Copy from the next line. Keep the ``` markers for formatting.)\n");
-                ImGui::LogText("```cpp\n"); // Back quotes will make text appears without formatting when pasting on GitHub
+                ImGui::End();
+                return;
             }
-
+            IMGUI_APP_MARKER("Tools/About Dear ImGui");
             ImGui::Text("Dear ImGui %s (%d)", IMGUI_VERSION, IMGUI_VERSION_NUM);
+
+            ImGui::TextLinkOpenURL("Homepage", "https://github.com/ocornut/imgui");
+            ImGui::SameLine();
+            ImGui::TextLinkOpenURL("FAQ", "https://github.com/ocornut/imgui/blob/master/docs/FAQ.md");
+            ImGui::SameLine();
+            ImGui::TextLinkOpenURL("Wiki", "https://github.com/ocornut/imgui/wiki");
+            ImGui::SameLine();
+            ImGui::TextLinkOpenURL("Extensions", "https://github.com/ocornut/imgui/wiki/Useful-Extensions");
+            ImGui::SameLine();
+            ImGui::TextLinkOpenURL("Releases", "https://github.com/ocornut/imgui/releases");
+            ImGui::SameLine();
+            ImGui::TextLinkOpenURL("Funding", "https://github.com/ocornut/imgui/wiki/Funding");
+
             ImGui::Separator();
-            ImGui::Text("sizeof(size_t): %d, sizeof(ImDrawIdx): %d, sizeof(ImDrawVert): %d", (int)sizeof(size_t), (int)sizeof(ImDrawIdx), (int)sizeof(ImDrawVert));
-            ImGui::Text("define: __cplusplus=%d", (int)__cplusplus);
+            ImGui::Text("(c) 2014-2026 Omar Cornut");
+            ImGui::Text("Developed by Omar Cornut and all Dear ImGui contributors.");
+            ImGui::Text("Dear ImGui is licensed under the MIT License, see LICENSE for more information.");
+            ImGui::Text("If your company uses this, please consider funding the project.");
+
+            static bool show_config_info = false;
+            ImGui::Checkbox(_T("Config/Build Information"), &show_config_info);
+            if (show_config_info)
+            {
+                ImGuiIO& io = ImGui::GetIO();
+                ImGuiStyle& style = ImGui::GetStyle();
+
+                bool copy_to_clipboard = ImGui::Button(_T("Copy to clipboard"));
+                ImVec2 child_size = ImVec2(0, ImGui::GetTextLineHeightWithSpacing() * 18);
+                ImGui::BeginChild(ImGui::GetID("cfg_infos"), child_size, ImGuiChildFlags_FrameStyle);
+                if (copy_to_clipboard)
+                {
+                    ImGui::LogToClipboard();
+                    ImGui::LogText("// (Copy from the next line. Keep the ``` markers for formatting.)\n");
+                    ImGui::LogText("```cpp\n"); // Back quotes will make text appears without formatting when pasting on GitHub
+                }
+
+                ImGui::Text("Dear ImGui %s (%d)", IMGUI_VERSION, IMGUI_VERSION_NUM);
+                ImGui::Separator();
+                ImGui::Text("sizeof(size_t): %d, sizeof(ImDrawIdx): %d, sizeof(ImDrawVert): %d", (int)sizeof(size_t), (int)sizeof(ImDrawIdx), (int)sizeof(ImDrawVert));
+                ImGui::Text("define: __cplusplus=%d", (int)__cplusplus);
 #ifdef IMGUI_ENABLE_TEST_ENGINE
-            ImGui::Text("define: IMGUI_ENABLE_TEST_ENGINE");
+                ImGui::Text("define: IMGUI_ENABLE_TEST_ENGINE");
 #endif
 #ifdef IMGUI_DISABLE_OBSOLETE_FUNCTIONS
-            ImGui::Text("define: IMGUI_DISABLE_OBSOLETE_FUNCTIONS");
+                ImGui::Text("define: IMGUI_DISABLE_OBSOLETE_FUNCTIONS");
 #endif
 #ifdef IMGUI_DISABLE_WIN32_DEFAULT_CLIPBOARD_FUNCTIONS
-            ImGui::Text("define: IMGUI_DISABLE_WIN32_DEFAULT_CLIPBOARD_FUNCTIONS");
+                ImGui::Text("define: IMGUI_DISABLE_WIN32_DEFAULT_CLIPBOARD_FUNCTIONS");
 #endif
 #ifdef IMGUI_DISABLE_WIN32_DEFAULT_IME_FUNCTIONS
-            ImGui::Text("define: IMGUI_DISABLE_WIN32_DEFAULT_IME_FUNCTIONS");
+                ImGui::Text("define: IMGUI_DISABLE_WIN32_DEFAULT_IME_FUNCTIONS");
 #endif
 #ifdef IMGUI_DISABLE_WIN32_FUNCTIONS
-            ImGui::Text("define: IMGUI_DISABLE_WIN32_FUNCTIONS");
+                ImGui::Text("define: IMGUI_DISABLE_WIN32_FUNCTIONS");
 #endif
 #ifdef IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS
-            ImGui::Text("define: IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS");
+                ImGui::Text("define: IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS");
 #endif
 #ifdef IMGUI_DISABLE_DEFAULT_FORMAT_FUNCTIONS
-            ImGui::Text("define: IMGUI_DISABLE_DEFAULT_FORMAT_FUNCTIONS");
+                ImGui::Text("define: IMGUI_DISABLE_DEFAULT_FORMAT_FUNCTIONS");
 #endif
 #ifdef IMGUI_DISABLE_DEFAULT_MATH_FUNCTIONS
-            ImGui::Text("define: IMGUI_DISABLE_DEFAULT_MATH_FUNCTIONS");
+                ImGui::Text("define: IMGUI_DISABLE_DEFAULT_MATH_FUNCTIONS");
 #endif
 #ifdef IMGUI_DISABLE_DEFAULT_FILE_FUNCTIONS
-            ImGui::Text("define: IMGUI_DISABLE_DEFAULT_FILE_FUNCTIONS");
+                ImGui::Text("define: IMGUI_DISABLE_DEFAULT_FILE_FUNCTIONS");
 #endif
 #ifdef IMGUI_DISABLE_FILE_FUNCTIONS
-            ImGui::Text("define: IMGUI_DISABLE_FILE_FUNCTIONS");
+                ImGui::Text("define: IMGUI_DISABLE_FILE_FUNCTIONS");
 #endif
 #ifdef IMGUI_DISABLE_DEFAULT_ALLOCATORS
-            ImGui::Text("define: IMGUI_DISABLE_DEFAULT_ALLOCATORS");
+                ImGui::Text("define: IMGUI_DISABLE_DEFAULT_ALLOCATORS");
 #endif
 #ifdef IMGUI_USE_BGRA_PACKED_COLOR
-            ImGui::Text("define: IMGUI_USE_BGRA_PACKED_COLOR");
+                ImGui::Text("define: IMGUI_USE_BGRA_PACKED_COLOR");
 #endif
 #ifdef _WIN32
-            ImGui::Text("define: _WIN32");
+                ImGui::Text("define: _WIN32");
 #endif
 #ifdef _WIN64
-            ImGui::Text("define: _WIN64");
+                ImGui::Text("define: _WIN64");
 #endif
 #ifdef __linux__
-            ImGui::Text("define: __linux__");
+                ImGui::Text("define: __linux__");
 #endif
 #ifdef __APPLE__
-            ImGui::Text("define: __APPLE__");
+                ImGui::Text("define: __APPLE__");
 #endif
 #ifdef _MSC_VER
-            ImGui::Text("define: _MSC_VER=%d", _MSC_VER);
+                ImGui::Text("define: _MSC_VER=%d", _MSC_VER);
 #endif
 #ifdef _MSVC_LANG
-            ImGui::Text("define: _MSVC_LANG=%d", (int)_MSVC_LANG);
+                ImGui::Text("define: _MSVC_LANG=%d", (int)_MSVC_LANG);
 #endif
 #ifdef __MINGW32__
-            ImGui::Text("define: __MINGW32__");
+                ImGui::Text("define: __MINGW32__");
 #endif
 #ifdef __MINGW64__
-            ImGui::Text("define: __MINGW64__");
+                ImGui::Text("define: __MINGW64__");
 #endif
 #ifdef __GNUC__
-            ImGui::Text("define: __GNUC__=%d", (int)__GNUC__);
+                ImGui::Text("define: __GNUC__=%d", (int)__GNUC__);
 #endif
 #ifdef __clang_version__
-            ImGui::Text("define: __clang_version__=%s", __clang_version__);
+                ImGui::Text("define: __clang_version__=%s", __clang_version__);
 #endif
 #ifdef __EMSCRIPTEN__
-            ImGui::Text("define: __EMSCRIPTEN__");
+                ImGui::Text("define: __EMSCRIPTEN__");
 #ifdef __EMSCRIPTEN_MAJOR__
-            ImGui::Text("Emscripten: %d.%d.%d", __EMSCRIPTEN_MAJOR__, __EMSCRIPTEN_MINOR__, __EMSCRIPTEN_TINY__);
+                ImGui::Text("Emscripten: %d.%d.%d", __EMSCRIPTEN_MAJOR__, __EMSCRIPTEN_MINOR__, __EMSCRIPTEN_TINY__);
 #else
-            ImGui::Text("Emscripten: %d.%d.%d", __EMSCRIPTEN_major__, __EMSCRIPTEN_minor__, __EMSCRIPTEN_tiny__);
+                ImGui::Text("Emscripten: %d.%d.%d", __EMSCRIPTEN_major__, __EMSCRIPTEN_minor__, __EMSCRIPTEN_tiny__);
 #endif
 #endif
 #ifdef IMGUI_HAS_VIEWPORT
-            ImGui::Text("define: IMGUI_HAS_VIEWPORT");
+                ImGui::Text("define: IMGUI_HAS_VIEWPORT");
 #endif
 #ifdef IMGUI_HAS_DOCK
-            ImGui::Text("define: IMGUI_HAS_DOCK");
+                ImGui::Text("define: IMGUI_HAS_DOCK");
 #endif
 #ifdef NDEBUG
-            ImGui::Text("define: NDEBUG");
+                ImGui::Text("define: NDEBUG");
 #endif
 
-            // Heuristic to detect no-op IM_ASSERT() macros
-            // - This is designed so people opening bug reports would convey and notice that they have disabled asserts for Dear ImGui code.
-            // - 16 is > strlen("((void)(_EXPR))") which we suggested in our imconfig.h template as a possible way to disable.
-            int assert_runs_expression = 0;
-            IM_ASSERT(++assert_runs_expression);
-            int assert_expand_len = (int)strlen(IM_STRINGIFY((IM_ASSERT(true))));
-            bool assert_maybe_disabled = (!assert_runs_expression || assert_expand_len <= 16);
-            ImGui::Text("IM_ASSERT: runs expression: %s. expand size: %s%s",
-                assert_runs_expression ? "OK" : "KO", (assert_expand_len > 16) ? "OK" : "KO", assert_maybe_disabled ? " (MAYBE DISABLED?!)" : "");
-            if (assert_maybe_disabled)
-            {
-                ImGui::SameLine();
-                HelpMarker("IM_ASSERT() calls assert() by default. Compiling with NDEBUG will usually strip out assert() to nothing, which is NOT recommended because we use asserts to notify of programmer mistakes!");
-            }
+                // Heuristic to detect no-op IM_ASSERT() macros
+                // - This is designed so people opening bug reports would convey and notice that they have disabled asserts for Dear ImGui code.
+                // - 16 is > strlen("((void)(_EXPR))") which we suggested in our imconfig.h template as a possible way to disable.
+                int assert_runs_expression = 0;
+                IM_ASSERT(++assert_runs_expression);
+                int assert_expand_len = (int)strlen(IM_STRINGIFY((IM_ASSERT(true))));
+                bool assert_maybe_disabled = (!assert_runs_expression || assert_expand_len <= 16);
+                ImGui::Text("IM_ASSERT: runs expression: %s. expand size: %s%s",
+                    assert_runs_expression ? "OK" : "KO", (assert_expand_len > 16) ? "OK" : "KO", assert_maybe_disabled ? " (MAYBE DISABLED?!)" : "");
+                if (assert_maybe_disabled)
+                {
+                    ImGui::SameLine();
+                    HelpMarker("IM_ASSERT() calls assert() by default. Compiling with NDEBUG will usually strip out assert() to nothing, which is NOT recommended because we use asserts to notify of programmer mistakes!");
+                }
 
-            ImGui::Separator();
-            ImGui::Text("io.BackendPlatformName: %s", io.BackendPlatformName ? io.BackendPlatformName : "NULL");
-            ImGui::Text("io.BackendRendererName: %s", io.BackendRendererName ? io.BackendRendererName : "NULL");
-            ImGui::Text("io.ConfigFlags: 0x%08X", io.ConfigFlags);
-            if (io.ConfigFlags & ImGuiConfigFlags_NavEnableKeyboard)        ImGui::Text(" NavEnableKeyboard");
-            if (io.ConfigFlags & ImGuiConfigFlags_NavEnableGamepad)         ImGui::Text(" NavEnableGamepad");
-            if (io.ConfigFlags & ImGuiConfigFlags_NoMouse)                  ImGui::Text(" NoMouse");
-            if (io.ConfigFlags & ImGuiConfigFlags_NoMouseCursorChange)      ImGui::Text(" NoMouseCursorChange");
-            if (io.ConfigFlags & ImGuiConfigFlags_NoKeyboard)               ImGui::Text(" NoKeyboard");
+                ImGui::Separator();
+                ImGui::Text("io.BackendPlatformName: %s", io.BackendPlatformName ? io.BackendPlatformName : "NULL");
+                ImGui::Text("io.BackendRendererName: %s", io.BackendRendererName ? io.BackendRendererName : "NULL");
+                ImGui::Text("io.ConfigFlags: 0x%08X", io.ConfigFlags);
+                if (io.ConfigFlags & ImGuiConfigFlags_NavEnableKeyboard)        ImGui::Text(" NavEnableKeyboard");
+                if (io.ConfigFlags & ImGuiConfigFlags_NavEnableGamepad)         ImGui::Text(" NavEnableGamepad");
+                if (io.ConfigFlags & ImGuiConfigFlags_NoMouse)                  ImGui::Text(" NoMouse");
+                if (io.ConfigFlags & ImGuiConfigFlags_NoMouseCursorChange)      ImGui::Text(" NoMouseCursorChange");
+                if (io.ConfigFlags & ImGuiConfigFlags_NoKeyboard)               ImGui::Text(" NoKeyboard");
 #ifdef IMGUI_HAS_DOCK
-            if (io.ConfigFlags & ImGuiConfigFlags_DockingEnable)            ImGui::Text(" DockingEnable");
-            if (io.ConfigDockingNoSplit)                                    ImGui::Text("io.ConfigDockingNoSplit");
-            if (io.ConfigDockingNoDockingOver)                              ImGui::Text("io.ConfigDockingNoDockingOver");
-            if (io.ConfigDockingWithShift)                                  ImGui::Text("io.ConfigDockingWithShift");
-            if (io.ConfigDockingAlwaysTabBar)                               ImGui::Text("io.ConfigDockingAlwaysTabBar");
-            if (io.ConfigDockingTransparentPayload)                         ImGui::Text("io.ConfigDockingTransparentPayload");
+                if (io.ConfigFlags & ImGuiConfigFlags_DockingEnable)            ImGui::Text(" DockingEnable");
+                if (io.ConfigDockingNoSplit)                                    ImGui::Text("io.ConfigDockingNoSplit");
+                if (io.ConfigDockingNoDockingOver)                              ImGui::Text("io.ConfigDockingNoDockingOver");
+                if (io.ConfigDockingWithShift)                                  ImGui::Text("io.ConfigDockingWithShift");
+                if (io.ConfigDockingAlwaysTabBar)                               ImGui::Text("io.ConfigDockingAlwaysTabBar");
+                if (io.ConfigDockingTransparentPayload)                         ImGui::Text("io.ConfigDockingTransparentPayload");
 #endif
-            if (io.MouseDrawCursor)                                         ImGui::Text("io.MouseDrawCursor");
+                if (io.MouseDrawCursor)                                         ImGui::Text("io.MouseDrawCursor");
 #ifdef IMGUI_HAS_VIEWPORT
-            if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)          ImGui::Text(" ViewportsEnable");
-            if (io.ConfigDpiScaleFonts)                                     ImGui::Text("io.ConfigDpiScaleFonts");
-            if (io.ConfigDpiScaleViewports)                                 ImGui::Text("io.ConfigDpiScaleViewports");
-            if (io.ConfigViewportsNoAutoMerge)                              ImGui::Text("io.ConfigViewportsNoAutoMerge");
-            if (io.ConfigViewportsNoTaskBarIcon)                            ImGui::Text("io.ConfigViewportsNoTaskBarIcon");
-            if (io.ConfigViewportsNoDecoration)                             ImGui::Text("io.ConfigViewportsNoDecoration");
-            if (io.ConfigViewportsNoDefaultParent)                          ImGui::Text("io.ConfigViewportsNoDefaultParent");
+                if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)          ImGui::Text(" ViewportsEnable");
+                if (io.ConfigDpiScaleFonts)                                     ImGui::Text("io.ConfigDpiScaleFonts");
+                if (io.ConfigDpiScaleViewports)                                 ImGui::Text("io.ConfigDpiScaleViewports");
+                if (io.ConfigViewportsNoAutoMerge)                              ImGui::Text("io.ConfigViewportsNoAutoMerge");
+                if (io.ConfigViewportsNoTaskBarIcon)                            ImGui::Text("io.ConfigViewportsNoTaskBarIcon");
+                if (io.ConfigViewportsNoDecoration)                             ImGui::Text("io.ConfigViewportsNoDecoration");
+                if (io.ConfigViewportsNoDefaultParent)                          ImGui::Text("io.ConfigViewportsNoDefaultParent");
 #endif
-            if (io.ConfigMacOSXBehaviors)                                   ImGui::Text("io.ConfigMacOSXBehaviors");
-            if (io.ConfigNavMoveSetMousePos)                                ImGui::Text("io.ConfigNavMoveSetMousePos");
-            if (io.ConfigNavCaptureKeyboard)                                ImGui::Text("io.ConfigNavCaptureKeyboard");
-            if (io.ConfigInputTextCursorBlink)                              ImGui::Text("io.ConfigInputTextCursorBlink");
-            if (io.ConfigWindowsResizeFromEdges)                            ImGui::Text("io.ConfigWindowsResizeFromEdges");
-            if (io.ConfigWindowsMoveFromTitleBarOnly)                       ImGui::Text("io.ConfigWindowsMoveFromTitleBarOnly");
-            if (io.ConfigMemoryCompactTimer >= 0.0f)                        ImGui::Text("io.ConfigMemoryCompactTimer = %.1f", io.ConfigMemoryCompactTimer);
-            ImGui::Text("io.BackendFlags: 0x%08X", io.BackendFlags);
-            if (io.BackendFlags & ImGuiBackendFlags_HasGamepad)             ImGui::Text(" HasGamepad");
-            if (io.BackendFlags & ImGuiBackendFlags_HasMouseCursors)        ImGui::Text(" HasMouseCursors");
-            if (io.BackendFlags & ImGuiBackendFlags_HasSetMousePos)         ImGui::Text(" HasSetMousePos");
+                if (io.ConfigMacOSXBehaviors)                                   ImGui::Text("io.ConfigMacOSXBehaviors");
+                if (io.ConfigNavMoveSetMousePos)                                ImGui::Text("io.ConfigNavMoveSetMousePos");
+                if (io.ConfigNavCaptureKeyboard)                                ImGui::Text("io.ConfigNavCaptureKeyboard");
+                if (io.ConfigInputTextCursorBlink)                              ImGui::Text("io.ConfigInputTextCursorBlink");
+                if (io.ConfigWindowsResizeFromEdges)                            ImGui::Text("io.ConfigWindowsResizeFromEdges");
+                if (io.ConfigWindowsMoveFromTitleBarOnly)                       ImGui::Text("io.ConfigWindowsMoveFromTitleBarOnly");
+                if (io.ConfigMemoryCompactTimer >= 0.0f)                        ImGui::Text("io.ConfigMemoryCompactTimer = %.1f", io.ConfigMemoryCompactTimer);
+                ImGui::Text("io.BackendFlags: 0x%08X", io.BackendFlags);
+                if (io.BackendFlags & ImGuiBackendFlags_HasGamepad)             ImGui::Text(" HasGamepad");
+                if (io.BackendFlags & ImGuiBackendFlags_HasMouseCursors)        ImGui::Text(" HasMouseCursors");
+                if (io.BackendFlags & ImGuiBackendFlags_HasSetMousePos)         ImGui::Text(" HasSetMousePos");
 #ifdef IMGUI_HAS_VIEWPORT
-            if (io.BackendFlags & ImGuiBackendFlags_PlatformHasViewports)   ImGui::Text(" PlatformHasViewports");
-            if (io.BackendFlags & ImGuiBackendFlags_HasMouseHoveredViewport)ImGui::Text(" HasMouseHoveredViewport");
-            if (io.BackendFlags & ImGuiBackendFlags_HasParentViewport)      ImGui::Text(" HasParentViewport");
-            if (io.BackendFlags & ImGuiBackendFlags_RendererHasViewports)   ImGui::Text(" RendererHasViewports");
+                if (io.BackendFlags & ImGuiBackendFlags_PlatformHasViewports)   ImGui::Text(" PlatformHasViewports");
+                if (io.BackendFlags & ImGuiBackendFlags_HasMouseHoveredViewport)ImGui::Text(" HasMouseHoveredViewport");
+                if (io.BackendFlags & ImGuiBackendFlags_HasParentViewport)      ImGui::Text(" HasParentViewport");
+                if (io.BackendFlags & ImGuiBackendFlags_RendererHasViewports)   ImGui::Text(" RendererHasViewports");
 #endif
-            if (io.BackendFlags & ImGuiBackendFlags_RendererHasVtxOffset)   ImGui::Text(" RendererHasVtxOffset");
-            if (io.BackendFlags & ImGuiBackendFlags_RendererHasTextures)    ImGui::Text(" RendererHasTextures");
-            ImGui::Separator();
-            ImGui::Text("io.Fonts: %d fonts, Flags: 0x%08X, TexSize: %d,%d", io.Fonts->Fonts.Size, io.Fonts->Flags, io.Fonts->TexData->Width, io.Fonts->TexData->Height);
-            ImGui::Text("io.Fonts->FontLoaderName: %s", io.Fonts->FontLoaderName ? io.Fonts->FontLoaderName : "NULL");
-            ImGui::Text("io.DisplaySize: %.2f,%.2f", io.DisplaySize.x, io.DisplaySize.y);
-            ImGui::Text("io.DisplayFramebufferScale: %.2f,%.2f", io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
-            ImGui::Separator();
-            ImGui::Text("style.WindowPadding: %.2f,%.2f", style.WindowPadding.x, style.WindowPadding.y);
-            ImGui::Text("style.WindowBorderSize: %.2f", style.WindowBorderSize);
-            ImGui::Text("style.FramePadding: %.2f,%.2f", style.FramePadding.x, style.FramePadding.y);
-            ImGui::Text("style.FrameRounding: %.2f", style.FrameRounding);
-            ImGui::Text("style.FrameBorderSize: %.2f", style.FrameBorderSize);
-            ImGui::Text("style.ItemSpacing: %.2f,%.2f", style.ItemSpacing.x, style.ItemSpacing.y);
-            ImGui::Text("style.ItemInnerSpacing: %.2f,%.2f", style.ItemInnerSpacing.x, style.ItemInnerSpacing.y);
+                if (io.BackendFlags & ImGuiBackendFlags_RendererHasVtxOffset)   ImGui::Text(" RendererHasVtxOffset");
+                if (io.BackendFlags & ImGuiBackendFlags_RendererHasTextures)    ImGui::Text(" RendererHasTextures");
+                ImGui::Separator();
+                ImGui::Text("io.Fonts: %d fonts, Flags: 0x%08X, TexSize: %d,%d", io.Fonts->Fonts.Size, io.Fonts->Flags, io.Fonts->TexData->Width, io.Fonts->TexData->Height);
+                ImGui::Text("io.Fonts->FontLoaderName: %s", io.Fonts->FontLoaderName ? io.Fonts->FontLoaderName : "NULL");
+                ImGui::Text("io.DisplaySize: %.2f,%.2f", io.DisplaySize.x, io.DisplaySize.y);
+                ImGui::Text("io.DisplayFramebufferScale: %.2f,%.2f", io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
+                ImGui::Separator();
+                ImGui::Text("style.WindowPadding: %.2f,%.2f", style.WindowPadding.x, style.WindowPadding.y);
+                ImGui::Text("style.WindowBorderSize: %.2f", style.WindowBorderSize);
+                ImGui::Text("style.FramePadding: %.2f,%.2f", style.FramePadding.x, style.FramePadding.y);
+                ImGui::Text("style.FrameRounding: %.2f", style.FrameRounding);
+                ImGui::Text("style.FrameBorderSize: %.2f", style.FrameBorderSize);
+                ImGui::Text("style.ItemSpacing: %.2f,%.2f", style.ItemSpacing.x, style.ItemSpacing.y);
+                ImGui::Text("style.ItemInnerSpacing: %.2f,%.2f", style.ItemInnerSpacing.x, style.ItemInnerSpacing.y);
 
-            if (copy_to_clipboard)
-            {
-                ImGui::LogText("\n```\n");
-                ImGui::LogFinish();
+                if (copy_to_clipboard)
+                {
+                    ImGui::LogText("\n```\n");
+                    ImGui::LogFinish();
+                }
+                ImGui::EndChild();
             }
-            ImGui::EndChild();
-        }
-        ImGui::End();
+            ImGui::End();
         }
     }
 
@@ -1022,7 +1015,7 @@ namespace Application
                     {
                         for (size_t i = 0; i < APPCtx->recentFiles.size(); i++)
                         {
-                            std::string fileName = GetFileName(APPCtx->recentFiles[i]);
+                            std::string fileName = NsUtils::GetFileName(APPCtx->recentFiles[i]);
                             std::string label = std::to_string(i + 1) + ". " + fileName;
                             // Check if file still exists on disk
                             bool exists = FileExists(APPCtx->recentFiles[i]);
@@ -1264,10 +1257,10 @@ namespace Application
         char h_hint[128] = "";
         sprintf(w_hint, "%d", width);
         sprintf(h_hint, "%d", height);
-        ImGui::InputText(_T("width"), w_hint, IM_COUNTOF(w_hint),ImGuiInputTextFlags_ReadOnly);
+        ImGui::InputText(_T("width"), w_hint, IM_COUNTOF(w_hint), ImGuiInputTextFlags_ReadOnly);
         ImGui::SameLine(); HelpMarker(
             _T("image width here\n"));
-        ImGui::InputText(_T("height"), h_hint, IM_COUNTOF(h_hint),ImGuiInputTextFlags_ReadOnly);
+        ImGui::InputText(_T("height"), h_hint, IM_COUNTOF(h_hint), ImGuiInputTextFlags_ReadOnly);
         ImGui::SameLine(); HelpMarker(
             _T("image height here\n"));
         static ImGuiComboFlags flags = 0;
@@ -1461,10 +1454,10 @@ namespace Application
         return NsImage::ImRead(path, width, height, format);
     }
 
-    inline void AsyncDoneReset(std::atomic<bool>& f)   { f.store(false); }
-    inline void AsyncDoneSignal(std::atomic<bool>& f)  { f.store(true); }
+    inline void AsyncDoneReset(std::atomic<bool>& f) { f.store(false); }
+    inline void AsyncDoneSignal(std::atomic<bool>& f) { f.store(true); }
     inline bool AsyncDoneIsReady(std::atomic<bool>& f) { return f.exchange(false); }
-    inline void AsyncThreadReap(std::thread& t)        { if (t.joinable()) t.join(); }
+    inline void AsyncThreadReap(std::thread& t) { if (t.joinable()) t.join(); }
 
     // Parameter block for worker thread (heap-allocated, freed by thread proc)
     struct LoadThreadParams {
@@ -1508,7 +1501,7 @@ namespace Application
                 mat = ImReadThreadSafe(path);
             }
             else if (format == NsFormat::IMAGE_FORMAT_RGBA ||
-                     format == NsFormat::IMAGE_FORMAT_RGB24)
+                format == NsFormat::IMAGE_FORMAT_RGB24)
             {
                 mat = ImReadThreadSafe(path, width, height, format);
             }
@@ -1619,13 +1612,13 @@ namespace Application
 
             // Build parameter block (freed by thread proc)
             LoadThreadParams* params = new LoadThreadParams();
-            params->imgCtx      = imgCtx;
-            params->path        = imgCtx->path;
-            params->width       = imgCtx->width;
-            params->height      = imgCtx->height;
-            params->format      = imgCtx->format;
-            params->hasProbed   = imgCtx->hasImageProbed;
-            params->fileSize    = imgCtx->fileSize;
+            params->imgCtx = imgCtx;
+            params->path = imgCtx->path;
+            params->width = imgCtx->width;
+            params->height = imgCtx->height;
+            params->format = imgCtx->format;
+            params->hasProbed = imgCtx->hasImageProbed;
+            params->fileSize = imgCtx->fileSize;
 
             imgCtx->loadThread = std::thread(LoadThreadProc, params);
         }
@@ -1701,9 +1694,9 @@ namespace Application
                 imgCtx->hasImageLoaded = true;
                 char errBuf[512];
                 snprintf(errBuf, sizeof(errBuf), _T("Load failed: %s"),
-                         result.errorMessage.c_str());
+                    result.errorMessage.c_str());
                 AppNoticeMessage(_T("Load Failed"), errBuf,
-                                 ImGuiToastType_Error, 500);
+                    ImGuiToastType_Error, 500);
             }
         }
     }
@@ -1864,8 +1857,8 @@ namespace Application
             window_flags |= ImGuiWindowFlags_MenuBar;
         if (imgCtx->isMaximized)
             window_flags |= ImGuiWindowFlags_NoTitleBar
-                         |  ImGuiWindowFlags_NoResize
-                         |  ImGuiWindowFlags_NoMove;
+            | ImGuiWindowFlags_NoResize
+            | ImGuiWindowFlags_NoMove;
 
         // ---- Window position / size (maximized = fill viewport) ----
         if (imgCtx->isMaximized)
@@ -1894,9 +1887,9 @@ namespace Application
         {
             char display[128];
             sprintf(display, _T("Image ID %d :%s%s"),
-                    imgCtx->imageID,
-                    imgCtx->path.c_str(),
-                    imgCtx->isLoading ? _T(" [Loading...]") : "");
+                imgCtx->imageID,
+                imgCtx->path.c_str(),
+                imgCtx->isLoading ? _T(" [Loading...]") : "");
             snprintf(winTitle, sizeof(winTitle), "%s##imgViewer%d", display, imgCtx->imageID);
         }
         if (ImGui::Begin(winTitle, &imgCtx->imgWindowOpen, window_flags))
@@ -1919,7 +1912,7 @@ namespace Application
                 }
                 else
                 {
-                    imgCtx->savedPos  = ImGui::GetWindowPos();
+                    imgCtx->savedPos = ImGui::GetWindowPos();
                     imgCtx->savedSize = ImGui::GetWindowSize();
                     imgCtx->isMaximized = true;
                 }
@@ -1938,7 +1931,7 @@ namespace Application
                     {
                         if (imgCtx->isMaximized)
                         {
-                            imgCtx->savedPos  = ImGui::GetWindowPos();
+                            imgCtx->savedPos = ImGui::GetWindowPos();
                             imgCtx->savedSize = ImGui::GetWindowSize();
                         }
                         else
@@ -1966,7 +1959,7 @@ namespace Application
                     avail.y * 0.3f));
                 ImGui::BeginGroup();
                 ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f),
-                                   _T("Loading image..."));
+                    _T("Loading image..."));
                 // Spinner animation using frame counter
                 static const char spinner[] = { '|', '/', '-', '\\' };
                 int frameIdx = (ImGui::GetFrameCount() / 10) % 4;
@@ -2054,25 +2047,23 @@ namespace Application
         int outFormat = batchCtx->batchOutputFormat;
         int inFormat = batchCtx->batchInputFormat;
         std::string outDir = batchCtx->batchOutputDir;
-        for (size_t i = 0; i < batchCtx->batchInFileList.size(); i++)
+        for (size_t i = 0; i < batchCtx->batchProStatus.size(); i++)
         {
             if (!batchCtx->batchRunning.load())
                 break; // cancelled
-
-            const std::string& inPath = batchCtx->batchInFileList[i];
-            const std::string& outPath = batchCtx->batchOutFileList[i];
-            BatchContext::BatchProStatus status;
-            status.inFile=inPath;
-            status.outFile=outPath;
+            BatchContext::BatchProStatus& status = batchCtx->batchProStatus[i];
+            const std::string inPath = status.inFile;
+            const std::string outPath = status.outFile;
+            int& result = status.proStatus;
             // Read the source image
             NsImage::Mat img;
-            if(NsFormat::isNormalFormat(inFormat))
+            if (NsFormat::isNormalFormat(inFormat))
             {
                 img = NsImage::ImRead(inPath);
             }
-            else if (NsFormat::isYUVFormat(inFormat)||
-            NsFormat::isRGBFormat(inFormat)||
-            NsFormat::isRAWFormat(inFormat))
+            else if (NsFormat::isYUVFormat(inFormat) ||
+                NsFormat::isRGBFormat(inFormat) ||
+                NsFormat::isRAWFormat(inFormat))
             {
                 img = NsImage::ImRead(inPath, batchCtx->batchInputWidth, batchCtx->batchInputHeight, inFormat);
             }
@@ -2087,49 +2078,54 @@ namespace Application
             if (img.cols() > 0 && img.rows() > 0)
             {
                 int ret = -1;
-                if(NsFormat::isNormalFormat(outFormat))
+                if (NsFormat::isNormalFormat(outFormat))
                 {
-                    unsigned char*srcImage = img.data();
+                    unsigned char* srcImage = img.data();
                     int width = batchCtx->batchOutputWidth;
                     int height = batchCtx->batchOutputHeight;
-                    int dstSize = NsFormat::caculateImageSize(width,height, NsFormat::IMAGE_FORMAT_RGBA);
+                    int dstSize = NsFormat::caculateImageSize(width, height, NsFormat::IMAGE_FORMAT_RGBA);
                     std::vector<unsigned char> dstBuf(dstSize);
                     unsigned char* dstImage = dstBuf.data();
                     ret = NsImage::ImConvert(width, height, inFormat, srcImage, NsFormat::IMAGE_FORMAT_RGBA, dstImage);
-                    NsImage::Mat img(width, height, NsFormat::IMAGE_FORMAT_RGBA, dstImage);
-                    NsImage::ImWrite(outPath.c_str(), img, outFormat);
+                    if (ret == 0)
+                    {
+                        NsImage::Mat img(width, height, NsFormat::IMAGE_FORMAT_RGBA, dstImage);
+                        ret = NsImage::ImWrite(outPath.c_str(), img, outFormat);
+                    }
                 }
-                else if (NsFormat::isYUVFormat(outFormat)||
-                NsFormat::isRGBFormat(outFormat)||
-                NsFormat::isRAWFormat(outFormat))
+                else if (NsFormat::isYUVFormat(outFormat) ||
+                    NsFormat::isRGBFormat(outFormat) ||
+                    NsFormat::isRAWFormat(outFormat))
                 {
-                    unsigned char*srcImage = img.data();
-                    int width=batchCtx->batchOutputWidth;
-                    int height=batchCtx->batchOutputHeight;
-                    int dstSize = NsFormat::caculateImageSize(width,height, outFormat);
+                    unsigned char* srcImage = img.data();
+                    int width = batchCtx->batchOutputWidth;
+                    int height = batchCtx->batchOutputHeight;
+                    int dstSize = NsFormat::caculateImageSize(width, height, outFormat);
                     std::vector<unsigned char> dstBuf(dstSize);
                     unsigned char* dstImage = dstBuf.data();
                     ret = NsImage::ImConvert(width, height, inFormat, srcImage, outFormat, dstImage);
-                    NsImage::Mat img(width, height, outFormat, dstImage);
-                    NsImage::ImWrite(outPath.c_str(), img, outFormat);
+                    if (ret == 0)
+                    {
+                        NsImage::Mat img(width, height, outFormat, dstImage);
+                        ret = NsImage::ImWrite(outPath.c_str(), img, outFormat) ? 0 : -1;
+                    }
                 }
                 if (ret == 0)
                 {
-                    status.prostatus=BATCH_PRO_STATUS_SUCCESS;
+                    result = BATCH_PRO_STATUS_SUCCESS;
                     batchCtx->batchSuccessCount++;
                 }
                 else
                 {
-                    status.prostatus = BATCH_PRO_STATUS_FAILED;
+                    result = BATCH_PRO_STATUS_FAILED;
                     batchCtx->batchFailCount++;
                 }
             }
             else
             {
-                status.prostatus = BATCH_PRO_STATUS_FAILED;
+                result = BATCH_PRO_STATUS_FAILED;
                 batchCtx->batchFailCount++;
             }
-            batchCtx->batchProStatus.push_back(status);
         }
         batchCtx->batchRunning = false;
     }
@@ -2145,15 +2141,18 @@ namespace Application
         ImGui::SetNextWindowPos(ImVec2(0, menuBarHeight), ImGuiCond_Always);
         ImGui::SetNextWindowSize(ImVec2(viewportSize.x, viewportSize.y - menuBarHeight), ImGuiCond_Always);
         ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar
-                               | ImGuiWindowFlags_NoResize
-                               | ImGuiWindowFlags_NoMove
-                               | ImGuiWindowFlags_NoCollapse
-                               | ImGuiWindowFlags_NoSavedSettings;
-        { char winBuf[64]; snprintf(winBuf, sizeof(winBuf), "%s##batchConvert", _T("Batch Image Convert")); if (!ImGui::Begin(winBuf, nullptr, flags))
+            | ImGuiWindowFlags_NoResize
+            | ImGuiWindowFlags_NoMove
+            | ImGuiWindowFlags_NoCollapse
+            | ImGuiWindowFlags_NoSavedSettings;
+        char winBuf[64];
+        snprintf(winBuf, sizeof(winBuf), "%s##batchConvert", _T("Batch Image Convert"));
+        if (!ImGui::Begin(winBuf, nullptr, flags))
         {
             ImGui::End();
             return;
         }
+
 #define RENDER_INPUT_UI(batchInputDir) do{ \
                     ImGui::TextUnformatted(_T("Input Directory"));\
                     ImGui::SameLine();\
@@ -2172,7 +2171,8 @@ namespace Application
                         ImGuiFileDialog::Instance()->OpenDialog("BatchInputDirDlgKey",\
                                                                 _T("Choose Directory"), nullptr, config);\
                     }\
-}while(0);
+            }while(0);
+        //////////////////////////////////////////////////////////////
         // ---- Format Settings (tab-based) ----
         ImGui::SeparatorText(_T("Src Settings"));
         {
@@ -2183,7 +2183,7 @@ namespace Application
                 {
                     batchCtx->batchInputFormat = NsFormat::IMAGE_FORMAT_JPEG;
                     RENDER_INPUT_UI(batchCtx->batchInputDir)
-                    ImGui::SameLine(); HelpMarker(_T("ensure dir contain all files with format of jpeg "));
+                        ImGui::SameLine(); HelpMarker(_T("ensure dir contain all files with format of jpeg "));
                     ImGui::EndTabItem();
                 }
                 // PNG
@@ -2191,7 +2191,7 @@ namespace Application
                 {
                     batchCtx->batchInputFormat = NsFormat::IMAGE_FORMAT_PNG;
                     RENDER_INPUT_UI(batchCtx->batchInputDir)
-                    ImGui::SameLine(); HelpMarker(_T("ensure dir contain all files with format of png "));
+                        ImGui::SameLine(); HelpMarker(_T("ensure dir contain all files with format of png "));
                     ImGui::EndTabItem();
                 }
                 // TIFF
@@ -2199,7 +2199,7 @@ namespace Application
                 {
                     batchCtx->batchInputFormat = NsFormat::IMAGE_FORMAT_TIFF;
                     RENDER_INPUT_UI(batchCtx->batchInputDir)
-                    ImGui::SameLine(); HelpMarker(_T("ensure dir contain all files with format of tiff "));
+                        ImGui::SameLine(); HelpMarker(_T("ensure dir contain all files with format of tiff "));
                     ImGui::EndTabItem();
                 }
                 // WebP
@@ -2207,14 +2207,14 @@ namespace Application
                 {
                     batchCtx->batchInputFormat = NsFormat::IMAGE_FORMAT_WEBP;
                     RENDER_INPUT_UI(batchCtx->batchInputDir)
-                    ImGui::SameLine(); HelpMarker(_T("ensure dir contain all files with format of webp "));
+                        ImGui::SameLine(); HelpMarker(_T("ensure dir contain all files with format of webp "));
                     ImGui::EndTabItem();
                 }
                 // YUV
                 if (ImGui::BeginTabItem(_T("YUV")))
                 {
                     RENDER_INPUT_UI(batchCtx->batchInputDir)
-                    ImGui::SameLine();
+                        ImGui::SameLine();
                     char w_str[128] = "";
                     char w_hint[128] = "";
                     char h_str[128] = "";
@@ -2234,11 +2234,11 @@ namespace Application
                         batchCtx->batchInputHeight = atoi(h_str);
                     }
                     ImGui::SameLine(); HelpMarker(_T("image height here\n"));
-                    static ImGuiComboFlags flags = 0;
+                    ImGuiComboFlags flags = 0;
                     flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
                     std::vector<int> items = batchCtx->supportedFormats;
                     // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
-                    std::string combo_preview_value = NsFormat::mapFormatToString(batchCtx->batchInputFormat);
+                    std::string combo_preview_value = NsFormat::mapFormatToString(batchCtx->last_in_idx);
                     if (ImGui::BeginCombo(_T("format"), combo_preview_value.c_str(), flags))
                     {
                         for (int n = 0; n < items.size(); n++)
@@ -2267,8 +2267,16 @@ namespace Application
                 ImGui::EndTabBar();
             }
         }
-        batchCtx->batchOutputWidth=batchCtx->batchInputWidth;
-        batchCtx->batchOutputHeight=batchCtx->batchInputHeight;
+        // ----Open Input File dialog handling ----
+        if (ImGuiFileDialog::Instance()->Display("BatchInputDirDlgKey"))
+        {
+            if (ImGuiFileDialog::Instance()->IsOk())
+                batchCtx->batchInputDir = ImGuiFileDialog::Instance()->GetCurrentPath();
+            ImGuiFileDialog::Instance()->Close();
+        }
+        batchCtx->batchOutputWidth = batchCtx->batchInputWidth;
+        batchCtx->batchOutputHeight = batchCtx->batchInputHeight;
+        //////////////////////////////////////////////////////////////
         // ---- Output section ----
         ImGui::SeparatorText(_T("Dst Settings"));
         ImGui::TextUnformatted(_T("Output Directory"));
@@ -2277,7 +2285,7 @@ namespace Application
         strncpy(outputDirBuf, batchCtx->batchOutputDir.c_str(), sizeof(outputDirBuf) - 1);
         ImGui::PushItemWidth(400);
         if (ImGui::InputText("##outputDir", outputDirBuf, sizeof(outputDirBuf),
-                              ImGuiInputTextFlags_EnterReturnsTrue))
+            ImGuiInputTextFlags_EnterReturnsTrue))
             batchCtx->batchOutputDir = outputDirBuf;
         ImGui::PopItemWidth();
         ImGui::SameLine();
@@ -2286,16 +2294,21 @@ namespace Application
             IGFD::FileDialogConfig config;
             config.path = batchCtx->batchOutputDir.empty() ? "." : batchCtx->batchOutputDir;
             ImGuiFileDialog::Instance()->OpenDialog("BatchOutputDirDlgKey",
-                                                     _T("Choose Directory"), nullptr, config);
+                _T("Choose Directory"), nullptr, config);
+        }
+        if (ImGuiFileDialog::Instance()->Display("BatchOutputDirDlgKey"))
+        {
+            if (ImGuiFileDialog::Instance()->IsOk())
+                batchCtx->batchOutputDir = ImGuiFileDialog::Instance()->GetCurrentPath();
+            ImGuiFileDialog::Instance()->Close();
         }
         ImGui::SameLine();
         ImGui::TextUnformatted(_T("Output Format"));
         ImGui::SameLine();
-        if (batchCtx->batchOutputFormat < 0 || batchCtx->batchOutputFormat >= (int)fmtItems.size())
-            batchCtx->batchOutputFormat = 0;
-        std::string previewOutFmt = NsFormat::mapFormatToString(fmtItems[batchCtx->batchOutputFormat]);
+        std::string previewOutFmt = NsFormat::mapFormatToString(fmtItems[batchCtx->last_out_idx]);
         ImGui::PushItemWidth(200);
-        { static ImGuiComboFlags comboFlags = 0; if (ImGui::BeginCombo("##outFormat", previewOutFmt.c_str(), comboFlags))
+        ImGuiComboFlags comboFlags = 0;
+        if (ImGui::BeginCombo("##outFormat", previewOutFmt.c_str(), comboFlags))
         {
             for (int n = 0; n < (int)fmtItems.size(); n++)
             {
@@ -2306,7 +2319,6 @@ namespace Application
                 if (sel) ImGui::SetItemDefaultFocus();
             }
             ImGui::EndCombo();
-        }
         }
         if (batchCtx->last_out_idx != batchCtx->cur_out_idx)
         {
@@ -2320,26 +2332,40 @@ namespace Application
         {
             if (!batchCtx->batchInputDir.empty())
             {
-                std::vector<std::string> subfixVec=NsFormat::getSubfixFromFormat(batchCtx->batchInputFormat);
-                auto files = ScanDirectoryFiltersForImages(batchCtx->batchInputDir,subfixVec);
+                std::vector<std::string> subfixVec = NsFormat::getSubfixFromFormat(batchCtx->batchInputFormat);
+                auto files = ScanDirectoryFiltersForImages(batchCtx->batchInputDir, subfixVec);
                 batchCtx->batchInFileList = files;
-                batchCtx->batchFileSelected.assign(files.size(), true);
-                batchCtx->batchOutFileList.clear();
-                for(auto item : files)
+                if (!batchCtx->batchOutputDir.empty())
                 {
-                    std::string fileName = GetFileName(item);
-                    auto subfix = NsFormat::mapFormatToString(batchCtx->batchOutputFormat);
-                    std::string dstfile = fileName +"."+subfix;
-                    batchCtx->batchOutFileList.push_back(dstfile);
+                    for (auto item : files)
+                    {
+                        std::string fileName = NsUtils::GetFileName(item);
+                        auto subfix = NsFormat::mapFormatToString(batchCtx->batchOutputFormat);
+#ifdef _WIN32
+                        std::string dstfile = batchCtx->batchOutputDir + "\\" + fileName + "." + subfix;
+#else
+                        std::string dstfile = batchCtx->batchOutputDir + "/" + fileName + "." + subfix;
+#endif
+                        // Skip if already in the output list
+                        if (std::find(batchCtx->batchOutFileList.begin(),
+                            batchCtx->batchOutFileList.end(), dstfile)
+                            != batchCtx->batchOutFileList.end())
+                            continue;
+                        batchCtx->batchOutFileList.push_back(dstfile);
+                        BatchContext::BatchProStatus status;
+                        status.inFile = item;
+                        status.outFile = dstfile;
+                        batchCtx->batchProStatus.push_back(status);
+                    }
                 }
             }
         }
-        ImGui::SameLine();
         if (running)
             ImGui::BeginDisabled();
+        ImGui::SameLine();
         if (ImGui::Button(_T("Start Convert"), ImVec2(200, 0)))
         {
-            if (!batchCtx->batchInFileList.empty() && !batchCtx->batchOutputDir.empty())
+            if (!batchCtx->batchProStatus.empty())
             {
                 batchCtx->batchRunning = true;
                 batchCtx->batchThread = std::thread(BatchConvertThreadProc, batchCtx);
@@ -2350,7 +2376,8 @@ namespace Application
         // ---- Conversion controls ----
         if (running)
         {
-            if (ImGui::Button(_T("Cancel"), ImVec2(100, 30)))
+            ImGui::SameLine();
+            if (ImGui::Button(_T("Cancel"), ImVec2(200, 0)))
             {
                 batchCtx->batchRunning = false;
                 // Join previous batch thread if it finished (safety for re-click)
@@ -2360,14 +2387,14 @@ namespace Application
         }
         // When using ScrollX or ScrollY we need to specify a size for our table container!
         // Otherwise by default the table will fit all available space, like a BeginChild() call.
-        //if (!batchCtx->batchInFileList.empty())
+        if (!batchCtx->batchProStatus.empty())
         {
             float textBaseHeight = ImGui::GetTextLineHeight();
             ImVec2 outer_size = ImVec2(0.0f, textBaseHeight * 8);
             static ImGuiTableFlags flags = ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg |
-            ImGuiTableFlags_BordersOuter | ImGuiTableFlags_BordersV | ImGuiTableFlags_Resizable |
-            ImGuiTableFlags_Reorderable | ImGuiTableFlags_Hideable;
-            int fileCnt=batchCtx->batchInFileList.size();
+                ImGuiTableFlags_BordersOuter | ImGuiTableFlags_BordersV | ImGuiTableFlags_Resizable |
+                ImGuiTableFlags_Reorderable | ImGuiTableFlags_Hideable;
+            int fileCnt = batchCtx->batchProStatus.size();
             if (ImGui::BeginTable("process_table", 3, flags, outer_size))
             {
                 ImGui::TableSetupScrollFreeze(0, 1); // Make top row always visible
@@ -2375,58 +2402,40 @@ namespace Application
                 ImGui::TableSetupColumn("Dst", ImGuiTableColumnFlags_None);
                 ImGui::TableSetupColumn("Result", ImGuiTableColumnFlags_None);
                 ImGui::TableHeadersRow();
-                // Demonstrate using clipper for large vertical lists
+                // Use clipper for large vertical lists
                 ImGuiListClipper clipper;
-                clipper.Begin(1000);
+                clipper.Begin(fileCnt);
                 while (clipper.Step())
                 {
-                    int fileIdx=0;
                     for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; row++)
                     {
                         ImGui::TableNextRow();
                         for (int column = 0; column < 3; column++)
                         {
-                            std::string srcName=batchCtx->batchInFileList[fileIdx];
-                            std::string dstName=batchCtx->batchOutFileList[fileIdx];
                             ImGui::TableSetColumnIndex(column);
-                            switch(column)
+                            switch (column)
                             {
-                                case 0 :
-                            ImGui::Text("%s", srcName.c_str());
+                            case 0:
+                                ImGui::Text("%s", batchCtx->batchProStatus[row].inFile.c_str());
                                 break;
-                                case 1 :
-                            ImGui::Text("%s", dstName.c_str());
+                            case 1:
+                                ImGui::Text("%s", batchCtx->batchProStatus[row].outFile.c_str());
                                 break;
-                                case 2 :
-                            ImGui::Text("unkown");
+                            case 2:
+                                ImGui::Text("%d", batchCtx->batchProStatus[row].proStatus);
                                 break;
-                                default:break;
+                            default:break;
                             }
                         }
-                        fileIdx++;
                     }
                 }
                 ImGui::EndTable();
             }
         }
-        // ---- File dialog handling ----
-        if (ImGuiFileDialog::Instance()->Display("BatchInputDirDlgKey"))
-        {
-            if (ImGuiFileDialog::Instance()->IsOk())
-                batchCtx->batchInputDir = ImGuiFileDialog::Instance()->GetCurrentPath();
-            ImGuiFileDialog::Instance()->Close();
-        }
-        if (ImGuiFileDialog::Instance()->Display("BatchOutputDirDlgKey"))
-        {
-            if (ImGuiFileDialog::Instance()->IsOk())
-                batchCtx->batchOutputDir = ImGuiFileDialog::Instance()->GetCurrentPath();
-            ImGuiFileDialog::Instance()->Close();
-        }
         ImGui::End();
-        }
     }
 
-    #ifndef NDEBUG
+#ifndef NDEBUG
     // (one file path per line; lines starting with '#' are skipped)
     // ========================================================================
     static void LoadFilesFromFileList()
@@ -2542,9 +2551,9 @@ namespace Application
         if (appContext.currentMode == MODE_CONVERT)
         {
             // ---- Batch Convert Mode ----
-            if(!appContext.batchContext)
+            if (!appContext.batchContext)
             {
-                appContext.batchContext=new BatchContext();
+                appContext.batchContext = new BatchContext();
                 appContext.batchContext->supportedFormats = appContext.supportedFormats;
             }
             RenderBatchConvertWindow(appContext.batchContext);
@@ -2557,7 +2566,7 @@ namespace Application
                     ImageContext* imgCtx = appContext.imageContext[i];
                     if (imgCtx->imgWindowOpen)
                     {
-                        imgCtx->supportedFormats=appContext.supportedFormats;
+                        imgCtx->supportedFormats = appContext.supportedFormats;
                         RenderImageWindow(imgCtx);
                     }
                     else {
@@ -2607,10 +2616,10 @@ namespace Application
                 delete imgCtx;
             }
         }
-        if(appContext.batchContext)
+        if (appContext.batchContext)
         {
             // Cancel any running batch conversion
-            BatchContext* batchCtx=(BatchContext*)appContext.batchContext;
+            BatchContext* batchCtx = (BatchContext*)appContext.batchContext;
             batchCtx->batchRunning = false;
             if (batchCtx->batchThread.joinable())
                 batchCtx->batchThread.join();

@@ -68,4 +68,12 @@ namespace NsUtils
         file.close();
         return static_cast<long long>(size);
     }
+    std::string GetFileName(const std::string& path)
+    {
+        size_t pos = path.find_last_of("/\\");
+        if (pos != std::string::npos)
+            return path.substr(pos + 1);
+        return path;
+    }
+
 }
