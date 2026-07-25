@@ -2377,19 +2377,33 @@ namespace Application
                 ImGui::TableHeadersRow();
                 // Demonstrate using clipper for large vertical lists
                 ImGuiListClipper clipper;
-                clipper.Begin(fileCnt);
+                clipper.Begin(1000);
                 while (clipper.Step())
                 {
+                    int fileIdx=0;
                     for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; row++)
                     {
                         ImGui::TableNextRow();
                         for (int column = 0; column < 3; column++)
                         {
+                            std::string srcName=batchCtx->batchInFileList[fileIdx];
+                            std::string dstName=batchCtx->batchOutFileList[fileIdx];
                             ImGui::TableSetColumnIndex(column);
-                            //std::string srcName=batchCtx->batchInFileList[column];
-                            //std::string dstName=batchCtx->batchOutFileList[column];
-                            ImGui::Text("Hello %d,%d", column, row);
+                            switch(column)
+                            {
+                                case 0 :
+                            ImGui::Text("%s", srcName.c_str());
+                                break;
+                                case 1 :
+                            ImGui::Text("%s", dstName.c_str());
+                                break;
+                                case 2 :
+                            ImGui::Text("unkown");
+                                break;
+                                default:break;
+                            }
                         }
+                        fileIdx++;
                     }
                 }
                 ImGui::EndTable();
