@@ -50,6 +50,10 @@ extern void slog(const char* tag, char* file, int line, const char* msg, ...);
 
 extern void set_log_level(LOG_LEVEL level);
 
+/** Callback invoked for each log message (pre-formatted). */
+typedef void (*LogCallback)(const char* msg);
+extern void set_log_callback(LogCallback cb);
+
 
 #define LOG(level, ...)         do{\
     if(!LOG_NODEBUG && defaultLevel >= level)\

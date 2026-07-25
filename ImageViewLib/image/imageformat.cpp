@@ -186,7 +186,21 @@ namespace NsFormat
 		}
 		return -1;
 	}
-	
+	int getIndexFromFormat(int value)
+	{
+		int index = 0;
+		std::map<std::string, FormatDesCription>::iterator it;
+		for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)
+		{
+			FormatDesCription des = it->second;
+			if (des.format == value)
+			{
+				return index;
+			}
+			index++;
+		}
+		return index;
+	}
 	std::vector<std::string> getSubfixFromFormat(int value)
 	{
 		std::map<std::string, FormatDesCription>::iterator it;

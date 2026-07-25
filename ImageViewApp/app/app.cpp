@@ -135,6 +135,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "image.h"
 #include "imageformat.h"
 #include "imageutils.h"
+#include "log.h"
 #include "imagedefines.h"
 
 #include "imGuiFileDialog/ImGuiFileDialog.h"
@@ -310,6 +311,13 @@ namespace Application
             ImGui::End();
         }
     };
+    // Shared log buffer that captures slog() output for the in-app log UI.
+    static AppLog g_AppLog;
+    static std::mutex g_AppLogMutex;
+    static void AppLogCallback(const char* msg) {
+        std::lock_guard<std::mutex> lock(g_AppLogMutex);
+        g_AppLog.AddLog("%s", msg);
+    }
     // Result produced by background image loading thread.
     // No OpenGL calls — only CPU-side Mat construction.
     struct AsyncLoadResult {
@@ -738,37 +746,14 @@ namespace Application
             ImGuiColorEditFlags_DisplayHSV | ImGuiColorEditFlags_InputHSV | ImGuiColorEditFlags_Float);
         ImGui::End();
     }
-    // Demonstrate creating a simple log window with basic filtering.
-    static void RenderShowAppLog(std::string logString)
+    // In-app log viewer — displays slog() output captured by g_AppLog.
+    static void RenderShowAppLog()
     {
-        static AppLog log;
-        // For the demo: add a debug button _BEFORE_ the normal log window contents
-        // We take advantage of a rarely used feature: multiple calls to Begin()/End() are appending to the _same_ window.
-        // Most of the contents of the window will be added by the log.Draw() call.
         ImGui::SetNextWindowSize(ImVec2(500, 400), ImGuiCond_FirstUseEver);
         { char winBuf[64]; snprintf(winBuf, sizeof(winBuf), "%s##debugLog", _T("Debug: Log")); ImGui::Begin(winBuf); }
         IMGUI_APP_MARKER("Debug/Log");
-#if 0
-        if (ImGui::SmallButton("[Debug] Add 5 entries"))
-        {
-            static int counter = 0;
-            const char* categories[3] = { "info", "warn", "error" };
-            const char* words[] = { "Bumfuzzled", "Cattywampus", "Snickersnee", "Abibliophobia", "Absquatulate", "Nincompoop", "Pauciloquent" };
-            for (int n = 0; n < 5; n++)
-            {
-                const char* category = categories[counter % IM_COUNTOF(categories)];
-                const char* word = words[counter % IM_COUNTOF(words)];
-                log.AddLog("[%05d] [%s] Hello, current time is %.1f, here's a word: '%s'\n",
-                    ImGui::GetFrameCount(), category, ImGui::GetTime(), word);
-                counter++;
-            }
-        }
-#endif
-        // Note: log is populated by the caller via log.AddLog() elsewhere.
-        // Do NOT add logString here — it would re-append the same text every frame.
         ImGui::End();
-        // Actually call in the regular Log helper (which will Begin() into the same window as we just did)
-        log.Draw(_T("Debug: Log"));
+        g_AppLog.Draw(_T("Debug: Log"));
     }
 
     static void RenderAboutWindow(bool* p_open)
@@ -2385,6 +2370,7 @@ namespace Application
                     batchCtx->batchThread.join();
             }
         }
+        ImGui::SeparatorText(_T("Transfer Result"));
         // When using ScrollX or ScrollY we need to specify a size for our table container!
         // Otherwise by default the table will fit all available space, like a BeginChild() call.
         if (!batchCtx->batchProStatus.empty())
@@ -2536,6 +2522,12 @@ namespace Application
 #ifndef NDEBUG
         LoadFilesFromFileList();
 #endif
+        // Route slog() output into the in-app log UI.
+        set_log_callback(AppLogCallback);
+        if (!appContext.LogString.empty()) {
+            g_AppLog.AddLog("%s", appContext.LogString.c_str());
+            appContext.LogString.clear();
+        }
     }
 
     APPStatus RenderUi()
@@ -2545,7 +2537,7 @@ namespace Application
 
         RenderWindowMenuBar(&appContext);
         if (appContext.ShowAbout) { RenderAboutWindow(&appContext.ShowAbout); }
-        if (appContext.ShowAppLog) { RenderShowAppLog(""); }
+        if (appContext.ShowAppLog) { RenderShowAppLog(); }
         if (appContext.ShowAppColorPicker) { RenderColorPicker(&appContext.ShowAppColorPicker); }
 
         if (appContext.currentMode == MODE_CONVERT)
@@ -2555,6 +2547,10 @@ namespace Application
             {
                 appContext.batchContext = new BatchContext();
                 appContext.batchContext->supportedFormats = appContext.supportedFormats;
+                appContext.batchContext->last_in_idx=NsFormat::getIndexFromFormat(appContext.batchContext->batchInputFormat);
+                appContext.batchContext->cur_in_idx=NsFormat::getIndexFromFormat(appContext.batchContext->batchInputFormat);
+                appContext.batchContext->last_out_idx=NsFormat::getIndexFromFormat(appContext.batchContext->batchOutputFormat);
+                appContext.batchContext->cur_out_idx=NsFormat::getIndexFromFormat(appContext.batchContext->batchOutputFormat);
             }
             RenderBatchConvertWindow(appContext.batchContext);
         }

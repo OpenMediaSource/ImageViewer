@@ -191,5 +191,11 @@ namespace NsFormat
      * @return Space-separated lowercase extensions (e.g. "jpg jpeg jpe jfif").
      */
     std::vector<std::string> getSubfixFromFormat(int value);
+    /**
+     * @brief Get the array index for a given ImgFormat value.
+     * @param value  ImgFormat value.
+     * @return Index into the format metadata array, or -1 if not found.
+     */
+    int getIndexFromFormat(int value);
 }
 #endif // IMAGESTRUCT_H
