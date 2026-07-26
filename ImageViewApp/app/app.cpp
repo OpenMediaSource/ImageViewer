@@ -2066,12 +2066,13 @@ namespace Application
                 if (NsFormat::isNormalFormat(outFormat))
                 {
                     unsigned char* srcImage = img.data();
-                    int width = batchCtx->batchOutputWidth;
-                    int height = batchCtx->batchOutputHeight;
+                    int height = img.rows();
+                    int width = img.cols();
+                    int srcFormat = img.format();
                     int dstSize = NsFormat::caculateImageSize(width, height, NsFormat::IMAGE_FORMAT_RGBA);
                     std::vector<unsigned char> dstBuf(dstSize);
                     unsigned char* dstImage = dstBuf.data();
-                    ret = NsImage::ImConvert(width, height, inFormat, srcImage, NsFormat::IMAGE_FORMAT_RGBA, dstImage);
+                    ret = NsImage::ImConvert(width, height, srcFormat, srcImage, NsFormat::IMAGE_FORMAT_RGBA, dstImage);
                     if (ret == 0)
                     {
                         NsImage::Mat img(width, height, NsFormat::IMAGE_FORMAT_RGBA, dstImage);
@@ -2083,16 +2084,17 @@ namespace Application
                     NsFormat::isRAWFormat(outFormat))
                 {
                     unsigned char* srcImage = img.data();
-                    int width = batchCtx->batchOutputWidth;
-                    int height = batchCtx->batchOutputHeight;
+                    int height = img.rows();
+                    int width = img.cols();
+                    int srcFormat = img.format();
                     int dstSize = NsFormat::caculateImageSize(width, height, outFormat);
                     std::vector<unsigned char> dstBuf(dstSize);
                     unsigned char* dstImage = dstBuf.data();
-                    ret = NsImage::ImConvert(width, height, inFormat, srcImage, outFormat, dstImage);
+                    ret = NsImage::ImConvert(width, height, srcFormat, srcImage, outFormat, dstImage);
                     if (ret == 0)
                     {
                         NsImage::Mat img(width, height, outFormat, dstImage);
-                        ret = NsImage::ImWrite(outPath.c_str(), img, outFormat) ? 0 : -1;
+                        ret = NsImage::ImWrite(outPath.c_str(), img, outFormat);
                     }
                 }
                 if (ret == 0)

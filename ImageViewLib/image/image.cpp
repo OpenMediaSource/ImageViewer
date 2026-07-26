@@ -195,58 +195,58 @@ namespace NsImage
         if (format == IMAGE_FORMAT_NONE)
         {
             NsImageIO::ImageWriter writer;
-            writer.write(path, image.data(), image.rows(), image.cols(), image.channels());
+            writer.write(path, image.data(), image.cols(), image.rows(), image.channels());
         }
         else if (format == IMAGE_FORMAT_JPEG)
         {
             NsImageIO::ImageWriter writer("jpeg");
-            writer.write(path, image.data(), image.rows(), image.cols(), image.channels());
+            writer.write(path, image.data(), image.cols(), image.rows(), image.channels());
         }
         else if (format == IMAGE_FORMAT_PPM )
         {
             NsImageIO::ImageWriter writer("ppm");
-            writer.write(path, image.data(), image.rows(), image.cols(), image.channels());
+            writer.write(path, image.data(), image.cols(), image.rows(), image.channels());
         }
         else if (format == IMAGE_FORMAT_PGM )
         {
             NsImageIO::ImageWriter writer("pgm");
-            writer.write(path, image.data(), image.rows(), image.cols(), image.channels());
+            writer.write(path, image.data(), image.cols(), image.rows(), image.channels());
         }
         else if (format == IMAGE_FORMAT_PBM )
         {
             NsImageIO::ImageWriter writer("pbm");
-            writer.write(path, image.data(), image.rows(), image.cols(), image.channels());
+            writer.write(path, image.data(), image.cols(), image.rows(), image.channels());
         }
         else if (format == IMAGE_FORMAT_BMP )
         {
             NsImageIO::ImageWriter writer("bmp");
-            writer.write(path, image.data(), image.rows(), image.cols(), image.channels());
+            writer.write(path, image.data(), image.cols(), image.rows(), image.channels());
         }
         else if (format == IMAGE_FORMAT_TIFF )
         {
             NsImageIO::ImageWriter writer("tiff");
-            writer.write(path, image.data(), image.rows(), image.cols(), image.channels());
+            writer.write(path, image.data(), image.cols(), image.rows(), image.channels());
         }
         else if (format == IMAGE_FORMAT_PNG )
         {
             NsImageIO::ImageWriter writer("png");
-            writer.write(path, image.data(), image.rows(), image.cols(), image.channels());
+            writer.write(path, image.data(), image.cols(), image.rows(), image.channels());
         }
         else if (format == IMAGE_FORMAT_GIF )
         {
             NsImageIO::ImageWriter writer("gif");
-            writer.write(path, image.data(), image.rows(), image.cols(), image.channels());
+            writer.write(path, image.data(), image.cols(), image.rows(), image.channels());
         }
         else if (format == IMAGE_FORMAT_WEBP )
         {
             NsImageIO::ImageWriter writer("webp");
-            if (!writer.write(path, image.data(), image.rows(), image.cols(), image.channels()))
+            if (!writer.write(path, image.data(), image.cols(), image.rows(), image.channels()))
                 return IMAGE_ERROR_FILE_WRITE_FAILED;
         }
         else if (!NsFormat::isNormalFormat(format))
         {
-            int width = image.rows();
-            int height = image.cols();
+            int width = image.cols();
+            int height = image.rows();
             int format = image.format();
             unsigned char* pImage = image.data();
             int requireSize = caculateImageSize(width, height, format);

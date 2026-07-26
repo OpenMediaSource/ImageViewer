@@ -96,21 +96,21 @@ namespace NsImage
             int rows_, cols_, channels_;
 
             // Constructor: allocate new memory
-            DataImpl(int rows, int cols, int channels)
+            DataImpl(int cols, int rows, int channels)
                 : rows_(rows), cols_(cols), channels_(channels),
                 data(rows, cols* channels) {
                 data.setZero();  // Initialize to zero
             }
 
             // Constructor: wrap external data (no copy, no ownership)
-            DataImpl(int rows, int cols, int channels, T* external_data)
+            DataImpl(int cols, int rows, int channels, T* external_data)
                 : rows_(rows), cols_(cols), channels_(channels),
                 data(Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>>(
                     external_data, rows, cols* channels)) {
             }
             // Constructor: deep copy from an Eigen matrix (any storage order)
             template<typename Derived>
-            DataImpl(int rows, int cols, int channels, const Eigen::MatrixBase<Derived>& eigen_mat)
+            DataImpl(int cols, int rows, int channels, const Eigen::MatrixBase<Derived>& eigen_mat)
                 : rows_(rows), cols_(cols), channels_(channels),
                 data(rows, cols* channels) {
                 // If the input matrix is already row-major and has the right dimensions,
@@ -175,7 +175,7 @@ namespace NsImage
         }
 
         // Create a new matrix with allocated memory
-        Mat(int rows, int cols, int channels, int depth = CV_8U)
+        Mat(int cols, int rows, int channels, int depth = CV_8U)
             : offset_row(0), offset_col(0), rows_(rows), cols_(cols),
             depth_(depth), channels_(channels),format_(IMAGE_FORMAT_NONE) {
             if (depth == CV_8U)
@@ -194,7 +194,7 @@ namespace NsImage
         }
 
         // Constructor using external data pointer (no copy, no ownership)
-        Mat(int rows, int cols,int format, void* external_data)
+        Mat(int cols, int rows,int format, void* external_data)
             : offset_row(0), offset_col(0), rows_(rows), cols_(cols),depth_(formatDepth(format)),
              channels_(formatChannels(format)),format_(format) {
             if (!external_data)
@@ -217,7 +217,7 @@ namespace NsImage
         // The eigen matrix is assumed to have dimensions (rows, cols * channels) with interleaved channels.
         // If the user provides a single-channel matrix, channels must be 1.
         template<typename Derived>
-        Mat(int rows, int cols, int channels, const Eigen::MatrixBase<Derived>& eigen_mat)
+        Mat(int cols, int rows, int channels, const Eigen::MatrixBase<Derived>& eigen_mat)
             : offset_row(0), offset_col(0), rows_(rows), cols_(cols), channels_(channels),format_(IMAGE_FORMAT_NONE) {
             static_assert(std::is_same<typename Derived::Scalar, double>::value ||
                 std::is_same<typename Derived::Scalar, float>::value ||
