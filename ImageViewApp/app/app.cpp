@@ -2198,34 +2198,38 @@ namespace Application
                     ImGui::EndTabItem();
                 }
                 // YUV
-                if (ImGui::BeginTabItem(_T("YUV")))
+                if (ImGui::BeginTabItem(_T("YUV/RGB")))
                 {
                     RENDER_INPUT_UI(batchCtx->batchInputDir)
-                        ImGui::SameLine();
+                    ImGui::SameLine();
                     char w_str[128] = "";
                     char w_hint[128] = "";
                     char h_str[128] = "";
                     char h_hint[128] = "";
                     sprintf(w_hint, "%d", batchCtx->batchInputWidth);
                     sprintf(h_hint, "%d", batchCtx->batchInputHeight);
+                    ImGui::PushItemWidth(100);
                     ImGui::InputTextWithHint(_T("width"), w_hint, w_str, IM_COUNTOF(w_str), ImGuiInputTextFlags_EnterReturnsTrue);
                     if (ImGui::IsItemDeactivatedAfterEdit() && strlen(w_str))
                     {
                         batchCtx->batchInputWidth = atoi(w_str);
                     }
-                    ImGui::SameLine(); HelpMarker(
-                        _T("image width here\n"));
+                    ImGui::PopItemWidth();
+                    ImGui::SameLine();
+                    ImGui::PushItemWidth(100);
                     ImGui::InputTextWithHint(_T("height"), h_hint, h_str, IM_COUNTOF(h_str), ImGuiInputTextFlags_EnterReturnsTrue);
                     if (ImGui::IsItemDeactivatedAfterEdit() && strlen(h_str))
                     {
                         batchCtx->batchInputHeight = atoi(h_str);
                     }
-                    ImGui::SameLine(); HelpMarker(_T("image height here\n"));
+                    ImGui::PopItemWidth();
+                    ImGui::SameLine();
                     ImGuiComboFlags flags = 0;
                     flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
                     std::vector<int> items = batchCtx->supportedFormats;
                     // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
-                    std::string combo_preview_value = NsFormat::mapFormatToString(batchCtx->last_in_idx);
+                    std::string combo_preview_value = NsFormat::mapFormatToString(items[batchCtx->last_in_idx]);
+                    ImGui::PushItemWidth(100);
                     if (ImGui::BeginCombo(_T("format"), combo_preview_value.c_str(), flags))
                     {
                         for (int n = 0; n < items.size(); n++)
@@ -2248,7 +2252,9 @@ namespace Application
                         batchCtx->last_in_idx = batchCtx->cur_in_idx;
                         ImGui::EndCombo();
                     }
-                    ImGui::SameLine(); HelpMarker(_T("image format here\n"));
+                    ImGui::PopItemWidth();
+                    ImGui::SameLine(); HelpMarker(
+                        _T("image width/height/format here\n"));
                     ImGui::EndTabItem();
                 }
                 ImGui::EndTabBar();
