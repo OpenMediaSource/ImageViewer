@@ -1,32 +1,195 @@
-# 介绍
+# ImageViewer 使用说明书
 
-主要功能就是一个图片查看器,可以查看日常常见的图片格式。包括jpg、png、bmp、yuv系列、rgb系列等格式的图片共50余种,
-目前开发仅限于windows平台,后续准备开发linux平台。基本支持yuv系列,rgb系列,raw系列(即bayer格式系列)
-支持的图像格式如下:
+## 概述
 
-# 软件功能
-1. 支持各种YUV,RGB,Normal系列格式
-YUV系列:YUV,AYUV,YUYV,NV12,NV21,NV16,NV61,P010,P016,I420等格式
-RGB系列:RGBA,ARGB,BGRA,ABGR,XRGB,XBGR,RGB565,BGR565,RGB64,XRGB64,AR30,AB30等格式
-Normal格式:常见的jpg,png,pgm格式等。对于Normal格式常用PNG,JPEG,BMP,PBM,PGM,XBM,XGM等图片可以忽略格式和尺寸参数,但是对于其他格式则需要设置准确的尺寸和格式参数。
-具体参考软件界面格式下拉菜单。
-2. 支持图像二进制数据查看和搜索功能
-3. 查看图像缩放平移功能。
-4. 支持图像相互转换功能。 
-# 软件支持格式
-依赖于ImageViewLib支持的格式
-# ImageViewer使用说明
-windows 平台
-1.  直接运行ImageViewApp.exe
-2.  设置格式和尺寸参数。
-3.  图像即可进行查看
+ImageViewer 是一款基于 OpenGL 和 Dear ImGui 的跨平台图像查看与格式转换工具。支持 50 余种图像格式的查看、像素数据分析和格式互转，提供单张图像查看与批量转换两种工作模式。
 
-# 调试教程
-windows或者Linux方法一致
+## 快速开始
+
+### Windows 平台
+
+直接运行 `ImageViewApp.exe`，无需安装。
+
+### Linux 平台
+
+编译后运行：
+```bash
+./ImageViewApp
 ```
+
+### 打开图像
+
+- **菜单栏** → **File** → **Open**（或快捷键 `Ctrl+O`），选择图像文件
+- **拖拽文件**：直接将图像文件或文件夹拖入程序窗口
+- **最近文件**：**File** → **Recent Files** 中列出最近打开的 10 个文件
+
+### 基本查看流程
+
+1. 打开图像后，自动弹出图像窗口和设置窗口
+2. 在设置窗口中设置正确的 **宽度(Width)**、**高度(Height)** 和 **格式(Format)**
+3. 图像即显示在图像窗口中
+
+> 对于 JPEG、PNG、BMP、TIFF、WebP、GIF、PPM、PGM、PBM、XBM、XPM 等标准格式，系统会自动探测尺寸和格式参数，无需手动设置。
+> 对于 YUV、RGB 原始数据格式，需要根据文件实际情况手动设置正确的宽度、高度和格式。
+
+---
+
+## 界面布局
+
+### 主菜单栏
+
+| 菜单 | 功能 |
+|------|------|
+| **File** | 打开文件(Ctrl+O)、保存、最近文件列表、退出(Alt+F4) |
+| **Settings** | 背景颜色、字体大小、语言(English/中文) |
+| **Mode** | 切换 Viewer Mode（查看模式）和 Convert Mode（转换模式） |
+| **Tools** | 显示 FPS、日志输出到文件 |
+| **Help** | 关于 ImageViewer |
+
+### 图像窗口（Viewer Mode）
+
+每个打开的图像文件独立显示在一个窗口中，包含：
+
+**菜单栏：**
+- **View** → CtrlPanel（控制面板）、HexPanel（十六进制数据查看器）、Maximize（全屏 F11/Ctrl+F）
+- **Operation** → Format Trans（格式转换窗口）
+
+**图像操作：**
+- **滚轮缩放**：鼠标滚轮放大/缩小图像
+- **拖拽平移**：按住鼠标左键拖拽平移图像
+- **像素探查**：按住 `Shift` + 鼠标左键点击，查看该像素的坐标和 RGB 值
+- **全屏模式**：按 `F11` 或 `Ctrl+F` 切换全屏
+
+### 设置窗口（Setting Window）
+
+位于图像窗口右侧，用于设置：
+- **宽度(Width)**：图像宽度（像素）
+- **高度(Height)**：图像高度（像素）
+- **格式(Format)**：下拉菜单选择图像格式，支持 50 余种格式
+
+### 控制面板（CtrlPanel）
+
+勾选 **View** → **CtrlPanel** 打开，显示：
+- 启用/禁用缩放和平移
+- 保持宽高比
+- 重置缩放/平移
+- 纹理尺寸、显示尺寸、缩放比例、平移偏移量、鼠标坐标
+
+### 十六进制数据查看器（HexPanel）
+
+勾选 **View** → **HexPanel** 打开，以十六进制和 ASCII 方式查看图像的二进制数据，支持数据搜索。
+
+### 格式转换窗口（Format Trans）
+
+勾选 **Operation** → **Format Trans** 打开，将当前图像转换为其他格式：
+1. 选择目标格式
+2. 设置输出路径和文件名
+3. 点击 **Image Trans** 按钮执行转换
+
+---
+
+## 批量转换模式（Convert Mode）
+
+通过菜单 **Mode** → **Convert Mode** 切换进入批量转换模式。
+
+### 输入设置（Src Settings）
+
+顶部选项卡选择输入文件类型：
+- **JPEG / PNG / TIFF / WebP**：选择对应格式的输入目录
+- **YUV/RGB**：除输入目录外，还需设置宽度、高度和具体格式
+
+### 输出设置（Dst Settings）
+
+- **Output Directory**：输出目录
+- **Output Format**：下拉选择目标格式
+
+### 操作步骤
+
+1. 选择输入格式选项卡，点击 **Browse** 选择输入目录
+2. 设置输出目录和输出格式
+3. 点击 **Scan Files** 扫描输入目录中的文件
+4. 确认文件列表无误后，点击 **Start Convert** 开始批量转换
+5. 转换过程中可点击 **Cancel** 取消
+
+### 转换结果
+
+转换结果以表格形式显示，包含：
+- 文件名、输入/输出路径
+- 转换状态（成功/失败/进行中）
+- 支持滚动查看
+
+---
+
+## 支持的图像格式
+
+### 标准格式（Normal Format）
+JPEG、PNG、BMP、GIF、TIFF、WebP、HEIF、AVIF、PPM、PGM、PBM、XBM、XPM
+
+### YUV 系列
+YUV、AYUV、444P、YV24、YV32、Y410、Y416、YUY2、VYUY、YVYU、P208、422H、Y210、Y216、YV16、NV16、NV61、P010、P016、NV12、NV21、YV12、I420、I010、422V、NV11、411P、411R
+
+### RGB 系列
+RGB24、BGR24、RGBA、BGRA、ARGB、ABGR、RGBX、BGRX、XRGB、XBGR、RGBP、BGRP、BGR565、RGB565、ARGB64、ABGR64、AR30、AB30、ARGB4、XRGB4、A1RGB5、X1RGB5
+
+### 灰度系列（GRAY）
+Y16、Y8、Y800
+
+### Bayer 原始数据系列（RAW）
+BAYER8_RGGB、BAYER8_GRBG、BAYER8_BGGR、BAYER8_GBRG、BAYER10_RGGB、BAYER10_GRBG、BAYER10_BGGR、BAYER10_GBRG、BAYER12_RGGB、BAYER12_GRBG、BAYER12_BGGR、BAYER12_GBRG、BAYER16_RGGB、BAYER16_GRBG、BAYER16_BGGR、BAYER16_GBRG
+
+---
+
+## 快捷键
+
+| 快捷键 | 功能 |
+|--------|------|
+| `Ctrl+O` | 打开文件 |
+| `Ctrl+S` | 保存 |
+| `Alt+F4` | 退出程序 |
+| `F11` / `Ctrl+F` | 图像窗口全屏/还原 |
+| `Shift` + 鼠标左键 | 像素探查 |
+| 鼠标滚轮 | 放大/缩小图像 |
+| 鼠标左键拖拽 | 平移图像 |
+
+---
+
+## 设置
+
+### 背景颜色（Background）
+菜单 **Settings** → **Background**，选择预设背景色。
+
+### 字体大小（FontSize）
+菜单 **Settings** → **FontSize**，调整界面字体大小。
+
+### 语言（Language）
+菜单 **Settings** → **Language**，切换 **English** / **中文**。
+
+---
+
+## 调试与日志
+
+### 显示 FPS
+菜单 **Tools** → **DebugLog** → **Show FPS**，在菜单栏右侧显示帧率。
+
+### 日志输出到文件
+菜单 **Tools** → **DebugLog** → **Log to File**，将日志输出到 `my_log.txt`。
+
+---
+
+## 编译与调试
+
+### 编译
+```bash
+cd 项目目录
+cmake -B build
+cmake --build build
+```
+
+### 调试
+```bash
 cd 运行程序目录
-gdb --args 运行程序
+gdb --args ./ImageViewApp
 ```
-linux 平台
-和windows 平台使用方法一致
 
+### Linux 平台
+使用方法与 Windows 一致，确保系统已安装 OpenGL 3.0+ 和 GLFW 依赖。
