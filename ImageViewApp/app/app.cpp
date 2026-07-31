@@ -164,8 +164,8 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 namespace Application
 {
     ////////////////MIROCAL DEFINES//////////////////////////
+#ifndef NDEBUG
 #define IMGUI_LOG_START(X) do{\
-        ImGui::LogFinish();\
         if(X==0)\
             ImGui::LogToFile(-1, "my_log.txt");\
         else\
@@ -174,10 +174,14 @@ namespace Application
 
 #define IMGUI_LOG_TEXT ImGui::LogText
 
-#define IMGUI_LOG_FINISH() do{\
+#define IMGUI_LOG_FINISH do{\
         ImGui::LogFinish();\
     }while(0);
-
+#else
+#define IMGUI_LOG_START(X) do{}while(0);
+#define IMGUI_LOG_TEXT(...) ((void)0)
+#define IMGUI_LOG_FINISH do{}while(0);
+#endif
 #define DEFAULT_FONT_SIZE 14.0f
 ////////////////MIROCAL DEFINES//////////////////////////
     template <std::size_t N>
@@ -382,7 +386,8 @@ namespace Application
         //window output ui middle option
         int cur_out_idx = 0;
         int last_out_idx = 0;
-        std::string outDir = ".\\output.bin";
+        std::string outDir = ".";
+        std::string outFile = ".\\output.bin";
         std::vector<int> supportedFormats;
     }ImageContext;
 
@@ -1288,61 +1293,21 @@ namespace Application
             imgCtx->outDir = output;
         }
         ImGui::SameLine();
-        static std::string defaultFile = "output.yuv";
-        static std::string defaultFilter = ".*";
+        std::string fileName = NsUtils::GetFileName(imgCtx->path);
+        std::string subfix = NsFormat::mapFormatToString(format);
+        auto defaultFilter = NsFormat::getSubfixFromFormat(format);
+#ifdef _WIN32
+        std::string defaultFile = imgCtx->outDir + "\\" + fileName + "." + subfix;
+#else
+        std::string defaultFile = imgCtx->outDir + "/" + fileName + "." + subfix;
+#endif
         if (ImGui::Button(_T("Choose Dir")))
         {
-
-            if (format == NsFormat::IMAGE_FORMAT_PNG)
-            {
-                defaultFile = "output.png";
-                defaultFilter = ".png";
-            }
-            else if (format == NsFormat::IMAGE_FORMAT_JPEG)
-            {
-                defaultFile = "output.jpg";
-                defaultFilter = ".jpg";
-            }
-            else if (format == NsFormat::IMAGE_FORMAT_BMP)
-            {
-                defaultFile = "output.bmp";
-                defaultFilter = ".bmp";
-            }
-            else if (format == NsFormat::IMAGE_FORMAT_TIFF)
-            {
-                defaultFile = "output.tiff";
-                defaultFilter = ".tiff";
-            }
-            else if (format == NsFormat::IMAGE_FORMAT_GIF)
-            {
-                defaultFile = "output.gif";
-                defaultFilter = ".gif";
-            }
-            else if (NsFormat::isRGBFormat(format))
-            {
-                defaultFile = "output.rgb";
-                defaultFilter = ".rgb";
-            }
-            else if (NsFormat::isYUVFormat(format))
-            {
-                defaultFile = "output.yuv";
-                defaultFilter = ".yuv";
-            }
-            else if (NsFormat::isRAWFormat(format))
-            {
-                defaultFile = "output.raw";
-                defaultFilter = ".raw";
-            }
-            else if (NsFormat::isGRAYFormat(format))
-            {
-                defaultFile = "output.gray";
-                defaultFilter = ".gray";
-            }
             ImGuiFileDialog::Instance()->SetFileStyle(IGFD_FileStyleByTypeDir, "", ImVec4(0.5f, 1.0f, 0.9f, 0.9f));
             IGFD::FileDialogConfig config;
             config.path = defaultOutdir;
             config.fileName = defaultFile;
-            ImGuiFileDialog::Instance()->OpenDialog("ChooseDirDlgKey", _T("Choose Directory"), defaultFilter.c_str(), config);
+            ImGuiFileDialog::Instance()->OpenDialog("ChooseDirDlgKey", _T("Choose Directory"), subfix.c_str(), config);
         }
         ImGui::SameLine();
         HelpMarker(_T("image output location\n"));
@@ -1351,10 +1316,17 @@ namespace Application
             if (ImGuiFileDialog::Instance()->IsOk()) { // action if OK
                 std::string filePathName = ImGuiFileDialog::Instance()->GetFilePathName();
                 std::string filePath = ImGuiFileDialog::Instance()->GetCurrentPath();
+#ifdef _WIN32
                 if (filePathName.empty())
-                    imgCtx->outDir = filePath + "/" + defaultFile;
+                    imgCtx->outFile = filePath + "\\" + "." + subfix;
                 else
-                    imgCtx->outDir = filePath + "/" + filePathName;
+                    imgCtx->outFile = filePath + "\\" + filePathName;
+#else
+                if (filePathName.empty())
+                    imgCtx->outFile = filePath + "/" + "." + subfix;
+                else
+                    imgCtx->outFile = filePath + "/" + filePathName;
+#endif
                 // action
             }
             // close
@@ -1390,10 +1362,10 @@ namespace Application
                 }
                 if (NsFormat::isNormalFormat(format))
                 {
-                    ret = NsImage::ImWrite(imgCtx->outDir, image, format);
+                    ret = NsImage::ImWrite(imgCtx->outFile, image, format);
                     if (ret)
                     {
-                        IMGUI_LOG_TEXT("write %s failed\n", imgCtx->outDir.c_str());
+                        IMGUI_LOG_TEXT("write %s failed\n", imgCtx->outFile.c_str());
                     }
                 }
                 else
@@ -1407,10 +1379,10 @@ namespace Application
                         IMGUI_LOG_TEXT("Covert Image (%dx%d) %s to %s \n", width, height, NsFormat::mapFormatToString(imgCtx->format).c_str(),
                             NsFormat::mapFormatToString(format).c_str());
                     }
-                    ret = NsImage::ImWrite(imgCtx->outDir, width, height, format, dstImage);
+                    ret = NsImage::ImWrite(imgCtx->outFile, width, height, format, dstImage);
                     if (ret)
                     {
-                        IMGUI_LOG_TEXT("write %s failed\n", imgCtx->outDir.c_str());
+                        IMGUI_LOG_TEXT("write %s failed\n", imgCtx->outFile.c_str());
                     }
                     if (dstImage)free(dstImage);
                 }
@@ -2463,6 +2435,7 @@ namespace Application
 
     void Initial()
     {
+        IMGUI_LOG_START(0);
         // Initialize translation system (detect system language)
         i18n::Init();
 
@@ -2635,6 +2608,7 @@ namespace Application
                 batchCtx->batchThread.join();
             delete batchCtx;
         }
+        IMGUI_LOG_FINISH;
     }
 
 }; //namespace 
