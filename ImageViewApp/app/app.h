@@ -35,6 +35,7 @@ namespace Application
         bool ShowFps = false;
         bool ShowAppNotice = false;
         bool ShowAppColorPicker = false;
+        bool EnableLogToFile = false;
         APPStatus AppStatus = STATUS_OK;
         bool ShowStyleEditor = false;
         bool ShowAbout = false;

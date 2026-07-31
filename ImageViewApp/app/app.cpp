@@ -1102,8 +1102,13 @@ namespace Application
                 IMGUI_APP_MARKER("Help");
                 if (ImGui::BeginMenu(_T("DebugLog")))
                 {
-                    ImGui::MenuItem(_T("Show Log"), "", &APPCtx->ShowAppLog);
+//                  ImGui::MenuItem(_T("Show Log"), "", &APPCtx->ShowAppLog);
                     ImGui::MenuItem(_T("Show FPS"), "", &APPCtx->ShowFps);
+#ifndef NDEBUG
+                    if (ImGui::MenuItem(_T("Log to File"), "", &APPCtx->EnableLogToFile)) {
+                        set_log_output_mode(APPCtx->EnableLogToFile ? LOG_OUTPUT_FILE : LOG_OUTPUT_NONE);
+                    }
+#endif
                     ImGui::EndMenu();
                 }
                 //ImGui::MenuItem(_T("ColorPicker"), "", &APPCtx->ShowAppColorPicker);
@@ -2531,6 +2536,7 @@ namespace Application
         LoadFilesFromFileList();
 #endif
         // Route slog() output into the in-app log UI.
+        set_log_output_mode(LOG_OUTPUT_FILE);
         set_log_callback(AppLogCallback);
         if (!appContext.LogString.empty()) {
             g_AppLog.AddLog("%s", appContext.LogString.c_str());
