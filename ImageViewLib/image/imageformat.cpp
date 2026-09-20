@@ -69,7 +69,6 @@ namespace NsFormat
 		{"NV11", {IMAGE_FORMAT_NV11,12,8,2, {"nv11", "yuv"}}},
 		{"411P", {IMAGE_FORMAT_411P,12,8,3, {"411p", "yuv"}}},
 		{"411R", {IMAGE_FORMAT_411R,12,8,3, {"411r", "yuv"}}},
-		{"NV12_TILED2x1", {IMAGE_FORMAT_NV12_TILED2x2,12,8,2, {"nv12t2x1", "yuv"}}},
 		{"NV12_TILED4x2", {IMAGE_FORMAT_NV12_TILED4x2,12,8,2, {"nv12t4x2", "yuv"}}},
 		{"NV12_TILED8x4", {IMAGE_FORMAT_NV12_TILED8x4,12,8,2, {"nv12t8x4", "yuv"}}},
 		{"NV12_TILED16x8", {IMAGE_FORMAT_NV12_TILED16x8,12,8,2, {"nv12t16x8", "yuv"}}},
@@ -174,30 +173,32 @@ namespace NsFormat
 	{
 		return (format > IMAGE_FORMAT_NORMAL_MAX) && (format < IMAGE_FORMAT_YUV_MAX);
 	}
-	// Returns the tile size N for NV12 Tiled variants, or -1 if format is not a tiled NV12.
-	int getTiledSize(int format)
+	// Returns true and the block width/height (w x h) for NV12 Tiled variants;
+	// returns false if the format is not a tiled NV12.
+	bool getTiledBlockSize(int format, int& w, int& h)
 	{
 		switch (format)
 		{
-		case IMAGE_FORMAT_NV12_TILED4x2:   return 4*2;
-		case IMAGE_FORMAT_NV12_TILED8x4:   return 8*4;
-		case IMAGE_FORMAT_NV12_TILED16x8:  return 16*8;
-		case IMAGE_FORMAT_NV12_TILED32x16: return 32*16;
-		case IMAGE_FORMAT_NV12_TILED64x32: return 64*32;
-		case IMAGE_FORMAT_NV12_TILED128x64: return 128*64;
-		case IMAGE_FORMAT_NV12_TILED2x2:   return 2*2;
-		case IMAGE_FORMAT_NV12_TILED4x4:   return 4*4;
-		case IMAGE_FORMAT_NV12_TILED8x8:   return 8*8;
-		case IMAGE_FORMAT_NV12_TILED16x16:  return 16*16;
-		case IMAGE_FORMAT_NV12_TILED32x32:  return 32*32;
-		case IMAGE_FORMAT_NV12_TILED64x64:  return 64*64;
-		case IMAGE_FORMAT_NV12_TILED128x128: return 128*128;
-		default:                         return -1;
+		case IMAGE_FORMAT_NV12_TILED4x2:    w = 4;   h = 2;   return true;
+		case IMAGE_FORMAT_NV12_TILED8x4:    w = 8;   h = 4;   return true;
+		case IMAGE_FORMAT_NV12_TILED16x8:   w = 16;  h = 8;   return true;
+		case IMAGE_FORMAT_NV12_TILED32x16:  w = 32;  h = 16;  return true;
+		case IMAGE_FORMAT_NV12_TILED64x32:  w = 64;  h = 32;  return true;
+		case IMAGE_FORMAT_NV12_TILED128x64: w = 128; h = 64;  return true;
+		case IMAGE_FORMAT_NV12_TILED2x2:    w = 2;   h = 2;   return true;
+		case IMAGE_FORMAT_NV12_TILED4x4:    w = 4;   h = 4;   return true;
+		case IMAGE_FORMAT_NV12_TILED8x8:    w = 8;   h = 8;   return true;
+		case IMAGE_FORMAT_NV12_TILED16x16:  w = 16;  h = 16;  return true;
+		case IMAGE_FORMAT_NV12_TILED32x32:  w = 32;  h = 32;  return true;
+		case IMAGE_FORMAT_NV12_TILED64x64:  w = 64;  h = 64;  return true;
+		case IMAGE_FORMAT_NV12_TILED128x128: w = 128; h = 128; return true;
+		default:                            w = 0;   h = 0;   return false;
 		}
 	}
 	bool isTiledFormat(int format)
 	{
-		return getTiledSize(format) > 0;
+		int w, h;
+		return getTiledBlockSize(format, w, h);
 	}
 	bool isTiledPaddedFormat(int format)
 	{
@@ -542,18 +543,18 @@ namespace NsFormat
 	unsigned int caculateImageSize(unsigned int width, unsigned int height, int format)
 	{
 		// Padded square-tile NV12: edge tiles keep the full block stride,
-		// so the buffer is sized on ceil(w/N) x ceil(h/N) blocks.
+		// so the buffer is sized on ceil(w/W) x ceil(h/H) blocks.
 		if (isTiledPaddedFormat(format))
 		{
-			const int N = getTiledSize(format);
-			if (N <= 0 || width == 0 || height == 0)
+			int w = 0, h = 0;
+			if (!getTiledBlockSize(format, w, h) || width == 0 || height == 0)
 			{
 				LOGI(" unsupport image size");
 				return 0;
 			}
-			const uint64_t tilesX = ((uint64_t)width + N - 1) / N;
-			const uint64_t tilesY = ((uint64_t)height + N - 1) / N;
-			const uint64_t blockStride = (uint64_t)N * N * 3 / 2;
+			const uint64_t tilesX = ((uint64_t)width + w - 1) / w;
+			const uint64_t tilesY = ((uint64_t)height + h - 1) / h;
+			const uint64_t blockStride = (uint64_t)w * h * 3 / 2;
 			const uint64_t totalBytes = tilesX * tilesY * blockStride;
 			if (totalBytes > (uint64_t)UINT32_MAX)
 			{

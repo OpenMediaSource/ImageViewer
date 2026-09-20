@@ -263,30 +263,35 @@ int setYUVValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 	}
 	else if (isTiledFormat(yuv_format))
 	{
-		// NV12 Tiled (block-interleaved): each NxN macroblock stores N*N Y
-		// bytes followed by (N/2)x(N/2) interleaved UV pairs (UV row stride
-		// = N bytes). Blocks are stored row-major.
-		const int N = getTiledSize(yuv_format);
-		if (!isTiledPaddedFormat(yuv_format) &&
-			((width % N) != 0 || (height % N) != 0))
+		// NV12 Tiled (block-interleaved): each W x H macroblock stores W*H Y
+		// bytes followed by (W/2)x(H/2) interleaved UV pairs (UV row stride
+		// = W bytes). Blocks are stored row-major.
+		int bw = 0, bh = 0;
+		if (!getTiledBlockSize(yuv_format, bw, bh))
 		{
-			LOGE("NV12 Tiled %d requires width/height divisible by %d", yuv_format, N);
+			LOGE("unsupported NV12 Tiled format %d", yuv_format);
 			return -1;
 		}
-		const int tilesX = width / N;
-		const int tx = p_pos.x / N;
-		const int ty = p_pos.y / N;
-		const int xInTile = p_pos.x % N;
-		const int yInTile = p_pos.y % N;
-		const int blockStride = N * N + N / 2 * (N / 2) * 2;  // N*N Y + (N/2)^2 UV pairs
+		const bool padded = isTiledPaddedFormat(yuv_format);
+		if (!padded && ((width % bw) != 0 || (height % bh) != 0))
+		{
+			LOGE("NV12 Tiled %d requires width/height divisible by %d/%d", yuv_format, bw, bh);
+			return -1;
+		}
+		const int tilesX = (width + bw - 1) / bw;
+		const int tx = p_pos.x / bw;
+		const int ty = p_pos.y / bh;
+		const int xInTile = p_pos.x % bw;
+		const int yInTile = p_pos.y % bh;
+		const int blockStride = bw * bh * 3 / 2;  // W*H Y + (W/2)*(H/2) UV pairs
 		const int blockOffset = (ty * tilesX + tx) * blockStride;
-		unsigned char* y = (src + blockOffset + yInTile * N + xInTile);
-		// UV inside the block: (N/2)x(N/2) pairs, row stride = N bytes
-		const int uvBase = blockOffset + N * N;
+		unsigned char* y = (src + blockOffset + yInTile * bw + xInTile);
+		// UV inside the block: (H/2) rows of (W/2) pairs, row stride = W bytes
+		const int uvBase = blockOffset + bw * bh;
 		const int ux = xInTile / 2;
 		const int uy = yInTile / 2;
-		unsigned char* u = (src + uvBase + uy * N + ux * 2);
-		unsigned char* v = (src + uvBase + uy * N + ux * 2 + 1);
+		unsigned char* u = (src + uvBase + uy * bw + ux * 2);
+		unsigned char* v = (src + uvBase + uy * bw + ux * 2 + 1);
 		*y = p_value.x;
 		*u = p_value.y;
 		*v = p_value.z;
@@ -657,26 +662,31 @@ int getYUVValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 	else if (isTiledFormat(yuv_format))
 	{
 		// NV12 Tiled (block-interleaved): mirror of setYUVValueByFormat.
-		const int N = getTiledSize(yuv_format);
-		if (!isTiledPaddedFormat(yuv_format) &&
-			((width % N) != 0 || (height % N) != 0))
+		int bw = 0, bh = 0;
+		if (!getTiledBlockSize(yuv_format, bw, bh))
 		{
-			LOGE("NV12 Tiled %d requires width/height divisible by %d", yuv_format, N);
+			LOGE("unsupported NV12 Tiled format %d", yuv_format);
 			return -1;
 		}
-		const int tilesX = width / N;
-		const int tx = p_pos.x / N;
-		const int ty = p_pos.y / N;
-		const int xInTile = p_pos.x % N;
-		const int yInTile = p_pos.y % N;
-		const int blockStride = N * N + N / 2 * (N / 2) * 2;
+		const bool padded = isTiledPaddedFormat(yuv_format);
+		if (!padded && ((width % bw) != 0 || (height % bh) != 0))
+		{
+			LOGE("NV12 Tiled %d requires width/height divisible by %d/%d", yuv_format, bw, bh);
+			return -1;
+		}
+		const int tilesX = (width + bw - 1) / bw;
+		const int tx = p_pos.x / bw;
+		const int ty = p_pos.y / bh;
+		const int xInTile = p_pos.x % bw;
+		const int yInTile = p_pos.y % bh;
+		const int blockStride = bw * bh * 3 / 2;
 		const int blockOffset = (ty * tilesX + tx) * blockStride;
-		p_value.x = *(src + blockOffset + yInTile * N + xInTile);
-		const int uvBase = blockOffset + N * N;
+		p_value.x = *(src + blockOffset + yInTile * bw + xInTile);
+		const int uvBase = blockOffset + bw * bh;
 		const int ux = xInTile / 2;
 		const int uy = yInTile / 2;
-		p_value.y = *(src + uvBase + uy * N + ux * 2);
-		p_value.z = *(src + uvBase + uy * N + ux * 2 + 1);
+		p_value.y = *(src + uvBase + uy * bw + ux * 2);
+		p_value.z = *(src + uvBase + uy * bw + ux * 2 + 1);
 		p_value.a = 0xff;
 	}
 	else if (yuv_format == IMAGE_FORMAT_NV21)

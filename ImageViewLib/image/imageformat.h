@@ -71,11 +71,11 @@ namespace NsFormat
         IMAGE_FORMAT_411P,
         IMAGE_FORMAT_411R,
         // NV12 Tiled variants (block-interleaved NV12, for HW encoder outputs)
-        // Each macroblock of size N x N stores N*N Y bytes followed by
-        // (N/2) x (N/2) interleaved UV pairs (UV row stride = N bytes).
-        // Blocks stored row-major. Total buffer size equals linear NV12
-        // (w*h*3/2). Requires width/height divisible by N.
-        IMAGE_FORMAT_NV12_TILED2x2,
+        // Each macroblock of size W x H stores W*H Y bytes followed by
+        // (W/2) x (H/2) interleaved UV pairs (UV row stride = W bytes).
+        // Blocks stored row-major, block size = W*H*3/2 bytes. Total buffer
+        // size equals linear NV12 (w*h*3/2). Requires width/height divisible
+        // by W/H.
         IMAGE_FORMAT_NV12_TILED4x2,
         IMAGE_FORMAT_NV12_TILED8x4,
         IMAGE_FORMAT_NV12_TILED16x8,
@@ -198,8 +198,9 @@ namespace NsFormat
     bool isRGBFormat(int format);
     /** @return true if the format is a YUV sub-sampled format. */
     bool isYUVFormat(int format);
-    // Returns tile size N for NV12 Tiled variants, or -1 if not a tiled NV12.
-    int  getTiledSize(int format);
+    // Returns true and the block width/height (w x h) for NV12 Tiled variants;
+    // returns false if the format is not a tiled NV12.
+    bool getTiledBlockSize(int format, int& w, int& h);
     bool isTiledFormat(int format);
     // Returns true for the square-tile padded variants (NV12_TILED2x2 ...
     // NV12_TILED128x128) which allow width/height not divisible by N.
