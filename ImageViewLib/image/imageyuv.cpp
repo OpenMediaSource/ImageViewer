@@ -298,16 +298,18 @@ int setYUVValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		const unsigned int ty = p_pos.y / bh;
 		const unsigned int xInTile = p_pos.x % bw;
 		const unsigned int yInTile = p_pos.y % bh;
-		const unsigned int blockStride = (unsigned int)bw * bh * 3 / 2;
-		const unsigned int blockOffset =
-			mortonEncode2D(tx, ty, gridXBits, gridYBits) * blockStride;
-		unsigned char* y = src + blockOffset +
+		const unsigned int tileBytes = (unsigned int)bw * bh;
+		const unsigned int yPlaneBytes = allocX * allocY * tileBytes;
+		const unsigned int yTileOffset =
+			mortonEncode2D(tx, ty, gridXBits, gridYBits) * tileBytes;
+		unsigned char* y = src + yTileOffset +
 			mortonEncode2D(xInTile, yInTile, blockXBits, blockYBits);
-		const unsigned int uvBase = blockOffset + (unsigned int)bw * bh;
+		const unsigned int uvTileOffset =
+			mortonEncode2D(tx, ty, gridXBits, gridYBits) * (tileBytes / 2);
 		const unsigned int uvPairIndex = mortonEncode2D(
 			xInTile / 2, yInTile / 2, blockXBits - 1, blockYBits - 1);
-		unsigned char* u = src + uvBase + uvPairIndex * 2;
-		unsigned char* v = src + uvBase + uvPairIndex * 2 + 1;
+		unsigned char* u = src + yPlaneBytes + uvTileOffset + uvPairIndex * 2;
+		unsigned char* v = src + yPlaneBytes + uvTileOffset + uvPairIndex * 2 + 1;
 		*y = p_value.x;
 		*u = p_value.y;
 		*v = p_value.z;
@@ -701,16 +703,18 @@ int getYUVValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		const unsigned int ty = p_pos.y / bh;
 		const unsigned int xInTile = p_pos.x % bw;
 		const unsigned int yInTile = p_pos.y % bh;
-		const unsigned int blockStride = (unsigned int)bw * bh * 3 / 2;
-		const unsigned int blockOffset =
-			mortonEncode2D(tx, ty, gridXBits, gridYBits) * blockStride;
-		p_value.x = *(src + blockOffset +
+		const unsigned int tileBytes = (unsigned int)bw * bh;
+		const unsigned int yPlaneBytes = allocX * allocY * tileBytes;
+		const unsigned int yTileOffset =
+			mortonEncode2D(tx, ty, gridXBits, gridYBits) * tileBytes;
+		p_value.x = *(src + yTileOffset +
 			mortonEncode2D(xInTile, yInTile, blockXBits, blockYBits));
-		const unsigned int uvBase = blockOffset + (unsigned int)bw * bh;
+		const unsigned int uvTileOffset =
+			mortonEncode2D(tx, ty, gridXBits, gridYBits) * (tileBytes / 2);
 		const unsigned int uvPairIndex = mortonEncode2D(
 			xInTile / 2, yInTile / 2, blockXBits - 1, blockYBits - 1);
-		p_value.y = *(src + uvBase + uvPairIndex * 2);
-		p_value.z = *(src + uvBase + uvPairIndex * 2 + 1);
+		p_value.y = *(src + yPlaneBytes + uvTileOffset + uvPairIndex * 2);
+		p_value.z = *(src + yPlaneBytes + uvTileOffset + uvPairIndex * 2 + 1);
 		p_value.a = 0xff;
 	}
 	else if (yuv_format == IMAGE_FORMAT_NV21)

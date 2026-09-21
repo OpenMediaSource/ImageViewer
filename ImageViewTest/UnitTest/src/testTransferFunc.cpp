@@ -253,3 +253,45 @@ TEST(Nv12TiledSwizzle, SquarePaddedSeriesPartialBlocks)
     runTiledRoundTrip(10, 10, NsFormat::IMAGE_FORMAT_NV12_TILED4x4, 384);
 }
 
+TEST(Nv12TiledSwizzle, SeparateYAndUVPlanes)
+{
+    // 8x8 with 4x4 tiles -> 2x2 tile grid, Y plane = 4*16 = 64 bytes,
+    // UV plane = 32 bytes, total 96.
+    const unsigned int width = 8;
+    const unsigned int height = 8;
+    const int format = NsFormat::IMAGE_FORMAT_NV12_TILED4x4;
+    const unsigned int size = NsFormat::caculateImageSize(width, height, format);
+    ASSERT_EQ(96u, size);
+    unsigned char* buffer = (unsigned char*)malloc(size);
+    ASSERT_NE(nullptr, buffer);
+    memset(buffer, 0, size);
+
+    // Tile (0,0) pixel (0,0): Y at 0, UV pair at start of UV plane (64).
+    NsPixel::PixValue v00{0x10, 0x20, 0x30, 0xff};
+    NsPixel::PixPos p00{0, 0};
+    ASSERT_EQ(0, NsPixel::setPixValueByFormat(buffer, width, height, v00, p00, format));
+    EXPECT_EQ(0x10, buffer[0]);
+    EXPECT_EQ(0x20, buffer[64]);
+    EXPECT_EQ(0x30, buffer[65]);
+
+    // Tile (1,0) pixel (4,0): Y tile offset = morton(1,0)*16 = 16 (not 24
+    // as in the old interleaved-block layout); UV at 64 + morton(1,0)*8 = 72.
+    NsPixel::PixValue v10{0x11, 0x21, 0x31, 0xff};
+    NsPixel::PixPos p10{4, 0};
+    ASSERT_EQ(0, NsPixel::setPixValueByFormat(buffer, width, height, v10, p10, format));
+    EXPECT_EQ(0x11, buffer[16]);
+    EXPECT_EQ(0x21, buffer[72]);
+    EXPECT_EQ(0x31, buffer[73]);
+
+    // No chroma bytes may appear inside the Y plane.
+    for (unsigned int i = 0; i < 64; i++)
+    {
+        EXPECT_NE(0x20, buffer[i]);
+        EXPECT_NE(0x30, buffer[i]);
+        EXPECT_NE(0x21, buffer[i]);
+        EXPECT_NE(0x31, buffer[i]);
+    }
+
+    free(buffer);
+}
+

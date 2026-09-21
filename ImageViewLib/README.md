@@ -34,6 +34,166 @@
 | NV11| 12|12|2|YUV411  |两个平面分别保存，第一个平面保存Y数据,第二平面保存（U,V）数据对|
 | 411P| 12|12|3|YUV411  |三平面分别保存Y,U,V数据|
 | 411R| 12|12|3|YUV411  |三平面分别保存Y,U,V数据，但是每个第四行为全亮度数据|
+| NV12_TILED4x2 | 12|12|2|YUV420|NV12 的 Morton Swizzle 变体，tile 大小 4x2，宽高必须能被 tile 整除，详见下文「NV12 Tiled 格式说明」|
+| NV12_TILED8x4 | 12|12|2|YUV420|同上，tile 大小 8x4，宽高必须能被 tile 整除|
+| NV12_TILED16x8 | 12|12|2|YUV420|同上，tile 大小 16x8，宽高必须能被 tile 整除|
+| NV12_TILED32x16 | 12|12|2|YUV420|同上，tile 大小 32x16，宽高必须能被 tile 整除|
+| NV12_TILED64x32 | 12|12|2|YUV420|同上，tile 大小 64x32，宽高必须能被 tile 整除|
+| NV12_TILED128x64 | 12|12|2|YUV420|同上，tile 大小 128x64，宽高必须能被 tile 整除|
+| NV12_TILED2x2 | 12|12|2|YUV420|Padded 变体，tile 大小 2x2，允许宽高不能被 tile 整除（不足部分在 tile 内 padding）|
+| NV12_TILED4x4 | 12|12|2|YUV420|同上，tile 大小 4x4|
+| NV12_TILED8x8 | 12|12|2|YUV420|同上，tile 大小 8x8|
+| NV12_TILED16x16 | 12|12|2|YUV420|同上，tile 大小 16x16|
+| NV12_TILED32x32 | 12|12|2|YUV420|同上，tile 大小 32x32|
+| NV12_TILED64x64 | 12|12|2|YUV420|同上，tile 大小 64x64|
+| NV12_TILED128x128 | 12|12|2|YUV420|同上，tile 大小 128x128|
+
+### NV12 Tiled 格式说明
+
+NV12 Tiled 是标准 NV12（YUV420、8bit）的分块 Morton Swizzle 变体，用于改善 GPU/硬件访问的局部性。整个图像内存由 **Y 平面**和 **UV 平面**两个连续区域组成，UV 平面紧跟在 Y 平面之后，二者之间无额外对齐。
+
+#### 1. Tile 划分
+
+- 图像按 tile 大小 `bw x bh`（如 16x8）划分为 tile 网格：
+  - `tilesX = ceil(width / bw)`，`tilesY = ceil(height / bh)`
+- tile 网格向 2 的幂扩展：
+  - `allocX = 2^ceil(log2(tilesX))`，`allocY = 2^ceil(log2(tilesY))`
+- **非 Padded 系列**（4x2、8x4、16x8、32x16、64x32、128x64）要求宽高必须能被 tile 整除，否则尺寸计算与读写返回错误。
+- **Padded 系列**（2x2、4x4、8x8、16x16、32x32、64x64、128x128）允许宽高不能被 tile 整除，边缘不足一个 tile 的部分在 tile 内部以 padding 补齐（padding 字节不携带有效数据）。
+
+以 10x10 图像、4x4 tile（Padded）为例：实际占 3x3 个 tile，网格扩展为 4x4，边缘 tile 与扩展网格内空白位置均为 padding：
+
+```
+            tx=0      tx=1      tx=2      tx=3 (allocX=4)
+       ┌─────────┬─────────┬─────────┬─────────┐
+ ty=0  │  有效   │  有效   │部分有效 │ padding │
+       ├─────────┼─────────┼─────────┼─────────┤
+ ty=1  │  有效   │  有效   │部分有效 │ padding │
+       ├─────────┼─────────┼─────────┼─────────┤
+ ty=2  │ 部分有效│ 部分有效│部分有效 │ padding │   该行只有 2 像素高
+       ├─────────┼─────────┼─────────┼─────────┤
+ ty=3  │ padding │ padding │ padding │ padding │   (allocY=4 扩展行)
+       └─────────┴─────────┴─────────┴─────────┘
+```
+
+#### 2. 两级 Morton Swizzle
+
+每个平面内部都采用两级 Morton（Z-order）排布：
+
+- **tile 之间**：tile 按 `Morton(tx, ty)` 顺序排布
+- **tile 内部**：像素（或 UV 像素对）同样按 Morton 顺序排布
+
+Morton 编码采用广义 2D 交错编码：地址位 `2k` 承载 x 的第 k 位，地址位 `2k+1` 承载 y 的第 k 位，由 `mortonEncode2D(x, y, xBits, yBits)` 实现；当网格为正方形 2 次幂（`xBits == yBits`）时即为标准 Morton 序。
+
+4x4 网格的 Morton 序号如下（行=ty/y，列=tx/x），即 Z-order 曲线：
+
+```
+          x=0   x=1   x=2   x=3
+       ┌─────┬─────┬─────┬─────┐
+ y=0   │  0  │  1 ─┼─→ 4 │  5  │
+       │  ↓  ╲     │     │     │
+ y=1   │  2  │  3  │  6 ─┼─→ 7 │
+       ├─────┼─────┼─────┼─────┤
+ y=2   │  8  │  9  │ 12  │ 13  │
+       │     │     │     │     │
+ y=3   │ 10  │ 11  │ 14  │ 15  │
+       └─────┴─────┴─────┴─────┘
+```
+
+该编号在两级中含义相同：
+
+- **tile 级**：网格中的数字是 tile 的 Morton 序号，tile 线性基址 = 序号 × tileBytes（Y）或序号 × tileBytes/2（UV）
+- **像素级**：tile 中的数字是该像素在 tile 内的字节偏移（Y tile）；UV tile 中则是 UV 对序号，字节偏移 = 序号 × 2
+
+#### 3. 地址计算
+
+对图像像素坐标 `(x, y)`：
+
+```
+tx      = x / bw,  ty = y / bh          // tile 坐标
+xInTile = x % bw,  yInTile = y % bh     // tile 内坐标
+
+tileBytes    = bw * bh
+yPlaneBytes  = allocX * allocY * tileBytes
+```
+
+- Y 平面：
+
+```
+yOffset = Morton(tx, ty, gridXBits, gridYBits) * tileBytes
+        + Morton(xInTile, yInTile, blockXBits, blockYBits)
+```
+
+- UV 平面（YUV420，色度在水平、垂直方向各 2:1 下采样；每个 UV tile 含 (bw/2)x(bh/2) 个像素对，每对内 U、V 字节连续）：
+
+```
+uvOffset = yPlaneBytes
+         + Morton(tx, ty, gridXBits, gridYBits) * (tileBytes / 2)
+         + Morton(xInTile/2, yInTile/2, blockXBits-1, blockYBits-1) * 2
+         // U 位于 uvOffset，V 位于 uvOffset + 1
+```
+
+#### 4. 内存总大小
+
+```
+yPlaneBytes = allocX * allocY * bw * bh
+totalBytes  = yPlaneBytes + yPlaneBytes / 2
+```
+
+总大小与普通 NV12 同口径（12 bits/像素，按扩展后的 tile 网格计）。例如：
+
+- 48x16、16x8 tile：`tilesX=3, tilesY=2 → allocX=4, allocY=2`，大小 `4*2*16*8*3/2 = 1536` 字节
+- 10x10、4x4 tile（Padded）：`tilesX=3, tilesY=3 → allocX=4, allocY=4`，大小 `4*4*16*3/2 = 384` 字节
+
+#### 5. 内存布局示意
+
+整体为两个连续平面：
+
+```
+ 偏移 0 ┌──────────────────────────────┐
+        │        Y 平面 (yPlaneBytes)  │   tile 间 Morton，tile 内像素 Morton
+        ├──────────────────────────────┤
+        │       UV 平面 (yPlaneBytes/2)│   tile 间 Morton，tile 内 UV 对 Morton
+        └──────────────────────────────┘
+```
+
+单个 Y tile（以 4x4 为例，共 16 字节，数字为 tile 内字节偏移）：
+
+```
+            x=0  x=1  x=2  x=3
+       ┌─────┬─────┬─────┬─────┐
+ y=0   │  0  │  1  │  4  │  5  │
+ y=1   │  2  │  3  │  6  │  7  │
+ y=2   │  8  │  9  │ 12  │ 13  │
+ y=3   │ 10  │ 11  │ 14  │ 15  │
+       └─────┴─────┴─────┴─────┘
+        每格 1 字节，存放一个 Y 采样
+```
+
+单个 UV tile（2x2 个 UV 对，共 8 字节；每对内 U、V 字节连续）：
+
+```
+            x 对=0       x 对=1
+       ┌────────────┬────────────┐
+ y对=0 │ U00 │ V00  │ U10 │ V10  │
+       │偏移 0,1    │偏移 2,3    │
+       ├────────────┼────────────┤
+ y对=1 │ U01 │ V01  │ U11 │ V11  │
+       │偏移 4,5    │偏移 6,7    │
+       └────────────┴────────────┘
+```
+
+完整实例：8x8 图像、4x4 tile → 2x2 tile 网格，共 96 字节（数字为缓冲区绝对字节偏移）：
+
+```
+ ┌─────────────── Y 平面 0..63 ───────────────┬───────────── UV 平面 64..95 ──────────────┐
+ │ tile(0,0) │ tile(1,0) │ tile(0,1) │ tile(1,1) │ tile(0,0) │ tile(1,0) │ tile(0,1) │ tile(1,1) │
+ │ Y 0..15   │ Y 16..31  │ Y 32..47  │ Y 48..63  │ UV 64..71 │ UV 72..79 │ UV 80..87 │ UV 88..95 │
+ └────────────────────────────────────────────┴────────────────────────────────────────────┘
+   每格 11 列；上方 8 个 tile 的 Morton 序号依次为 0,1,2,3 (Y) 与 0,1,2,3 (UV)
+```
+
+例如像素 (4,0) 位于 tile(1,0)、tile 内 (0,0)：Y 在偏移 **16**，其 U/V 在偏移 **72/73**；像素 (0,0) 的 Y 在 **0**，U/V 在 **64/65**。
 
 ## RGB系列图像格式
 | 图像格式(gotmat) | 占用物理空间(bits)/像素(pix) | 有效物理空间(bits)/像素(pix)  | 使用平面（planes）| 说明(description)|

@@ -575,8 +575,10 @@ namespace NsFormat
 	}
 	unsigned int caculateImageSize(unsigned int width, unsigned int height, int format)
 	{
-		// Morton-swizzled NV12: blocks sit on a pow2-extended grid, so the
-		// buffer covers allocX (=2^ceil(log2(tilesX))) by allocY blocks.
+		// Morton-swizzled NV12: the buffer holds two separate planes. Each
+		// plane is a pow2-extended tile grid (allocX x allocY blocks); tiles
+		// are Morton-ordered and pixels inside a tile are Morton-swizzled.
+		// The UV plane follows the Y plane contiguously and is half its size.
 		if (isTiledFormat(format))
 		{
 			int bw = 0, bh = 0;
@@ -595,8 +597,8 @@ namespace NsFormat
 			const uint64_t tilesY = ((uint64_t)height + bh - 1) / bh;
 			const uint64_t allocX = nextPow2((unsigned int)tilesX);
 			const uint64_t allocY = nextPow2((unsigned int)tilesY);
-			const uint64_t blockStride = (uint64_t)bw * bh * 3 / 2;
-			const uint64_t totalBytes = allocX * allocY * blockStride;
+			const uint64_t yPlaneBytes = allocX * allocY * (uint64_t)bw * bh;
+			const uint64_t totalBytes = yPlaneBytes + yPlaneBytes / 2;
 			if (totalBytes > (uint64_t)UINT32_MAX)
 			{
 				LOGI(" image size overflow");
