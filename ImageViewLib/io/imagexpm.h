@@ -77,7 +77,10 @@ static bool XbmRead(const std::string& filename,
 
     width = parseMacro("width");
     height = parseMacro("height");
-    if (width <= 0 || height <= 0)
+    const int64_t MAX_DIMENSION = 8192;
+    const int64_t w64 = static_cast<int64_t>(width);
+    const int64_t h64 = static_cast<int64_t>(height);
+    if (w64 <= 0 || h64 <= 0 || w64 > MAX_DIMENSION || h64 > MAX_DIMENSION)
         return false;
 
     // 2. Locate the bit array inside braces { ... }
@@ -125,7 +128,15 @@ static bool XbmRead(const std::string& filename,
     bool localBufOwner = (pixels == nullptr);
     if (localBufOwner)
     {
-        pixels = (unsigned char*)malloc(width * height);
+        const int64_t MAX_DIMENSION = 8192;
+        const int64_t w64 = static_cast<int64_t>(width);
+        const int64_t h64 = static_cast<int64_t>(height);
+        int64_t allocSize64 = w64 * h64;
+        if (allocSize64 <= 0 || allocSize64 > static_cast<int64_t>(SIZE_MAX))
+            return false;
+
+        size_t allocSize = static_cast<size_t>(allocSize64);
+        pixels = (unsigned char*)malloc(allocSize);
         if (!pixels) return false;
     }
 

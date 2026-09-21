@@ -15,10 +15,10 @@ public:
 
     };
     ~TestBase(){
-        if (not m_skip.empty()) {
+        if (!m_skip.empty()) {
             EXPECT_FALSE(HasFailure())
                 << "skip message is set, but something failed";
-            if (not HasFailure()) {
+            if (!HasFailure()) {
                 RecordProperty("skipped", true);
                 std::cout << "[ SKIPPED ] " << m_skip << std::endl;
             }

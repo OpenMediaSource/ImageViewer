@@ -20,6 +20,19 @@
 #include "glheadless.h"
 #include <thread>
 
+// Portable existence-check primitive (access/F_OK are POSIX; MSVC exposes
+// _access in <io.h> and does not define F_OK).
+#ifdef _WIN32
+#  include <io.h>
+#  ifndef F_OK
+#    define F_OK 0
+#  endif
+#  define IV_ACCESS _access
+#else
+#  include <unistd.h>
+#  define IV_ACCESS access
+#endif
+
 namespace NsImage
 {
     using namespace NsFormat;
@@ -31,7 +44,7 @@ namespace NsImage
             return IMAGE_ERROR_NULL_POINTER;
         }
 
-        if (access(filename, F_OK))
+        if (IV_ACCESS(filename, F_OK))
         {
             LOGE("file %s not exsist", filename);
             return IMAGE_ERROR_FILE_NOT_FOUND;

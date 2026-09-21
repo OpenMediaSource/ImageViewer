@@ -19,3 +19,6 @@
 [submodule "ImageViewLib/io/tinytiff"]
 	path = ImageViewLib/io/tinytiff
 	url = https://gitee.com/OpenMedia/TinyTIFF.git
+[submodule "ImageViewLib/io/giflib"]
+	path = ImageViewLib/io/giflib
+	url = https://gitee.com/OpenMedia/giflib.git

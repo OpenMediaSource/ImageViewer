@@ -41,6 +41,10 @@ if(WITH_LIBWEBP)
             set(WEBP_ENABLE_SIMD OFF CACHE BOOL "" FORCE)
         endif()
         add_subdirectory(libwebp EXCLUDE_FROM_ALL)
+        if(MSVC AND TARGET webp)
+            # Bundled third-party code is not held to the project's /WX bar.
+            target_compile_options(webp PRIVATE /WX-)
+        endif()
         set(WebP_FOUND TRUE)
         set(WebP_LIBRARIES webp)
         set(WebP_INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/libwebp/src)
@@ -105,9 +109,18 @@ if(WITH_LIBRAW)
     elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libraw/src")
         file(GLOB_RECURSE LIBRAW_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/libraw/src/*.cpp)
         list(FILTER LIBRAW_SOURCES EXCLUDE REGEX ".*rawspeed3_capi_test\\.cpp$")
+        # *_ph.cpp are placeholder stubs for builds without postprocessing;
+        # they duplicate symbols provided by the real sources we compile.
+        list(FILTER LIBRAW_SOURCES EXCLUDE REGEX ".*_ph\\.cpp$")
         add_library(raw STATIC ${LIBRAW_SOURCES})
         target_include_directories(raw PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/libraw)
-        target_compile_definitions(raw PRIVATE LIBRAW_NOTHREADS _USE_MATH_DEFINES)
+        # LIBRAW_NODLL: we build LibRaw as a static library, so its export
+        # macros must not expand to __declspec(dllimport).
+        target_compile_definitions(raw PRIVATE LIBRAW_NODLL LIBRAW_NOTHREADS _USE_MATH_DEFINES)
+        if(MSVC)
+            # Bundled third-party code is not held to the project's /WX bar.
+            target_compile_options(raw PRIVATE /WX-)
+        endif()
         if(WIN32)
             target_link_libraries(raw PUBLIC ws2_32)
         endif()
@@ -120,6 +133,28 @@ if(WITH_LIBRAW)
     endif()
 else()
     message(STATUS "LibRaw support: DISABLED (WITH_LIBRAW=OFF)")
+endif()
+
+# ---- giflib integration ----
+option(WITH_GIFLIB "Enable GIF read/write support via giflib" ON)
+
+if(WITH_GIFLIB AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/giflib/gif_lib.h")
+    # Collect giflib sources (exclude tool executables)
+    set(GIFLIB_SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/giflib/dgif_lib.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/giflib/egif_lib.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/giflib/gif_err.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/giflib/gifalloc.c
+        # gif_font.c (text-drawing helpers) is intentionally omitted: unused,
+        # and it references strtok_r which MSVC does not provide.
+        ${CMAKE_CURRENT_SOURCE_DIR}/giflib/gif_hash.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/giflib/quantize.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/giflib/openbsd-reallocarray.c
+    )
+    set(GIFLIB_INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/giflib)
+    message(STATUS "GIF support: ENABLED (bundled giflib)")
+else()
+    message(STATUS "GIF support: DISABLED")
 endif()
 
 # ---- TinyTIFF generated headers ----
@@ -151,6 +186,18 @@ file(GLOB_RECURSE SRC_FILE
     ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp
 )
 
+# Exclude the bundled giflib directory from the globbed sources: it contains
+# CLI tool .c files that define main(). The curated library sources are
+# appended explicitly below.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/giflib")
+    list(FILTER SRC_FILE EXCLUDE REGEX ".*/giflib/.*")
+endif()
+
+# Add the curated giflib library sources
+if(WITH_GIFLIB)
+    list(APPEND SRC_FILE ${GIFLIB_SOURCES})
+endif()
+
 # Exclude bundled third-party sources from ImageIO
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif")
     list(FILTER SRC_FILE EXCLUDE REGEX ".*/libheif/.*")
@@ -165,9 +212,25 @@ endif()
 # Exclude tinytiff tests (they pull in libtiff dependency)
 list(FILTER SRC_FILE EXCLUDE REGEX ".*/tinytiff/tests/.*")
 
-# Exclude fortify shims on non-MinGW (system libc provides _chk symbols)
-if(NOT MINGW)
+# fortify_shims.c provides the GNU fortify stubs for MinGW and the close()
+# shim that giflib needs on MSVC, so keep it on every Windows toolchain
+# (the _chk stubs and the close() shim are guarded per compiler inside).
+if(NOT WIN32)
     list(FILTER SRC_FILE EXCLUDE REGEX ".*/fortify_shims\\.")
+endif()
+
+# Bundled third-party sources are not held to the project's warnings-as-errors
+# bar (their own warnings are outside our control).
+if(MSVC)
+    set(THIRDPARTY_SRCS ${GIFLIB_SOURCES})
+    foreach(_src ${SRC_FILE})
+        if(_src MATCHES ".*/tinytiff/.*")
+            list(APPEND THIRDPARTY_SRCS ${_src})
+        endif()
+    endforeach()
+    if(THIRDPARTY_SRCS)
+        set_source_files_properties(${THIRDPARTY_SRCS} PROPERTIES COMPILE_OPTIONS "/WX-")
+    endif()
 endif()
 
 add_library(ImageIO OBJECT ${SRC_FILE} )
@@ -176,6 +239,10 @@ target_include_directories(ImageIO PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/tinytiff/src
     ${TINYTIFF_GEN_DIR}
 )
+
+if(WITH_GIFLIB)
+    target_include_directories(ImageIO PRIVATE ${GIFLIB_INCLUDE_DIRS})
+endif()
 
 if(WebP_FOUND)
     target_compile_definitions(ImageIO PRIVATE HAS_LIBWEBP)
@@ -188,7 +255,9 @@ if(WebP_FOUND)
 endif()
 
 if(LibRaw_FOUND)
-    target_compile_definitions(ImageIO PRIVATE HAS_LIBRAW)
+    # LIBRAW_NODLL must match the static `raw` target: consumers of the LibRaw
+    # headers must not treat the API as __declspec(dllimport).
+    target_compile_definitions(ImageIO PRIVATE HAS_LIBRAW LIBRAW_NODLL)
     if(LibRaw_INCLUDE_DIRS)
         target_include_directories(ImageIO PRIVATE ${LibRaw_INCLUDE_DIRS})
     endif()

@@ -2,11 +2,11 @@
 #define __IMAGE_GIF_H__
 
 // ============================================================================
-// GIF Image I/O — Public API (redesigned)
+// GIF Image I/O — Public API (giflib-based)
 // ============================================================================
 //
-// Standalone GIF89a reader/writer with built-in LZW codec and median-cut
-// color quantization.  No external GIF library required.
+// GIF89a reader/writer backed by the bundled giflib 5.2.1 (LZW codec and
+// color quantization are provided by giflib).
 //
 // ---- Read (handle-based, reentrant) ----
 //   GifLoad()     → open file, scan frame metadata (NO pixel decoding yet)

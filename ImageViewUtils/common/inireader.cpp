@@ -17,7 +17,7 @@ static int trim(char * buf)
         p2++;
     }
     *p1='\0';
-    return strlen(buf);
+    return (int)strlen(buf);
 }
 
 int getToken( string profile, string SectionName, string KeyName, char* KeyVal)

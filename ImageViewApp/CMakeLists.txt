@@ -99,6 +99,10 @@ add_executable(${TARGET} ${SRC_FILE})
 if(WIN32)
     target_link_libraries(${TARGET} ImageView ImageGL opengl32 gdi32 dwmapi $<TARGET_OBJECTS:imgui>)
     set_target_properties(${TARGET} PROPERTIES WIN32_EXECUTABLE ON)
+    if(MSVC)
+        # GUI subsystem, but the program defines main() rather than WinMain().
+        target_link_options(${TARGET} PRIVATE /ENTRY:mainCRTStartup)
+    endif()
     # Statically link MinGW runtime
     target_link_options(${TARGET} PRIVATE
         -static-libgcc

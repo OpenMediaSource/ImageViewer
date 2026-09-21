@@ -205,6 +205,13 @@ namespace NsImageIO
                 TiffEndWrite(w);
             }
         }
+        else if (subfix == "gif" || m_desc == "gif") {
+            GifWriteCtx w = GifBeginWrite(filename.c_str(), width, height);
+            if (w) {
+                GifAddFrame(w, (unsigned char*)data, width, height, channels, 0);
+                GifEndWrite(w);
+            }
+        }
         else if (subfix == "png" || m_desc == "png") {
             ret = stbi_write_png(filename.c_str(), width, height, channels, data, width * channels);
             if (!ret) { LOGE("stbi_write_png failed: %s", filename.c_str()); return false; }

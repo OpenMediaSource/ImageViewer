@@ -28,9 +28,19 @@ file(GLOB_RECURSE SHADER_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.frag
 )
 
+# Resolve a usable Python interpreter: "python3" is not a valid command on
+# Windows (where the interpreter is usually "python"), so prefer CMake's own
+# discovery and fall back to "python3" for Unix.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+    set(SHADER_PYTHON ${Python3_EXECUTABLE})
+else()
+    set(SHADER_PYTHON python3)
+endif()
+
 add_custom_command(
     OUTPUT ${CMAKE_CURRENT_SOURCE_DIR}/shaders_string.h
-    COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/procshaders.py
+    COMMAND ${SHADER_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/procshaders.py
         ${CMAKE_CURRENT_SOURCE_DIR}/shaders
         ${CMAKE_CURRENT_SOURCE_DIR}/shaders_string.h
     DEPENDS

@@ -186,7 +186,6 @@ DECLARE_TRANSTR_ALGORITHM_RUNC(yuv, rgb)
 int yuv_to_rgb(unsigned char* yuv, int yuv_format, unsigned char* rgb, int rgb_format, unsigned int width, unsigned int height)
 {
 	unsigned char r, g, b, a;
-	unsigned long start_time, stop_time;
 	if (init_yuv_to_rgb_table_flag == 0)
 	{
 		init_yuv_to_rgb_table();

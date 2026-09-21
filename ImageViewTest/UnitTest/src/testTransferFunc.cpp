@@ -167,7 +167,7 @@ protected:
 
 TEST_P(TestTransferFunc, TransferWithOutData)
 {
-    if (not checkParams()) {
+    if (!checkParams()) {
         skipTest();
         return;
     }

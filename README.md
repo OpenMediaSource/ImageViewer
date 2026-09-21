@@ -199,7 +199,7 @@ ImageViewer/
 │   ├── io/                         # 图像文件读写
 │   │   ├── imageio.h / .cpp        # I/O 调度器（统一 readFrame 接口）
 │   │   ├── imageinfo.h             # 格式探测
-│   │   ├── imagegif.h / .cpp       # GIF 编解码（多帧、LZW 优化）
+│   │   ├── imagegif.h / .cpp       # GIF 编解码（多帧、基于 giflib）
 │   │   ├── imageppm.h / .cpp       # PPM/PGM/PBM 编解码
 │   │   ├── imagetiff.h / .cpp      # TIFF 编解码（多页支持）
 │   │   ├── imagexpm.h              # XBM/XPM 编解码
@@ -207,7 +207,9 @@ ImageViewer/
 │   │   ├── imageheif.h / .cpp      # HEIF/AVIF 编解码 (libheif, 可选)
 │   │   ├── imageraw.h / .cpp       # Camera RAW 解码 (LibRaw, 可选)
 │   │   ├── tinyjpg.h / .cpp        # Tiny JPEG 编码器
+│   │   ├── fortify_shims.c          # MinGW fortify 桩 / MSVC close() 兼容
 │   │   ├── tinytiff/               # TinyTIFF 子模块
+│   │   ├── giflib/                 # giflib 子模块
 │   │   ├── libwebp/                # libwebp 子模块
 │   │   ├── libheif/                # libheif 子模块 (可选)
 │   │   └── libraw/                 # LibRaw 子模块 (可选)
@@ -347,6 +349,7 @@ cmake --build build --parallel 8
 
 | 功能 | CMake 选项 | 依赖 | 说明 |
 |------|------------|------|------|
+| GIF 支持 | `-DWITH_GIFLIB=OFF` 可关闭 | [giflib](https://gitee.com/OpenMedia/giflib) (已作为 submodule 集成) | GIF87a/89a 多帧读写，RGBA 输出支持透明色 |
 | WebP 支持 | 自动检测 | [libwebp](https://github.com/webmproject/libwebp) | WebP 编解码（stb_image 已提供解码回退） |
 | HEIF/AVIF 支持 | `-DWITH_LIBHEIF=ON` | [libheif](https://gitee.com/OpenMedia/libheif) (已作为 submodule 集成) | 需 GCC ≥ 10 / C++20 |
 | Camera RAW 支持 | 自动检测 | [LibRaw](https://github.com/LibRaw/LibRaw) (已作为 submodule 集成) | 支持 .cr2 .nef .arw .dng 等格式 |
@@ -367,6 +370,18 @@ cmake --build build --parallel 8
 | `scale` | `scale(.exe)` (图像缩放工具) |
 | `rotate` | `rotate(.exe)` (图像旋转工具) |
 | `ImageViewTest` | 单元测试可执行文件 |
+
+### 单元测试
+
+测试用例的资源路径相对于 `ImageViewTest/UnitTest/src`，请从该目录运行：
+
+```bash
+cmake --build build --config Release --target ImageViewTest
+cd ImageViewTest/UnitTest/src
+../../../build/ImageViewTest/UnitTest/Release/ImageViewTest.exe   # Windows (MSVC)
+```
+
+> MinGW 生成的可执行文件位于 `build/ImageViewTest/UnitTest/`（无 `Release/` 子目录）。
 
 ---
 

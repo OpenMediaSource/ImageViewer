@@ -63,7 +63,7 @@ static string getExtension(const string& filename)
     if (pos == string::npos) return "";
     string ext = filename.substr(pos);
     for (size_t i = 0; i < ext.size(); i++)
-        ext[i] = tolower(ext[i]);
+        ext[i] = static_cast<char>(tolower(ext[i]));
     return ext;
 }
 
@@ -85,7 +85,7 @@ static int formatToImgFormat(const string& format)
 {
     string f = format;
     for (size_t i = 0; i < f.size(); i++)
-        f[i] = toupper(f[i]);
+        f[i] = static_cast<char>(toupper(f[i]));
     return NsFormat::mapStringToFormat(f);
 }
 

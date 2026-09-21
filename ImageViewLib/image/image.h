@@ -190,13 +190,13 @@ namespace NsImage
                 data_ptr = std::make_shared<DataImpl<double>>(rows, cols, channels);
             else
                 throw std::runtime_error("Unsupported depth");
-            step_ = cols * channels * depthSize(depth);
+            step_ = static_cast<int>(cols * channels * depthSize(depth));
         }
 
         // Constructor using external data pointer (no copy, no ownership)
         Mat(int cols, int rows,int format, void* external_data)
-            : offset_row(0), offset_col(0), rows_(rows), cols_(cols),depth_(formatDepth(format)),
-             channels_(formatChannels(format)),format_(format) {
+            : offset_row(0), offset_col(0), rows_(rows), cols_(cols),depth_(static_cast<int>(formatDepth(format))),
+             channels_(static_cast<int>(formatChannels(format))),format_(format) {
             if (!external_data)
                 throw std::runtime_error("Null external data pointer");
             if (depth_ == CV_8U)
@@ -211,7 +211,7 @@ namespace NsImage
                 data_ptr = std::make_shared<DataImpl<double>>(rows_, cols_, channels_, static_cast<double*>(external_data));
             else
                 throw std::runtime_error("Unsupported depth");
-            step_ = cols * channels_ * depthSize(depth_);
+            step_ = static_cast<int>(cols * channels_ * depthSize(depth_));
         }
         // Constructor taking an Eigen matrix (deep copy)
         // The eigen matrix is assumed to have dimensions (rows, cols * channels) with interleaved channels.
@@ -243,7 +243,7 @@ namespace NsImage
             else
                 data_ptr = std::make_shared<DataImpl<double>>(rows, cols, channels, eigen_mat);
 
-            step_ = cols * channels * depthSize(depth_);
+            step_ = static_cast<int>(cols * channels * depthSize(depth_));
         }
 
         // Shallow copy constructor (shares data)

@@ -6,6 +6,15 @@ project(ImageViewer)
 if(WIN32)
     add_compile_definitions(_WIN32_WINNT=0x0601)
 endif()
+
+# ---- MSVC global settings (apply to every target) ----
+if(MSVC)
+    # Sources are UTF-8 (Chinese comments); interpret them as such instead of
+    # the system code page. Keep <windows.h> from defining min/max macros and
+    # from pulling legacy winsock.h.
+    add_compile_options(/utf-8)
+    add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_WARNINGS)
+endif()
 #set(CMAKE_BUILD_TYPE "Debug")
 #set(CMAKE_BUILD_TYPE Release)
 
