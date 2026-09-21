@@ -216,6 +216,39 @@ namespace NsFormat
 			return false;
 		}
 	}
+	unsigned int nextPow2(unsigned int v)
+	{
+		if (v <= 1)
+		{
+			return v;
+		}
+		v--;
+		v |= v >> 1;
+		v |= v >> 2;
+		v |= v >> 4;
+		v |= v >> 8;
+		v |= v >> 16;
+		return v + 1;
+	}
+	unsigned int mortonEncode2D(unsigned int x, unsigned int y, int xBits, int yBits)
+	{
+		unsigned int index = 0;
+		for (int k = 0; k < xBits; k++)
+		{
+			if ((x >> k) & 1u)
+			{
+				index |= 1u << (2 * k);
+			}
+		}
+		for (int k = 0; k < yBits; k++)
+		{
+			if ((y >> k) & 1u)
+			{
+				index |= 1u << (2 * k + 1);
+			}
+		}
+		return index;
+	}
 	bool isRGBFormat(int format)
 	{
 		return (format > IMAGE_FORMAT_YUV_MAX) && (format < IMAGE_FORMAT_RGB_MAX);
@@ -542,20 +575,28 @@ namespace NsFormat
 	}
 	unsigned int caculateImageSize(unsigned int width, unsigned int height, int format)
 	{
-		// Padded square-tile NV12: edge tiles keep the full block stride,
-		// so the buffer is sized on ceil(w/W) x ceil(h/H) blocks.
-		if (isTiledPaddedFormat(format))
+		// Morton-swizzled NV12: blocks sit on a pow2-extended grid, so the
+		// buffer covers allocX (=2^ceil(log2(tilesX))) by allocY blocks.
+		if (isTiledFormat(format))
 		{
-			int w = 0, h = 0;
-			if (!getTiledBlockSize(format, w, h) || width == 0 || height == 0)
+			int bw = 0, bh = 0;
+			if (!getTiledBlockSize(format, bw, bh) || width == 0 || height == 0)
 			{
 				LOGI(" unsupport image size");
 				return 0;
 			}
-			const uint64_t tilesX = ((uint64_t)width + w - 1) / w;
-			const uint64_t tilesY = ((uint64_t)height + h - 1) / h;
-			const uint64_t blockStride = (uint64_t)w * h * 3 / 2;
-			const uint64_t totalBytes = tilesX * tilesY * blockStride;
+			if (!isTiledPaddedFormat(format) &&
+				((width % bw) != 0 || (height % bh) != 0))
+			{
+				LOGI("NV12 Tiled %d requires width/height divisible by %d/%d", format, bw, bh);
+				return 0;
+			}
+			const uint64_t tilesX = ((uint64_t)width + bw - 1) / bw;
+			const uint64_t tilesY = ((uint64_t)height + bh - 1) / bh;
+			const uint64_t allocX = nextPow2((unsigned int)tilesX);
+			const uint64_t allocY = nextPow2((unsigned int)tilesY);
+			const uint64_t blockStride = (uint64_t)bw * bh * 3 / 2;
+			const uint64_t totalBytes = allocX * allocY * blockStride;
 			if (totalBytes > (uint64_t)UINT32_MAX)
 			{
 				LOGI(" image size overflow");

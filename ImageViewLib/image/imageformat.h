@@ -70,22 +70,24 @@ namespace NsFormat
         IMAGE_FORMAT_NV11,
         IMAGE_FORMAT_411P,
         IMAGE_FORMAT_411R,
-        // NV12 Tiled variants (block-interleaved NV12, for HW encoder outputs)
-        // Each macroblock of size W x H stores W*H Y bytes followed by
-        // (W/2) x (H/2) interleaved UV pairs (UV row stride = W bytes).
-        // Blocks stored row-major, block size = W*H*3/2 bytes. Total buffer
-        // size equals linear NV12 (w*h*3/2). Requires width/height divisible
-        // by W/H.
+        // NV12 Tiled variants (Morton-swizzled, block-interleaved NV12 for
+        // HW encoder outputs). Each macroblock of size W x H stores W*H Y
+        // bytes followed by (W/2)*(H/2) interleaved UV pairs. Inside a
+        // block, Y and UV are swizzled independently with 2D Morton order,
+        // and blocks themselves are laid out with the same Morton order on
+        // a pow2-extended grid: allocX=2^ceil(log2(ceil(w/W))), allocY
+        // likewise, so buffer size = allocX*allocY*W*H*3/2 and out-of-grid
+        // slots are padding. Non-padded variants require width/height
+        // divisible by W/H.
         IMAGE_FORMAT_NV12_TILED4x2,
         IMAGE_FORMAT_NV12_TILED8x4,
         IMAGE_FORMAT_NV12_TILED16x8,
         IMAGE_FORMAT_NV12_TILED32x16,
         IMAGE_FORMAT_NV12_TILED64x32,
         IMAGE_FORMAT_NV12_TILED128x64,
-        // Square-tile NV12 variants (N x N blocks). Same in-block layout as
-        // the series above, but width/height are NOT required to be divisible
-        // by N: edge tiles keep the full block stride and the out-of-image
-        // area is padding. Buffer size = ceil(w/N)*ceil(h/N)*N*N*3/2.
+        // Square padded variants (N x N blocks). Same Morton-swizzled layout
+        // as the series above, but width/height are NOT required to be
+        // divisible by N: partial edge blocks and pow2-grid holes are padding.
         IMAGE_FORMAT_NV12_TILED2x2,
         IMAGE_FORMAT_NV12_TILED4x4,
         IMAGE_FORMAT_NV12_TILED8x8,
@@ -205,6 +207,13 @@ namespace NsFormat
     // Returns true for the square-tile padded variants (NV12_TILED2x2 ...
     // NV12_TILED128x128) which allow width/height not divisible by N.
     bool isTiledPaddedFormat(int format);
+    // Rounds v up to the nearest power of two; v==0 returns 0.
+    unsigned int nextPow2(unsigned int v);
+    // Encodes (x,y) into a generalized 2D Morton index for a grid with
+    // xBits x-coordinate bits and yBits y-coordinate bits: address bit 2k
+    // carries x bit k, address bit 2k+1 carries y bit k. For square pow2
+    // grids (xBits==yBits) this is standard Morton order.
+    unsigned int mortonEncode2D(unsigned int x, unsigned int y, int xBits, int yBits);
     /** @return true if the format is a grayscale format. */
     bool isGRAYFormat(int format);
     /** @return true if the format is a Bayer RAW format. */

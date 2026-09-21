@@ -379,6 +379,7 @@ namespace NsImage
         default:
             break;
         }
+        return 0;
     }
     int ImConvert(int width, int height, int srcFormat, unsigned char* src, int dstFormat, unsigned char* dst)
     {

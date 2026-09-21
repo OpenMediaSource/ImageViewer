@@ -1,6 +1,7 @@
 #include "test.h"
 #include "image.h"
 #include "imageformat.h"
+#include "imagepixel.h"
 #include <filesystem>
 #include <iostream>
 #include <iostream>
@@ -191,3 +192,64 @@ INSTANTIATE_TEST_CASE_P(
     ::testing::Combine(::testing::ValuesIn(gSrcTransferBuffer),
                 ::testing::ValuesIn(gDstTransferBuffer)));
 // namespace VAAPI
+
+TEST(Nv12TiledSwizzle, MortonHelpers)
+{
+    EXPECT_EQ(0u, NsFormat::nextPow2(0));
+    EXPECT_EQ(1u, NsFormat::nextPow2(1));
+    EXPECT_EQ(4u, NsFormat::nextPow2(3));
+    EXPECT_EQ(4u, NsFormat::nextPow2(4));
+    EXPECT_EQ(8u, NsFormat::nextPow2(5));
+    EXPECT_EQ(2u, NsFormat::mortonEncode2D(0, 1, 2, 2));
+    EXPECT_EQ(1u, NsFormat::mortonEncode2D(1, 0, 2, 2));
+    EXPECT_EQ(3u, NsFormat::mortonEncode2D(1, 1, 2, 2));
+    EXPECT_EQ(4u, NsFormat::mortonEncode2D(2, 0, 2, 2));
+}
+
+static void runTiledRoundTrip(unsigned int width, unsigned int height, int format,
+                              unsigned int expectedSize)
+{
+    const unsigned int size = NsFormat::caculateImageSize(width, height, format);
+    ASSERT_EQ(expectedSize, size);
+    unsigned char* buffer = (unsigned char*)malloc(size);
+    ASSERT_NE(nullptr, buffer);
+    memset(buffer, 0, size);
+    const unsigned int chromaCols = (width + 1) / 2;
+    for (unsigned int y = 0; y < height; y++)
+    {
+        for (unsigned int x = 0; x < width; x++)
+        {
+            const unsigned char groupId = (unsigned char)((y / 2) * chromaCols + (x / 2));
+            NsPixel::PixValue value{groupId, (unsigned char)(groupId ^ 0xA5),
+                                    (unsigned char)(groupId ^ 0x5A), 0xff};
+            NsPixel::PixPos pos{x, y};
+            ASSERT_EQ(0, NsPixel::setPixValueByFormat(buffer, width, height, value, pos, format));
+        }
+    }
+    for (unsigned int y = 0; y < height; y++)
+    {
+        for (unsigned int x = 0; x < width; x++)
+        {
+            const unsigned char groupId = (unsigned char)((y / 2) * chromaCols + (x / 2));
+            NsPixel::PixValue value{};
+            NsPixel::PixPos pos{x, y};
+            ASSERT_EQ(0, NsPixel::getPixValueByFormat(buffer, width, height, value, pos, format));
+            EXPECT_EQ(groupId, value.x) << "Y mismatch at (" << x << "," << y << ")";
+            EXPECT_EQ((unsigned char)(groupId ^ 0xA5), value.y) << "U mismatch at (" << x << "," << y << ")";
+            EXPECT_EQ((unsigned char)(groupId ^ 0x5A), value.z) << "V mismatch at (" << x << "," << y << ")";
+        }
+    }
+    free(buffer);
+}
+
+TEST(Nv12TiledSwizzle, TwoToOneSeriesNonPow2Grid)
+{
+    runTiledRoundTrip(48, 16, NsFormat::IMAGE_FORMAT_NV12_TILED16x8, 1536);
+    EXPECT_EQ(0u, NsFormat::caculateImageSize(50, 16, NsFormat::IMAGE_FORMAT_NV12_TILED16x8));
+}
+
+TEST(Nv12TiledSwizzle, SquarePaddedSeriesPartialBlocks)
+{
+    runTiledRoundTrip(10, 10, NsFormat::IMAGE_FORMAT_NV12_TILED4x4, 384);
+}
+
