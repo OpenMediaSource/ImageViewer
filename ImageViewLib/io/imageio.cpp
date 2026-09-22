@@ -128,6 +128,7 @@ namespace NsImageIO
         else
         {
             // no specialized reader matched — fall through to stb_image
+            LOGW("Failed to load image: %s (code %d),change to stb_image as backend", m_fileName.c_str(), result);
             result = IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
         }
 
