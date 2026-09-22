@@ -82,15 +82,6 @@ namespace NsImageIO
         }
 #endif
         else if (m_desc == "tiff" || m_desc == "tif" || m_format == imageinfo::kFormatTiff) {
-#ifdef HAS_LIBRAW
-            if (m_desc == "cr2" || m_desc == "nef" || m_desc == "arw" ||
-                m_desc == "dng" || m_desc == "orf" || m_desc == "rw2" ||
-                m_desc == "pef" || m_desc == "raf" || m_desc == "srw" ||
-                m_desc == "crw") {
-                result = RawRead(m_fileName.c_str(), m_width, m_height, m_channels, img);
-            } else
-#endif
-            {
             // Close previous handle if re-reading
             if (m_tiffHandle) { TiffUnload(m_tiffHandle); m_tiffHandle = nullptr; }
             m_tiffHandle = TiffLoad(m_fileName.c_str());
@@ -103,7 +94,6 @@ namespace NsImageIO
                 result = TiffDecode(m_tiffHandle, 0, img,
                                     m_width, m_height, m_channels);
             }
-            } // end raw-reroute else block
         }
         else if (m_desc == "gif" || m_format == imageinfo::kFormatGif) {
             // Close previous handle if re-reading
