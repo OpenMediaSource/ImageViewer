@@ -125,10 +125,18 @@ namespace NsImageIO
                  m_desc == "avif" || m_format == imageinfo::kFormatAvif) {
             result = HeifRead(m_fileName.c_str(), m_width, m_height, m_channels, img);
         }
-        else {
-              ///< Owns decoded pixel buffer (stb_image)，need own untill app closed
+        else
+        {
+            // no specialized reader matched — fall through to stb_image
+            result = IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+        }
+
+        // stb_image fallback: JPEG, PNG, BMP, TGA, PSD, HDR — also retries
+        // files the specialized readers failed to decode
+        if (result != IMAGE_ERROR_OK)
+        {
+            ///< Owns decoded pixel buffer (stb_image)，need own untill app closed
             static std::shared_ptr<unsigned char> m_shared_buf = nullptr;
-            // stb_image fallback: JPEG, PNG, BMP, TGA, PSD, HDR
             img = stbi_load(m_fileName.c_str(), &m_width, &m_height, &m_channels, 0);
             if (img) {
                 m_shared_buf = std::shared_ptr<unsigned char>(img, stbi_image_free);
