@@ -103,18 +103,28 @@ if(WIN32)
         # GUI subsystem, but the program defines main() rather than WinMain().
         target_link_options(${TARGET} PRIVATE /ENTRY:mainCRTStartup)
     endif()
-    # Statically link MinGW runtime
-    target_link_options(${TARGET} PRIVATE
-        -static-libgcc
-        -static-libstdc++
-        -static
-    )
+    if(MINGW)
+        # Statically link MinGW runtime (GCC-only options; meaningless and
+        # warning-producing on MSVC builds, including ARM64).
+        target_link_options(${TARGET} PRIVATE
+            -static-libgcc
+            -static-libstdc++
+            -static
+        )
+    endif()
+
+    # Package name reflects the target architecture (VS: -A ARM64/x64).
+    if(CMAKE_GENERATOR_PLATFORM MATCHES "ARM64")
+        set(WIN_PACKAGE_NAME "ImageViewer-win-arm64-portable")
+    else()
+        set(WIN_PACKAGE_NAME "ImageViewer-win64-portable")
+    endif()
 
     add_custom_target(package_ImageViewApp_portable
         COMMAND ${CMAKE_COMMAND}
             -DAPP_EXE=$<TARGET_FILE:${TARGET}>
             -DOUTPUT_ROOT=${CMAKE_BINARY_DIR}/dist
-            -DPACKAGE_NAME=ImageViewer-win64-portable
+            -DPACKAGE_NAME=${WIN_PACKAGE_NAME}
             -DRESOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/res
             -DUTILS_EXES="$<TARGET_FILE:formattrans>|$<TARGET_FILE:scale>|$<TARGET_FILE:rotate>|$<TARGET_FILE:imgproc>"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/../cmake/package.cmake

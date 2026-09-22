@@ -333,6 +333,18 @@ cmake -S . -B build -G "Visual Studio 17 2022"
 cmake --build build --parallel 8 --config Release
 ```
 
+##### Windows on ARM64
+
+使用 VS 2022 的 ARM64 平台生成（与 x64 构建目录相互独立，避免缓存冲突）：
+
+```bash
+cmake -S . -B build-arm64 -G "Visual Studio 17 2022" -A ARM64
+cmake --build build-arm64 --parallel 8 --config Release
+```
+
+> 说明：libwebp 在 ARM64 上自动使用 NEON 路径（SSE/AVX 源码被排除）；便携包名为
+> `ImageViewer-win-arm64-portable`。运行验证需在 ARM64 设备（或 Windows on ARM 模拟器）上进行。
+
 ### Linux
 
 #### 预安装
