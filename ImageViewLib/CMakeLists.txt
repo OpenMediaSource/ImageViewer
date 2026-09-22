@@ -64,17 +64,16 @@ add_library(ImageView STATIC ${SRC_FILE} $<TARGET_OBJECTS:ImageIO>)
 target_link_libraries(ImageView PUBLIC ImageGL)
 
 # ---- libwebp linkage ----
-if(WebP_FOUND)
-    target_compile_definitions(ImageView PRIVATE HAS_LIBWEBP)
-    target_link_libraries(ImageView PRIVATE ${WebP_LIBRARIES})
+# The `webp` INTERFACE target (io/CMakeLists.txt) carries HAS_LIBWEBP, the
+# install include dir and the webp_build ordering.
+if(TARGET webp)
+    target_link_libraries(ImageView PRIVATE webp)
 endif()
 
 # ---- libheif linkage ----
+# The `heif` INTERFACE target (io/CMakeLists.txt) carries the include dirs,
+# HAS_LIBHEIF/LIBHEIF_STATIC_BUILD definitions and the heif_build ordering.
 if(TARGET heif)
-    target_include_directories(ImageView PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/io/libheif/libheif
-        ${CMAKE_CURRENT_SOURCE_DIR}/io/libheif/libheif/api)
-    target_compile_definitions(ImageView PRIVATE HAS_LIBHEIF)
     target_link_libraries(ImageView PRIVATE heif)
 endif()
 
