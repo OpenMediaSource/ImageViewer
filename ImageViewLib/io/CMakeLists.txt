@@ -54,7 +54,7 @@ if(WITH_LIBWEBP)
             # step fails if those archives are missing. The tools are all OFF,
             # so ALL only adds those two small libraries.
             BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG>
-            INSTALL_COMMAND ${CMAKE_COMMAND} --install . --config $<CONFIG> --prefix ${WEBP_INSTALL_DIR}
+            INSTALL_COMMAND ${CMAKE_COMMAND} --install . --config $<CONFIG> --prefix ${WEBP_INSTALL_DIR}/$<CONFIG>
             BUILD_ALWAYS OFF
         )
         set_property(TARGET webp_build PROPERTY FOLDER "third-party")
@@ -67,18 +67,26 @@ if(WITH_LIBWEBP)
         # the prefix instead of the (main-project) CMAKE_STATIC_LIBRARY_PREFIX.
         # The artifacts only exist after webp_build runs — paths are recorded
         # now and the build order is enforced via the webp -> webp_build
-        # dependency.
-        set(WEBP_ARCHIVE     ${WEBP_INSTALL_DIR}/lib/libwebp${CMAKE_STATIC_LIBRARY_SUFFIX})
-        set(SHARPYUV_ARCHIVE ${WEBP_INSTALL_DIR}/lib/libsharpyuv${CMAKE_STATIC_LIBRARY_SUFFIX})
+        # dependency. Each config installs into its own subdirectory so
+        # multi-config generators (VS) never mix Debug/Release CRT variants.
+        set(WEBP_ARCHIVE_NAME     libwebp${CMAKE_STATIC_LIBRARY_SUFFIX})
+        set(SHARPYUV_ARCHIVE_NAME libsharpyuv${CMAKE_STATIC_LIBRARY_SUFFIX})
 
         add_library(sharpyuv_static STATIC IMPORTED GLOBAL)
-        set_target_properties(sharpyuv_static PROPERTIES
-            IMPORTED_LOCATION ${SHARPYUV_ARCHIVE})
-
         add_library(webp_static STATIC IMPORTED GLOBAL)
+        foreach(_cfg Debug Release RelWithDebInfo MinSizeRel)
+            string(TOUPPER "${_cfg}" _cfgU)
+            set_target_properties(sharpyuv_static PROPERTIES
+                IMPORTED_LOCATION_${_cfgU} "${WEBP_INSTALL_DIR}/${_cfg}/lib/${SHARPYUV_ARCHIVE_NAME}")
+            set_target_properties(webp_static PROPERTIES
+                IMPORTED_LOCATION_${_cfgU} "${WEBP_INSTALL_DIR}/${_cfg}/lib/${WEBP_ARCHIVE_NAME}")
+        endforeach()
+        # Any other config maps to the Release artifacts as a fallback.
+        set_target_properties(sharpyuv_static PROPERTIES
+            IMPORTED_LOCATION "${WEBP_INSTALL_DIR}/Release/lib/${SHARPYUV_ARCHIVE_NAME}")
         set_target_properties(webp_static PROPERTIES
-            IMPORTED_LOCATION ${WEBP_ARCHIVE}
-            INTERFACE_INCLUDE_DIRECTORIES ${WEBP_INSTALL_DIR}/include
+            IMPORTED_LOCATION "${WEBP_INSTALL_DIR}/Release/lib/${WEBP_ARCHIVE_NAME}"
+            INTERFACE_INCLUDE_DIRECTORIES ${WEBP_INSTALL_DIR}/$<CONFIG>/include
             INTERFACE_COMPILE_DEFINITIONS HAS_LIBWEBP
             INTERFACE_LINK_LIBRARIES sharpyuv_static)
         if(NOT WIN32)
@@ -136,7 +144,6 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
             set(LIBHEIF_SOURCE_DIR  ${CMAKE_CURRENT_SOURCE_DIR}/libheif)
             set(LIBHEIF_BUILD_DIR   ${CMAKE_CURRENT_BINARY_DIR}/libheif-build)
             set(LIBHEIF_INSTALL_DIR ${CMAKE_CURRENT_BINARY_DIR}/libheif-install)
-
             # Upstream unconditionally defines LIBHEIF_EXPORTS (PUBLIC), which
             # would decorate the API with dllexport even for a static build —
             # LIBHEIF_STATIC_BUILD keeps LIBHEIF_API empty there too.
@@ -161,22 +168,30 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
                     -DCMAKE_CXX_FLAGS=${LIBHEIF_STATIC_DEF}
                 # Only the library itself — skip heifio/examples/etc.
                 BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG> --target heif
-                INSTALL_COMMAND ${CMAKE_COMMAND} --install . --config $<CONFIG> --prefix ${LIBHEIF_INSTALL_DIR}
+                INSTALL_COMMAND ${CMAKE_COMMAND} --install . --config $<CONFIG> --prefix ${LIBHEIF_INSTALL_DIR}/$<CONFIG>
                 BUILD_ALWAYS OFF
             )
             set_property(TARGET heif_build PROPERTY FOLDER "third-party")
 
             # --- Stage 2: link the produced static library.
-            # Install layout: <prefix>/include/libheif/*.h (heif_version.h
-            # included) + <prefix>/lib/<prefix>heif<suffix>. The artifact only
-            # exists after heif_build runs — the path is recorded now and the
+            # Install layout: <prefix>/<config>/include/libheif/*.h
+            # (heif_version.h included) + <prefix>/<config>/lib/heif.lib. Each
+            # config gets its own subdirectory so multi-config generators (VS)
+            # never mix Debug/Release CRT variants. The artifact only exists
+            # after heif_build runs — the path is recorded now and the
             # ordering is enforced via the heif -> heif_build dependency.
-            set(LIBHEIF_ARCHIVE ${LIBHEIF_INSTALL_DIR}/lib/${CMAKE_STATIC_LIBRARY_PREFIX}heif${CMAKE_STATIC_LIBRARY_SUFFIX})
+            set(LIBHEIF_ARCHIVE_NAME ${CMAKE_STATIC_LIBRARY_PREFIX}heif${CMAKE_STATIC_LIBRARY_SUFFIX})
 
             add_library(heif_static STATIC IMPORTED GLOBAL)
+            foreach(_cfg Debug Release RelWithDebInfo MinSizeRel)
+                string(TOUPPER "${_cfg}" _cfgU)
+                set_target_properties(heif_static PROPERTIES
+                    IMPORTED_LOCATION_${_cfgU} "${LIBHEIF_INSTALL_DIR}/${_cfg}/lib/${LIBHEIF_ARCHIVE_NAME}")
+            endforeach()
+            # Any other config maps to the Release artifacts as a fallback.
             set_target_properties(heif_static PROPERTIES
-                IMPORTED_LOCATION ${LIBHEIF_ARCHIVE}
-                INTERFACE_INCLUDE_DIRECTORIES ${LIBHEIF_INSTALL_DIR}/include
+                IMPORTED_LOCATION "${LIBHEIF_INSTALL_DIR}/Release/lib/${LIBHEIF_ARCHIVE_NAME}"
+                INTERFACE_INCLUDE_DIRECTORIES ${LIBHEIF_INSTALL_DIR}/$<CONFIG>/include
                 INTERFACE_COMPILE_DEFINITIONS LIBHEIF_STATIC_BUILD)
 
             # Keep the public target name `heif` so downstream link logic is
