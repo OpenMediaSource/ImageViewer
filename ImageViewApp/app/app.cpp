@@ -433,7 +433,10 @@ namespace Application
         int cur_out_idx = 0;
         int last_out_idx = 0;
 
+        // supportedFormats == decodable (input); writableFormats == encodable
+        // (output). The output dropdown must only list writableFormats.
         std::vector<int> supportedFormats;
+        std::vector<int> writableFormats;
     }BatchContext;
 
     // Forward declaration (defined later in this file)
@@ -475,12 +478,19 @@ namespace Application
     // ========================================================================
     static bool IsImageFile(const std::string& path)
     {
-        static const std::vector<std::string> extensions = {
-            ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tiff", ".tif",
-            ".webp", ".heif", ".heic", ".avif", ".ppm", ".xbm", ".xpm",
-            ".ico", ".cur", ".qoi", ".dds", ".jp2", ".j2k", ".ktx", ".icns",
-            ".nef", ".cr2", ".arw", ".dng", ".orf", ".rw2", ".pef", ".raf", ".srw", ".crw"
-        };
+        // Derived from the library's decodable *file* formats, so the open /
+        // drag-drop filter stays in sync with actual codec support (and drops
+        // extensions no decoder handles, e.g. .svg / .jp2). Raw pixel formats
+        // (RGB/YUV/BAYER) are intentionally excluded.
+        static const std::vector<std::string> extensions = [] {
+            std::vector<std::string> exts;
+            for (int f : NsFormat::queryReadableFormats()) {
+                if (!NsFormat::isNormalFormat(f)) continue;
+                for (const std::string& s : NsFormat::getSubfixFromFormat(f))
+                    exts.push_back("." + s);
+            }
+            return exts;
+        }();
         std::string lower = path;
         std::transform(lower.begin(), lower.end(), lower.begin(),
             [](unsigned char c) { return (char)std::tolower(c); });
@@ -1153,6 +1163,19 @@ namespace Application
             ImGuiFileDialog::Instance()->Close();
         }
     }
+    // Short read/write capability marker appended to format combo labels.
+    // ASCII on purpose so no new i18n entries are required:
+    //   (RW) read+write, (R) read-only, (W) write-only.
+    static const char* FormatCapabilitySuffix(int format)
+    {
+        bool readable = NsFormat::isFormatReadable(format);
+        bool writable = NsFormat::isFormatWritable(format);
+        if (readable && writable) return " (RW)";
+        if (readable)             return " (R)";
+        if (writable)             return " (W)";
+        return "";
+    }
+
     static void RenderImageSettingWindow(ImageContext* imgCtx)
     {
         ImVec2 frameSize = ImGui::GetMainViewport()->Size;
@@ -1199,15 +1222,17 @@ namespace Application
                 _T("image height here\n"));
             static ImGuiComboFlags flags = 0;
             flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
-            std::vector<int> items = NsFormat::querySupportFormats();
+            std::vector<int> items = NsFormat::queryReadableFormats();
             // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
-            std::string combo_preview_value = NsFormat::mapFormatToString(imgCtx->format);
+            std::string combo_preview_value = NsFormat::mapFormatToString(imgCtx->format)
+                + FormatCapabilitySuffix(imgCtx->format);
             if (ImGui::BeginCombo(_T("format"), combo_preview_value.c_str(), flags))
             {
                 for (int n = 0; n < items.size(); n++)
                 {
                     const bool is_selected = (imgCtx->cur_selected_idx == n);
-                    std::string str = NsFormat::mapFormatToString(items[n]);
+                    std::string str = NsFormat::mapFormatToString(items[n])
+                        + FormatCapabilitySuffix(items[n]);
                     // const bool is_selected = (str.compare(combo_preview_value) == 0);
                     if (ImGui::Selectable(str.c_str(), is_selected))
                         imgCtx->cur_selected_idx = n;
@@ -1260,18 +1285,21 @@ namespace Application
             _T("image height here\n"));
         static ImGuiComboFlags flags = 0;
         flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
-        std::vector<int> items = NsFormat::querySupportFormats();
+        // Only writable formats may be selected as the conversion output.
+        std::vector<int> items = NsFormat::queryWritableFormats();
         if (imgCtx->cur_out_idx < 0 || imgCtx->cur_out_idx >= (int)items.size())
             imgCtx->cur_out_idx = 0;
         int format = items[imgCtx->cur_out_idx];
         // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
-        std::string combo_preview_value = NsFormat::mapFormatToString(format);
+        std::string combo_preview_value = NsFormat::mapFormatToString(format)
+            + FormatCapabilitySuffix(format);
         if (ImGui::BeginCombo(_T("format"), combo_preview_value.c_str(), flags))
         {
             for (int n = 0; n < (int)items.size(); n++)
             {
                 const bool is_selected = (imgCtx->cur_out_idx == n);
-                std::string str = NsFormat::mapFormatToString(items[n]);
+                std::string str = NsFormat::mapFormatToString(items[n])
+                    + FormatCapabilitySuffix(items[n]);
                 if (ImGui::Selectable(str.c_str(), is_selected))
                     imgCtx->cur_out_idx = n;
                 // Set the initial focus when opening the combo (scrolling + keyboard navigation focus)
@@ -2098,7 +2126,8 @@ namespace Application
     // ========================================================================
     static void RenderBatchConvertWindow(BatchContext* batchCtx)
     {
-        std::vector<int> fmtItems = batchCtx->supportedFormats;
+        // Output dropdown lists only writable formats; input stays readable.
+        std::vector<int> fmtItems = batchCtx->writableFormats;
         bool running = batchCtx->batchRunning.load();
         ImVec2 viewportSize = ImGui::GetMainViewport()->Size;
         float menuBarHeight = ImGui::GetFrameHeight();
@@ -2205,14 +2234,16 @@ namespace Application
                     flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
                     std::vector<int> items = batchCtx->supportedFormats;
                     // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
-                    std::string combo_preview_value = NsFormat::mapFormatToString(items[batchCtx->last_in_idx]);
+                    std::string combo_preview_value = NsFormat::mapFormatToString(items[batchCtx->last_in_idx])
+                        + FormatCapabilitySuffix(items[batchCtx->last_in_idx]);
                     ImGui::PushItemWidth(100);
                     if (ImGui::BeginCombo(_T("format"), combo_preview_value.c_str(), flags))
                     {
                         for (int n = 0; n < items.size(); n++)
                         {
                             const bool is_selected = (batchCtx->cur_in_idx == n);
-                            std::string str = NsFormat::mapFormatToString(items[n]);
+                            std::string str = NsFormat::mapFormatToString(items[n])
+                                + FormatCapabilitySuffix(items[n]);
                             // const bool is_selected = (str.compare(combo_preview_value) == 0);
                             if (ImGui::Selectable(str.c_str(), is_selected))
                                 batchCtx->cur_in_idx = n;
@@ -2275,7 +2306,8 @@ namespace Application
         ImGui::SameLine();
         ImGui::TextUnformatted(_T("Output Format"));
         ImGui::SameLine();
-        std::string previewOutFmt = NsFormat::mapFormatToString(fmtItems[batchCtx->last_out_idx]);
+        std::string previewOutFmt = NsFormat::mapFormatToString(fmtItems[batchCtx->last_out_idx])
+            + FormatCapabilitySuffix(fmtItems[batchCtx->last_out_idx]);
         ImGui::PushItemWidth(200);
         ImGuiComboFlags comboFlags = 0;
         if (ImGui::BeginCombo("##outFormat", previewOutFmt.c_str(), comboFlags))
@@ -2283,7 +2315,8 @@ namespace Application
             for (int n = 0; n < (int)fmtItems.size(); n++)
             {
                 bool sel = (batchCtx->cur_out_idx == n);
-                std::string s = NsFormat::mapFormatToString(fmtItems[n]);
+                std::string s = NsFormat::mapFormatToString(fmtItems[n])
+                    + FormatCapabilitySuffix(fmtItems[n]);
                 if (ImGui::Selectable(s.c_str(), sel))
                     batchCtx->cur_out_idx = n;
                 if (sel) ImGui::SetItemDefaultFocus();
@@ -2503,7 +2536,8 @@ namespace Application
         appContext.imageBits.reset();
         memset(appContext.imageContext, 0, sizeof(appContext.imageContext));
         appContext.supportedFormats.reserve(256);
-        appContext.supportedFormats = NsFormat::querySupportFormats();
+        appContext.supportedFormats = NsFormat::queryReadableFormats();
+        appContext.writableFormats = NsFormat::queryWritableFormats();
 #ifndef NDEBUG
         LoadFilesFromFileList();
 #endif
@@ -2541,10 +2575,30 @@ namespace Application
             {
                 appContext.batchContext = new BatchContext();
                 appContext.batchContext->supportedFormats = appContext.supportedFormats;
-                appContext.batchContext->last_in_idx=NsFormat::getIndexFromFormat(appContext.batchContext->batchInputFormat);
-                appContext.batchContext->cur_in_idx=NsFormat::getIndexFromFormat(appContext.batchContext->batchInputFormat);
-                appContext.batchContext->last_out_idx=NsFormat::getIndexFromFormat(appContext.batchContext->batchOutputFormat);
-                appContext.batchContext->cur_out_idx=NsFormat::getIndexFromFormat(appContext.batchContext->batchOutputFormat);
+                appContext.batchContext->writableFormats = appContext.writableFormats;
+                {
+                    int inIdx = NsFormat::getFormatIndexIn(appContext.batchContext->supportedFormats,
+                                                           appContext.batchContext->batchInputFormat);
+                    if (inIdx < 0) {
+                        inIdx = 0;
+                        if (!appContext.batchContext->supportedFormats.empty())
+                            appContext.batchContext->batchInputFormat =
+                                appContext.batchContext->supportedFormats[0];
+                    }
+                    appContext.batchContext->last_in_idx = inIdx;
+                    appContext.batchContext->cur_in_idx = inIdx;
+
+                    int outIdx = NsFormat::getFormatIndexIn(appContext.batchContext->writableFormats,
+                                                            appContext.batchContext->batchOutputFormat);
+                    if (outIdx < 0) {
+                        outIdx = 0;
+                        if (!appContext.batchContext->writableFormats.empty())
+                            appContext.batchContext->batchOutputFormat =
+                                appContext.batchContext->writableFormats[0];
+                    }
+                    appContext.batchContext->last_out_idx = outIdx;
+                    appContext.batchContext->cur_out_idx = outIdx;
+                }
             }
             RenderBatchConvertWindow(appContext.batchContext);
         }

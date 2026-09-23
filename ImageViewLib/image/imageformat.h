@@ -224,6 +224,48 @@ namespace NsFormat
     /** @return true if the format is a Bayer RAW format. */
     bool isRAWFormat(int format);
 
+    // -----------------------------------------------------------------------
+    // Read/write capability flags. Raw pixel formats (YUV/RGB/GRAY/BAYER)
+    // are always both; file formats depend on the available codecs and are
+    // accurate at build time (optional libwebp/libheif/LibRaw included).
+    // -----------------------------------------------------------------------
+    enum FormatCapability {
+        FORMAT_CAP_NONE  = 0,
+        FORMAT_CAP_READ  = 1 << 0,
+        FORMAT_CAP_WRITE = 1 << 1
+    };
+
+    /**
+     * @brief Capability bitmask for a format (0 if the format is unknown).
+     */
+    unsigned int getFormatCapability(int format);
+
+    /** @return true if the format can be decoded. */
+    bool isFormatReadable(int format);
+
+    /** @return true if the format can be encoded / written. */
+    bool isFormatWritable(int format);
+
+    /**
+     * @brief Query the list of decodable formats (map order preserved).
+     * @return Vector of format enum values.
+     */
+    std::vector<int> queryReadableFormats();
+
+    /**
+     * @brief Query the list of writable formats (map order preserved).
+     * @return Vector of format enum values.
+     */
+    std::vector<int> queryWritableFormats();
+
+    /**
+     * @brief Find the position of a format inside a format list.
+     * @param formats  Format list (e.g. from queryWritableFormats()).
+     * @param format   Format enum value to locate.
+     * @return Index in the list, or -1 if absent.
+     */
+    int getFormatIndexIn(const std::vector<int>& formats, int format);
+
     /**
      * @brief Query the list of all supported ImgFormat values.
      * @return Vector of format enum values.

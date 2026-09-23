@@ -130,6 +130,8 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 
 > JPEG 2000（`.jp2` `.j2k` `.jph` `.jpx`）可被探测，但当前不支持解码；DDS 的 DX10 / BC6H / BC7、KTX 压缩纹理与 KTX2 亦未支持。
 
+格式的读/写能力由 `NsFormat::isFormatReadable()` / `isFormatWritable()` 查询（可选库缺失时对应格式能力为 0）。GUI 中转换/批处理的**输出下拉仅列出可写格式**，输入与格式选择器**仅列出可读格式**，格式名后附带 `(RW)`（读写）/`(R)`（只读）/`(W)`（只写）标记。可用 `queryReadableFormats()` / `queryWritableFormats()` 获取对应格式列表。
+
 ### RGB 格式系列
 
 `RGBA` `BGRA` `ARGB` `ABGR` `RGBX` `BGRX` `XRGB` `XBGR` `RGB24` `BGR24` `RGBP` `BGRP` `RGB565` `BGR565` `ARGB64` `ABGR64` `AR30` `AB30` `ARGB4` `XRGB4` `A1RGB5` `X1RGB5`

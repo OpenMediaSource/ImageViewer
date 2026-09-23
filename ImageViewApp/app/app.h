@@ -55,8 +55,12 @@ namespace Application
         AppMode currentMode = MODE_VIEWER;
 
         struct _BatchContext* batchContext;
-        
+
+        // Formats the app may present. supportedFormats == decodable formats
+        // (used for input/format selectors); writableFormats == encodable
+        // formats (used for the conversion output dropdowns).
         std::vector<int> supportedFormats;
+        std::vector<int> writableFormats;
     }AppContext;
     static void RenderWindowMenuBar(AppContext* APPCtx);
     APPStatus RenderUi();

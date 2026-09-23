@@ -388,6 +388,44 @@ TEST(ImageFormats, KtxRgbaDecode)
     remove("test_fmt.ktx");
 }
 
+TEST(ImageFormats, FormatCapabilityQuery)
+{
+    // File formats with an encoder must be writable; decode-only ones not.
+    EXPECT_TRUE(NsFormat::isFormatReadable(NsFormat::IMAGE_FORMAT_PNG));
+    EXPECT_TRUE(NsFormat::isFormatWritable(NsFormat::IMAGE_FORMAT_PNG));
+
+    EXPECT_TRUE(NsFormat::isFormatReadable(NsFormat::IMAGE_FORMAT_QOI));
+    EXPECT_FALSE(NsFormat::isFormatWritable(NsFormat::IMAGE_FORMAT_QOI));
+    EXPECT_TRUE(NsFormat::isFormatReadable(NsFormat::IMAGE_FORMAT_ICO));
+    EXPECT_FALSE(NsFormat::isFormatWritable(NsFormat::IMAGE_FORMAT_ICO));
+    EXPECT_TRUE(NsFormat::isFormatReadable(NsFormat::IMAGE_FORMAT_ICNS));
+    EXPECT_FALSE(NsFormat::isFormatWritable(NsFormat::IMAGE_FORMAT_ICNS));
+    EXPECT_TRUE(NsFormat::isFormatReadable(NsFormat::IMAGE_FORMAT_DDS));
+    EXPECT_FALSE(NsFormat::isFormatWritable(NsFormat::IMAGE_FORMAT_DDS));
+    EXPECT_TRUE(NsFormat::isFormatReadable(NsFormat::IMAGE_FORMAT_KTX));
+    EXPECT_FALSE(NsFormat::isFormatWritable(NsFormat::IMAGE_FORMAT_KTX));
+
+    // RAW is decode-only; unknown formats have no capability.
+    EXPECT_FALSE(NsFormat::isFormatWritable(NsFormat::IMAGE_FORMAT_RAW));
+    EXPECT_EQ(NsFormat::getFormatCapability(NsFormat::IMAGE_FORMAT_NONE), 0u);
+    EXPECT_FALSE(NsFormat::isFormatReadable(NsFormat::IMAGE_FORMAT_NONE));
+
+    std::vector<int> writable = NsFormat::queryWritableFormats();
+    std::vector<int> readable = NsFormat::queryReadableFormats();
+
+    EXPECT_EQ(NsFormat::getFormatIndexIn(writable, NsFormat::IMAGE_FORMAT_QOI), -1);
+    EXPECT_EQ(NsFormat::getFormatIndexIn(writable, NsFormat::IMAGE_FORMAT_ICO), -1);
+    EXPECT_EQ(NsFormat::getFormatIndexIn(writable, NsFormat::IMAGE_FORMAT_KTX), -1);
+    EXPECT_EQ(NsFormat::getFormatIndexIn(writable, NsFormat::IMAGE_FORMAT_RAW), -1);
+    EXPECT_NE(NsFormat::getFormatIndexIn(writable, NsFormat::IMAGE_FORMAT_PNG), -1);
+    EXPECT_NE(NsFormat::getFormatIndexIn(readable, NsFormat::IMAGE_FORMAT_QOI), -1);
+    EXPECT_EQ(NsFormat::getFormatIndexIn(readable, NsFormat::IMAGE_FORMAT_NONE), -1);
+
+    // Every listed format must report the corresponding capability.
+    for (int f : writable) EXPECT_TRUE(NsFormat::isFormatWritable(f)) << f;
+    for (int f : readable) EXPECT_TRUE(NsFormat::isFormatReadable(f)) << f;
+}
+
 TEST(ImageFormats, ImProbeMapsNewFormats)
 {
     const int w = 2, h = 2;

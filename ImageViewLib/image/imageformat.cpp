@@ -17,7 +17,29 @@ namespace NsFormat
 		int depth;
 		int planes;
 		std::vector<std::string> subfix;
+		// Default: readable and writable. Overridden per entry below for
+		// decode-only formats and for optional codecs that may be absent.
+		unsigned int caps = FORMAT_CAP_READ | FORMAT_CAP_WRITE;
 	}FormatDesCription;
+
+	// Capability shortcuts for codecs gated at build time. The HAS_* macros
+	// reach this translation unit through the ImageView target's link
+	// interface (see ImageViewLib/CMakeLists.txt).
+#ifdef HAS_LIBWEBP
+#define CAP_WEBP (FORMAT_CAP_READ | FORMAT_CAP_WRITE)
+#else
+#define CAP_WEBP (FORMAT_CAP_NONE)
+#endif
+#ifdef HAS_LIBHEIF
+#define CAP_HEIF (FORMAT_CAP_READ | FORMAT_CAP_WRITE)
+#else
+#define CAP_HEIF (FORMAT_CAP_NONE)
+#endif
+#ifdef HAS_LIBRAW
+#define CAP_RAW (FORMAT_CAP_READ)
+#else
+#define CAP_RAW (FORMAT_CAP_NONE)
+#endif
 
 	std::map<std::string, FormatDesCription> formatStringMap = {
 		{"PNG", {IMAGE_FORMAT_PNG,-1,8,1, {"png"}}},
@@ -30,15 +52,16 @@ namespace NsFormat
 		{"XBM", {IMAGE_FORMAT_XBM,-1,8,1, {"xbm"}}},
 		{"XPM", {IMAGE_FORMAT_XPM,-1,8,1, {"xpm"}}},
 		{"TIFF", {IMAGE_FORMAT_TIFF,-1,8,1, {"tif", "tiff"}}},
-		{"WEBP", {IMAGE_FORMAT_WEBP,-1,8,1, {"webp"}}},
-		{"HEIF", {IMAGE_FORMAT_HEIF,-1,8,1, {"heif", "heic", "hif"}}},
-		{"AVIF", {IMAGE_FORMAT_AVIF,-1,8,1, {"avif"}}},
-		{"RAW", {IMAGE_FORMAT_RAW,-1,8,1, {"raw", "arw", "cr2", "cr3", "dng", "nef", "orf", "rw2", "srw"}}},
-		{"QOI", {IMAGE_FORMAT_QOI,-1,8,1, {"qoi"}}},
-		{"ICO", {IMAGE_FORMAT_ICO,-1,8,1, {"ico", "cur"}}},
-		{"ICNS", {IMAGE_FORMAT_ICNS,-1,8,1, {"icns"}}},
-		{"DDS", {IMAGE_FORMAT_DDS,-1,8,1, {"dds"}}},
-		{"KTX", {IMAGE_FORMAT_KTX,-1,8,1, {"ktx"}}},
+		{"WEBP", {IMAGE_FORMAT_WEBP,-1,8,1, {"webp"}, CAP_WEBP}},
+		{"HEIF", {IMAGE_FORMAT_HEIF,-1,8,1, {"heif", "heic", "hif"}, CAP_HEIF}},
+		{"AVIF", {IMAGE_FORMAT_AVIF,-1,8,1, {"avif"}, CAP_HEIF}},
+		{"RAW", {IMAGE_FORMAT_RAW,-1,8,1, {"raw", "arw", "cr2", "cr3", "dng", "nef", "orf", "rw2", "srw", "pef", "raf", "crw"}, CAP_RAW}},
+		// Decode-only formats (no encoder in the library yet).
+		{"QOI", {IMAGE_FORMAT_QOI,-1,8,1, {"qoi"}, FORMAT_CAP_READ}},
+		{"ICO", {IMAGE_FORMAT_ICO,-1,8,1, {"ico", "cur"}, FORMAT_CAP_READ}},
+		{"ICNS", {IMAGE_FORMAT_ICNS,-1,8,1, {"icns"}, FORMAT_CAP_READ}},
+		{"DDS", {IMAGE_FORMAT_DDS,-1,8,1, {"dds"}, FORMAT_CAP_READ}},
+		{"KTX", {IMAGE_FORMAT_KTX,-1,8,1, {"ktx"}, FORMAT_CAP_READ}},
 		// YUV series
 		/*
 		YUV,AYUV,444P,YV24,YV32,Y410,Y416,YUY2
@@ -169,6 +192,55 @@ namespace NsFormat
 			suppotedFmts.push_back(des.format);
 		}
 		return suppotedFmts;
+	}
+	unsigned int getFormatCapability(int format)
+	{
+		std::map<std::string, FormatDesCription>::iterator it;
+		for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)
+		{
+			if (it->second.format == format)
+				return it->second.caps;
+		}
+		return FORMAT_CAP_NONE;
+	}
+	bool isFormatReadable(int format)
+	{
+		return (getFormatCapability(format) & FORMAT_CAP_READ) != 0;
+	}
+	bool isFormatWritable(int format)
+	{
+		return (getFormatCapability(format) & FORMAT_CAP_WRITE) != 0;
+	}
+	std::vector<int> queryReadableFormats()
+	{
+		std::vector<int> formats;
+		std::map<std::string, FormatDesCription>::iterator it;
+		for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)
+		{
+			if (it->second.caps & FORMAT_CAP_READ)
+				formats.push_back(it->second.format);
+		}
+		return formats;
+	}
+	std::vector<int> queryWritableFormats()
+	{
+		std::vector<int> formats;
+		std::map<std::string, FormatDesCription>::iterator it;
+		for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)
+		{
+			if (it->second.caps & FORMAT_CAP_WRITE)
+				formats.push_back(it->second.format);
+		}
+		return formats;
+	}
+	int getFormatIndexIn(const std::vector<int>& formats, int format)
+	{
+		for (size_t i = 0; i < formats.size(); i++)
+		{
+			if (formats[i] == format)
+				return (int)i;
+		}
+		return -1;
 	}
 	bool isNormalFormat(int format)
 	{
