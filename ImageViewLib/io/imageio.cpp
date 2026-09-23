@@ -69,8 +69,18 @@ namespace NsImageIO
         unsigned char* img = NULL;
         int result = IMAGE_ERROR_OK;
 
+        // PpmRead re-derives the actual type from the file magic; the passed
+        // type is only a hint for the expected family (P4/P5/P6).
         if (m_desc == "pbm" || m_format == imageinfo::kFormatPbm) {
             int type = PPMType_FMT_P4;
+            result = PpmRead(m_fileName.c_str(), m_width, m_height, m_channels, type, img);
+        }
+        else if (m_desc == "pgm" || m_format == imageinfo::kFormatPgm) {
+            int type = PPMType_FMT_P5;
+            result = PpmRead(m_fileName.c_str(), m_width, m_height, m_channels, type, img);
+        }
+        else if (m_desc == "ppm" || m_format == imageinfo::kFormatPpm) {
+            int type = PPMType_FMT_P6;
             result = PpmRead(m_fileName.c_str(), m_width, m_height, m_channels, type, img);
         }
 #ifdef HAS_LIBRAW
@@ -136,11 +146,11 @@ namespace NsImageIO
         // files the specialized readers failed to decode
         if (result != IMAGE_ERROR_OK)
         {
-            ///< Owns decoded pixel buffer (stb_image)，need own untill app closed
-            static std::shared_ptr<unsigned char> m_shared_buf = nullptr;
+            // Owns the decoded pixel buffer (stb_image) for this reader
+            // instance; freed on re-decode or when the reader is destroyed.
             img = stbi_load(m_fileName.c_str(), &m_width, &m_height, &m_channels, 0);
             if (img) {
-                m_shared_buf = std::shared_ptr<unsigned char>(img, stbi_image_free);
+                m_ownBuf = std::shared_ptr<unsigned char>(img, stbi_image_free);
                 result = IMAGE_ERROR_OK;
             } else {
                 result = IMAGE_ERROR_FILE_READ_FAILED;

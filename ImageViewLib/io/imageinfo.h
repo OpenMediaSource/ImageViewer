@@ -1483,23 +1483,33 @@ namespace imageinfo {
     inline bool try_pxm(ReadInterface& ri, size_t length, ImageInfo& info) {
         int index = 0;
         const unsigned int default_length = 256;
-        Buffer buf = ri.read_buffer((off_t)0, default_length);
+        // Clamp the header read to the actual file length: files smaller
+        // than the default 256-byte header would trip read_buffer's bounds
+        // assert (and read out of bounds in release builds).
+        size_t bufLen = (std::min)((size_t)default_length, length);
+        if (bufLen < 11) return false;      // too small to hold "Px\nw h\n"
+        Buffer buf = ri.read_buffer((off_t)0, bufLen);
         unsigned char ch;
-        while (ch = buf.read_u8((off_t)index)) {
+        while (index < static_cast<int>(buf.size()) && (ch = buf.read_u8((off_t)index))) {
             if (ch == '#') {
                 index++;
                 // Discard the rest of the line
-                while (ch = buf.read_u8((off_t)index) && ch != '\n')
+                while (index < static_cast<int>(buf.size()) &&
+                       (ch = buf.read_u8((off_t)index)) && ch != '\n')
                     index++;
             }
             else if (std::isspace(static_cast<unsigned char>(ch))) {
                 // Skip whitespace (space, tab, newline, etc.)
+                index++;
                 continue;
             }
             else {
                 // A valid character is found; put it back and stop skipping
                 break;
             }
+        }
+        if (index + 2 > static_cast<int>(buf.size())) {
+            return false;
         }
         auto buffer = buf.read_string((off_t)index, 2);
         index += 3;
@@ -1517,6 +1527,9 @@ namespace imageinfo {
         }
         int width = 0;
         int height = 0;
+        if (index + 8 > static_cast<int>(buf.size())) {
+            return false;
+        }
         std::string sizeStr = buf.read_string(index, 8);
         index += 8;
         sscanf(sizeStr.c_str(), "%d %d", &width, &height);
@@ -1557,11 +1570,14 @@ namespace imageinfo {
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     inline bool try_xxm(ReadInterface& ri, size_t length, ImageInfo& info) {
         const unsigned int default_length = 256;
-        auto buffer = ri.read_buffer((off_t)0, default_length);
+        // Clamp to the actual file length (see try_pxm): smaller files would
+        // trip read_buffer's bounds assert / read out of bounds.
+        size_t bufLen = (std::min)((size_t)default_length, length);
+        auto buffer = ri.read_buffer((off_t)0, bufLen);
         // Use buffer as string, length is the size (maybe buffer.size() is enough)
         // We'll work with buffer.c_str() up to length.
         // First check XBM
-        std::string bytes_string = buffer.read_string(0, default_length);
+        std::string bytes_string = buffer.read_string(0, bufLen);
         std::istringstream iss(bytes_string);
         std::string line;
         int found_w = -1, found_h = -1;

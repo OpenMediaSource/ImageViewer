@@ -142,13 +142,21 @@ namespace NsImage
         int channels = reader.getChannels();
         int format = (channels == 3 ? IMAGE_FORMAT_RGB24 : IMAGE_FORMAT_RGBA);
         format = (channels == 1 ? IMAGE_FORMAT_Y8 : format);
-        return Mat(width, height, format, data);
+        // Own the pixels: wrap the reader-owned buffer as a non-owning view,
+        // then deep-copy into a self-contained Mat.  Without the clone the
+        // returned Mat would dangle as soon as the reader dies (TIFF/GIF
+        // session buffers) or the next stb decode replaces the shared buffer.
+        Mat view(width, height, format, data);
+        return view.clone();
     }
     Mat ImRead(std::string path, int width, int height, int format)
     {
         unsigned char* data = NULL;
         if (ImRead(path, width, height, format, data) == IMAGE_ERROR_OK)
-            return Mat(width, height, format, data);
+        {
+            Mat view(width, height, format, data);
+            return view.clone();
+        }
         return Mat(0, 0, 0);
     }
     std::vector<Mat> ImReadAll(std::string path)

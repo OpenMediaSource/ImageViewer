@@ -130,19 +130,30 @@ int TiffDecode(TiffHandle handle, int index, unsigned char*& data,
         return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
     }
 
-    uint32_t dataSize = width * height * channels;
+    // 64-bit size math: width*height*channels can wrap in 32-bit int.
+    size_t planeSize = static_cast<size_t>(width) * static_cast<size_t>(height);
+    size_t dataSize = planeSize * static_cast<size_t>(channels);
     unsigned char* buf = static_cast<unsigned char*>(malloc(dataSize));
     if (!buf) {
         TinyTIFFReader_close(tiffr);
         return IMAGE_ERROR_OUT_OF_MEMORY;
     }
 
-    int ok = TinyTIFFReader_getSampleData(tiffr, buf, 0);
-    if (!ok || TinyTIFFReader_wasError(tiffr)) {
-        LOGE("TiffDecode: read error — %s", TinyTIFFReader_getLastError(tiffr));
-        free(buf);
-        TinyTIFFReader_close(tiffr);
-        return IMAGE_ERROR_FILE_READ_FAILED;
+    // TinyTIFF hands out one sample plane (w*h bytes) per getSampleData call,
+    // regardless of the file's chunky/planar storage — interleave the planes
+    // ourselves so RGB/RGBA pages are truly interleaved as the header promises.
+    std::vector<unsigned char> plane(planeSize);
+    for (int s = 0; s < channels; ++s) {
+        if (!TinyTIFFReader_getSampleData(tiffr, plane.data(), s) ||
+            TinyTIFFReader_wasError(tiffr)) {
+            LOGE("TiffDecode: read error (sample %d) — %s", s,
+                 TinyTIFFReader_getLastError(tiffr));
+            free(buf);
+            TinyTIFFReader_close(tiffr);
+            return IMAGE_ERROR_FILE_READ_FAILED;
+        }
+        for (size_t i = 0; i < planeSize; ++i)
+            buf[i * channels + s] = plane[i];
     }
 
     TinyTIFFReader_close(tiffr);

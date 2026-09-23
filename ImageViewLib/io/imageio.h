@@ -98,6 +98,11 @@ namespace NsImageIO
         std::string m_desc = "unknown";
         GifHandle  m_gifHandle  = nullptr;  // GIF session handle
         TiffHandle m_tiffHandle = nullptr;  // TIFF session handle
+        // Owns the last stb_image-decoded buffer for THIS reader instance.
+        // Per-instance (not function-local static): two readers decoding via
+        // the stb fallback no longer free each other's buffers, and the
+        // buffer dies with the reader.
+        std::shared_ptr<unsigned char> m_ownBuf = nullptr;
     };
 
     /**

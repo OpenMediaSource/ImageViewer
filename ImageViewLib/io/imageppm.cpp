@@ -2,7 +2,10 @@
 #include <string>
 #include <string.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <memory>
+#include <vector>
+#include <algorithm>
 #include <assert.h>
 #include "log.h"
 #include "imageppm.h"
@@ -75,10 +78,27 @@ static ImageError readAsciiPixels(FILE* fp, unsigned char* image,
     return IMAGE_ERROR_OK;
 }
 
-static ImageError readBinaryPixels(FILE* fp, unsigned char* image, int byteCount) {
+static ImageError readBinaryPixels(FILE* fp, unsigned char* image, size_t byteCount) {
     size_t n = fread(image, 1, byteCount, fp);
-    if (n != (size_t)byteCount) { LOGE("binary read incomplete"); return IMAGE_ERROR_FILE_READ_FAILED; }
+    if (n != byteCount) { LOGE("binary read incomplete"); return IMAGE_ERROR_FILE_READ_FAILED; }
     return IMAGE_ERROR_OK;
+}
+
+// Unpack a P4 (binary PBM) bitmap into one byte per pixel.
+// Netpbm packs each row MSB-first, (width+7)/8 bytes per row; bit 1 = black.
+// Output convention matches the P1/P2 ASCII path and PpmWrite's P1 writer:
+// nonzero byte = black (255), zero byte = white (0).
+static void unpackPbmBits(const unsigned char* packed, unsigned char* dst,
+                          int width, int height) {
+    int stride = (width + 7) / 8;
+    for (int y = 0; y < height; ++y) {
+        const unsigned char* srcRow = packed + static_cast<size_t>(y) * stride;
+        unsigned char* dstRow = dst + static_cast<size_t>(y) * width;
+        for (int x = 0; x < width; ++x) {
+            int bit = (srcRow[x >> 3] >> (7 - (x & 7))) & 1;
+            dstRow[x] = bit ? 255 : 0;
+        }
+    }
 }
 
 int PpmRead(const char* filename, int& width, int& height,
@@ -90,7 +110,11 @@ int PpmRead(const char* filename, int& width, int& height,
     std::string magic = readPpmToken(fp);
     std::string wStr = readPpmToken(fp);
     std::string hStr = readPpmToken(fp);
-    std::string mvStr = readPpmToken(fp);
+    // P1/P4 (PBM) have no maxval token — pixel data starts right after the
+    // height.  readPpmToken already consumes the single whitespace following
+    // each token, so reading a maxval here would swallow data bytes.
+    bool hasMaxVal = (magic == "P2" || magic == "P3" || magic == "P5" || magic == "P6");
+    std::string mvStr = hasMaxVal ? readPpmToken(fp) : std::string();
 
     if (magic.empty() || wStr.empty() || hStr.empty()) { fclose(fp); return IMAGE_ERROR_FILE_READ_FAILED; }
 
@@ -105,22 +129,36 @@ int PpmRead(const char* filename, int& width, int& height,
     }
 
     width = w; height = h;
-    int bytesPerPixel = 1, pixelCount = w * h, dataSize = 0;
+    // 64-bit guards: crafted headers may declare dimensions up to INT32_MAX;
+    // compute all byte counts in int64 and reject overflows before malloc.
+    const int64_t pixelCount = static_cast<int64_t>(w) * static_cast<int64_t>(h);
+    int bytesPerPixel = 1;
     bool isAscii = false;
+    bool isPackedBits = false;   // P4: bitmap rows, (w+7)/8 bytes per row
     bool localBufOwner = (image == nullptr ? true : false);
 
     if (magic == "P1") { type = PPMType_FMT_P1; channels = 1; bytesPerPixel = 1; isAscii = true; }
     else if (magic == "P2") { type = PPMType_FMT_P2; channels = 1; bytesPerPixel = 1; isAscii = true; }
     else if (magic == "P3") { type = PPMType_FMT_P3; channels = 3; bytesPerPixel = 3; isAscii = true; }
-    else if (magic == "P4") { type = PPMType_FMT_P4; channels = 1; bytesPerPixel = 1; isAscii = false; }
+    else if (magic == "P4") { type = PPMType_FMT_P4; channels = 1; bytesPerPixel = 1; isAscii = false; isPackedBits = true; }
     else if (magic == "P5") { type = PPMType_FMT_P5; channels = 1; bytesPerPixel = 1; isAscii = false; }
     else if (magic == "P6") { type = PPMType_FMT_P6; channels = 3; bytesPerPixel = 3; isAscii = false; }
     else { LOGE("unknown PPM magic: %s", magic.c_str()); fclose(fp); return IMAGE_ERROR_FORMAT_UNKNOWN; }
 
-    dataSize = pixelCount * bytesPerPixel;
+    // Pixel buffer: one byte per sample (P4 is unpacked to 0/255 bytes).
+    const int64_t allocBytes = pixelCount * bytesPerPixel;
+    // P4 files store packed rows: (w+7)/8 bytes per row.
+    const int64_t fileBytes = isPackedBits
+        ? static_cast<int64_t>((w + 7) / 8) * h
+        : allocBytes;
+    if (pixelCount <= 0 || allocBytes > static_cast<int64_t>(INT32_MAX))
+    {
+        fclose(fp); return IMAGE_ERROR_INVALID_SIZE;
+    }
+
     if (localBufOwner)
     {
-        image = (unsigned char*)malloc(dataSize);
+        image = (unsigned char*)malloc(static_cast<size_t>(allocBytes));
     }
     if (!image) { fclose(fp); return IMAGE_ERROR_OUT_OF_MEMORY; }
 
@@ -128,11 +166,17 @@ int PpmRead(const char* filename, int& width, int& height,
     // free the buffer ourselves; leaving it in the static shared_ptr would
     // cause heap corruption on program shutdown.
     ImageError err;
-    if (isAscii)
-        err = readAsciiPixels(fp, image, pixelCount, bytesPerPixel, maxVal);
+    if (isPackedBits)
+    {
+        std::vector<unsigned char> packed(static_cast<size_t>(fileBytes));
+        err = readBinaryPixels(fp, packed.data(), static_cast<size_t>(fileBytes));
+        if (err == IMAGE_ERROR_OK)
+            unpackPbmBits(packed.data(), image, w, h);
+    }
+    else if (isAscii)
+        err = readAsciiPixels(fp, image, static_cast<int>(pixelCount), bytesPerPixel, maxVal);
     else {
-        fgetc(fp);  // consume single whitespace after maxval
-        err = readBinaryPixels(fp, image, dataSize);
+        err = readBinaryPixels(fp, image, static_cast<size_t>(allocBytes));
     }
 
     fclose(fp);
@@ -158,6 +202,13 @@ int PpmWrite(const char* filename, int width, int height,
     FILE* fp = fopen(filename, "wb");
     if (!fp) { LOGE("cannot create PPM: %s", filename); return IMAGE_ERROR_FILE_OPEN_FAILED; }
 
+    // 64-bit guard: reject crafted sizes before any loop/fwrite.
+    // 4 = max bytes per sample across PPM types (P3/P6 use 3, P4/P5 use 1).
+    if (width <= 0 || height <= 0 ||
+        static_cast<int64_t>(width) * height > (static_cast<int64_t>(INT32_MAX) / 4))
+    {
+        fclose(fp); return IMAGE_ERROR_INVALID_SIZE;
+    }
     int pixelCount = width * height;
     switch (type) {
     case PPMType_FMT_P1: // ASCII PBM
@@ -175,9 +226,24 @@ int PpmWrite(const char* filename, int width, int height,
         for (int i = 0; i < pixelCount * 3; i++)
             fprintf(fp, "%d%s", image[i], ((i + 1) % (width * 3) == 0) ? "\n" : " ");
         break;
-    case PPMType_FMT_P4: fprintf(fp, "P4\n%d %d\n", width, height); fwrite(image, 1, pixelCount, fp); break;
-    case PPMType_FMT_P5: fprintf(fp, "P5\n%d %d\n255\n", width, height); fwrite(image, 1, pixelCount, fp); break;
-    case PPMType_FMT_P6: fprintf(fp, "P6\n%d %d\n255\n", width, height); fwrite(image, 1, pixelCount * 3, fp); break;
+    case PPMType_FMT_P4: {
+        // Netpbm packs each row MSB-first, (width+7)/8 bytes per row;
+        // bit 1 = black.  Matches unpackPbmBits on the read side.
+        fprintf(fp, "P4\n%d %d\n", width, height);
+        int stride = (width + 7) / 8;
+        std::vector<unsigned char> row(static_cast<size_t>(stride));
+        for (int y = 0; y < height; ++y) {
+            std::fill(row.begin(), row.end(), 0);
+            const unsigned char* srcRow = image + static_cast<size_t>(y) * width;
+            for (int x = 0; x < width; ++x)
+                if (srcRow[x])
+                    row[x >> 3] |= static_cast<unsigned char>(0x80 >> (x & 7));
+            fwrite(row.data(), 1, static_cast<size_t>(stride), fp);
+        }
+        break;
+    }
+    case PPMType_FMT_P5: fprintf(fp, "P5\n%d %d\n255\n", width, height); fwrite(image, 1, static_cast<size_t>(pixelCount), fp); break;
+    case PPMType_FMT_P6: fprintf(fp, "P6\n%d %d\n255\n", width, height); fwrite(image, 1, static_cast<size_t>(pixelCount) * 3, fp); break;
     default: fclose(fp); return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
     }
 

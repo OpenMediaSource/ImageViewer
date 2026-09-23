@@ -8,6 +8,8 @@
 #include <cassert>
 #include <stdexcept>
 #include <iostream>
+#include <algorithm>
+#include <cstdint>
 #include "imageformat.h"
 #pragma once
 namespace NsImage
@@ -167,6 +169,21 @@ namespace NsImage
         int depth_;                        //  format of data
         int step_;                            // Bytes per row = cols_ * channels_ * depthSize(depth)
 
+        // YUV/YUVA self-owned allocation rule:
+        //   capacity = max(YUVA baseline 4 B/px, actual format size)
+        // The YUVA bound covers YUV444 (3 B/px) and leaves extra slack for
+        // subsampled layouts; formats larger than the baseline (Y416 = 8 B/px,
+        // padded tiled variants) auto-expand.  Returns the channel count for
+        // a CV_8U DataImpl that realizes this capacity.
+        static int yuvAllocChannels(int cols, int rows, int format) {
+            uint64_t pix = static_cast<uint64_t>(cols) * static_cast<uint64_t>(rows);
+            if (pix == 0) return 0;
+            uint64_t actual = NsFormat::caculateImageSize(
+                static_cast<unsigned>(cols), static_cast<unsigned>(rows), format);
+            uint64_t cap = std::max<uint64_t>(actual, pix * 4);
+            return static_cast<int>((cap + pix - 1) / pix);
+        }
+
     public:
         // ----- Constructors -----
         // Default: empty matrix
@@ -209,6 +226,46 @@ namespace NsImage
                 data_ptr = std::make_shared<DataImpl<float>>(rows_, cols_, channels_, static_cast<float*>(external_data));
             else if (depth_ == CV_64F)
                 data_ptr = std::make_shared<DataImpl<double>>(rows_, cols_, channels_, static_cast<double*>(external_data));
+            else
+                throw std::runtime_error("Unsupported depth");
+            step_ = static_cast<int>(cols * channels_ * depthSize(depth_));
+        }
+        // Construct an owning Mat from a format tag.
+        //
+        // - Normal (interleaved) formats: exact allocation derived from
+        //   formatChannels()/formatDepth().
+        // - YUV/YUVA planar & packed formats: allocated with the family upper
+        //   bound (YUVA 4 B/px, which covers YUV444's 3 B/px), auto-expanded
+        //   to fit formats larger than the baseline (Y416 = 8 B/px, padded
+        //   tiled variants).  Subsampled layouts therefore intentionally
+        //   carry extra free memory.
+        //
+        // YUV semantics: the buffer is a flat blob of caculateImageSize()
+        // bytes.  Interleaved pixel addressing (at<T>/ptr<T>) is not
+        // meaningful for planar layouts — it stays in bounds but does not
+        // address planes.  Access YUV pixels through
+        // NsPixel::getPixValueByFormat / setPixValueByFormat on data().
+        // channels()/step() report the format-derived values, not the
+        // allocation capacity.
+        Mat(int cols, int rows, ImgFormat format)
+            : offset_row(0), offset_col(0), rows_(rows), cols_(cols),
+            channels_(static_cast<int>(formatChannels(format))),
+            format_(static_cast<int>(format)),
+            depth_(static_cast<int>(formatDepth(format))) {
+            if (NsFormat::isYUVFormat(format_)) {
+                int allocCh = yuvAllocChannels(cols_, rows_, format_);
+                data_ptr = std::make_shared<DataImpl<uint8_t>>(cols_, rows_, allocCh);
+            }
+            else if (depth_ == CV_8U)
+                data_ptr = std::make_shared<DataImpl<uint8_t>>(cols_, rows_, channels_);
+            else if (depth_ == CV_16S)
+                data_ptr = std::make_shared<DataImpl<int16_t>>(cols_, rows_, channels_);
+            else if (depth_ == CV_32S)
+                data_ptr = std::make_shared<DataImpl<int32_t>>(cols_, rows_, channels_);
+            else if (depth_ == CV_32F)
+                data_ptr = std::make_shared<DataImpl<float>>(cols_, rows_, channels_);
+            else if (depth_ == CV_64F)
+                data_ptr = std::make_shared<DataImpl<double>>(cols_, rows_, channels_);
             else
                 throw std::runtime_error("Unsupported depth");
             step_ = static_cast<int>(cols * channels_ * depthSize(depth_));
@@ -257,6 +314,8 @@ namespace NsImage
             rows_(row_end - row_start),
             cols_(col_end - col_start),
             channels_(parent.channels_),
+            depth_(parent.depth_),
+            format_(parent.format_),
             step_(parent.step_) {
             assert(row_start >= 0 && row_end <= parent.rows_ &&
                 col_start >= 0 && col_end <= parent.cols_);
@@ -268,7 +327,38 @@ namespace NsImage
         // ----- Deep copy -----
         Mat clone() const {
             if (empty()) return Mat();
-            Mat result(rows_, cols_, format_);
+            if (NsFormat::isYUVFormat(format_)) {
+                // YUV/YUVA planar & packed buffers are flat blobs of
+                // caculateImageSize() bytes: copy them wholesale instead of
+                // row-wise.  Requires a continuous source (a planar sub-rect
+                // of an ROI view has no meaningful byte layout).
+                // Error policy (image.h must stay free of custom includes):
+                // trap in debug via assert, degrade to an empty Mat in
+                // release — callers must check empty() after clone().
+                if (offset_row != 0 || offset_col != 0) {
+                    assert(false && "Mat::clone: YUV clone requires a continuous source");
+                    return Mat();
+                }
+                unsigned actual = NsFormat::caculateImageSize(
+                    static_cast<unsigned>(cols_), static_cast<unsigned>(rows_), format_);
+                if (actual == 0) {
+                    assert(false && "Mat::clone: unsupported YUV format");
+                    return Mat();
+                }
+                Mat result;
+                result.rows_ = rows_;
+                result.cols_ = cols_;
+                result.channels_ = static_cast<int>(formatChannels(format_));
+                result.format_ = format_;
+                result.depth_ = static_cast<int>(formatDepth(format_));
+                int allocCh = yuvAllocChannels(cols_, rows_, format_);
+                result.data_ptr = std::make_shared<DataImpl<uint8_t>>(cols_, rows_, allocCh);
+                result.step_ = static_cast<int>(cols_ * result.channels_ * depthSize(result.depth_));
+                std::memcpy(result.data_ptr->ptr(), data_ptr->ptr(), actual);
+                return result;
+            }
+            Mat result(cols_, rows_, channels_, depth_);
+            result.format_ = format_;
             size_t row_bytes = cols_ * channels_ * depthSize(depth_);
             const uint8_t* src_base = static_cast<const uint8_t*>(data_ptr->ptr());
             uint8_t* dst_base = static_cast<uint8_t*>(result.data_ptr->ptr());
