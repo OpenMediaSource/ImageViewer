@@ -112,7 +112,7 @@ endif()
 # ---- libheif integration (bundled submodule, two-stage static build) ----
 # libheif 1.23 requires C++20 (std::ranges, map::contains, <=>, etc.)
 # Only enable if compiler supports it.
-option(WITH_LIBHEIF "Enable HEIF/AVIF support via bundled libheif (requires GCC>=10)" OFF)
+option(WITH_LIBHEIF "Enable HEIF/AVIF support via bundled libheif (requires GCC>=10)" ON)
 
 if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
     # Must have C++20 for libheif
@@ -153,6 +153,157 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
                 set(LIBHEIF_STATIC_DEF "-DLIBHEIF_STATIC_BUILD")
             endif()
 
+            # --- Stage 0: build libheif's decoders as standalone static libs.
+            # libde265 supplies HEVC (HEIC), aom supplies AV1 (decode+encode).
+            # They are handed to libheif's own find_package() via single-value
+            # cache hints, and their archives are linked by the final consumers
+            # through heif_static (a static archive only records symbol
+            # references, it does not carry its dependencies).
+            set(HEIF_CODEC_INSTALL_DIR ${CMAKE_CURRENT_BINARY_DIR}/heif-codecs-install)
+            set(DE265_SOURCE_DIR  ${CMAKE_CURRENT_SOURCE_DIR}/libde265)
+            set(DE265_BUILD_DIR   ${CMAKE_CURRENT_BINARY_DIR}/libde265-build)
+            set(DE265_INSTALL_DIR ${HEIF_CODEC_INSTALL_DIR}/libde265)
+            set(AOM_SOURCE_DIR    ${CMAKE_CURRENT_SOURCE_DIR}/aom)
+            set(AOM_BUILD_DIR     ${CMAKE_CURRENT_BINARY_DIR}/aom-build)
+            set(AOM_INSTALL_DIR   ${HEIF_CODEC_INSTALL_DIR}/aom)
+
+            set(HEIF_CODEC_DEPENDS "")
+
+            if(EXISTS "${DE265_SOURCE_DIR}/CMakeLists.txt")
+                ExternalProject_Add(de265_build
+                    SOURCE_DIR ${DE265_SOURCE_DIR}
+                    BINARY_DIR ${DE265_BUILD_DIR}
+                    CMAKE_ARGS
+                        -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
+                        -DBUILD_SHARED_LIBS=OFF
+                        -DENABLE_SDL=OFF
+                        # The library always contains the decoder; these flags
+                        # only gate the bundled CLI tools.
+                        -DENABLE_DECODER=OFF
+                        -DENABLE_ENCODER=OFF
+                        -DENABLE_SHERLOCK265=OFF
+                        -DENABLE_INTERNAL_DEVELOPMENT_TOOLS=OFF
+                    BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG> --target de265
+                    INSTALL_COMMAND ${CMAKE_COMMAND} --install . --config $<CONFIG> --prefix ${DE265_INSTALL_DIR}/$<CONFIG>
+                    BUILD_ALWAYS OFF
+                )
+                set_property(TARGET de265_build PROPERTY FOLDER "third-party")
+                # libde265 forces library PREFIX "lib" on WIN32, so the
+                # artifact is libde265.lib on every Windows toolchain.
+                set(DE265_ARCHIVE_NAME libde265${CMAKE_STATIC_LIBRARY_SUFFIX})
+                list(APPEND HEIF_CODEC_DEPENDS de265_build)
+            else()
+                message(STATUS "libheif: libde265 submodule missing — HEIC decode unavailable (git submodule update --init ImageViewLib/io/libde265)")
+            endif()
+
+            if(EXISTS "${AOM_SOURCE_DIR}/CMakeLists.txt")
+                set(AOM_CMAKE_ARGS
+                    -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
+                    -DBUILD_SHARED_LIBS=OFF
+                    # Only the codec library — skip apps/examples/tools/tests
+                    # and the bundled libwebm (the library itself does not
+                    # need it).
+                    -DENABLE_APPS=OFF
+                    -DENABLE_EXAMPLES=OFF
+                    -DENABLE_TOOLS=OFF
+                    -DENABLE_TESTS=OFF
+                    -DENABLE_DOCS=OFF
+                    -DCONFIG_WEBM_IO=0)
+                # aom needs yasm/nasm for x86 assembly; without one, fall back
+                # to the officially supported generic (pure C, no SIMD) build.
+                find_program(AOM_YASM_EXECUTABLE yasm)
+                find_program(AOM_NASM_EXECUTABLE nasm)
+                if(AOM_YASM_EXECUTABLE)
+                    # aom prefers yasm by default — nothing to pass.
+                elseif(AOM_NASM_EXECUTABLE)
+                    list(APPEND AOM_CMAKE_ARGS -DENABLE_NASM=ON)
+                else()
+                    list(APPEND AOM_CMAKE_ARGS -DAOM_TARGET_CPU=generic)
+                    message(STATUS "aom: no yasm/nasm found — building with AOM_TARGET_CPU=generic (no SIMD)")
+                endif()
+                # aom generates its RTCD sources with Perl. Fall back to the
+                # perl bundled with Git for Windows when no system perl is on
+                # PATH (find_program via git.exe's sibling usr/bin).
+                find_program(AOM_PERL_EXECUTABLE perl)
+                if(NOT AOM_PERL_EXECUTABLE)
+                    find_program(AOM_GIT_EXECUTABLE git)
+                    if(AOM_GIT_EXECUTABLE)
+                        get_filename_component(_aom_git_dir "${AOM_GIT_EXECUTABLE}" DIRECTORY)
+                        get_filename_component(_aom_git_dir "${_aom_git_dir}" DIRECTORY)
+                        if(EXISTS "${_aom_git_dir}/usr/bin/perl.exe")
+                            set(AOM_PERL_EXECUTABLE "${_aom_git_dir}/usr/bin/perl.exe")
+                        endif()
+                    endif()
+                    if(NOT AOM_PERL_EXECUTABLE)
+                        foreach(_aom_git_dir "$ENV{ProgramFiles}/Git" "C:/Program Files/Git")
+                            if(EXISTS "${_aom_git_dir}/usr/bin/perl.exe")
+                                set(AOM_PERL_EXECUTABLE "${_aom_git_dir}/usr/bin/perl.exe")
+                                break()
+                            endif()
+                        endforeach()
+                    endif()
+                endif()
+                if(AOM_PERL_EXECUTABLE)
+                    list(APPEND AOM_CMAKE_ARGS "-DPERL_EXECUTABLE=${AOM_PERL_EXECUTABLE}")
+                else()
+                    message(WARNING "aom: no perl found — the aom build requires one (Git for Windows bundles it)")
+                endif()
+
+                ExternalProject_Add(aom_build
+                    SOURCE_DIR ${AOM_SOURCE_DIR}
+                    BINARY_DIR ${AOM_BUILD_DIR}
+                    CMAKE_ARGS ${AOM_CMAKE_ARGS}
+                    # aom_pc generates aom.pc, which the install rules copy —
+                    # it must be built alongside the aom library itself.
+                    BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG> --target aom aom_pc
+                    INSTALL_COMMAND ${CMAKE_COMMAND} --install . --config $<CONFIG> --prefix ${AOM_INSTALL_DIR}/$<CONFIG>
+                    BUILD_ALWAYS OFF
+                )
+                set_property(TARGET aom_build PROPERTY FOLDER "third-party")
+                if(MSVC)
+                    set(AOM_ARCHIVE_NAME aom${CMAKE_STATIC_LIBRARY_SUFFIX})
+                else()
+                    set(AOM_ARCHIVE_NAME libaom${CMAKE_STATIC_LIBRARY_SUFFIX})
+                endif()
+                list(APPEND HEIF_CODEC_DEPENDS aom_build)
+            else()
+                message(STATUS "libheif: aom submodule missing — AVIF decode unavailable (git submodule update --init ImageViewLib/io/aom)")
+            endif()
+
+            # Hand the codec installs to libheif's own find_package() via
+            # single-value cache hints: heif's Find modules honor preset
+            # <PKG>_INCLUDE_DIR/<PKG>_LIBRARY, which sidesteps the semicolon
+            # pitfalls of passing a list-valued CMAKE_PREFIX_PATH through
+            # ExternalProject. The inner build only compiles heif.lib (never
+            # links), so the recorded Release lib path is just a hint; final
+            # consumers link the per-config IMPORTED targets declared below.
+            set(HEIF_CODEC_CMAKE_ARGS "")
+            if(TARGET de265_build)
+                list(APPEND HEIF_CODEC_CMAKE_ARGS
+                    "-DLIBDE265_INCLUDE_DIR=${DE265_INSTALL_DIR}/Release/include"
+                    "-DLIBDE265_LIBRARY=${DE265_INSTALL_DIR}/Release/lib/${DE265_ARCHIVE_NAME}")
+            endif()
+            if(TARGET aom_build)
+                list(APPEND HEIF_CODEC_CMAKE_ARGS
+                    "-DAOM_INCLUDE_DIR=${AOM_INSTALL_DIR}/Release/include"
+                    "-DAOM_LIBRARY=${AOM_INSTALL_DIR}/Release/lib/${AOM_ARCHIVE_NAME}")
+            endif()
+
+            # de265.h decorates its API with __declspec(dllimport) on Windows
+            # unless LIBDE265_STATIC_BUILD is defined; we link the static
+            # archive, so the definition must reach libheif's own de265 plugin
+            # translation unit (which includes de265.h) or the link fails with
+            # unresolved __imp_de265_* symbols.
+            if(MSVC)
+                set(DE265_STATIC_DEF "/DLIBDE265_STATIC_BUILD")
+            else()
+                set(DE265_STATIC_DEF "-DLIBDE265_STATIC_BUILD")
+            endif()
+            set(LIBHEIF_CXX_FLAGS "${LIBHEIF_STATIC_DEF}")
+            if(TARGET de265_build)
+                string(APPEND LIBHEIF_CXX_FLAGS " ${DE265_STATIC_DEF}")
+            endif()
+
             ExternalProject_Add(heif_build
                 SOURCE_DIR ${LIBHEIF_SOURCE_DIR}
                 BINARY_DIR ${LIBHEIF_BUILD_DIR}
@@ -165,7 +316,9 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
                     -DBUILD_DOCUMENTATION=OFF
                     -DWITH_GDK_PIXBUF=OFF
                     -DWITH_FUZZERS=OFF
-                    -DCMAKE_CXX_FLAGS=${LIBHEIF_STATIC_DEF}
+                    -DCMAKE_CXX_FLAGS=${LIBHEIF_CXX_FLAGS}
+                    ${HEIF_CODEC_CMAKE_ARGS}
+                DEPENDS ${HEIF_CODEC_DEPENDS}
                 # Only the library itself — skip heifio/examples/etc.
                 BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG> --target heif
                 INSTALL_COMMAND ${CMAKE_COMMAND} --install . --config $<CONFIG> --prefix ${LIBHEIF_INSTALL_DIR}/$<CONFIG>
@@ -201,6 +354,40 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
             target_link_libraries(heif INTERFACE heif_static)
             add_dependencies(heif heif_build)
             target_compile_definitions(heif INTERFACE HAS_LIBHEIF)
+
+            # heif.lib is a static archive that only *references* the decoder
+            # symbols — the codec archives themselves must be linked by the
+            # final consumers (same pattern as sharpyuv for webp).
+            set(HEIF_CODEC_IMPORTS "")
+
+            if(TARGET de265_build)
+                add_library(de265_static STATIC IMPORTED GLOBAL)
+                foreach(_cfg Debug Release RelWithDebInfo MinSizeRel)
+                    string(TOUPPER "${_cfg}" _cfgU)
+                    set_target_properties(de265_static PROPERTIES
+                        IMPORTED_LOCATION_${_cfgU} "${DE265_INSTALL_DIR}/${_cfg}/lib/${DE265_ARCHIVE_NAME}")
+                endforeach()
+                set_target_properties(de265_static PROPERTIES
+                    IMPORTED_LOCATION "${DE265_INSTALL_DIR}/Release/lib/${DE265_ARCHIVE_NAME}")
+                list(APPEND HEIF_CODEC_IMPORTS de265_static)
+            endif()
+
+            if(TARGET aom_build)
+                add_library(aom_static STATIC IMPORTED GLOBAL)
+                foreach(_cfg Debug Release RelWithDebInfo MinSizeRel)
+                    string(TOUPPER "${_cfg}" _cfgU)
+                    set_target_properties(aom_static PROPERTIES
+                        IMPORTED_LOCATION_${_cfgU} "${AOM_INSTALL_DIR}/${_cfg}/lib/${AOM_ARCHIVE_NAME}")
+                endforeach()
+                set_target_properties(aom_static PROPERTIES
+                    IMPORTED_LOCATION "${AOM_INSTALL_DIR}/Release/lib/${AOM_ARCHIVE_NAME}")
+                list(APPEND HEIF_CODEC_IMPORTS aom_static)
+            endif()
+
+            if(HEIF_CODEC_IMPORTS)
+                set_target_properties(heif_static PROPERTIES
+                    INTERFACE_LINK_LIBRARIES "${HEIF_CODEC_IMPORTS}")
+            endif()
 
             message(STATUS "HEIF/AVIF support: ENABLED (bundled libheif, static)")
         else()
@@ -322,6 +509,12 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libwebp")
 endif()
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libraw")
     list(FILTER SRC_FILE EXCLUDE REGEX ".*/libraw/.*")
+endif()
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/aom")
+    list(FILTER SRC_FILE EXCLUDE REGEX ".*/aom/.*")
+endif()
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libde265")
+    list(FILTER SRC_FILE EXCLUDE REGEX ".*/libde265/.*")
 endif()
 
 # Exclude tinytiff tests (they pull in libtiff dependency)

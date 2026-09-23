@@ -1,6 +1,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <cctype>
+#include <string>
 #include <memory>
 #include "log.h"
 #include "imagedefines.h"
@@ -108,6 +110,17 @@ int HeifRead(const char* filename, int& width, int& height,
     return IMAGE_ERROR_OK;
 }
 
+// AVIF containers store AV1; heif/heic store HEVC. The bundled aom encoder
+// plugin covers AV1; HEVC needs an x265-based encoder (not bundled).
+static bool endsWithAvif(const char* filename)
+{
+    std::string s(filename);
+    if (s.size() < 5) return false;
+    std::string ext = s.substr(s.size() - 5);
+    for (auto& c : ext) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    return ext == ".avif";
+}
+
 int HeifWrite(const char* filename, int width, int height,
               int channels, unsigned char* image)
 {
@@ -147,9 +160,12 @@ int HeifWrite(const char* filename, int width, int height,
     }
 
     struct heif_encoder* encoder = nullptr;
-    heif_context_get_encoder_for_format(ctx, heif_compression_HEVC, &encoder);
+    heif_compression_format wanted = endsWithAvif(filename)
+        ? heif_compression_AV1 : heif_compression_HEVC;
+    heif_context_get_encoder_for_format(ctx, wanted, &encoder);
     if (!encoder) {
-        LOGE("HeifWrite: no HEVC encoder available");
+        LOGE("HeifWrite: no %s encoder available",
+             wanted == heif_compression_AV1 ? "AV1" : "HEVC");
         heif_image_release(heifImg);
         heif_context_free(ctx);
         return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;

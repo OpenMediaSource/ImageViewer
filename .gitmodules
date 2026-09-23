@@ -22,3 +22,9 @@
 [submodule "ImageViewLib/io/giflib"]
 	path = ImageViewLib/io/giflib
 	url = https://gitee.com/OpenMedia/giflib.git
+[submodule "ImageViewLib/io/libde265"]
+	path = ImageViewLib/io/libde265
+	url = https://gitee.com/OpenMedia/libde265.git
+[submodule "ImageViewLib/io/aom"]
+	path = ImageViewLib/io/aom
+	url = https://gitee.com/OpenMedia/aom.git
