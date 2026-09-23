@@ -2435,7 +2435,6 @@ namespace Application
 
     void Initial()
     {
-        IMGUI_LOG_START(0);
         // Initialize translation system (detect system language)
         i18n::Init();
 
@@ -2519,6 +2518,14 @@ namespace Application
 
     APPStatus RenderUi()
     {
+#ifndef NDEBUG
+        // ImGui's logging (LogToFile/LogBegin) requires a current window,
+        // which only exists inside a frame. Initial() runs before the first
+        // ImGui::NewFrame(), so starting the debug session log there would
+        // dereference a NULL CurrentWindow. Start it once, here instead.
+        static bool sLogStarted = false;
+        if (!sLogStarted) { IMGUI_LOG_START(0); sLogStarted = true; }
+#endif
         // Finalize any completed async image loads before rendering
         PollAsyncLoads(&appContext);
 
