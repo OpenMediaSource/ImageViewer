@@ -36,6 +36,11 @@ namespace NsFormat
         IMAGE_FORMAT_HEIF,
         IMAGE_FORMAT_AVIF,
         IMAGE_FORMAT_RAW,
+        IMAGE_FORMAT_QOI,
+        IMAGE_FORMAT_ICO,
+        IMAGE_FORMAT_ICNS,
+        IMAGE_FORMAT_DDS,
+        IMAGE_FORMAT_KTX,
         IMAGE_FORMAT_NORMAL_MAX,
         // YUV444 series
         IMAGE_FORMAT_YUV,

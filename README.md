@@ -121,7 +121,14 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 | WebP | `.webp` | ✅ | ✅ | 需 libwebp |
 | HEIF | `.heif` `.heic` | ✅ | ✅ | 需 libheif（可选） |
 | AVIF | `.avif` | ✅ | ✅ | 需 libheif（可选） |
+| QOI | `.qoi` | ✅ | — | 原生解码 |
+| ICO / CUR | `.ico` `.cur` | ✅ | — | 原生；PNG 条目 + DIB（1/4/8/24/32bpp） |
+| ICNS | `.icns` | ✅ | — | 原生；仅 PNG 条目 |
+| DDS | `.dds` | ✅ 子集 | — | 未压缩 RGB(A)/L8 + DXT1/3/5 |
+| KTX | `.ktx` | ✅ 子集 | — | KTX 1.1 未压缩（RGB/RGBA/BGRA/L/LA） |
 | Camera RAW | `.cr2` `.nef` `.arw` `.dng` 等 | ✅ | — | 需 LibRaw（可选） |
+
+> JPEG 2000（`.jp2` `.j2k` `.jph` `.jpx`）可被探测，但当前不支持解码；DDS 的 DX10 / BC6H / BC7、KTX 压缩纹理与 KTX2 亦未支持。
 
 ### RGB 格式系列
 
@@ -206,6 +213,11 @@ ImageViewer/
 │   │   ├── imagewebp.h / .cpp      # WebP 编解码 (libwebp)
 │   │   ├── imageheif.h / .cpp      # HEIF/AVIF 编解码 (libheif, 可选)
 │   │   ├── imageraw.h / .cpp       # Camera RAW 解码 (LibRaw, 可选)
+│   │   ├── imageqoi.h / .cpp       # QOI 解码（原生）
+│   │   ├── imageico.h / .cpp       # ICO/CUR 解码（原生）
+│   │   ├── imageicns.h / .cpp      # ICNS 解码（原生）
+│   │   ├── imagedds.h / .cpp       # DDS 解码（未压缩 + DXT1/3/5）
+│   │   ├── imagektx.h / .cpp       # KTX 解码（KTX1 未压缩子集）
 │   │   ├── tinyjpg.h / .cpp        # Tiny JPEG 编码器
 │   │   ├── fortify_shims.c          # MinGW fortify 桩 / MSVC close() 兼容
 │   │   ├── tinytiff/               # TinyTIFF 子模块
@@ -257,6 +269,8 @@ ImageViewer/
 │       └── src/
 │           ├── main.cpp
 │           ├── testTransferFunc.cpp
+│           ├── testImageCore.cpp   # Mat 所有权 / PPM / TIFF / ImRead 回归
+│           ├── testImageFormats.cpp # QOI/ICO/ICNS/DDS/KTX 解码
 │           ├── test.h
 │           ├── testdata.h
 │           └── testdef.h

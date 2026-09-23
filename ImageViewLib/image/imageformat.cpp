@@ -34,6 +34,11 @@ namespace NsFormat
 		{"HEIF", {IMAGE_FORMAT_HEIF,-1,8,1, {"heif", "heic", "hif"}}},
 		{"AVIF", {IMAGE_FORMAT_AVIF,-1,8,1, {"avif"}}},
 		{"RAW", {IMAGE_FORMAT_RAW,-1,8,1, {"raw", "arw", "cr2", "cr3", "dng", "nef", "orf", "rw2", "srw"}}},
+		{"QOI", {IMAGE_FORMAT_QOI,-1,8,1, {"qoi"}}},
+		{"ICO", {IMAGE_FORMAT_ICO,-1,8,1, {"ico", "cur"}}},
+		{"ICNS", {IMAGE_FORMAT_ICNS,-1,8,1, {"icns"}}},
+		{"DDS", {IMAGE_FORMAT_DDS,-1,8,1, {"dds"}}},
+		{"KTX", {IMAGE_FORMAT_KTX,-1,8,1, {"ktx"}}},
 		// YUV series
 		/*
 		YUV,AYUV,444P,YV24,YV32,Y410,Y416,YUY2

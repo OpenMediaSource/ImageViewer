@@ -478,7 +478,7 @@ namespace Application
         static const std::vector<std::string> extensions = {
             ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tiff", ".tif",
             ".webp", ".heif", ".heic", ".avif", ".ppm", ".xbm", ".xpm",
-            ".ico", ".cur", ".qoi", ".dds", ".jp2", ".j2k", ".svg",
+            ".ico", ".cur", ".qoi", ".dds", ".jp2", ".j2k", ".ktx", ".icns",
             ".nef", ".cr2", ".arw", ".dng", ".orf", ".rw2", ".pef", ".raf", ".srw", ".crw"
         };
         std::string lower = path;

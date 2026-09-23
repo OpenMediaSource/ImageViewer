@@ -8,6 +8,11 @@
 #include "imagewebp.h"
 #include "imageheif.h"
 #include "imageraw.h"
+#include "imageqoi.h"
+#include "imageico.h"
+#include "imageicns.h"
+#include "imagedds.h"
+#include "imagektx.h"
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
 #define STB_IMAGE_IMPLEMENTATION
@@ -135,6 +140,22 @@ namespace NsImageIO
                  m_desc == "avif" || m_format == imageinfo::kFormatAvif) {
             result = HeifRead(m_fileName.c_str(), m_width, m_height, m_channels, img);
         }
+        else if (m_desc == "qoi" || m_format == imageinfo::kFormatQoi) {
+            result = QoiRead(m_fileName.c_str(), m_width, m_height, m_channels, img);
+        }
+        else if (m_desc == "ico" || m_desc == "cur" ||
+                 m_format == imageinfo::kFormatIco || m_format == imageinfo::kFormatCur) {
+            result = IcoRead(m_fileName.c_str(), m_width, m_height, m_channels, img);
+        }
+        else if (m_desc == "icns" || m_format == imageinfo::kFormatIcns) {
+            result = IcnsRead(m_fileName.c_str(), m_width, m_height, m_channels, img);
+        }
+        else if (m_desc == "dds" || m_format == imageinfo::kFormatDds) {
+            result = DdsRead(m_fileName.c_str(), m_width, m_height, m_channels, img);
+        }
+        else if (m_desc == "ktx" || m_format == imageinfo::kFormatKtx) {
+            result = KtxRead(m_fileName.c_str(), m_width, m_height, m_channels, img);
+        }
         else
         {
             // no specialized reader matched — fall through to stb_image
@@ -207,7 +228,7 @@ namespace NsImageIO
             ret = stbi_write_bmp(filename.c_str(), width, height, channels, data);
             if (!ret) { LOGE("stbi_write_bmp failed: %s", filename.c_str()); return false; }
         }
-        else if (subfix == "tiff" || m_desc == "tiff") {
+        else if (subfix == "tiff" || subfix == "tif" || m_desc == "tiff") {
             TiffWriteCtx w = TiffBeginWrite(filename.c_str(), width, height, channels);
             if (w) {
                 TiffAddPage(w, (unsigned char*)data);
@@ -231,10 +252,10 @@ namespace NsImageIO
             if (ret != IMAGE_ERROR_OK) { LOGE("WebpWrite failed: %s", filename.c_str()); return false; }
         }
 #endif
-        else if (m_desc == "xbm") {
+        else if (subfix == "xbm" || m_desc == "xbm") {
             XbmWrite(filename.c_str(), width, height, (unsigned char*)data);
         }
-        else if (m_desc == "xpm") {
+        else if (subfix == "xpm" || m_desc == "xpm") {
             XpmWrite(filename.c_str(), width, height, channels, (unsigned char*)data);
         }
         else if (subfix == "heif" || subfix == "heic" || subfix == "avif") {

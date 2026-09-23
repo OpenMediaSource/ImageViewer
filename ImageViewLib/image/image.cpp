@@ -264,6 +264,30 @@ namespace NsImage
             if (!writer.write(path, image.data(), image.cols(), image.rows(), image.channels()))
                 return IMAGE_ERROR_FILE_WRITE_FAILED;
         }
+        else if (format == IMAGE_FORMAT_XBM)
+        {
+            NsImageIO::ImageWriter writer("xbm");
+            if (!writer.write(path, image.data(), image.cols(), image.rows(), image.channels()))
+                return IMAGE_ERROR_FILE_WRITE_FAILED;
+        }
+        else if (format == IMAGE_FORMAT_XPM)
+        {
+            NsImageIO::ImageWriter writer("xpm");
+            if (!writer.write(path, image.data(), image.cols(), image.rows(), image.channels()))
+                return IMAGE_ERROR_FILE_WRITE_FAILED;
+        }
+        else if (format == IMAGE_FORMAT_HEIF)
+        {
+            NsImageIO::ImageWriter writer("heif");
+            if (!writer.write(path, image.data(), image.cols(), image.rows(), image.channels()))
+                return IMAGE_ERROR_FILE_WRITE_FAILED;
+        }
+        else if (format == IMAGE_FORMAT_AVIF)
+        {
+            NsImageIO::ImageWriter writer("avif");
+            if (!writer.write(path, image.data(), image.cols(), image.rows(), image.channels()))
+                return IMAGE_ERROR_FILE_WRITE_FAILED;
+        }
         else if (!NsFormat::isNormalFormat(format))
         {
             int width = image.cols();
@@ -551,22 +575,22 @@ namespace NsImage
         case imageinfo::kFormatUnknown: { format = IMAGE_FORMAT_NONE; }break;
         case imageinfo::kFormatAvif: { format = IMAGE_FORMAT_NONE; }break;
         case imageinfo::kFormatBmp: { format = IMAGE_FORMAT_BMP; }break;
-        case imageinfo::kFormatCur: { format = IMAGE_FORMAT_NONE; }break;
-        case imageinfo::kFormatDds: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatCur: { format = IMAGE_FORMAT_ICO; }break;
+        case imageinfo::kFormatDds: { format = IMAGE_FORMAT_DDS; }break;
         case imageinfo::kFormatGif: { format = IMAGE_FORMAT_GIF; }break;
         case imageinfo::kFormatHdr: { format = IMAGE_FORMAT_NONE; }break;
         case imageinfo::kFormatHeic: { format = IMAGE_FORMAT_NONE; }break;
-        case imageinfo::kFormatIcns: { format = IMAGE_FORMAT_NONE; }break;
-        case imageinfo::kFormatIco: { format = IMAGE_FORMAT_NONE; }break;
-        case imageinfo::kFormatJ2k: { format = IMAGE_FORMAT_JPEG; }break;
-        case imageinfo::kFormatJp2: { format = IMAGE_FORMAT_JPEG; }break;
-        case imageinfo::kFormatJph: { format = IMAGE_FORMAT_JPEG; }break;
-        case imageinfo::kFormatJpx: { format = IMAGE_FORMAT_JPEG; }break;
+        case imageinfo::kFormatIcns: { format = IMAGE_FORMAT_ICNS; }break;
+        case imageinfo::kFormatIco: { format = IMAGE_FORMAT_ICO; }break;
+        case imageinfo::kFormatJ2k: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatJp2: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatJph: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatJpx: { format = IMAGE_FORMAT_NONE; }break;
         case imageinfo::kFormatJpeg: { format = IMAGE_FORMAT_JPEG; }break;
-        case imageinfo::kFormatKtx: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatKtx: { format = IMAGE_FORMAT_KTX; }break;
         case imageinfo::kFormatPng: { format = IMAGE_FORMAT_PNG; }break;
         case imageinfo::kFormatPsd: { format = IMAGE_FORMAT_NONE; }break;
-        case imageinfo::kFormatQoi: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatQoi: { format = IMAGE_FORMAT_QOI; }break;
         case imageinfo::kFormatTiff: { format = IMAGE_FORMAT_TIFF; }break;
         case imageinfo::kFormatWebp: { format = IMAGE_FORMAT_WEBP; }break;
         case imageinfo::kFormatTga: { format = IMAGE_FORMAT_NONE; }break;
