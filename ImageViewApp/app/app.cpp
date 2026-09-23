@@ -656,7 +656,15 @@ namespace Application
         // Cascade offset: each new window shifts down-right by 30px from the last
         int winOffsetPixel = 30;
         int cascadeOffset = (slot * winOffsetPixel) % (winOffsetPixel * MAX_IMAGE_WINDOW_COUNT);
+        // Geometry must be derived from a valid viewport. Before the first
+        // frame (e.g. a programmatic open) the main viewport is (0,0), which
+        // would yield zero-sized windows that never expand. Fall back to the
+        // IO display size and finally to a fixed default.
         ImVec2 frameSize = ImGui::GetMainViewport()->Size;
+        if (frameSize.x <= 0.0f || frameSize.y <= 0.0f)
+            frameSize = ImGui::GetIO().DisplaySize;
+        if (frameSize.x <= 0.0f || frameSize.y <= 0.0f)
+            frameSize = ImVec2(1280.0f, 800.0f);
         imgCtx->initialPos = ImVec2(frameSize.x * 0.02f + cascadeOffset,
             frameSize.y * 0.08f + cascadeOffset);
         imgCtx->initialSize = ImVec2(frameSize.x * 0.5f, frameSize.y * 0.5f);
@@ -2538,9 +2546,9 @@ namespace Application
         appContext.supportedFormats.reserve(256);
         appContext.supportedFormats = NsFormat::queryReadableFormats();
         appContext.writableFormats = NsFormat::queryWritableFormats();
-#ifndef NDEBUG
-        LoadFilesFromFileList();
-#endif
+        // NOTE: debug batch open (open_files.txt) is deferred to the first
+        // rendered frame — see RenderUi(). Opening here would size windows
+        // from a not-yet-initialized (0,0) main viewport.
         // Route slog() output into the in-app log UI.
         set_log_output_mode(LOG_OUTPUT_NONE);
         set_log_callback(AppLogCallback);
@@ -2559,6 +2567,13 @@ namespace Application
         // dereference a NULL CurrentWindow. Start it once, here instead.
         static bool sLogStarted = false;
         if (!sLogStarted) { IMGUI_LOG_START(0); sLogStarted = true; }
+
+        // open_files.txt batch open must run inside a frame: OpenImageFile
+        // derives window geometry from the main viewport, which is (0,0)
+        // before the first ImGui::NewFrame() and would yield zero-sized
+        // windows that never expand.
+        static bool sOpenedFileList = false;
+        if (!sOpenedFileList) { sOpenedFileList = true; LoadFilesFromFileList(); }
 #endif
         // Finalize any completed async image loads before rendering
         PollAsyncLoads(&appContext);
