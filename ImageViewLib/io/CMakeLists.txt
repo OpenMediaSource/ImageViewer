@@ -516,6 +516,11 @@ endif()
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libde265")
     list(FILTER SRC_FILE EXCLUDE REGEX ".*/libde265/.*")
 endif()
+# stb is a header-only submodule, but its tree also ships stb_vorbis.c and
+# test/tool sources that must not be compiled into ImageIO.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/stb")
+    list(FILTER SRC_FILE EXCLUDE REGEX ".*/stb/.*")
+endif()
 
 # Exclude tinytiff tests (they pull in libtiff dependency)
 list(FILTER SRC_FILE EXCLUDE REGEX ".*/tinytiff/tests/.*")
@@ -541,7 +546,21 @@ if(MSVC)
     endif()
 endif()
 
+# ---- stb (header-only, gitee.com/OpenMedia/stb submodule) ----
+# Provides stb_image.h / stb_image_write.h / stb_image_resize2.h. The
+# implementations are compiled in imageio.cpp (image + image_write) and in
+# ImGuiFileDialog.cpp (image_resize2). Declared as an INTERFACE target so the
+# include dir can be shared with the app (plugin) without a second copy.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/stb/stb_image.h")
+    add_library(stb INTERFACE)
+    target_include_directories(stb INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/stb")
+endif()
+
 add_library(ImageIO OBJECT ${SRC_FILE} )
+
+if(TARGET stb)
+    target_link_libraries(ImageIO PRIVATE stb)
+endif()
 
 target_include_directories(ImageIO PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/tinytiff/src

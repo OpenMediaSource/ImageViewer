@@ -28,3 +28,6 @@
 [submodule "ImageViewLib/io/aom"]
 	path = ImageViewLib/io/aom
 	url = https://gitee.com/OpenMedia/aom.git
+[submodule "ImageViewLib/io/stb"]
+	path = ImageViewLib/io/stb
+	url = https://gitee.com/OpenMedia/stb.git

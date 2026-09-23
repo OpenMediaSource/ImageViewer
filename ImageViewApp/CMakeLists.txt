@@ -30,7 +30,9 @@ include_directories(${ThirdPartyDir}/glfw/include)
 include_directories(${ImGuiPluginsDir})
 include_directories(${ImGuiPluginsDir}/imGuiFileDialog)
 include_directories(${ImGuiPluginsDir}/imGuiFileDialog/dirent)
-include_directories(${ImGuiPluginsDir}/imGuiFileDialog/stb)
+# stb headers come from the shared submodule (ImageViewLib/io/stb) instead of a
+# plugin-local copy, so the app and ImageViewLib always agree on one version.
+include_directories(${ImageViewLibDir}/io/stb)
 include_directories(${ImGuiPluginsDir}/ImGuiFD)
 include_directories(${ImGuiPluginsDir}/imGuiNotify)
 include_directories(${ImGuiPluginsDir}/imgInspect)

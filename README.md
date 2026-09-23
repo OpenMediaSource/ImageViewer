@@ -281,7 +281,7 @@ ImageViewer/
 | [GLAD2](https://github.com/Dav1dde/glad) | 2.x | OpenGL 函数加载 | MIT / Apache 2.0 |
 | [GLFW](https://github.com/glfw/glfw) | 3.x | 窗口与 OpenGL 上下文管理 | Zlib |
 | [Eigen](https://eigen.tuxfamily.org/) | 3.x | 线性代数 / 矩阵运算 | MPL 2.0 |
-| [stb](https://github.com/nothings/stb) | latest | 图像编解码 (PNG/JPEG/BMP) | MIT / Public Domain |
+| [stb](https://gitee.com/OpenMedia/stb) | v2.30 (子模块) | 图像编解码 (PNG/JPEG/BMP/HDR) | MIT / Public Domain |
 | [TinyTIFF](https://github.com/jkriege2/TinyTIFF) | 3.x | TIFF 读写 | LGPL |
 | [libwebp](https://github.com/webmproject/libwebp) | latest | WebP 编解码 | BSD-3 |
 | [libheif](https://github.com/strukturag/libheif) | 1.x | HEIF/AVIF 编解码 (可选) | LGPL |
