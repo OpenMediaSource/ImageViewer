@@ -2509,7 +2509,7 @@ namespace Application
         LoadFilesFromFileList();
 #endif
         // Route slog() output into the in-app log UI.
-        set_log_output_mode(LOG_OUTPUT_FILE);
+        set_log_output_mode(LOG_OUTPUT_NONE);
         set_log_callback(AppLogCallback);
         if (!appContext.LogString.empty()) {
             g_AppLog.AddLog("%s", appContext.LogString.c_str());
