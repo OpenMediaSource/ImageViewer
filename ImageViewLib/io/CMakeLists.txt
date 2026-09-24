@@ -459,29 +459,72 @@ else()
     message(STATUS "GIF support: DISABLED")
 endif()
 
-# ---- TinyTIFF generated headers ----
-# tinytiff_export.h (generate_export_header) and tinytiff_version.h
-# (configure_file) are normally produced by TinyTIFF's CMakeLists.txt.
-# Since we compile tinytiff sources inline (avoiding add_subdirectory,
-# which requires CMake 3.23+), we generate these two headers ourselves.
-set(TINYTIFF_GEN_DIR ${CMAKE_CURRENT_BINARY_DIR}/tinytiff_gen)
+# ---- TinyTIFF integration (bundled submodule, two-stage static build) ----
+# Same pattern as libwebp above: the submodule is built as a standalone
+# static library (so it does not inherit this project's /W3 /WX and no CACHE
+# FORCE options leak into the main configure), installed per-config, and
+# linked via an IMPORTED STATIC target.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tinytiff/CMakeLists.txt")
+    include(ExternalProject)
 
-# tinytiff_export.h — static build, no dllexport/dllimport needed
-file(WRITE ${TINYTIFF_GEN_DIR}/tinytiff_export.h
-"#ifndef TINYTIFF_EXPORT_H
-#define TINYTIFF_EXPORT_H
-#define TINYTIFF_EXPORT
-#define TINYTIFF_NO_EXPORT
-#endif
-")
+    set(TINYTIFF_SOURCE_DIR  ${CMAKE_CURRENT_SOURCE_DIR}/tinytiff)
+    set(TINYTIFF_BUILD_DIR   ${CMAKE_CURRENT_BINARY_DIR}/tinytiff-build)
+    set(TINYTIFF_INSTALL_DIR ${CMAKE_CURRENT_BINARY_DIR}/tinytiff-install)
 
-# tinytiff_version.h — configure from the .in template in the submodule
-set(TINYTIFF_GITVERSION "bundled")
-string(TIMESTAMP TINYTIFF_COMPILETIME "%Y-%m-%d %H:%M:%S")
-configure_file(
-    ${CMAKE_CURRENT_SOURCE_DIR}/tinytiff/src/tinytiff_version.h.in
-    ${TINYTIFF_GEN_DIR}/tinytiff_version.h
-)
+    set(TINYTIFF_CMAKE_ARGS
+        -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
+        -DBUILD_SHARED_LIBS=OFF
+        # Only the library — the standalone configure IS the top-level
+        # project, so TinyTIFF's own "am I a subproject?" test will NOT
+        # disable its tests/examples for us.
+        -DTinyTIFF_BUILD_TESTS=OFF
+        # Keep the archive name stable (no _$<CONFIG> suffix) — each config
+        # installs into its own prefix anyway.
+        -DTinyTIFF_BUILD_DECORATE_LIBNAMES_WITH_BUILDTYPE=OFF)
+
+    ExternalProject_Add(tinytiff_build
+        SOURCE_DIR ${TINYTIFF_SOURCE_DIR}
+        BINARY_DIR ${TINYTIFF_BUILD_DIR}
+        CMAKE_ARGS ${TINYTIFF_CMAKE_ARGS}
+        BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG>
+        INSTALL_COMMAND ${CMAKE_COMMAND} --install . --config $<CONFIG> --prefix ${TINYTIFF_INSTALL_DIR}/$<CONFIG>
+        BUILD_ALWAYS OFF
+    )
+    set_property(TARGET tinytiff_build PROPERTY FOLDER "third-party")
+
+    # --- Stage 2: link the produced static library.
+    # TinyTIFF does not override the static-library prefix, so the artifact
+    # is TinyTIFF.lib (MSVC) / libTinyTIFF.a (MinGW) inside the per-config
+    # prefix. The archive only exists after tinytiff_build runs — the path is
+    # recorded now and the build order is enforced via the tinytiff ->
+    # tinytiff_build dependency. Consumers must define TINYTIFF_STATIC_DEFINE
+    # (normally a PUBLIC compile definition of TinyTIFF's own CMake target,
+    # carried here on the imported target) or tinytiff_export.h would
+    # decorate the API with dllimport.
+    set(TINYTIFF_ARCHIVE_NAME ${CMAKE_STATIC_LIBRARY_PREFIX}TinyTIFF${CMAKE_STATIC_LIBRARY_SUFFIX})
+
+    add_library(tinytiff_static STATIC IMPORTED GLOBAL)
+    foreach(_cfg Debug Release RelWithDebInfo MinSizeRel)
+        string(TOUPPER "${_cfg}" _cfgU)
+        set_target_properties(tinytiff_static PROPERTIES
+            IMPORTED_LOCATION_${_cfgU} "${TINYTIFF_INSTALL_DIR}/${_cfg}/lib/${TINYTIFF_ARCHIVE_NAME}")
+    endforeach()
+    # Any other config maps to the Release artifacts as a fallback.
+    set_target_properties(tinytiff_static PROPERTIES
+        IMPORTED_LOCATION "${TINYTIFF_INSTALL_DIR}/Release/lib/${TINYTIFF_ARCHIVE_NAME}"
+        INTERFACE_INCLUDE_DIRECTORIES ${TINYTIFF_INSTALL_DIR}/$<CONFIG>/include
+        INTERFACE_COMPILE_DEFINITIONS TINYTIFF_STATIC_DEFINE)
+
+    # Keep the public target name `tinytiff`; the INTERFACE wrapper carries
+    # the dependency on the standalone build.
+    add_library(tinytiff INTERFACE)
+    target_link_libraries(tinytiff INTERFACE tinytiff_static)
+    add_dependencies(tinytiff tinytiff_build)
+
+    message(STATUS "TIFF support: ENABLED (bundled TinyTIFF, static)")
+else()
+    message(STATUS "TIFF support: DISABLED — initialize ImageViewLib/io/tinytiff (git submodule update --init ImageViewLib/io/tinytiff)")
+endif()
 
 file(GLOB_RECURSE SRC_FILE
     ${CMAKE_CURRENT_SOURCE_DIR}/*.c
@@ -527,8 +570,11 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/nanosvg")
     list(FILTER SRC_FILE EXCLUDE REGEX ".*/nanosvg/.*")
 endif()
 
-# Exclude tinytiff tests (they pull in libtiff dependency)
-list(FILTER SRC_FILE EXCLUDE REGEX ".*/tinytiff/tests/.*")
+# TinyTIFF is built as a standalone static library above — exclude its whole
+# tree from the globbed ImageIO sources.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tinytiff")
+    list(FILTER SRC_FILE EXCLUDE REGEX ".*/tinytiff/.*")
+endif()
 
 # fortify_shims.c provides the GNU fortify stubs for MinGW and the close()
 # shim that giflib needs on MSVC, so keep it on every Windows toolchain
@@ -538,17 +584,10 @@ if(NOT WIN32)
 endif()
 
 # Bundled third-party sources are not held to the project's warnings-as-errors
-# bar (their own warnings are outside our control).
-if(MSVC)
-    set(THIRDPARTY_SRCS ${GIFLIB_SOURCES})
-    foreach(_src ${SRC_FILE})
-        if(_src MATCHES ".*/tinytiff/.*")
-            list(APPEND THIRDPARTY_SRCS ${_src})
-        endif()
-    endforeach()
-    if(THIRDPARTY_SRCS)
-        set_source_files_properties(${THIRDPARTY_SRCS} PROPERTIES COMPILE_OPTIONS "/WX-")
-    endif()
+# bar (their own warnings are outside our control). TinyTIFF no longer needs
+# this — it is built as a standalone static library that never sees /W3 /WX.
+if(MSVC AND GIFLIB_SOURCES)
+    set_source_files_properties(${GIFLIB_SOURCES} PROPERTIES COMPILE_OPTIONS "/WX-")
 endif()
 
 # ---- stb (header-only, gitee.com/OpenMedia/stb submodule) ----
@@ -580,10 +619,13 @@ if(TARGET nanosvg)
     target_link_libraries(ImageIO PRIVATE nanosvg)
 endif()
 
-target_include_directories(ImageIO PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/tinytiff/src
-    ${TINYTIFF_GEN_DIR}
-)
+if(TARGET tinytiff)
+    # The install include dir and TINYTIFF_STATIC_DEFINE come in via the
+    # tinytiff INTERFACE target (usage requirements apply to OBJECT
+    # libraries too), and linking enforces the tinytiff_build -> ImageIO
+    # build order.
+    target_link_libraries(ImageIO PRIVATE tinytiff)
+endif()
 
 if(WITH_GIFLIB)
     target_include_directories(ImageIO PRIVATE ${GIFLIB_INCLUDE_DIRS})

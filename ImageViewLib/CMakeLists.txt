@@ -33,10 +33,6 @@ elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     # Prevent <windows.h> from pulling in legacy winsock.h (conflicts with
     # winsock2.h via libraw) and from defining min/max macros.
     add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN)
-    # TinyTIFF is compiled inline (not via its own CMakeLists), so provide the
-    # MSVC large-file-support symbols its CMake would normally detect. Without
-    # these it emits a GNU-style #warning that MSVC rejects (fatal C1021).
-    add_compile_definitions(HAVE_FTELLI64 HAVE_FSEEKI64)
 else()
     message(STATUS "Other compiler")
 endif()
@@ -71,6 +67,16 @@ target_link_libraries(ImageView PUBLIC ImageGL)
 # install include dir and the webp_build ordering.
 if(TARGET webp)
     target_link_libraries(ImageView PRIVATE webp)
+endif()
+
+# ---- TinyTIFF linkage ----
+# Same rule as webp/heif: ImageIO is an OBJECT library, so its PRIVATE link
+# dependencies do NOT flow through $<TARGET_OBJECTS:ImageIO> — a static
+# archive only records symbol references, it does not carry them. ImageView
+# must link the archive itself via the `tinytiff` INTERFACE target (which
+# also carries TINYTIFF_STATIC_DEFINE and the tinytiff_build ordering).
+if(TARGET tinytiff)
+    target_link_libraries(ImageView PRIVATE tinytiff)
 endif()
 
 # ---- libheif linkage ----

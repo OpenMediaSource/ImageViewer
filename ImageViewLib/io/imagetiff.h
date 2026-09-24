@@ -8,6 +8,11 @@
 // Wrapper around TinyTIFFReader / TinyTIFFWriter.
 // Supported: 8-bit grayscale, RGB, RGBA (1, 3, or 4 samples per pixel).
 //
+// Limitation: TinyTIFF only reads UNCOMPRESSED, UNTILED TIFFs. Compressed
+// (LZW/Deflate/PackBits/JPEG), tiled, palette, 16-/32-bit and float TIFFs are
+// rejected by the reader ("compression/tiled not supported") and the load
+// fails. The writer always emits uncompressed strip-based TIFFs.
+//
 // ---- Read (handle-based, reentrant) ----
 //   TiffLoad()      → open file, scan page count (NO pixel decoding yet)
 //   TiffDecode()    → decode a specific page on demand
