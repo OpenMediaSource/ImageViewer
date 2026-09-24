@@ -391,3 +391,44 @@ TEST(ImageCore, SvgProbeAndRead)
     EXPECT_EQ(m.at<unsigned char>(0, 0, 3), 0);
     remove("test.svg");
 }
+
+// ---------- Raw-buffer overloads reject file formats gracefully ----------
+
+TEST(ImageCore, RawOverloadRejectsFileFormats)
+{
+    // caculateImageSize() is 0 for file formats (bits == -1 in the format
+    // table).  The raw overloads must return an error code instead of
+    // asserting: the old assert(requireSize != 0) aborted Debug builds when
+    // batch/tools callers passed a probed file format such as XBM.
+    unsigned char* raw = nullptr;
+    EXPECT_EQ(ImRead("whatever.xbm", 20, 9, IMAGE_FORMAT_XBM, raw),
+              IMAGE_ERROR_FORMAT_NOT_SUPPORTED);
+    EXPECT_EQ(raw, nullptr);
+
+    Mat m = ImRead("whatever.xbm", 20, 9, IMAGE_FORMAT_XBM);
+    EXPECT_TRUE(m.empty());
+
+    unsigned char dump[16] = {};
+    EXPECT_EQ(ImWrite("out.xbm", 4, 4, IMAGE_FORMAT_XBM, dump),
+              IMAGE_ERROR_FORMAT_NOT_SUPPORTED);
+    EXPECT_EQ(ImWrite("out.bin", 4, 4, IMAGE_FORMAT_NONE, dump),
+              IMAGE_ERROR_FORMAT_NOT_SUPPORTED);
+    // Raw pixel formats keep working (Y8 4x4 = 16 fixed bytes).
+    EXPECT_EQ(ImWrite("out.gray", 4, 4, IMAGE_FORMAT_Y8, dump), IMAGE_ERROR_OK);
+    remove("out.gray");
+}
+
+// ---------- ImWrite(Mat) guards against an empty Mat ----------
+
+TEST(ImageCore, ImWriteEmptyMatReturnsError)
+{
+    // ImWrite(path, Mat, format) used to call image.data() on its first
+    // line, which asserts (abort in Debug) when the Mat is empty — e.g.
+    // a failed or still-pending async load in the app's convert/save path.
+    Mat empty;
+    ASSERT_TRUE(empty.empty());
+    EXPECT_EQ(ImWrite("out.png", empty, IMAGE_FORMAT_PNG),
+              IMAGE_ERROR_EMPTY_IMAGE);
+    EXPECT_EQ(ImWrite("out.png", empty, IMAGE_FORMAT_Y8),
+              IMAGE_ERROR_EMPTY_IMAGE);
+}

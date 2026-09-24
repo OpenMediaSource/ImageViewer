@@ -92,7 +92,16 @@ namespace NsImage
     {
         static std::shared_ptr<unsigned char> im_shared_buf = nullptr;
         int requireSize = caculateImageSize(width, height, format);
-        assert(requireSize != 0);
+        if (requireSize <= 0)
+        {
+            // File formats (PNG/JPEG/XBM/..., bits==-1 in formatStringMap)
+            // have no fixed raw pixel size — this overload only accepts raw
+            // pixel formats (YUV/RGB/RAW/BAYER).  Error out instead of
+            // asserting: batch/tools callers probe file formats too.
+            LOGE("ImRead: format %s has no fixed raw size (%dx%d)",
+                 NsFormat::mapFormatToString(format).c_str(), width, height);
+            return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+        }
         bool internalAlloc = (image == NULL);
         if (internalAlloc)
         {
@@ -197,21 +206,32 @@ namespace NsImage
 
     int ImWrite(std::string path, int width, int height,int format, unsigned char* image)
     {
-        assert(format != IMAGE_FORMAT_NONE);
-        if (!NsFormat::isNormalFormat(format))
-        {
-            int requireSize = caculateImageSize(width, height, format);
-            assert(requireSize != 0);
-            return writeMemToFile(path.c_str(), requireSize, image);
-        }
-        else
+        // Raw dump write: only raw pixel formats (YUV/RGB packed/RAW/BAYER)
+        // have a fixed size.  File formats (and NONE) are rejected with an
+        // error instead of asserting.
+        if (format == IMAGE_FORMAT_NONE || NsFormat::isNormalFormat(format))
         {
             LOGE("unsupported format %s for raw write", NsFormat::mapFormatToString(format).c_str());
             return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
         }
+        int requireSize = caculateImageSize(width, height, format);
+        if (requireSize <= 0)
+        {
+            LOGE("ImWrite: format %s has no fixed raw size (%dx%d)",
+                 NsFormat::mapFormatToString(format).c_str(), width, height);
+            return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+        }
+        return writeMemToFile(path.c_str(), requireSize, image);
     }
     int ImWrite(std::string path, Mat image, int format = IMAGE_FORMAT_NONE)
     {
+        // Guard BEFORE touching data(): an empty Mat (failed/pending load)
+        // used to abort here via Mat::data()'s assert(!empty()).
+        if (image.empty())
+        {
+            LOGE("ImWrite: empty image for %s", path.c_str());
+            return IMAGE_ERROR_EMPTY_IMAGE;
+        }
         unsigned char* data = image.data();
         if (format == IMAGE_FORMAT_NONE)
         {
@@ -295,8 +315,13 @@ namespace NsImage
             int format = image.format();
             unsigned char* pImage = image.data();
             int requireSize = caculateImageSize(width, height, format);
-            assert(requireSize != 0);
-            writeMemToFile(path.c_str(), requireSize, pImage);
+            if (requireSize <= 0)
+            {
+                LOGE("ImWrite: format %s has no fixed raw size (%dx%d)",
+                     NsFormat::mapFormatToString(format).c_str(), width, height);
+                return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+            }
+            return writeMemToFile(path.c_str(), requireSize, pImage);
         }
         else
         {

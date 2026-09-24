@@ -1789,7 +1789,10 @@ namespace Application
                 for (int i = 0;i < height;i++)
                     for (int j = 0;j < width;j++)
                     {
-                        unsigned char val = imgCtx->image.at<unsigned char>(j, i);
+                        // Mat::at(row, col): i is the row, j is the column —
+                        // passing them swapped tripped the at() bounds assert
+                        // for every non-square 1-channel image (e.g. XBM).
+                        unsigned char val = imgCtx->image.at<unsigned char>(i, j);
                         imgCtx->grayPixelBuffer[(i * width + j) * 4 + 0] = val;
                         imgCtx->grayPixelBuffer[(i * width + j) * 4 + 1] = val;
                         imgCtx->grayPixelBuffer[(i * width + j) * 4 + 2] = val;
@@ -2067,10 +2070,14 @@ namespace Application
             }
             if (img.cols() <= 0 || img.rows() <= 0)
             {
-                // Try with probed format
+                // Try with probed format — but only raw pixel formats have a
+                // fixed raw size; re-reading file formats (PNG/JPEG/XBM/HDR/
+                // SVG, ...) through the raw overload is meaningless and the
+                // raw ImRead rejects them with an error.
                 int w = 0, h = 0, ch = 0, fmt = 0;
                 unsigned long fsize = 0;
-                if (NsImage::ImProbe(inPath, w, h, ch, fmt, fsize) == 0)
+                if (NsImage::ImProbe(inPath, w, h, ch, fmt, fsize) == 0 &&
+                    !NsFormat::isNormalFormat(fmt))
                     img = NsImage::ImRead(inPath, w, h, fmt);
             }
             if (img.cols() > 0 && img.rows() > 0)
