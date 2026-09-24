@@ -241,6 +241,44 @@ TEST(ImageCore, ImReadOwnsBuffer)
     remove("test_imread.ppm");
 }
 
+// ---------- Gray + alpha decode must expand to RGBA (no over-read) ----------
+
+TEST(ImageCore, ImReadGrayAlphaExpandsToRgba)
+{
+    // A 2-channel PNG (grayscale + alpha) makes stbi_load report comp==2.
+    // Before the fix ImRead wrapped it as RGBA (4 B/px) and clone() read past
+    // the 2 B/px source buffer (heap over-read).  It must now expand to RGBA.
+    const int w = 6, h = 5;
+    std::vector<unsigned char> src(static_cast<size_t>(w) * h * 2);
+    for (int r = 0; r < h; ++r)
+        for (int c = 0; c < w; ++c)
+        {
+            unsigned char* px = &src[(static_cast<size_t>(r) * w + c) * 2];
+            px[0] = static_cast<unsigned char>(r * 40 + c * 3);              // gray
+            px[1] = static_cast<unsigned char>(255 - (r * 20 + c * 5));      // alpha
+        }
+
+    ASSERT_EQ(stbi_write_png("test_ga.png", w, h, 2, src.data(), w * 2), 1);
+
+    Mat m = ImRead("test_ga.png");
+    ASSERT_FALSE(m.empty());
+    EXPECT_EQ(m.rows(), h);
+    EXPECT_EQ(m.cols(), w);
+    EXPECT_EQ(m.channels(), 4);
+    EXPECT_EQ(m.format(), static_cast<int>(IMAGE_FORMAT_RGBA));
+    for (int r = 0; r < h; ++r)
+        for (int c = 0; c < w; ++c)
+        {
+            const unsigned char g = static_cast<unsigned char>(r * 40 + c * 3);
+            const unsigned char a = static_cast<unsigned char>(255 - (r * 20 + c * 5));
+            EXPECT_EQ(m.at<unsigned char>(r, c, 0), g) << "R " << r << "," << c;
+            EXPECT_EQ(m.at<unsigned char>(r, c, 1), g) << "G " << r << "," << c;
+            EXPECT_EQ(m.at<unsigned char>(r, c, 2), g) << "B " << r << "," << c;
+            EXPECT_EQ(m.at<unsigned char>(r, c, 3), a) << "A " << r << "," << c;
+        }
+    remove("test_ga.png");
+}
+
 // ---------- TIFF multi-sample interleaved decode ----------
 
 TEST(ImageCore, TiffRgbInterleavedDecode)

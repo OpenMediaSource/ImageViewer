@@ -1754,6 +1754,13 @@ namespace Application
     {
         unsigned char* dataPtr = NULL;
         const size_t width = imgCtx->width, height = imgCtx->height, channels = imgCtx->channels;
+        // Only 1/3/4-channel layouts map to a GL upload.  Anything else (e.g.
+        // a stray 2-channel buffer) would make glTexImage2D read more bytes
+        // than the Mat owns, so skip the upload instead of over-reading.
+        if (channels != 1 && channels != 3 && channels != 4)
+        {
+            return;
+        }
         GLuint& textureId = imgCtx->textureId;
         if (textureId == 0)
         {

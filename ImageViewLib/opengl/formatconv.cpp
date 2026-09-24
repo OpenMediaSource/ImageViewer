@@ -452,18 +452,25 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
             (unsigned)data[4], (unsigned)data[5], (unsigned)data[6], (unsigned)data[7],
             (unsigned)data[8], (unsigned)data[9], (unsigned)data[10], (unsigned)data[11],
             (unsigned)data[12], (unsigned)data[13], (unsigned)data[14], (unsigned)data[15]);
+        // Bound the scans by the actual source buffer size: not every format
+        // carries a chroma plane (Y8/BAYER8 are w*h bytes), so reading a UV
+        // region unconditionally would over-read the caller's buffer.
+        const size_t srcBytes = static_cast<size_t>(NsFormat::caculateImageSize(
+            static_cast<unsigned>(width), static_cast<unsigned>(height), format));
         // Check if Y plane is all zeros
         bool yAllZero = true;
-        for (int i = 0; i < width * height && yAllZero; i++)
+        for (size_t i = 0; i < srcBytes && yAllZero; i++)
             if (data[i] != 0) yAllZero = false;
         DBG("  Y plane all-zero: %s", yAllZero ? "YES" : "NO");
-        // Check if UV plane is all zeros
+        // Check if UV plane is all zeros (only when the buffer really holds one)
+        const size_t uvOff = static_cast<size_t>(width) * static_cast<size_t>(height);
+        const size_t uvSize = static_cast<size_t>(width / 2) * static_cast<size_t>(height / 2) * 2;
+        const bool hasUV = (uvOff + uvSize <= srcBytes);
         bool uvAllZero = true;
-        int uvOff = width * height;
-        int uvSize = (width / 2) * (height / 2) * 2;
-        for (int i = 0; i < uvSize && uvAllZero; i++)
-            if (data[uvOff + i] != 0) uvAllZero = false;
-        DBG("  UV plane all-zero: %s", uvAllZero ? "YES" : "NO");
+        if (hasUV)
+            for (size_t i = 0; i < uvSize && uvAllZero; i++)
+                if (data[uvOff + i] != 0) uvAllZero = false;
+        DBG("  UV plane all-zero: %s", hasUV ? (uvAllZero ? "YES" : "NO") : "N/A");
         // Query GL version
         {
             int major = 0, minor = 0;
@@ -516,9 +523,13 @@ bool GLFormatConverter::convert(unsigned char* data, int format, int width, int 
         case IMAGE_FORMAT_BGRX:
         case IMAGE_FORMAT_XRGB:
         case IMAGE_FORMAT_XBGR:
-        case IMAGE_FORMAT_YUV:
         case IMAGE_FORMAT_AYUV:
             uploadTexture8(data, width, height, 4);
+            break;
+        case IMAGE_FORMAT_YUV:
+            // 24 bpp packed YUV444 (3 B/px).  Must match the 3-channel blend
+            // sampled by conv_yuv_to_rgba_content; a 4-channel upload over-reads.
+            uploadTexture8(data, width, height, 3);
             break;
         case IMAGE_FORMAT_RGB565:
         case IMAGE_FORMAT_BGR565:

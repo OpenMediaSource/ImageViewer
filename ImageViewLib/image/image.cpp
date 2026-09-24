@@ -1,6 +1,7 @@
 #include <math.h>
 #include <string.h>
 #include <assert.h>
+#include <vector>
 #include "image.h"
 #include "imageinfo.h"
 #include "imageutils.h"
@@ -149,6 +150,33 @@ namespace NsImage
         int width = reader.getWidth();
         int height = reader.getHeight();
         int channels = reader.getChannels();
+        if (width <= 0 || height <= 0 || channels <= 0 || data == NULL)
+        {
+            LOGE("ImRead: invalid decode result for %s (%dx%d, %d ch)",
+                 path.c_str(), width, height, channels);
+            return Mat(0, 0, 0);
+        }
+
+        // Gray + alpha (stb_image comp==2, 2-sample TIFF) has no matching
+        // Mat format.  Wrapping it as RGBA would make clone() read 4 B/px
+        // from a 2 B/px buffer (heap over-read), so expand to RGBA instead.
+        if (channels == 2)
+        {
+            const size_t npix = static_cast<size_t>(width) * static_cast<size_t>(height);
+            std::vector<unsigned char> rgba(npix * 4);
+            for (size_t i = 0; i < npix; ++i)
+            {
+                const unsigned char g = data[i * 2 + 0];
+                const unsigned char a = data[i * 2 + 1];
+                rgba[i * 4 + 0] = g;
+                rgba[i * 4 + 1] = g;
+                rgba[i * 4 + 2] = g;
+                rgba[i * 4 + 3] = a;
+            }
+            Mat view(width, height, IMAGE_FORMAT_RGBA, rgba.data());
+            return view.clone();
+        }
+
         int format = (channels == 3 ? IMAGE_FORMAT_RGB24 : IMAGE_FORMAT_RGBA);
         format = (channels == 1 ? IMAGE_FORMAT_Y8 : format);
         // Own the pixels: wrap the reader-owned buffer as a non-owning view,
@@ -196,6 +224,26 @@ namespace NsImage
 
             // Deep-copy: data from readFrame is owned by reader (freed when
             // reader goes out of scope).  We must copy into Mat-owned memory.
+            if (channels == 2)
+            {
+                // Gray + alpha: expand to RGBA so downstream consumers (which
+                // assume 1/3/4 channels) never index a 2-channel buffer as 4.
+                const size_t npix = static_cast<size_t>(width) * static_cast<size_t>(height);
+                std::vector<unsigned char> rgba(npix * 4);
+                for (size_t k = 0; k < npix; ++k)
+                {
+                    const unsigned char g = data[k * 2 + 0];
+                    const unsigned char a = data[k * 2 + 1];
+                    rgba[k * 4 + 0] = g;
+                    rgba[k * 4 + 1] = g;
+                    rgba[k * 4 + 2] = g;
+                    rgba[k * 4 + 3] = a;
+                }
+                Mat view(width, height, IMAGE_FORMAT_RGBA, rgba.data());
+                frames.push_back(view.clone());
+                continue;
+            }
+
             size_t dataSize = static_cast<size_t>(width) * height * channels;
             Mat frame(width, height, channels);
             memcpy(frame.data(), data, dataSize);
