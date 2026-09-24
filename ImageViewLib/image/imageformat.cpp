@@ -62,6 +62,8 @@ namespace NsFormat
 		{"ICNS", {IMAGE_FORMAT_ICNS,-1,8,1, {"icns"}, FORMAT_CAP_READ}},
 		{"DDS", {IMAGE_FORMAT_DDS,-1,8,1, {"dds"}, FORMAT_CAP_READ}},
 		{"KTX", {IMAGE_FORMAT_KTX,-1,8,1, {"ktx"}, FORMAT_CAP_READ}},
+		// Radiance RGBE; stb decodes to 8-bit LDR RGB (no writer branch yet).
+		{"HDR", {IMAGE_FORMAT_HDR,-1,8,1, {"hdr"}, FORMAT_CAP_READ}},
 		// YUV series
 		/*
 		YUV,AYUV,444P,YV24,YV32,Y410,Y416,YUY2

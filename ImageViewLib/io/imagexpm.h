@@ -12,7 +12,7 @@
 /**
  * Read an XBM (X BitMap) file.
  * XBM is a C header containing #define for width/height and a static array of bits.
- * The pixel data is 1‑bit per pixel, stored as 0 (white) or 255 (black) in the output.
+ * The pixel data is 1-bit per pixel, stored as 0 (white) or 255 (black) in the output.
  *
  * @param filename  Input XBM file path
  * @param width     Output image width in pixels
@@ -75,8 +75,8 @@ static bool XbmRead(const std::string& filename,
         return 0;
     };
 
-    width = parseMacro("width");
-    height = parseMacro("height");
+    width = parseMacro("_width");
+    height = parseMacro("_height");
     const int64_t MAX_DIMENSION = 8192;
     const int64_t w64 = static_cast<int64_t>(width);
     const int64_t h64 = static_cast<int64_t>(height);
@@ -84,9 +84,28 @@ static bool XbmRead(const std::string& filename,
         return false;
 
     // 2. Locate the bit array inside braces { ... }
-    // Find opening brace of the array (first '{' after "static")
-    size_t braceStart = content.find('{');
-    if (braceStart == std::string::npos)
+    // Scan past C/C++ comments first, so a '{' inside a banner comment
+    // cannot misplace the start of the array.
+    size_t braceStart = 0;
+    {
+        bool inBlock = false, inLine = false;
+        while (braceStart < len) {
+            char c = data[braceStart];
+            if (inBlock) {
+                if (c == '*' && braceStart + 1 < len && data[braceStart + 1] == '/') { inBlock = false; ++braceStart; }
+            } else if (inLine) {
+                if (c == '\n') inLine = false;
+            } else if (c == '/' && braceStart + 1 < len && data[braceStart + 1] == '*') {
+                inBlock = true; ++braceStart;
+            } else if (c == '/' && braceStart + 1 < len && data[braceStart + 1] == '/') {
+                inLine = true; ++braceStart;
+            } else if (c == '{') {
+                break;
+            }
+            ++braceStart;
+        }
+    }
+    if (braceStart >= len)
         return false;
     size_t braceEnd = content.find('}', braceStart);
     if (braceEnd == std::string::npos)
@@ -123,7 +142,7 @@ static bool XbmRead(const std::string& filename,
     if (bytes.size() < static_cast<size_t>(expectedBytes))
         return false; // incomplete data
 
-    // 4. Expand bits to 8‑bit grayscale (0 = white, 255 = black)
+    // 4. Expand bits to 8-bit grayscale (0 = white, 255 = black)
     channels = 1;
     bool localBufOwner = (pixels == nullptr);
     if (localBufOwner)
@@ -132,7 +151,11 @@ static bool XbmRead(const std::string& filename,
         const int64_t w64 = static_cast<int64_t>(width);
         const int64_t h64 = static_cast<int64_t>(height);
         int64_t allocSize64 = w64 * h64;
-        if (allocSize64 <= 0 || allocSize64 > static_cast<int64_t>(SIZE_MAX))
+        // Compare as unsigned: casting SIZE_MAX (2^64-1) to int64_t yields
+        // -1 on 64-bit builds, which made this guard reject EVERY allocation
+        // and silently broke all XBM loading (same pitfall as imagegif.cpp).
+        if (allocSize64 <= 0 ||
+            static_cast<uint64_t>(allocSize64) > static_cast<uint64_t>(SIZE_MAX))
             return false;
 
         size_t allocSize = static_cast<size_t>(allocSize64);
@@ -144,14 +167,14 @@ static bool XbmRead(const std::string& filename,
         const uint8_t* row = bytes.data() + y * bytesPerRow;
         for (int x = 0; x < width; ++x) {
             int byteIdx = x / 8;
-            int bitIdx = 7 - (x % 8); // XBM stores most significant bit first
-            int bit = (row[byteIdx] >> bitIdx) & 1;
-            // In XBM: 1 = black, 0 = white (we output 255 for black)
+            // XBM spec: the leftmost pixel of each row is the
+            // LEAST-significant bit of the byte; bit 1 = black.
+            int bit = (row[byteIdx] >> (x % 8)) & 1;
             pixels[y * width + x] = bit ? 255 : 0;
         }
     }
 
-    // Transfer ownership on success — the caller gets a raw pointer while
+    // Transfer ownership on success -- the caller gets a raw pointer while
     // xbmBuf guarantees lifetime until the next XbmRead or exit.
     static std::shared_ptr<unsigned char> xbmBuf = nullptr;
     if (localBufOwner)
@@ -183,9 +206,14 @@ static bool XbmWrite(const std::string& filename,
             for (int bit = 0; bit < 8; ++bit) {
                 int pixelIdx = row * width + startBit + bit;
                 if (pixelIdx < width * height && pixels[pixelIdx])
-                    byteVal |= (1 << (7 - bit));
+                    byteVal |= (1 << bit);  // LSB-first per the XBM spec
             }
+            // Emit exactly one comma before every byte except the very
+            // first: the row separator below already ends with a comma, so
+            // col 0 of rows > 0 must not add another (a ", ," sequence
+            // would make the generated array invalid C).
             if (row == 0 && col == 0) file << "\n  ";
+            else if (col == 0) file << "  ";
             else file << ", ";
             file << "0x" << std::hex << std::setw(2) << std::setfill('0') << static_cast<int>(byteVal);
         }
@@ -312,7 +340,7 @@ static bool XpmRead(const std::string& filename,
                 r = g = b = 0;
             }
         } else {
-            // Named colour – not fully supported; default to black.
+            // Named colour -- not fully supported; default to black.
             // For better compatibility, you could add a small lookup table here.
             r = g = b = 0;
         }
@@ -368,7 +396,7 @@ static bool XpmRead(const std::string& filename,
         }
     }
 
-    // Transfer ownership on success — the caller gets a raw pointer while
+    // Transfer ownership on success -- the caller gets a raw pointer while
     // xpmBuf guarantees lifetime until the next XpmRead or exit.
     static std::shared_ptr<unsigned char> xpmBuf = nullptr;
     if (localBufOwner)

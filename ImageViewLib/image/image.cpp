@@ -578,7 +578,7 @@ namespace NsImage
         case imageinfo::kFormatCur: { format = IMAGE_FORMAT_ICO; }break;
         case imageinfo::kFormatDds: { format = IMAGE_FORMAT_DDS; }break;
         case imageinfo::kFormatGif: { format = IMAGE_FORMAT_GIF; }break;
-        case imageinfo::kFormatHdr: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatHdr: { format = IMAGE_FORMAT_HDR; }break;
         case imageinfo::kFormatHeic: { format = IMAGE_FORMAT_NONE; }break;
         case imageinfo::kFormatIcns: { format = IMAGE_FORMAT_ICNS; }break;
         case imageinfo::kFormatIco: { format = IMAGE_FORMAT_ICO; }break;

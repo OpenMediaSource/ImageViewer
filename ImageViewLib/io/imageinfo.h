@@ -1569,9 +1569,10 @@ namespace imageinfo {
 
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     inline bool try_xxm(ReadInterface& ri, size_t length, ImageInfo& info) {
-        const unsigned int default_length = 256;
-        // Clamp to the actual file length (see try_pxm): smaller files would
-        // trip read_buffer's bounds assert / read out of bounds.
+        // Scan a generous header window: XBM files may carry long comment
+        // banners before the #define lines.  Still clamped to the file
+        // length (see try_pxm) so small files never read out of bounds.
+        const unsigned int default_length = 4096;
         size_t bufLen = (std::min)((size_t)default_length, length);
         auto buffer = ri.read_buffer((off_t)0, bufLen);
         // Use buffer as string, length is the size (maybe buffer.size() is enough)
@@ -1603,7 +1604,9 @@ namespace imageinfo {
             // but we can just parse integer
             int val = 0;
             try {
-                val = std::stoi(val_str);
+                // base 0: accept decimal as well as 0x-prefixed hex values
+                // (machine-generated XBM occasionally emits hex dims).
+                val = std::stoi(val_str, nullptr, 0);
             }
             catch (...) { continue; }
             // check macro name ending with "width" or "height"
@@ -1622,7 +1625,7 @@ namespace imageinfo {
         // Check XPM
         // Look for first string literal
         const char* ptr = bytes_string.c_str();
-        size_t len = default_length;
+        size_t len = bufLen;
         size_t i = 0;
         unsigned int w, h;
         // Find first double quote

@@ -3,8 +3,11 @@
 #include "imageformat.h"
 #include "imageppm.h"
 #include "imagetiff.h"
+#include "imageio.h"
+#include "stb_image_write.h"
 #include <cstdio>
 #include <cstring>
+#include <cmath>
 #include <vector>
 
 using namespace NsImage;
@@ -268,4 +271,83 @@ TEST(ImageCore, TiffRgbInterleavedDecode)
         ASSERT_EQ(out[i], src[i]) << "byte " << i;
     TiffUnload(hnd);
     remove("test_rgb.tiff");
+}
+
+// ---------- XBM round trip (spec LSB-first bit order) ----------
+
+TEST(ImageCore, XbmRoundTrip)
+{
+    const int w = 20, h = 9;            // w % 8 != 0 exercises the row stride
+    std::vector<unsigned char> src(w * h);
+    for (size_t i = 0; i < src.size(); ++i)
+        src[i] = (((i * 37 + 11) & 0xFF) < 128) ? 0 : 255;
+
+    // Spec sanity: with only the leftmost pixel of row 0 black, the first
+    // packed byte must carry bit 0 (LSB), per the XBM spec.
+    {
+        std::vector<unsigned char> one(w * h, 0);
+        one[0] = 255;
+        NsImageIO::ImageWriter writer("xbm");
+        ASSERT_TRUE(writer.write("test_bit.xbm", one.data(), w, h, 1));
+        Mat m = ImRead("test_bit.xbm");
+        ASSERT_FALSE(m.empty());
+        EXPECT_EQ(m.channels(), 1);
+        EXPECT_EQ(m.at<unsigned char>(0, 0), 255);   // pixel 0 -> bit 0
+        EXPECT_EQ(m.at<unsigned char>(0, 7), 0);     // NOT mirrored to bit 7
+        remove("test_bit.xbm");
+    }
+
+    NsImageIO::ImageWriter writer("xbm");
+    ASSERT_TRUE(writer.write("test.xbm", src.data(), w, h, 1));
+
+    int pw = 0, ph = 0, pch = 0, pfmt = 0;
+    unsigned long psz = 0;
+    EXPECT_EQ(ImProbe("test.xbm", pw, ph, pch, pfmt, psz), 0);
+    EXPECT_EQ(pw, w);
+    EXPECT_EQ(ph, h);
+    EXPECT_EQ(pfmt, static_cast<int>(IMAGE_FORMAT_XBM));
+
+    Mat m = ImRead("test.xbm");
+    ASSERT_FALSE(m.empty());
+    EXPECT_EQ(m.rows(), h);
+    EXPECT_EQ(m.cols(), w);
+    EXPECT_EQ(m.channels(), 1);
+    EXPECT_EQ(m.format(), static_cast<int>(IMAGE_FORMAT_Y8));
+    for (int i = 0; i < w * h; ++i)
+        ASSERT_EQ(m.data()[i], src[i]) << "pixel " << i;
+    remove("test.xbm");
+}
+
+// ---------- HDR probe + read (Radiance RGBE via stb fallback) ----------
+
+TEST(ImageCore, HdrProbeAndRead)
+{
+    const int w = 7, h = 5;
+    std::vector<float> src(w * h * 3, 0.5f);   // mid-gray, linear
+
+    ASSERT_EQ(stbi_write_hdr("test.hdr", w, h, 3, src.data()), 1);
+
+    int pw = 0, ph = 0, pch = 0, pfmt = 0;
+    unsigned long psz = 0;
+    // Before the fix kFormatHdr mapped to IMAGE_FORMAT_NONE and probe
+    // returned -1, so the app never even attempted to load .hdr files.
+    EXPECT_EQ(ImProbe("test.hdr", pw, ph, pch, pfmt, psz), 0);
+    EXPECT_EQ(pw, w);
+    EXPECT_EQ(ph, h);
+    EXPECT_EQ(pfmt, static_cast<int>(IMAGE_FORMAT_HDR));
+
+    Mat m = ImRead("test.hdr");
+    ASSERT_FALSE(m.empty());
+    EXPECT_EQ(m.rows(), h);
+    EXPECT_EQ(m.cols(), w);
+    EXPECT_EQ(m.channels(), 3);
+
+    // 0.5 linear tone-maps to a mid-gray 8-bit value; assert it is neither
+    // black nor clipped, without depending on the exact gamma curve.
+    long long sum = 0;
+    for (int i = 0; i < w * h * 3; ++i)
+        sum += m.data()[i];
+    EXPECT_GT(sum, 0);
+    EXPECT_LT(sum, static_cast<long long>(w * h * 3) * 255);
+    remove("test.hdr");
 }
