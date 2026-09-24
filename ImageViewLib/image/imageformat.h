@@ -42,6 +42,7 @@ namespace NsFormat
         IMAGE_FORMAT_DDS,
         IMAGE_FORMAT_KTX,
         IMAGE_FORMAT_HDR,
+        IMAGE_FORMAT_SVG,
         IMAGE_FORMAT_NORMAL_MAX,
         // YUV444 series
         IMAGE_FORMAT_YUV,

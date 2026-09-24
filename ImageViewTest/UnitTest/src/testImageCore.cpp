@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cmath>
+#include <fstream>
 #include <vector>
 
 using namespace NsImage;
@@ -350,4 +351,43 @@ TEST(ImageCore, HdrProbeAndRead)
     EXPECT_GT(sum, 0);
     EXPECT_LT(sum, static_cast<long long>(w * h * 3) * 255);
     remove("test.hdr");
+}
+
+// ---------- SVG probe + read (nanosvg rasterization) ----------
+
+TEST(ImageCore, SvgProbeAndRead)
+{
+    const int w = 32, h = 24;
+    {
+        std::ofstream f("test.svg", std::ios::binary);
+        ASSERT_TRUE(f.is_open());
+        f << "<?xml version=\"1.0\"?>\n"
+          << "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" << w
+          << "\" height=\"" << h << "\" viewBox=\"0 0 " << w << " " << h << "\">"
+          << "<rect x=\"8\" y=\"6\" width=\"16\" height=\"12\" fill=\"#FF0000\"/>"
+          << "</svg>\n";
+    }
+
+    int pw = 0, ph = 0, pch = 0, pfmt = 0;
+    unsigned long psz = 0;
+    EXPECT_EQ(ImProbe("test.svg", pw, ph, pch, pfmt, psz), 0);
+    EXPECT_EQ(pw, w);
+    EXPECT_EQ(ph, h);
+    EXPECT_EQ(pfmt, static_cast<int>(IMAGE_FORMAT_SVG));
+
+    Mat m = ImRead("test.svg");
+    ASSERT_FALSE(m.empty());
+    EXPECT_EQ(m.rows(), h);
+    EXPECT_EQ(m.cols(), w);
+    EXPECT_EQ(m.channels(), 4);
+    EXPECT_EQ(m.format(), static_cast<int>(IMAGE_FORMAT_RGBA));
+
+    // Center of the red rectangle: solid opaque red.
+    EXPECT_EQ(m.at<unsigned char>(12, 16, 0), 255);
+    EXPECT_EQ(m.at<unsigned char>(12, 16, 1), 0);
+    EXPECT_EQ(m.at<unsigned char>(12, 16, 2), 0);
+    EXPECT_EQ(m.at<unsigned char>(12, 16, 3), 255);
+    // Corner outside all shapes: fully transparent.
+    EXPECT_EQ(m.at<unsigned char>(0, 0, 3), 0);
+    remove("test.svg");
 }

@@ -112,6 +112,7 @@ namespace imageinfo {
         kFormatI420,
         kFormatYuy2,
         kFormatYuyv,
+        kFormatSvg,
         //
         FORMAT_END,
         FORMAT_COUNT = FORMAT_END - 1,
@@ -1649,12 +1650,75 @@ namespace imageinfo {
         }
         return false;
     }
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// -----------------------------------------------------------------------------
-// Main heuristic guessing function.
-// Tries common formats and checks if the data size matches a known resolution.
-// -----------------------------------------------------------------------------
-inline bool try_raw(ReadInterface& ri, size_t length, ImageInfo& info) {
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    // SVG: XML vector graphics. Claimed when a "<svg" tag appears within the
+    // first bytes (optionally after an XML declaration, DOCTYPE or comments).
+    // Dimensions come from the width/height attributes, falling back to the
+    // viewBox; relative units (percent) leave them 0 — the format is still
+    // claimed and nanosvg reports the real size at decode time.
+    inline bool try_svg(ReadInterface& ri, size_t length, ImageInfo& info) {
+        const unsigned int default_length = 4096;
+        size_t bufLen = (std::min)((size_t)default_length, length);
+        if (bufLen < 4) return false;
+        Buffer buf = ri.read_buffer((off_t)0, bufLen);
+        std::string head = buf.read_string(0, bufLen);
+        std::string lower;
+        lower.resize(head.size());
+        std::transform(head.begin(), head.end(), lower.begin(),
+                       [](unsigned char c) { return (char)::tolower(c); });
+        size_t svgPos = lower.find("<svg");
+        if (svgPos == std::string::npos) return false;
+
+        size_t tagEnd = head.find('>', svgPos);
+        if (tagEnd == std::string::npos) tagEnd = head.size();
+        std::string tag = head.substr(svgPos, tagEnd - svgPos);
+
+        // Numeric prefix of an attribute value; -1 = absent or relative (%).
+        auto parseAttr = [&tag](const char* name) -> double {
+            size_t p = tag.find(name);
+            if (p == std::string::npos) return -1.0;
+            p = tag.find('=', p);
+            if (p == std::string::npos) return -1.0;
+            p = tag.find('"', p);
+            if (p == std::string::npos) return -1.0;
+            char* end = nullptr;
+            double v = strtod(tag.c_str() + p + 1, &end);
+            if (end == tag.c_str() + p + 1) return -1.0;
+            if (*end == '%') return -1.0;
+            return v;
+        };
+
+        int width = 0, height = 0;
+        double w = parseAttr("width");
+        double h = parseAttr("height");
+        if (w > 0 && h > 0) {
+            width = static_cast<int>(w);
+            height = static_cast<int>(h);
+        } else {
+            size_t p = lower.find("viewbox", svgPos);
+            if (p != std::string::npos && p < tagEnd) {
+                double vx = 0, vy = 0, vw = 0, vh = 0;
+                if (sscanf(head.c_str() + p, "viewBox = %lf %lf %lf %lf", &vx, &vy, &vw, &vh) == 4 ||
+                    sscanf(head.c_str() + p, "viewBox=%lf %lf %lf %lf", &vx, &vy, &vw, &vh) == 4) {
+                    if (vw > 0 && vh > 0) {
+                        width = static_cast<int>(vw);
+                        height = static_cast<int>(vh);
+                    }
+                }
+            }
+        }
+
+        info = ImageInfo(kFormatSvg, "svg", "svg", "image/svg+xml");
+        info.set_size(width, height, 4);
+        return true;
+    }
+
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    // -----------------------------------------------------------------------------
+    // Main heuristic guessing function.
+    // Tries common formats and checks if the data size matches a known resolution.
+    // -----------------------------------------------------------------------------
+    inline bool try_raw(ReadInterface& ri, size_t length, ImageInfo& info) {
     if (length < 8) return false;
     auto buffer = ri.read_buffer(0, 8);
 
@@ -1842,6 +1906,7 @@ inline bool try_img(ReadInterface& ri, size_t length, ImageInfo& info) {
         kDetectorIndexYuy2,
         kDetectorIndexYuyv,
         kDetectorIndexRaw,
+        kDetectorIndexSvg,
         //
         DETECTOR_COUNT
     };
@@ -1916,7 +1981,8 @@ inline bool try_img(ReadInterface& ri, size_t length, ImageInfo& info) {
             { kFormatP010,                kDetectorIndexP010,                  try_img},
             { kFormatI420,                kDetectorIndexI420,                  try_img},
             { kFormatYuy2,                kDetectorIndexYuy2,                  try_img},
-            { kFormatYuyv,                kDetectorIndexYuyv,                  try_img}
+            { kFormatYuyv,                kDetectorIndexYuyv,                  try_img},
+            { kFormatSvg,                kDetectorIndexSvg,                  try_svg}
         };
         static_assert(FORMAT_COUNT == countof(dl), "FORMAT_COUNT != countof(dl)");
         static_assert(check_format_order(dl), "Format order is incorrect");

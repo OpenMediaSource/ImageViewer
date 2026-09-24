@@ -31,3 +31,6 @@
 [submodule "ImageViewLib/io/stb"]
 	path = ImageViewLib/io/stb
 	url = https://gitee.com/OpenMedia/stb.git
+[submodule "ImageViewLib/io/nanosvg"]
+	path = ImageViewLib/io/nanosvg
+	url = https://gitee.com/OpenMedia/nanosvg.git

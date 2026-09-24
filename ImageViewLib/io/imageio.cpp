@@ -17,6 +17,11 @@
 #include "stb_image_write.h"
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
+// nanosvg implementations are compiled exactly once, in this TU.
+// (This nanosvg revision names the rasterizer macro NANOSVGRAST_*.)
+#define NANOSVG_IMPLEMENTATION
+#define NANOSVGRAST_IMPLEMENTATION
+#include "imagesvg.h"
 #include "log.h"
 #include "imagedefines.h"
 
@@ -129,6 +134,10 @@ namespace NsImageIO
         }
         else if (m_desc == "xpm") {
             bool ok = XpmRead(m_fileName.c_str(), m_width, m_height, m_channels, img);
+            result = ok ? IMAGE_ERROR_OK : IMAGE_ERROR_FILE_READ_FAILED;
+        }
+        else if (m_desc == "svg" || m_format == imageinfo::kFormatSvg) {
+            bool ok = SvgRead(m_fileName.c_str(), m_width, m_height, m_channels, img);
             result = ok ? IMAGE_ERROR_OK : IMAGE_ERROR_FILE_READ_FAILED;
         }
 #ifdef HAS_LIBWEBP

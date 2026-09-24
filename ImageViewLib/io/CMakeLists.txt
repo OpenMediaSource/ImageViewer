@@ -521,6 +521,11 @@ endif()
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/stb")
     list(FILTER SRC_FILE EXCLUDE REGEX ".*/stb/.*")
 endif()
+# nanosvg is a header-only submodule; its example .c files define main()
+# and must not be compiled into ImageIO.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/nanosvg")
+    list(FILTER SRC_FILE EXCLUDE REGEX ".*/nanosvg/.*")
+endif()
 
 # Exclude tinytiff tests (they pull in libtiff dependency)
 list(FILTER SRC_FILE EXCLUDE REGEX ".*/tinytiff/tests/.*")
@@ -556,10 +561,23 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/stb/stb_image.h")
     target_include_directories(stb INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/stb")
 endif()
 
+# ---- nanosvg (header-only, gitee.com/OpenMedia/nanosvg submodule) ----
+# SVG parsing/rasterization (nanosvg.h + nanosvgrast.h). The implementations
+# are compiled in imageio.cpp via NANOSVG_IMPLEMENTATION /
+# NANOSVGRASTERIZER_IMPLEMENTATION.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/nanosvg/src/nanosvg.h")
+    add_library(nanosvg INTERFACE)
+    target_include_directories(nanosvg INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/nanosvg/src")
+endif()
+
 add_library(ImageIO OBJECT ${SRC_FILE} )
 
 if(TARGET stb)
     target_link_libraries(ImageIO PRIVATE stb)
+endif()
+
+if(TARGET nanosvg)
+    target_link_libraries(ImageIO PRIVATE nanosvg)
 endif()
 
 target_include_directories(ImageIO PRIVATE

@@ -64,6 +64,8 @@ namespace NsFormat
 		{"KTX", {IMAGE_FORMAT_KTX,-1,8,1, {"ktx"}, FORMAT_CAP_READ}},
 		// Radiance RGBE; stb decodes to 8-bit LDR RGB (no writer branch yet).
 		{"HDR", {IMAGE_FORMAT_HDR,-1,8,1, {"hdr"}, FORMAT_CAP_READ}},
+		// XML vector graphics, rasterized by nanosvg at decode time.
+		{"SVG", {IMAGE_FORMAT_SVG,-1,8,1, {"svg"}, FORMAT_CAP_READ}},
 		// YUV series
 		/*
 		YUV,AYUV,444P,YV24,YV32,Y410,Y416,YUY2
