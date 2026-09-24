@@ -53,7 +53,7 @@ namespace NsFormat
 		{"XPM", {IMAGE_FORMAT_XPM,-1,8,1, {"xpm"}}},
 		{"TIFF", {IMAGE_FORMAT_TIFF,-1,8,1, {"tif", "tiff"}}},
 		{"WEBP", {IMAGE_FORMAT_WEBP,-1,8,1, {"webp"}, CAP_WEBP}},
-		{"HEIF", {IMAGE_FORMAT_HEIF,-1,8,1, {"heif", "heic", "hif"}, CAP_HEIF}},
+		{"HEIF", {IMAGE_FORMAT_HEIF,-1,8,1, {"heif", "heic", "hif","h265"}, CAP_HEIF}},
 		{"AVIF", {IMAGE_FORMAT_AVIF,-1,8,1, {"avif"}, CAP_HEIF}},
 		{"RAW", {IMAGE_FORMAT_RAW,-1,8,1, {"raw", "arw", "cr2", "cr3", "dng", "nef", "orf", "rw2", "srw", "pef", "raf", "crw"}, CAP_RAW}},
 		// Decode-only formats (no encoder in the library yet).
