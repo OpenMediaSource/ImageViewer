@@ -131,6 +131,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #endif
 #include "app.h"
 #include "i18n.h"
+#include "compare.h"
 
 #include "image.h"
 #include "imageformat.h"
@@ -1114,10 +1115,13 @@ namespace Application
                 IMGUI_APP_MARKER("Menu/Mode");
                 bool isViewer = (APPCtx->currentMode == MODE_VIEWER);
                 bool isConvert = (APPCtx->currentMode == MODE_CONVERT);
+                bool isCompare = (APPCtx->currentMode == MODE_CONVERT);
                 if (ImGui::MenuItem(_T("Viewer Mode"), "", &isViewer))
                     APPCtx->currentMode = MODE_VIEWER;
                 if (ImGui::MenuItem(_T("Convert Mode"), "", &isConvert))
                     APPCtx->currentMode = MODE_CONVERT;
+                if (ImGui::MenuItem(_T("Compare Mode"), "", &isCompare))
+                    APPCtx->currentMode = MODE_COMPARE;
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu(_T("Tools")))
@@ -2631,6 +2635,11 @@ namespace Application
             }
             RenderBatchConvertWindow(appContext.batchContext);
         }
+        else if(appContext.currentMode == MODE_COMPARE)
+        {
+            //OpenCompareWindow(APPCtx);
+            //RenderCompareWindow(&appContext);
+        }
         else
         {
             // ---- Viewer Mode (existing behavior) ----
@@ -2665,6 +2674,11 @@ namespace Application
     {
         // Persist recent files list
         SaveRecentFiles(&appContext);
+
+        // Stop the compare worker first — it holds its own Mat snapshots
+        // (shared pixel data), so joining before the image windows are
+        // reaped below is safe either way.
+        CloseCompareWindow(&appContext);
 
         // Wait for any pending async image loads before destroying contexts
         for (std::size_t i = 0; i < appContext.imageBits.size(); ++i) {

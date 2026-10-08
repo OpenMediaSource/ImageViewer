@@ -8,12 +8,15 @@
 #include <mutex>
 #include <thread>
 
+namespace NsImage { class Mat; }   // fwd: compare-window data bridge below
 
 namespace Application
 {
     // Forward declaration — full definition in app.cpp
     struct _ImageContext;
     struct _BatchContext;
+    // Forward declaration — full definition in compare.cpp
+    struct CompareContext;
 
     typedef enum _APPStatus
     {
@@ -26,7 +29,8 @@ namespace Application
     typedef enum _AppMode
     {
         MODE_VIEWER,
-        MODE_CONVERT
+        MODE_CONVERT,
+        MODE_COMPARE
     }AppMode;
 #define MAX_IMAGE_WINDOW_COUNT 32
     typedef struct _AppContext
@@ -55,6 +59,9 @@ namespace Application
         AppMode currentMode = MODE_VIEWER;
 
         struct _BatchContext* batchContext;
+
+        // Image Compare window state (nullptr while closed; see compare.cpp)
+        struct CompareContext* compareCtx = nullptr;
 
         // Formats the app may present. supportedFormats == decodable formats
         // (used for input/format selectors); writableFormats == encodable
