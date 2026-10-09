@@ -45,6 +45,25 @@ namespace NsUtils
      * @param path  File path (e.g. "/home/user/image.png" or "C:\\dir\\file.txt").
      * @return File name portion after the last separator, or the input itself if no separator found.
      */
-    std::string GetFileName(const std::string& path);
+    std::string getFileName(const std::string& path);
+
+    /**
+     * @brief Get the MD5 digest of a file as lowercase hex.
+     *        Streams the file in chunks (constant memory).
+     * @param path  Path to the file.
+     * @return 32-character lowercase hex digest, or empty string when the
+     *         file cannot be opened or read.
+     */
+    std::string getFileMd5(const std::string& path);
+
+    /**
+     * @brief Get the MD5 digest of a memory buffer (e.g. decoded pixels)
+     *        as lowercase hex.
+     * @param data  Buffer bytes (may be nullptr when len == 0).
+     * @param len   Buffer length in bytes.
+     * @return 32-character lowercase hex digest, or empty string when data
+     *         is nullptr and len > 0.
+     */
+    std::string getImageMd5(const void* data, size_t len);
 };
 #endif // IMAGEUTILS_H

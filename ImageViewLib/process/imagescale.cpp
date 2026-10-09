@@ -1,5 +1,5 @@
 #include "imagescale.h"
-#include "imageprocess_common.h"
+#include "imagecommon.h"
 
 namespace NsProcess
 {

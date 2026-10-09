@@ -1,5 +1,5 @@
 #include "imagerotate.h"
-#include "imageprocess_common.h"
+#include "imagecommon.h"
 #include <cmath>
 
 namespace NsProcess

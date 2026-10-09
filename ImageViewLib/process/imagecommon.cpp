@@ -1,4 +1,4 @@
-#include "imageprocess_common.h"
+#include "imagecommon.h"
 #include <cmath>
 #include <cstring>
 #include <algorithm>

@@ -42,6 +42,7 @@ include_directories(${ImGuiPluginsDir}/zoomableImage)
 # ImageViewLib
 include_directories(${ImageViewLibDir}/image)
 include_directories(${ImageViewLibDir}/utils)
+include_directories(${ImageViewLibDir}/process)
 include_directories(${ImageViewLibDir}/io)
 include_directories(${ImageViewLibDir}/common)
 include_directories(${ImageViewLibDir})

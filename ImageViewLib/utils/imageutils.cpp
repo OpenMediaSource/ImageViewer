@@ -9,6 +9,7 @@
 
 #include "log.h"
 #include "imageutils.h"
+#include "md5.h"
 #include <fstream>
 #include <iostream>
 #ifdef _WIN32
@@ -68,12 +69,29 @@ namespace NsUtils
         file.close();
         return static_cast<long long>(size);
     }
-    std::string GetFileName(const std::string& path)
+    std::string getFileName(const std::string& path)
     {
         size_t pos = path.find_last_of("/\\");
         if (pos != std::string::npos)
             return path.substr(pos + 1);
         return path;
+    }
+
+    std::string getFileMd5(const std::string& path)
+    {
+        unsigned char digest[NsUtils::Md5::DIGEST_LEN];
+        if (!NsUtils::Md5::DigestFile(path, digest))
+            return "";
+        return NsUtils::Md5::ToHex(digest);
+    }
+
+    std::string getImageMd5(const void* data, size_t len)
+    {
+        if (data == nullptr && len > 0)
+            return "";
+        unsigned char digest[NsUtils::Md5::DIGEST_LEN];
+        NsUtils::Md5::Digest(data, len, digest);
+        return NsUtils::Md5::ToHex(digest);
     }
 
 }

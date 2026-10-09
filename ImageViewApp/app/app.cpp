@@ -1024,7 +1024,7 @@ namespace Application
                     {
                         for (size_t i = 0; i < APPCtx->recentFiles.size(); i++)
                         {
-                            std::string fileName = NsUtils::GetFileName(APPCtx->recentFiles[i]);
+                            std::string fileName = NsUtils::getFileName(APPCtx->recentFiles[i]);
                             std::string label = std::to_string(i + 1) + ". " + fileName;
                             // Check if file still exists on disk
                             bool exists = FileExists(APPCtx->recentFiles[i]);
@@ -1333,7 +1333,7 @@ namespace Application
             imgCtx->outDir = output;
         }
         ImGui::SameLine();
-        std::string fileName = NsUtils::GetFileName(imgCtx->path);
+        std::string fileName = NsUtils::getFileName(imgCtx->path);
         std::string subfix = NsFormat::mapFormatToString(format);
         auto defaultFilter = NsFormat::getSubfixFromFormat(format);
 #ifdef _WIN32
@@ -2368,7 +2368,7 @@ namespace Application
                 {
                     for (auto item : files)
                     {
-                        std::string fileName = NsUtils::GetFileName(item);
+                        std::string fileName = NsUtils::getFileName(item);
                         auto subfix = NsFormat::mapFormatToString(batchCtx->batchOutputFormat);
 #ifdef _WIN32
                         std::string dstfile = batchCtx->batchOutputDir + "\\" + fileName + "." + subfix;
@@ -2678,7 +2678,7 @@ namespace Application
         // Stop the compare worker first — it holds its own Mat snapshots
         // (shared pixel data), so joining before the image windows are
         // reaped below is safe either way.
-        CloseCompareWindow(&appContext);
+        //CloseCompareWindow(&appContext);
 
         // Wait for any pending async image loads before destroying contexts
         for (std::size_t i = 0; i < appContext.imageBits.size(); ++i) {
@@ -2714,6 +2714,5 @@ namespace Application
         }
         IMGUI_LOG_FINISH;
     }
-
-}; //namespace 
+}; //namespace
 #endif

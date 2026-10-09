@@ -16,8 +16,8 @@
 
 #include "image.h"
 #include "imageformat.h"
+#include "imageutils.h"
 #include "md5.h"
-#include "imagecompare.h"
 
 #include <cstdio>
 #include <cstring>
@@ -25,7 +25,7 @@
 #include <vector>
 #include <atomic>
 #include <thread>
-
+#if 0
 namespace Application
 {
     // ========================================================================
@@ -40,11 +40,9 @@ namespace Application
         NsImage::Mat imgB;                  //   the pixel data alive
         bool hasA = false;                  // image loaded at spawn time
         bool hasB = false;
-        NsProcess::VerifyOptions opts;
         std::atomic<float> progress{ 0.0f };
         std::atomic<bool> done{ false };
         std::atomic<bool> cancel{ false };
-        NsProcess::VerifyResult result;
     };
 
     // ========================================================================
@@ -55,9 +53,6 @@ namespace Application
         int slotA = -1;                     // imageContext slot, -1 = none
         int slotB = -1;
         int viewMode = 0;                   // 0 = Verify (more modes later)
-
-        NsProcess::VerifyOptions opts;      // driven by the UI below
-        NsProcess::VerifyResult result;
         bool resultValid = false;
         bool verifyDirty = true;            // sources/options changed → re-run
 
@@ -483,10 +478,8 @@ namespace Application
         // Window
         // ------------------------------------------------------------------
         ImGuiViewport* vp = ImGui::GetMainViewport();
-        ImGui::SetNextWindowPos(ImVec2(vp->Size.x * 0.25f, vp->Size.y * 0.10f),
-            ImGuiCond_Appearing);
-        ImGui::SetNextWindowSize(ImVec2(vp->Size.x * 0.50f, vp->Size.y * 0.80f),
-            ImGuiCond_Appearing);
+        ImGui::SetNextWindowPos(ImVec2(0, 0),ImGuiCond_Appearing);
+        ImGui::SetNextWindowSize(ImVec2(vp->Size.x, vp->Size.y),ImGuiCond_Appearing);
 
         bool windowOpen = true;
         if (!ImGui::Begin(_T("Image Compare"), &windowOpen))
@@ -609,7 +602,7 @@ namespace Application
     // ========================================================================
     // Compare window data bridge — narrow access to ImageContext internals
     // (the full definition is private to app.cpp; compare.cpp only sees the
-    // entries/snapshots below).
+    // entries/snapshots declared in compare.h).
     // ========================================================================
     std::vector<CompareImageEntry> QueryOpenImages(AppContext* APPCtx)
     {
@@ -624,7 +617,7 @@ namespace Application
             CompareImageEntry entry;
             entry.slot = (int)i;
             entry.imageID = imgCtx->imageID;
-            entry.fileName = NsUtils::GetFileName(imgCtx->path);
+            entry.fileName = NsUtils::getFileName(imgCtx->path);
             entry.loaded = imgCtx->hasImageLoaded;
             list.push_back(entry);
         }
@@ -650,3 +643,4 @@ namespace Application
         return true;
     }
 } // namespace Application
+#endif

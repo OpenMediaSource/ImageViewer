@@ -234,7 +234,7 @@ ImageViewer/
 │   │   ├── imagerotate.h / .cpp    # 图像旋转
 │   │   ├── imagedenoise.h / .cpp   # 图像去噪
 │   │   ├── imageprocess.h          # 图像处理接口 (Scale/Rotate/Denoise)
-│   │   └── imageprocess_common.h   # 图像处理公共函数
+│   │   └── imagecommon.h   # 图像处理公共函数
 │   ├── opengl/                     # OpenGL GPU 加速
 │   │   ├── shaders/                # GLSL 着色器源文件
 │   │   ├── shaders_string.h        # 内嵌 GLSL 源码（自动生成）
