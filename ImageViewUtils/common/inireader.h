@@ -12,7 +12,7 @@ extern "C" {
 #endif
 using namespace std;
 
-int getToken(string profile, string SectionName, string KeyName, char *KeyVal);
+int GetToken(string profile, string sectionName, string keyName, char *keyValue);
 
 #ifdef __cplusplus
 }

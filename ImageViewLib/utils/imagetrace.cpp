@@ -1,45 +1,45 @@
 #include "imagetrace.h"
 
-int imageTraceFlag;
+int g_imageTraceFlag;
 TraceContext traceContext;
 FuncPerformance funcPerformance;
-int imageTraceInit()
+int ImageTraceInit()
 {
-	imageTraceFlag = 0;
+	g_imageTraceFlag = 0;
 	char* env = getenv("TRACE_LOG");
 	if (env)
 	{
-		traceContext.logFile = std::string(env);
-		traceContext.logFileFd = std::ofstream(traceContext.logFile);
-		imageTraceFlag |= IMAGE_TRACE_FLAG_LOG;
+		traceContext.logFile_ = std::string(env);
+		traceContext.logFileFd_ = std::ofstream(traceContext.logFile_);
+		g_imageTraceFlag |= IMAGE_TRACE_FLAG_LOG;
 	}
 	env = getenv("TRACE_PARAMS");
 	if (env)
 	{
-		traceContext.paramsFile = std::string(env);
-		traceContext.paramsFileFd = std::ofstream(traceContext.paramsFile);
-		imageTraceFlag |= IAMGE_TRACE_FLAG_PARAMS;
+		traceContext.paramsFile_ = std::string(env);
+		traceContext.paramsFileFd_ = std::ofstream(traceContext.paramsFile_);
+		g_imageTraceFlag |= IMAGE_TRACE_FLAG_PARAMS;
 	}
 	env = getenv("TRACE_BUFFER");
 	if (env)
 	{
-		traceContext.bufFile = std::string(env);
-		traceContext.bufFileFd = std::ofstream(traceContext.bufFile);
-		imageTraceFlag |= IAMGE_TRACE_FLAG_BUFDATA;
+		traceContext.bufFile_ = std::string(env);
+		traceContext.bufFileFd_ = std::ofstream(traceContext.bufFile_);
+		g_imageTraceFlag |= IMAGE_TRACE_FLAG_BUFDATA;
 	}
 	env = getenv("TRACE_IMAGE");
 	if (env)
 	{
-		traceContext.imageFile = std::string(env);
-		traceContext.imageFileFd = std::ofstream(traceContext.imageFile);
-		imageTraceFlag |= IAMGE_TRACE_FLAG_IMGDATA;
+		traceContext.imageFile_ = std::string(env);
+		traceContext.imageFileFd_ = std::ofstream(traceContext.imageFile_);
+		g_imageTraceFlag |= IMAGE_TRACE_FLAG_IMGDATA;
 	}
 	env = getenv("TRACE_PERFORMANCE");
 	if (env)
 	{
-		traceContext.perfFile = std::string(env);
-		traceContext.perfFileFd = std::ofstream(traceContext.perfFile);
-		imageTraceFlag |= IAMGE_TRACE_FLAG_PERFORMANCE;
+		traceContext.perfFile_ = std::string(env);
+		traceContext.perfFileFd_ = std::ofstream(traceContext.perfFile_);
+		g_imageTraceFlag |= IMAGE_TRACE_FLAG_PERFORMANCE;
 	}
 	return 0;
 }
@@ -60,24 +60,24 @@ const char* imageFuncStr(ImgFunction func)
 	return "<unknown func>";
 }
 
-int imageTraceProcessImage() {
-	if (imageTraceFlag | IMAGE_TRACE_FLAG_LOG)
+int ImageTraceProcessImage() {
+	if (g_imageTraceFlag | IMAGE_TRACE_FLAG_LOG)
 	{
 
 	}
-	if (imageTraceFlag | IAMGE_TRACE_FLAG_PARAMS)
+	if (g_imageTraceFlag | IMAGE_TRACE_FLAG_PARAMS)
 	{
 
 	}
-	if (imageTraceFlag | IAMGE_TRACE_FLAG_BUFDATA)
+	if (g_imageTraceFlag | IMAGE_TRACE_FLAG_BUFDATA)
 	{
 
 	}
-	if (imageTraceFlag | IAMGE_TRACE_FLAG_IMGDATA)
+	if (g_imageTraceFlag | IMAGE_TRACE_FLAG_IMGDATA)
 	{
 
 	}
-	if (imageTraceFlag | IAMGE_TRACE_FLAG_PERFORMANCE)
+	if (g_imageTraceFlag | IMAGE_TRACE_FLAG_PERFORMANCE)
 	{
 
 	}

@@ -11,32 +11,32 @@
 // The fixture for testing class Foo.
 class TestBase : public ::testing::Test {
 public:
-    TestBase():m_skip(""){
+    TestBase():skip_(""){
 
     };
     ~TestBase(){
-        if (!m_skip.empty()) {
+        if (!skip_.empty()) {
             EXPECT_FALSE(HasFailure())
                 << "skip message is set, but something failed";
             if (!HasFailure()) {
                 RecordProperty("skipped", true);
-                std::cout << "[ SKIPPED ] " << m_skip << std::endl;
+                std::cout << "[ SKIPPED ] " << skip_ << std::endl;
             }
             }
     };
 
-    void skipTest(const std::string& message)
+    void SkipTest(const std::string& message)
     {
         ASSERT_FALSE(message.empty())
             << "test logic error: skip message cannot be empty";
-        ASSERT_TRUE(m_skip.empty())
+        ASSERT_TRUE(skip_.empty())
             << "test logic error: test already marked as skipped";
-        m_skip = message;
+        skip_ = message;
     };
-    virtual void skipTest(){};
+    virtual void SkipTest(){};
 
-    virtual bool checkParams(){return true;};
-    virtual bool excute(){return true;};
+    virtual bool CheckParams(){return true;};
+    virtual bool Execute(){return true;};
 
 protected:
     // You can remove any or all of the following functions if its body
@@ -59,7 +59,7 @@ protected:
 
     // Objects declared here can be used by all tests in the test case for
     // VAAPIFixture.
-    std::string m_skip;
+    std::string skip_;
 };
 
 

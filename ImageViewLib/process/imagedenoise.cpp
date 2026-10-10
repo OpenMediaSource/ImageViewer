@@ -1,13 +1,13 @@
 #include <algorithm>
 #include <cstring>
 #include <cmath>
-#include "imagedenoise.h"
+#include "imageprocess.h"
 #include "imagecommon.h"
 
-namespace NsProcess
+namespace ImageProcess
 {
 
-static void ApplyAverage(const ConstImageBufferView& src, ImageBufferView& dst, int kernelSize, BorderMode borderMode)
+static void ApplyAverage(const ImageBufferView& src, ImageBufferView& dst, int kernelSize, BorderMode borderMode)
 {
     int halfK = kernelSize / 2;
     float invK = 1.0f / static_cast<float>(kernelSize * kernelSize);
@@ -21,14 +21,14 @@ static void ApplyAverage(const ConstImageBufferView& src, ImageBufferView& dst, 
             {
                 for (int kx = -halfK; kx <= halfK; ++kx)
                 {
-                    NsPixel::PixValue p = ReadPixel(src, x + kx, y + ky, borderMode);
+                    Pixel::PixValue p = ReadPixel(src, x + kx, y + ky, borderMode);
                     sumX += p.x;
                     sumY += p.y;
                     sumZ += p.z;
                     sumA += p.a;
                 }
             }
-            NsPixel::PixValue result;
+            Pixel::PixValue result;
             result.x = ClampToByte(sumX * invK);
             result.y = ClampToByte(sumY * invK);
             result.z = ClampToByte(sumZ * invK);
@@ -38,7 +38,7 @@ static void ApplyAverage(const ConstImageBufferView& src, ImageBufferView& dst, 
     }
 }
 
-static void ApplyGaussian(const ConstImageBufferView& src, ImageBufferView& dst, int kernelSize, BorderMode borderMode)
+static void ApplyGaussian(const ImageBufferView& src, ImageBufferView& dst, int kernelSize, BorderMode borderMode)
 {
     int halfK = kernelSize / 2;
 
@@ -63,14 +63,14 @@ static void ApplyGaussian(const ConstImageBufferView& src, ImageBufferView& dst,
                 for (int kx = -halfK; kx <= halfK; ++kx)
                 {
                     float w = gaussianWeight(kx, ky) / totalWeight;
-                    NsPixel::PixValue p = ReadPixel(src, x + kx, y + ky, borderMode);
+                    Pixel::PixValue p = ReadPixel(src, x + kx, y + ky, borderMode);
                     sumX += p.x * w;
                     sumY += p.y * w;
                     sumZ += p.z * w;
                     sumA += p.a * w;
                 }
             }
-            NsPixel::PixValue result;
+            Pixel::PixValue result;
             result.x = ClampToByte(sumX);
             result.y = ClampToByte(sumY);
             result.z = ClampToByte(sumZ);
@@ -86,7 +86,7 @@ static unsigned char ChannelMedian(unsigned char values[], int count)
     return values[count / 2];
 }
 
-static void ApplyMedian(const ConstImageBufferView& src, ImageBufferView& dst, int kernelSize, BorderMode borderMode)
+static void ApplyMedian(const ImageBufferView& src, ImageBufferView& dst, int kernelSize, BorderMode borderMode)
 {
     int halfK = kernelSize / 2;
     int count = kernelSize * kernelSize;
@@ -105,7 +105,7 @@ static void ApplyMedian(const ConstImageBufferView& src, ImageBufferView& dst, i
             {
                 for (int kx = -halfK; kx <= halfK; ++kx)
                 {
-                    NsPixel::PixValue p = ReadPixel(src, x + kx, y + ky, borderMode);
+                    Pixel::PixValue p = ReadPixel(src, x + kx, y + ky, borderMode);
                     valuesX[idx] = p.x;
                     valuesY[idx] = p.y;
                     valuesZ[idx] = p.z;
@@ -114,7 +114,7 @@ static void ApplyMedian(const ConstImageBufferView& src, ImageBufferView& dst, i
                 }
             }
 
-            NsPixel::PixValue result;
+            Pixel::PixValue result;
             result.x = ChannelMedian(valuesX, count);
             result.y = ChannelMedian(valuesY, count);
             result.z = ChannelMedian(valuesZ, count);
@@ -129,7 +129,7 @@ static void ApplyMedian(const ConstImageBufferView& src, ImageBufferView& dst, i
     }
 }
 
-int DenoiseImage(const ConstImageBufferView& src, ImageBufferView& dst, const DenoiseOptions& options)
+int DenoiseImage(const ImageBufferView& src, ImageBufferView& dst, const DenoiseOptions& options)
 {
     if (!ValidateImage(src) || !ValidateImage(dst))
         return -1;
@@ -163,4 +163,4 @@ int DenoiseImage(const ConstImageBufferView& src, ImageBufferView& dst, const De
     return 0;
 }
 
-} // namespace NsProcess
+} // namespace ImageProcess

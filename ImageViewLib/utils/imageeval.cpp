@@ -3,9 +3,9 @@
 
 #include "imageeval.h"
 
-namespace NsUtils
+namespace ImageUtils
 {
-    int calcImageHistogram(const unsigned char* data, int width, int height,
+    int CalcImageHistogram(const unsigned char* data, int width, int height,
                            int channels, ImageHistogram* out)
     {
         if (out == nullptr || data == nullptr || width <= 0 || height <= 0 ||
@@ -41,7 +41,7 @@ namespace NsUtils
         return 0;
     }
 
-    double calcPSNR(const unsigned char* dataA, const unsigned char* dataB,
+    double CalcPSNR(const unsigned char* dataA, const unsigned char* dataB,
                     size_t byteCount, double* outMse)
     {
         if (outMse != nullptr)

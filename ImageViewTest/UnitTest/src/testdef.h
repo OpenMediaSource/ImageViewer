@@ -6,13 +6,13 @@
 #include <vector>
 #include "imageformat.h"
 
-typedef struct _TestTransferBuffer
+struct TestTransferParamsBuffer
 {
     std::string file;
     unsigned int width;
     unsigned int height;
-    NsFormat::ImgFormat format;
-}TestTransferParamsBuffer;
+    Format::ImgFormat format;
+};
 typedef  std::vector<TestTransferParamsBuffer>  TestTransferParamsBufferVec;
 
 

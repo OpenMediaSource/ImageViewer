@@ -21,27 +21,27 @@
 
 namespace {
 
-    inline uint16_t rdU16(const unsigned char* p) { return static_cast<uint16_t>(p[0] | (p[1] << 8)); }
-    inline uint32_t rdU32(const unsigned char* p)
+    inline uint16_t RdU16(const unsigned char* p) { return static_cast<uint16_t>(p[0] | (p[1] << 8)); }
+    inline uint32_t RdU32(const unsigned char* p)
     {
         return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) |
                (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
     }
-    inline int32_t rdS32(const unsigned char* p) { return static_cast<int32_t>(rdU32(p)); }
+    inline int32_t RdS32(const unsigned char* p) { return static_cast<int32_t>(RdU32(p)); }
 
     // Decode a BITMAPINFOHEADER-based (DIB) icon entry into RGBA.
-    bool decodeDib(const unsigned char* d, size_t len,
+    bool DecodeDib(const unsigned char* d, size_t len,
                    int& outW, int& outH, std::vector<unsigned char>& rgba)
     {
         if (len < 40) return false;
 
-        uint32_t biSize = rdU32(d);
+        uint32_t biSize = RdU32(d);
         if (biSize < 40 || biSize > len) return false;
-        int32_t biWidth = rdS32(d + 4);
-        int32_t biHeight = rdS32(d + 8);
-        uint16_t biBitCount = rdU16(d + 14);
-        uint32_t biCompression = rdU32(d + 16);
-        uint32_t biClrUsed = rdU32(d + 32);
+        int32_t biWidth = RdS32(d + 4);
+        int32_t biHeight = RdS32(d + 8);
+        uint16_t biBitCount = RdU16(d + 14);
+        uint32_t biCompression = RdU32(d + 16);
+        uint32_t biClrUsed = RdU32(d + 32);
 
         if (biCompression != 0 /*BI_RGB*/) return false;
         if (biWidth <= 0 || biHeight == 0) return false;
@@ -162,9 +162,9 @@ int IcoRead(const char* filename, int& width, int& height,
     fclose(fp);
 
     if (data[0] != 0x00 || data[1] != 0x00) return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
-    uint16_t type = rdU16(data.data() + 2);
+    uint16_t type = RdU16(data.data() + 2);
     if (type != 1 && type != 2) return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
-    uint16_t count = rdU16(data.data() + 4);
+    uint16_t count = RdU16(data.data() + 4);
     if (count == 0 || static_cast<size_t>(6) + static_cast<size_t>(count) * 16 > data.size())
         return IMAGE_ERROR_FILE_READ_FAILED;
 
@@ -176,7 +176,7 @@ int IcoRead(const char* filename, int& width, int& height,
         const unsigned char* e = data.data() + 6 + static_cast<size_t>(i) * 16;
         int ew = e[0] == 0 ? 256 : e[0];
         int eh = e[1] == 0 ? 256 : e[1];
-        int ebpp = rdU16(e + 6);
+        int ebpp = RdU16(e + 6);
         int area = ew * eh;
         if (area > bestArea || (area == bestArea && ebpp > bestBpp)) {
             best = i; bestArea = area; bestBpp = ebpp;
@@ -185,8 +185,8 @@ int IcoRead(const char* filename, int& width, int& height,
     if (best < 0) return IMAGE_ERROR_FILE_READ_FAILED;
 
     const unsigned char* e = data.data() + 6 + static_cast<size_t>(best) * 16;
-    uint32_t bytesInRes = rdU32(e + 8);
-    uint32_t offset = rdU32(e + 12);
+    uint32_t bytesInRes = RdU32(e + 8);
+    uint32_t offset = RdU32(e + 12);
     if (static_cast<size_t>(offset) + bytesInRes > data.size() || bytesInRes == 0)
         return IMAGE_ERROR_FILE_READ_FAILED;
 
@@ -206,7 +206,7 @@ int IcoRead(const char* filename, int& width, int& height,
         rgba.assign(decoded, decoded + static_cast<size_t>(sw) * sh * 4);
         stbi_image_free(decoded);
     } else {
-        if (!decodeDib(entry, bytesInRes, outW, outH, rgba)) {
+        if (!DecodeDib(entry, bytesInRes, outW, outH, rgba)) {
             LOGE("IcoRead: unsupported DIB entry in %s", filename);
             return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
         }

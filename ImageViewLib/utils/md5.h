@@ -15,9 +15,9 @@
 // All methods are static and stateless (the streaming state lives in the
 // caller-owned Context), so independent threads may hash concurrently.
 // ============================================================================
-namespace NsUtils
+namespace ImageUtils
 {
-    class Md5
+    class MD5
     {
     public:
         static constexpr int DIGEST_LEN = 16;   // digest size in bytes
@@ -73,6 +73,6 @@ namespace NsUtils
                                unsigned char digest[DIGEST_LEN],
                                std::atomic<float>* progress = nullptr);
     };
-} // namespace NsUtils
+} // namespace ImageUtils
 
 #endif // IV_UTILS_MD5_H

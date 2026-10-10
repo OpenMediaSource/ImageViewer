@@ -9,8 +9,8 @@
 #include "log.h"
 #include "imagepixel.h"
 
-using namespace NsFormat;
-using namespace NsPixel;
+using namespace Format;
+using namespace Pixel;
 
 #define CLIP(x, y) \
     do             \
@@ -46,9 +46,9 @@ static void ClearBorders(uint8_t* rgb, int sx, int sy, int w)
 	}
 }
 
-int bayerBilinear(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int tile)
+int BayerBilinear(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int tile)
 {
-	assert(isRAWFormat(tile));
+	assert(IsRAWFormat(tile));
 	const int bayerStep = sx;
 	const int rgbStep = 3 * sx;
 	int width = sx;
@@ -164,7 +164,7 @@ int bayerBilinear(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int tile)
 	}
 	return 0;
 }
-int bayerNearest(const uint8_t* bayer, uint8_t* rgb888, int width, int height, int tile)
+int BayerNearest(const uint8_t* bayer, uint8_t* rgb888, int width, int height, int tile)
 {
 	int i;
 	int bayerlineWidth = width;
@@ -260,7 +260,7 @@ int bayerNearest(const uint8_t* bayer, uint8_t* rgb888, int width, int height, i
 
 	return 0;
 }
-int bayerHQLinear(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int tile)
+int BayerHQLinear(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int tile)
 {
 	const int bayerStep = sx;
 	const int rgbStep = 3 * sx;
@@ -422,7 +422,7 @@ int bayerHQLinear(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int tile)
 
 	return 0;
 }
-int bayerEdgeSense(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int tile)
+int BayerEdgeSense(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int tile)
 {
 	uint8_t* outR, * outG, * outB;
 	int i3, j3, base;
@@ -746,10 +746,10 @@ int bayerEdgeSense(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int tile)
 
 	return 0;
 }
-int getRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int height, PixValue& p_value, PixPos& p_pos, int raw_format)
+int GetRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int height, PixValue& value, PixPos& pos, int raw_format)
 {
 	LOG_CHECK_COND_RETURN(src == nullptr, -1, "src is nullptr");
-	if (isRAWFormat((ImgFormat)raw_format) == false)
+	if (IsRAWFormat((ImgFormat)raw_format) == false)
 	{
 		LOGE("only support Raw formats to get");
 		return -1;
@@ -757,125 +757,125 @@ int getRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 #if 1
 	if (raw_format == IMAGE_FORMAT_BAYER8_RGGB)
 	{
-		if (p_pos.x == 0)
+		if (pos.x == 0)
 		{
-			if (p_pos.y == 0)
+			if (pos.y == 0)
 			{
-				p_value.a = 255;
+				value.a = 255;
 				unsigned int rggb_r0 = *src;
 				unsigned int rggb_g0 = *(src + 1);
 				unsigned int rggb_g1 = *(src + width);
 				unsigned int rggb_b0 = *(src + width + 1);
-				p_value.x = rggb_r0;
-				p_value.y = (rggb_g0 + rggb_g1) / 2;
-				p_value.z = rggb_b0;
+				value.x = rggb_r0;
+				value.y = (rggb_g0 + rggb_g1) / 2;
+				value.z = rggb_b0;
 			}
-			else if (p_pos.y == (height - 1))
+			else if (pos.y == (height - 1))
 			{
-				p_value.a = 255;
-				unsigned int rggb_r0 = *(src + (p_pos.y - 1) * width);
-				unsigned int rggb_g0 = *(src + (p_pos.y - 1) * width + 1);
-				unsigned int rggb_g1 = *(src + p_pos.y * width);
-				unsigned int rggb_b0 = *(src + p_pos.y * width + 1);
-				p_value.x = rggb_r0;
-				p_value.y = (rggb_g0 + rggb_g1) / 2;
-				p_value.z = rggb_b0;
+				value.a = 255;
+				unsigned int rggb_r0 = *(src + (pos.y - 1) * width);
+				unsigned int rggb_g0 = *(src + (pos.y - 1) * width + 1);
+				unsigned int rggb_g1 = *(src + pos.y * width);
+				unsigned int rggb_b0 = *(src + pos.y * width + 1);
+				value.x = rggb_r0;
+				value.y = (rggb_g0 + rggb_g1) / 2;
+				value.z = rggb_b0;
 			}
 			else
 			{
-				if (p_pos.y % 2)
+				if (pos.y % 2)
 				{
-					p_value.a = 255;
-					unsigned int rggb_g1 = *(src + p_pos.y * width);
-					unsigned int rggb_r0 = *(src + (p_pos.y - 1) * width);
-					unsigned int rggb_r1 = *(src + (p_pos.y + 1) * width);
-					unsigned int rggb_b0 = *(src + p_pos.y * width + 1);
-					unsigned int rggb_g0 = *(src + (p_pos.y - 1) * width + 1);
-					unsigned int rggb_g2 = *(src + (p_pos.y + 1) * width + 1);
-					p_value.x = (rggb_r1 + rggb_r0) / 2;
-					p_value.y = (rggb_g1 + rggb_g2 + rggb_g0) / 3;
-					p_value.z = rggb_b0;
+					value.a = 255;
+					unsigned int rggb_g1 = *(src + pos.y * width);
+					unsigned int rggb_r0 = *(src + (pos.y - 1) * width);
+					unsigned int rggb_r1 = *(src + (pos.y + 1) * width);
+					unsigned int rggb_b0 = *(src + pos.y * width + 1);
+					unsigned int rggb_g0 = *(src + (pos.y - 1) * width + 1);
+					unsigned int rggb_g2 = *(src + (pos.y + 1) * width + 1);
+					value.x = (rggb_r1 + rggb_r0) / 2;
+					value.y = (rggb_g1 + rggb_g2 + rggb_g0) / 3;
+					value.z = rggb_b0;
 				}
 				else {
-					p_value.a = 255;
-					unsigned int rggb_r0 = *(src + p_pos.y * width);
-					unsigned int rggb_g0 = *(src + (p_pos.y - 1) * width);
-					unsigned int rggb_g2 = *(src + (p_pos.y + 1) * width);
-					unsigned int rggb_g1 = *(src + p_pos.y * width + 1);
-					unsigned int rggb_b0 = *(src + (p_pos.y - 1) * width + 1);
-					unsigned int rggb_b1 = *(src + (p_pos.y + 1) * width + 1);
-					p_value.x = rggb_r0;
-					p_value.y = (rggb_g1 + rggb_g2 + rggb_g0) / 3;
-					p_value.z = (rggb_b1 + rggb_b0) / 2;
+					value.a = 255;
+					unsigned int rggb_r0 = *(src + pos.y * width);
+					unsigned int rggb_g0 = *(src + (pos.y - 1) * width);
+					unsigned int rggb_g2 = *(src + (pos.y + 1) * width);
+					unsigned int rggb_g1 = *(src + pos.y * width + 1);
+					unsigned int rggb_b0 = *(src + (pos.y - 1) * width + 1);
+					unsigned int rggb_b1 = *(src + (pos.y + 1) * width + 1);
+					value.x = rggb_r0;
+					value.y = (rggb_g1 + rggb_g2 + rggb_g0) / 3;
+					value.z = (rggb_b1 + rggb_b0) / 2;
 				}
 			}
 		}
-		else if (p_pos.x == (width - 1))
+		else if (pos.x == (width - 1))
 		{
-			if (p_pos.y == 0)
+			if (pos.y == 0)
 			{
-				p_value.a = 255;
-				unsigned int rggb_r0 = *(src + p_pos.x - 1);
-				unsigned int rggb_g0 = *(src + p_pos.x);
-				unsigned int rggb_g1 = *(src + (p_pos.x + 1) * width - 1);
-				unsigned int rggb_b0 = *(src + p_pos.x + width);
-				p_value.x = rggb_r0;
-				p_value.y = (rggb_g1 + rggb_g0) / 2;
-				p_value.z = rggb_b0;
+				value.a = 255;
+				unsigned int rggb_r0 = *(src + pos.x - 1);
+				unsigned int rggb_g0 = *(src + pos.x);
+				unsigned int rggb_g1 = *(src + (pos.x + 1) * width - 1);
+				unsigned int rggb_b0 = *(src + pos.x + width);
+				value.x = rggb_r0;
+				value.y = (rggb_g1 + rggb_g0) / 2;
+				value.z = rggb_b0;
 			}
-			else if (p_pos.y == (height - 1))
+			else if (pos.y == (height - 1))
 			{
-				p_value.a = 255;
-				unsigned int rggb_r0 = *(src + (p_pos.y - 1) * width - 1);
-				unsigned int rggb_g0 = *(src + (p_pos.y - 1) * width);
-				unsigned int rggb_g1 = *(src + p_pos.y * width - 1);
-				unsigned int rggb_b0 = *(src + p_pos.y * width);
-				p_value.x = rggb_r0;
-				p_value.y = (rggb_g1 + rggb_g0) / 2;
-				p_value.z = rggb_b0;
+				value.a = 255;
+				unsigned int rggb_r0 = *(src + (pos.y - 1) * width - 1);
+				unsigned int rggb_g0 = *(src + (pos.y - 1) * width);
+				unsigned int rggb_g1 = *(src + pos.y * width - 1);
+				unsigned int rggb_b0 = *(src + pos.y * width);
+				value.x = rggb_r0;
+				value.y = (rggb_g1 + rggb_g0) / 2;
+				value.z = rggb_b0;
 			}
 			else
 			{
-				if (p_pos.y % 2)
+				if (pos.y % 2)
 				{
-					p_value.a = 255;
-					unsigned int rggb_g1 = *(src + p_pos.y * width);
-					unsigned int rggb_r0 = *(src + (p_pos.y - 1) * width);
-					unsigned int rggb_r1 = *(src + (p_pos.y + 1) * width);
-					unsigned int rggb_b0 = *(src + p_pos.y * width + 1);
-					unsigned int rggb_g0 = *(src + (p_pos.y - 1) * width + 1);
-					unsigned int rggb_g2 = *(src + (p_pos.y + 1) * width + 1);
-					p_value.x = (rggb_r1 + rggb_r0) / 2;
-					p_value.y = (rggb_g1 + rggb_g2 + rggb_g0) / 3;
-					p_value.z = rggb_b0;
+					value.a = 255;
+					unsigned int rggb_g1 = *(src + pos.y * width);
+					unsigned int rggb_r0 = *(src + (pos.y - 1) * width);
+					unsigned int rggb_r1 = *(src + (pos.y + 1) * width);
+					unsigned int rggb_b0 = *(src + pos.y * width + 1);
+					unsigned int rggb_g0 = *(src + (pos.y - 1) * width + 1);
+					unsigned int rggb_g2 = *(src + (pos.y + 1) * width + 1);
+					value.x = (rggb_r1 + rggb_r0) / 2;
+					value.y = (rggb_g1 + rggb_g2 + rggb_g0) / 3;
+					value.z = rggb_b0;
 				}
 				else {
-					p_value.a = 255;
-					unsigned int rggb_r0 = *(src + p_pos.y * width);
-					unsigned int rggb_g0 = *(src + (p_pos.y - 1) * width);
-					unsigned int rggb_g2 = *(src + (p_pos.y + 1) * width);
-					unsigned int rggb_g1 = *(src + p_pos.y * width + 1);
-					unsigned int rggb_b0 = *(src + (p_pos.y - 1) * width + 1);
-					unsigned int rggb_b1 = *(src + (p_pos.y + 1) * width + 1);
-					p_value.x = rggb_r0;
-					p_value.y = (rggb_g1 + rggb_g2 + rggb_g0) / 3;
-					p_value.z = (rggb_b1 + rggb_b0) / 2;
+					value.a = 255;
+					unsigned int rggb_r0 = *(src + pos.y * width);
+					unsigned int rggb_g0 = *(src + (pos.y - 1) * width);
+					unsigned int rggb_g2 = *(src + (pos.y + 1) * width);
+					unsigned int rggb_g1 = *(src + pos.y * width + 1);
+					unsigned int rggb_b0 = *(src + (pos.y - 1) * width + 1);
+					unsigned int rggb_b1 = *(src + (pos.y + 1) * width + 1);
+					value.x = rggb_r0;
+					value.y = (rggb_g1 + rggb_g2 + rggb_g0) / 3;
+					value.z = (rggb_b1 + rggb_b0) / 2;
 				}
 
 			}
 		}
-		else if (p_pos.y == 0)
+		else if (pos.y == 0)
 		{
-			p_value.a = 255;
-			if (p_pos.x % 2)
+			value.a = 255;
+			if (pos.x % 2)
 			{
 				unsigned int rggb_r0 = *(src - 1);
 				unsigned int rggb_g0 = *src;
 				unsigned int rggb_g1 = *(src + width - 1);
 				unsigned int rggb_b0 = *(src + width);
-				p_value.x = rggb_r0;
-				p_value.y = (rggb_g1 + rggb_g0) / 2;
-				p_value.z = rggb_b0;
+				value.x = rggb_r0;
+				value.y = (rggb_g1 + rggb_g0) / 2;
+				value.z = rggb_b0;
 			}
 			else
 			{
@@ -883,23 +883,23 @@ int getRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 				unsigned int rggb_g0 = *(src + 1);
 				unsigned int rggb_g1 = *(src + width);
 				unsigned int rggb_b0 = *(src + width + 1);
-				p_value.x = rggb_r0;
-				p_value.y = (rggb_g1 + rggb_g0) / 2;
-				p_value.z = rggb_b0;
+				value.x = rggb_r0;
+				value.y = (rggb_g1 + rggb_g0) / 2;
+				value.z = rggb_b0;
 			}
 		}
-		else if (p_pos.y == (height - 1))
+		else if (pos.y == (height - 1))
 		{
-			p_value.a = 255;
-			if (p_pos.x % 2)
+			value.a = 255;
+			if (pos.x % 2)
 			{
 				unsigned int rggb_r0 = *(src - 1 - width);
 				unsigned int rggb_b0 = *src;
 				unsigned int rggb_g0 = *(src - width);
 				unsigned int rggb_g1 = *(src - 1);
-				p_value.x = rggb_r0;
-				p_value.y = (rggb_g1 + rggb_g0) / 2;
-				p_value.z = rggb_b0;
+				value.x = rggb_r0;
+				value.y = (rggb_g1 + rggb_g0) / 2;
+				value.z = rggb_b0;
 			}
 			else
 			{
@@ -907,441 +907,441 @@ int getRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 				unsigned int rggb_g1 = *src;
 				unsigned int rggb_r0 = *(src - width);
 				unsigned int rggb_b0 = *(src + 1);
-				p_value.x = rggb_r0;
-				p_value.y = (rggb_g1 + rggb_g0) / 2;
-				p_value.z = rggb_b0;
+				value.x = rggb_r0;
+				value.y = (rggb_g1 + rggb_g0) / 2;
+				value.z = rggb_b0;
 			}
 		}
 		else
 		{
-			if ((p_pos.x % 2 == 0) && (p_pos.y % 2 == 0))
+			if ((pos.x % 2 == 0) && (pos.y % 2 == 0))
 			{
-				unsigned int rggb_g0 = *(src + (p_pos.y - 1) * width + p_pos.x);
-				unsigned int rggb_g3 = *(src + (p_pos.y + 1) * width + p_pos.x);
-				unsigned int rggb_g1 = *(src + p_pos.y * width + p_pos.x - 1);
-				unsigned int rggb_g2 = *(src + p_pos.y * width + p_pos.x + 1);
-				unsigned int rggb_b0 = *(src + (p_pos.y - 1) * width + p_pos.x - 1);
-				unsigned int rggb_b1 = *(src + (p_pos.y - 1) * width + p_pos.x + 1);
-				unsigned int rggb_b2 = *(src + (p_pos.y + 1) * width + p_pos.x - 1);
-				unsigned int rggb_b3 = *(src + (p_pos.y + 1) * width + p_pos.x + 1);
-				unsigned int rggb_r0 = *(src + (p_pos.y) * width + p_pos.x);
-				p_value.a = 255;
-				p_value.x = rggb_r0;
-				p_value.y = (rggb_g1 + rggb_g2 + rggb_g3 + rggb_g0) / 4;
-				p_value.z = (rggb_b1 + rggb_b2 + rggb_b3 + rggb_b0) / 4;
+				unsigned int rggb_g0 = *(src + (pos.y - 1) * width + pos.x);
+				unsigned int rggb_g3 = *(src + (pos.y + 1) * width + pos.x);
+				unsigned int rggb_g1 = *(src + pos.y * width + pos.x - 1);
+				unsigned int rggb_g2 = *(src + pos.y * width + pos.x + 1);
+				unsigned int rggb_b0 = *(src + (pos.y - 1) * width + pos.x - 1);
+				unsigned int rggb_b1 = *(src + (pos.y - 1) * width + pos.x + 1);
+				unsigned int rggb_b2 = *(src + (pos.y + 1) * width + pos.x - 1);
+				unsigned int rggb_b3 = *(src + (pos.y + 1) * width + pos.x + 1);
+				unsigned int rggb_r0 = *(src + (pos.y) * width + pos.x);
+				value.a = 255;
+				value.x = rggb_r0;
+				value.y = (rggb_g1 + rggb_g2 + rggb_g3 + rggb_g0) / 4;
+				value.z = (rggb_b1 + rggb_b2 + rggb_b3 + rggb_b0) / 4;
 			}
-			else if ((p_pos.x % 2 == 0) && (p_pos.y % 2 == 1))
+			else if ((pos.x % 2 == 0) && (pos.y % 2 == 1))
 			{
-				unsigned int rggb_r0 = *(src + (p_pos.y - 1) * width + p_pos.x);
-				unsigned int rggb_r1 = *(src + (p_pos.y + 1) * width + p_pos.x);
-				unsigned int rggb_b0 = *(src + p_pos.y * width + p_pos.x - 1);
-				unsigned int rggb_b1 = *(src + p_pos.y * width + p_pos.x + 1);
-				unsigned int rggb_g0 = *(src + (p_pos.y - 1) * width + p_pos.x - 1);
-				unsigned int rggb_g1 = *(src + (p_pos.y - 1) * width + p_pos.x + 1);
-				unsigned int rggb_g3 = *(src + (p_pos.y + 1) * width + p_pos.x - 1);
-				unsigned int rggb_g4 = *(src + (p_pos.y + 1) * width + p_pos.x + 1);
-				unsigned int rggb_g2 = *(src + (p_pos.y) * width + p_pos.x);
-				p_value.a = 255;
-				p_value.x = (rggb_r1 + rggb_r0) / 2;
-				p_value.y = (rggb_g0 + rggb_g1 + rggb_g2 + rggb_g3 + rggb_g4) / 5;
-				p_value.z = (rggb_b1 + rggb_b0) / 2;
+				unsigned int rggb_r0 = *(src + (pos.y - 1) * width + pos.x);
+				unsigned int rggb_r1 = *(src + (pos.y + 1) * width + pos.x);
+				unsigned int rggb_b0 = *(src + pos.y * width + pos.x - 1);
+				unsigned int rggb_b1 = *(src + pos.y * width + pos.x + 1);
+				unsigned int rggb_g0 = *(src + (pos.y - 1) * width + pos.x - 1);
+				unsigned int rggb_g1 = *(src + (pos.y - 1) * width + pos.x + 1);
+				unsigned int rggb_g3 = *(src + (pos.y + 1) * width + pos.x - 1);
+				unsigned int rggb_g4 = *(src + (pos.y + 1) * width + pos.x + 1);
+				unsigned int rggb_g2 = *(src + (pos.y) * width + pos.x);
+				value.a = 255;
+				value.x = (rggb_r1 + rggb_r0) / 2;
+				value.y = (rggb_g0 + rggb_g1 + rggb_g2 + rggb_g3 + rggb_g4) / 5;
+				value.z = (rggb_b1 + rggb_b0) / 2;
 			}
-			else if ((p_pos.x % 2 == 1) && (p_pos.y % 2 == 0))
+			else if ((pos.x % 2 == 1) && (pos.y % 2 == 0))
 			{
-				unsigned int rggb_b0 = *(src + (p_pos.y - 1) * width + p_pos.x);
-				unsigned int rggb_b1 = *(src + (p_pos.y + 1) * width + p_pos.x);
-				unsigned int rggb_r0 = *(src + p_pos.y * width + p_pos.x - 1);
-				unsigned int rggb_r1 = *(src + p_pos.y * width + p_pos.x + 1);
-				unsigned int rggb_g0 = *(src + (p_pos.y - 1) * width + p_pos.x - 1);
-				unsigned int rggb_g1 = *(src + (p_pos.y - 1) * width + p_pos.x + 1);
-				unsigned int rggb_g3 = *(src + (p_pos.y + 1) * width + p_pos.x - 1);
-				unsigned int rggb_g4 = *(src + (p_pos.y + 1) * width + p_pos.x + 1);
-				unsigned int rggb_g2 = *(src + (p_pos.y) * width + p_pos.x);
-				p_value.a = 255;
-				p_value.x = (rggb_r1 + rggb_r0) / 2;
-				p_value.y = (rggb_g0 + rggb_g1 + rggb_g2 + rggb_g3 + rggb_g4) / 5;
-				p_value.z = (rggb_b1 + rggb_b0) / 2;
+				unsigned int rggb_b0 = *(src + (pos.y - 1) * width + pos.x);
+				unsigned int rggb_b1 = *(src + (pos.y + 1) * width + pos.x);
+				unsigned int rggb_r0 = *(src + pos.y * width + pos.x - 1);
+				unsigned int rggb_r1 = *(src + pos.y * width + pos.x + 1);
+				unsigned int rggb_g0 = *(src + (pos.y - 1) * width + pos.x - 1);
+				unsigned int rggb_g1 = *(src + (pos.y - 1) * width + pos.x + 1);
+				unsigned int rggb_g3 = *(src + (pos.y + 1) * width + pos.x - 1);
+				unsigned int rggb_g4 = *(src + (pos.y + 1) * width + pos.x + 1);
+				unsigned int rggb_g2 = *(src + (pos.y) * width + pos.x);
+				value.a = 255;
+				value.x = (rggb_r1 + rggb_r0) / 2;
+				value.y = (rggb_g0 + rggb_g1 + rggb_g2 + rggb_g3 + rggb_g4) / 5;
+				value.z = (rggb_b1 + rggb_b0) / 2;
 			}
-			else if ((p_pos.x % 2 == 1) && (p_pos.y % 2 == 1))
+			else if ((pos.x % 2 == 1) && (pos.y % 2 == 1))
 			{
-				unsigned int rggb_g0 = *(src + (p_pos.y - 1) * width + p_pos.x);
-				unsigned int rggb_g3 = *(src + (p_pos.y + 1) * width + p_pos.x);
-				unsigned int rggb_g1 = *(src + p_pos.y * width + p_pos.x - 1);
-				unsigned int rggb_g2 = *(src + p_pos.y * width + p_pos.x + 1);
-				unsigned int rggb_r0 = *(src + (p_pos.y - 1) * width + p_pos.x - 1);
-				unsigned int rggb_r1 = *(src + (p_pos.y - 1) * width + p_pos.x + 1);
-				unsigned int rggb_r2 = *(src + (p_pos.y + 1) * width + p_pos.x - 1);
-				unsigned int rggb_r3 = *(src + (p_pos.y + 1) * width + p_pos.x + 1);
-				unsigned int rggb_b0 = *(src + (p_pos.y) * width + p_pos.x);
-				p_value.a = 255;
-				p_value.x = (rggb_r1 + rggb_r2 + rggb_r3 + rggb_r0) / 4;
-				p_value.y = (rggb_g1 + rggb_g2 + rggb_g3 + rggb_g0) / 4;
-				p_value.z = rggb_b0;
+				unsigned int rggb_g0 = *(src + (pos.y - 1) * width + pos.x);
+				unsigned int rggb_g3 = *(src + (pos.y + 1) * width + pos.x);
+				unsigned int rggb_g1 = *(src + pos.y * width + pos.x - 1);
+				unsigned int rggb_g2 = *(src + pos.y * width + pos.x + 1);
+				unsigned int rggb_r0 = *(src + (pos.y - 1) * width + pos.x - 1);
+				unsigned int rggb_r1 = *(src + (pos.y - 1) * width + pos.x + 1);
+				unsigned int rggb_r2 = *(src + (pos.y + 1) * width + pos.x - 1);
+				unsigned int rggb_r3 = *(src + (pos.y + 1) * width + pos.x + 1);
+				unsigned int rggb_b0 = *(src + (pos.y) * width + pos.x);
+				value.a = 255;
+				value.x = (rggb_r1 + rggb_r2 + rggb_r3 + rggb_r0) / 4;
+				value.y = (rggb_g1 + rggb_g2 + rggb_g3 + rggb_g0) / 4;
+				value.z = rggb_b0;
 			}
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER8_GRBG)
 	{
-		if (p_pos.x == 0)
+		if (pos.x == 0)
 		{
-			if (p_pos.y == 0)
+			if (pos.y == 0)
 			{
-				p_value.a = 255;
+				value.a = 255;
 				unsigned int grbg_g0 = *src;
 				unsigned int grbg_r0 = *(src + 1);
 				unsigned int grbg_b0 = *(src + width);
 				unsigned int grbg_g1 = *(src + width + 1);
-				p_value.x = grbg_r0;
-				p_value.y = (grbg_g0 + grbg_g1) / 2;
-				p_value.z = grbg_b0;
+				value.x = grbg_r0;
+				value.y = (grbg_g0 + grbg_g1) / 2;
+				value.z = grbg_b0;
 			}
-			else if (p_pos.y == (height - 1))
+			else if (pos.y == (height - 1))
 			{
-				p_value.a = 255;
-				unsigned int grbg_g0 = *(src + (p_pos.y - 1) * width);
-				unsigned int grbg_r0 = *(src + (p_pos.y - 1) * width + 1);
-				unsigned int grbg_b0 = *(src + p_pos.y * width);
-				unsigned int grbg_g1 = *(src + p_pos.y * width + 1);
-				p_value.x = grbg_r0;
-				p_value.y = (grbg_g0 + grbg_g1) / 2;
-				p_value.z = grbg_b0;
+				value.a = 255;
+				unsigned int grbg_g0 = *(src + (pos.y - 1) * width);
+				unsigned int grbg_r0 = *(src + (pos.y - 1) * width + 1);
+				unsigned int grbg_b0 = *(src + pos.y * width);
+				unsigned int grbg_g1 = *(src + pos.y * width + 1);
+				value.x = grbg_r0;
+				value.y = (grbg_g0 + grbg_g1) / 2;
+				value.z = grbg_b0;
 			}
 			else
 			{
-				if (p_pos.y % 2)
+				if (pos.y % 2)
 				{
-					p_value.a = 255;
-					unsigned int grbg_r0 = *(src + p_pos.y * width);
-					unsigned int grbg_g0 = *(src + (p_pos.y - 1) * width);
-					unsigned int grbg_g2 = *(src + (p_pos.y + 1) * width);
-					unsigned int grbg_g1 = *(src + p_pos.y * width + 1);
-					unsigned int grbg_b0 = *(src + (p_pos.y - 1) * width + 1);
-					unsigned int grbg_b1 = *(src + (p_pos.y + 1) * width + 1);
-					p_value.x = grbg_r0;
-					p_value.y = (grbg_g1 + grbg_g2 + grbg_g0) / 3;
-					p_value.z = (grbg_b1 + grbg_b0) / 2;
+					value.a = 255;
+					unsigned int grbg_r0 = *(src + pos.y * width);
+					unsigned int grbg_g0 = *(src + (pos.y - 1) * width);
+					unsigned int grbg_g2 = *(src + (pos.y + 1) * width);
+					unsigned int grbg_g1 = *(src + pos.y * width + 1);
+					unsigned int grbg_b0 = *(src + (pos.y - 1) * width + 1);
+					unsigned int grbg_b1 = *(src + (pos.y + 1) * width + 1);
+					value.x = grbg_r0;
+					value.y = (grbg_g1 + grbg_g2 + grbg_g0) / 3;
+					value.z = (grbg_b1 + grbg_b0) / 2;
 				}
 				else {
-					p_value.a = 255;
-					unsigned int grbg_g1 = *(src + p_pos.y * width);
-					unsigned int grbg_r0 = *(src + (p_pos.y - 1) * width);
-					unsigned int grbg_r1 = *(src + (p_pos.y + 1) * width);
-					unsigned int grbg_b0 = *(src + p_pos.y * width + 1);
-					unsigned int grbg_g0 = *(src + (p_pos.y - 1) * width + 1);
-					unsigned int grbg_g2 = *(src + (p_pos.y + 1) * width + 1);
-					p_value.x = (grbg_r1 + grbg_r0) / 2;
-					p_value.y = (grbg_g1 + grbg_g2 + grbg_g0) / 3;
-					p_value.z = grbg_b0;
+					value.a = 255;
+					unsigned int grbg_g1 = *(src + pos.y * width);
+					unsigned int grbg_r0 = *(src + (pos.y - 1) * width);
+					unsigned int grbg_r1 = *(src + (pos.y + 1) * width);
+					unsigned int grbg_b0 = *(src + pos.y * width + 1);
+					unsigned int grbg_g0 = *(src + (pos.y - 1) * width + 1);
+					unsigned int grbg_g2 = *(src + (pos.y + 1) * width + 1);
+					value.x = (grbg_r1 + grbg_r0) / 2;
+					value.y = (grbg_g1 + grbg_g2 + grbg_g0) / 3;
+					value.z = grbg_b0;
 				}
 
 			}
 
 		}
-		else if (p_pos.x == (width - 1))
+		else if (pos.x == (width - 1))
 		{
-			if (p_pos.y == 0)
+			if (pos.y == 0)
 			{
-				p_value.a = 255;
-				unsigned int grbg_g0 = *(src + p_pos.x - 1);
-				unsigned int grbg_r0 = *(src + p_pos.x);
-				unsigned int grbg_b0 = *(src + (p_pos.x + width - 1));
-				unsigned int grbg_g1 = *(src + p_pos.x + width);
-				p_value.x = grbg_r0;
-				p_value.y = (grbg_g1 + grbg_g0) / 2;
-				p_value.z = grbg_b0;
+				value.a = 255;
+				unsigned int grbg_g0 = *(src + pos.x - 1);
+				unsigned int grbg_r0 = *(src + pos.x);
+				unsigned int grbg_b0 = *(src + (pos.x + width - 1));
+				unsigned int grbg_g1 = *(src + pos.x + width);
+				value.x = grbg_r0;
+				value.y = (grbg_g1 + grbg_g0) / 2;
+				value.z = grbg_b0;
 			}
-			else if (p_pos.y == (height - 1))
+			else if (pos.y == (height - 1))
 			{
-				p_value.a = 255;
-				unsigned int grbg_g0 = *(src + (p_pos.y - 1) * width - 1);
-				unsigned int grbg_r0 = *(src + (p_pos.y - 1) * width);
-				unsigned int grbg_b0 = *(src + p_pos.y * width - 1);
-				unsigned int grbg_g1 = *(src + p_pos.y * width);
-				p_value.x = grbg_r0;
-				p_value.y = (grbg_g1 + grbg_g0) / 2;
-				p_value.z = grbg_b0;
+				value.a = 255;
+				unsigned int grbg_g0 = *(src + (pos.y - 1) * width - 1);
+				unsigned int grbg_r0 = *(src + (pos.y - 1) * width);
+				unsigned int grbg_b0 = *(src + pos.y * width - 1);
+				unsigned int grbg_g1 = *(src + pos.y * width);
+				value.x = grbg_r0;
+				value.y = (grbg_g1 + grbg_g0) / 2;
+				value.z = grbg_b0;
 			}
 			else
 			{
-				if (p_pos.y % 2)
+				if (pos.y % 2)
 				{
-					p_value.a = 255;
-					unsigned int grbg_r0 = *(src + p_pos.y * width);
-					unsigned int grbg_g0 = *(src + (p_pos.y - 1) * width);
-					unsigned int grbg_g2 = *(src + (p_pos.y + 1) * width);
-					unsigned int grbg_g1 = *(src + p_pos.y * width + 1);
-					unsigned int grbg_b0 = *(src + (p_pos.y - 1) * width + 1);
-					unsigned int grbg_b1 = *(src + (p_pos.y + 1) * width + 1);
-					p_value.x = grbg_r0;
-					p_value.y = (grbg_g1 + grbg_g2 + grbg_g0) / 3;
-					p_value.z = (grbg_b1 + grbg_b0) / 2;
+					value.a = 255;
+					unsigned int grbg_r0 = *(src + pos.y * width);
+					unsigned int grbg_g0 = *(src + (pos.y - 1) * width);
+					unsigned int grbg_g2 = *(src + (pos.y + 1) * width);
+					unsigned int grbg_g1 = *(src + pos.y * width + 1);
+					unsigned int grbg_b0 = *(src + (pos.y - 1) * width + 1);
+					unsigned int grbg_b1 = *(src + (pos.y + 1) * width + 1);
+					value.x = grbg_r0;
+					value.y = (grbg_g1 + grbg_g2 + grbg_g0) / 3;
+					value.z = (grbg_b1 + grbg_b0) / 2;
 
 				}
 				else {
-					p_value.a = 255;
-					unsigned int grbg_g1 = *(src + p_pos.y * width);
-					unsigned int grbg_r0 = *(src + (p_pos.y - 1) * width);
-					unsigned int grbg_r1 = *(src + (p_pos.y + 1) * width);
-					unsigned int grbg_b0 = *(src + p_pos.y * width + 1);
-					unsigned int grbg_g0 = *(src + (p_pos.y - 1) * width + 1);
-					unsigned int grbg_g2 = *(src + (p_pos.y + 1) * width + 1);
-					p_value.x = (grbg_r1 + grbg_r0) / 2;
-					p_value.y = (grbg_g1 + grbg_g2 + grbg_g0) / 3;
-					p_value.z = grbg_b0;
+					value.a = 255;
+					unsigned int grbg_g1 = *(src + pos.y * width);
+					unsigned int grbg_r0 = *(src + (pos.y - 1) * width);
+					unsigned int grbg_r1 = *(src + (pos.y + 1) * width);
+					unsigned int grbg_b0 = *(src + pos.y * width + 1);
+					unsigned int grbg_g0 = *(src + (pos.y - 1) * width + 1);
+					unsigned int grbg_g2 = *(src + (pos.y + 1) * width + 1);
+					value.x = (grbg_r1 + grbg_r0) / 2;
+					value.y = (grbg_g1 + grbg_g2 + grbg_g0) / 3;
+					value.z = grbg_b0;
 				}
 
 			}
 		}
 		else
 		{
-			if ((p_pos.x % 2 == 0) && (p_pos.y % 2 == 0))
+			if ((pos.x % 2 == 0) && (pos.y % 2 == 0))
 			{
 
-				unsigned int grbg_b0 = *(src + (p_pos.y - 1) * width + p_pos.x);
-				unsigned int grbg_b1 = *(src + (p_pos.y + 1) * width + p_pos.x);
-				unsigned int grbg_r0 = *(src + p_pos.y * width + p_pos.x - 1);
-				unsigned int grbg_r1 = *(src + p_pos.y * width + p_pos.x + 1);
-				unsigned int grbg_g0 = *(src + (p_pos.y - 1) * width + p_pos.x - 1);
-				unsigned int grbg_g1 = *(src + (p_pos.y - 1) * width + p_pos.x + 1);
-				unsigned int grbg_g3 = *(src + (p_pos.y + 1) * width + p_pos.x - 1);
-				unsigned int grbg_g4 = *(src + (p_pos.y + 1) * width + p_pos.x + 1);
-				unsigned int grbg_g2 = *(src + (p_pos.y) * width + p_pos.x);
-				p_value.a = 255;
-				p_value.x = (grbg_r1 + grbg_r0) / 2;
-				p_value.y = (grbg_g0 + grbg_g1 + grbg_g2 + grbg_g3 + grbg_g4) / 5;
-				p_value.z = (grbg_b1 + grbg_b0) / 2;
+				unsigned int grbg_b0 = *(src + (pos.y - 1) * width + pos.x);
+				unsigned int grbg_b1 = *(src + (pos.y + 1) * width + pos.x);
+				unsigned int grbg_r0 = *(src + pos.y * width + pos.x - 1);
+				unsigned int grbg_r1 = *(src + pos.y * width + pos.x + 1);
+				unsigned int grbg_g0 = *(src + (pos.y - 1) * width + pos.x - 1);
+				unsigned int grbg_g1 = *(src + (pos.y - 1) * width + pos.x + 1);
+				unsigned int grbg_g3 = *(src + (pos.y + 1) * width + pos.x - 1);
+				unsigned int grbg_g4 = *(src + (pos.y + 1) * width + pos.x + 1);
+				unsigned int grbg_g2 = *(src + (pos.y) * width + pos.x);
+				value.a = 255;
+				value.x = (grbg_r1 + grbg_r0) / 2;
+				value.y = (grbg_g0 + grbg_g1 + grbg_g2 + grbg_g3 + grbg_g4) / 5;
+				value.z = (grbg_b1 + grbg_b0) / 2;
 
 			}
-			else if ((p_pos.x % 2 == 0) && (p_pos.y % 2 == 1))
+			else if ((pos.x % 2 == 0) && (pos.y % 2 == 1))
 			{
-				unsigned int grbg_g0 = *(src + (p_pos.y - 1) * width + p_pos.x);
-				unsigned int grbg_g3 = *(src + (p_pos.y + 1) * width + p_pos.x);
-				unsigned int grbg_g1 = *(src + p_pos.y * width + p_pos.x - 1);
-				unsigned int grbg_g2 = *(src + p_pos.y * width + p_pos.x + 1);
-				unsigned int grbg_r0 = *(src + (p_pos.y - 1) * width + p_pos.x - 1);
-				unsigned int grbg_r1 = *(src + (p_pos.y - 1) * width + p_pos.x + 1);
-				unsigned int grbg_r2 = *(src + (p_pos.y + 1) * width + p_pos.x - 1);
-				unsigned int grbg_r3 = *(src + (p_pos.y + 1) * width + p_pos.x + 1);
-				unsigned int grbg_b0 = *(src + (p_pos.y) * width + p_pos.x);
-				p_value.a = 255;
-				p_value.x = (grbg_r1 + grbg_r2 + grbg_r3 + grbg_r0) / 4;
-				p_value.y = (grbg_g1 + grbg_g2 + grbg_g3 + grbg_g0) / 4;
-				p_value.z = grbg_b0;
+				unsigned int grbg_g0 = *(src + (pos.y - 1) * width + pos.x);
+				unsigned int grbg_g3 = *(src + (pos.y + 1) * width + pos.x);
+				unsigned int grbg_g1 = *(src + pos.y * width + pos.x - 1);
+				unsigned int grbg_g2 = *(src + pos.y * width + pos.x + 1);
+				unsigned int grbg_r0 = *(src + (pos.y - 1) * width + pos.x - 1);
+				unsigned int grbg_r1 = *(src + (pos.y - 1) * width + pos.x + 1);
+				unsigned int grbg_r2 = *(src + (pos.y + 1) * width + pos.x - 1);
+				unsigned int grbg_r3 = *(src + (pos.y + 1) * width + pos.x + 1);
+				unsigned int grbg_b0 = *(src + (pos.y) * width + pos.x);
+				value.a = 255;
+				value.x = (grbg_r1 + grbg_r2 + grbg_r3 + grbg_r0) / 4;
+				value.y = (grbg_g1 + grbg_g2 + grbg_g3 + grbg_g0) / 4;
+				value.z = grbg_b0;
 
 			}
-			else if ((p_pos.x % 2 == 1) && (p_pos.y % 2 == 0))
+			else if ((pos.x % 2 == 1) && (pos.y % 2 == 0))
 			{
-				unsigned int grbg_g0 = *(src + (p_pos.y - 1) * width + p_pos.x);
-				unsigned int grbg_g3 = *(src + (p_pos.y + 1) * width + p_pos.x);
-				unsigned int grbg_g1 = *(src + p_pos.y * width + p_pos.x - 1);
-				unsigned int grbg_g2 = *(src + p_pos.y * width + p_pos.x + 1);
-				unsigned int grbg_b0 = *(src + (p_pos.y - 1) * width + p_pos.x - 1);
-				unsigned int grbg_b1 = *(src + (p_pos.y - 1) * width + p_pos.x + 1);
-				unsigned int grbg_b2 = *(src + (p_pos.y + 1) * width + p_pos.x - 1);
-				unsigned int grbg_b3 = *(src + (p_pos.y + 1) * width + p_pos.x + 1);
-				unsigned int grbg_r0 = *(src + (p_pos.y) * width + p_pos.x);
-				p_value.a = 255;
-				p_value.x = grbg_r0;
-				p_value.y = (grbg_g1 + grbg_g2 + grbg_g3 + grbg_g0) / 4;
-				p_value.z = (grbg_b1 + grbg_b2 + grbg_b3 + grbg_b0) / 4;
+				unsigned int grbg_g0 = *(src + (pos.y - 1) * width + pos.x);
+				unsigned int grbg_g3 = *(src + (pos.y + 1) * width + pos.x);
+				unsigned int grbg_g1 = *(src + pos.y * width + pos.x - 1);
+				unsigned int grbg_g2 = *(src + pos.y * width + pos.x + 1);
+				unsigned int grbg_b0 = *(src + (pos.y - 1) * width + pos.x - 1);
+				unsigned int grbg_b1 = *(src + (pos.y - 1) * width + pos.x + 1);
+				unsigned int grbg_b2 = *(src + (pos.y + 1) * width + pos.x - 1);
+				unsigned int grbg_b3 = *(src + (pos.y + 1) * width + pos.x + 1);
+				unsigned int grbg_r0 = *(src + (pos.y) * width + pos.x);
+				value.a = 255;
+				value.x = grbg_r0;
+				value.y = (grbg_g1 + grbg_g2 + grbg_g3 + grbg_g0) / 4;
+				value.z = (grbg_b1 + grbg_b2 + grbg_b3 + grbg_b0) / 4;
 			}
-			else if ((p_pos.x % 2 == 1) && (p_pos.y % 2 == 1))
+			else if ((pos.x % 2 == 1) && (pos.y % 2 == 1))
 			{
-				unsigned int grbg_r0 = *(src + (p_pos.y - 1) * width + p_pos.x);
-				unsigned int grbg_r1 = *(src + (p_pos.y + 1) * width + p_pos.x);
-				unsigned int grbg_b0 = *(src + p_pos.y * width + p_pos.x - 1);
-				unsigned int grbg_b1 = *(src + p_pos.y * width + p_pos.x + 1);
-				unsigned int grbg_g0 = *(src + (p_pos.y - 1) * width + p_pos.x - 1);
-				unsigned int grbg_g1 = *(src + (p_pos.y - 1) * width + p_pos.x + 1);
-				unsigned int grbg_g3 = *(src + (p_pos.y + 1) * width + p_pos.x - 1);
-				unsigned int grbg_g4 = *(src + (p_pos.y + 1) * width + p_pos.x + 1);
-				unsigned int grbg_g2 = *(src + (p_pos.y) * width + p_pos.x);
-				p_value.a = 255;
-				p_value.x = (grbg_r1 + grbg_r0) / 2;
-				p_value.y = (grbg_g0 + grbg_g1 + grbg_g2 + grbg_g3 + grbg_g4) / 5;
-				p_value.z = (grbg_b1 + grbg_b0) / 2;
+				unsigned int grbg_r0 = *(src + (pos.y - 1) * width + pos.x);
+				unsigned int grbg_r1 = *(src + (pos.y + 1) * width + pos.x);
+				unsigned int grbg_b0 = *(src + pos.y * width + pos.x - 1);
+				unsigned int grbg_b1 = *(src + pos.y * width + pos.x + 1);
+				unsigned int grbg_g0 = *(src + (pos.y - 1) * width + pos.x - 1);
+				unsigned int grbg_g1 = *(src + (pos.y - 1) * width + pos.x + 1);
+				unsigned int grbg_g3 = *(src + (pos.y + 1) * width + pos.x - 1);
+				unsigned int grbg_g4 = *(src + (pos.y + 1) * width + pos.x + 1);
+				unsigned int grbg_g2 = *(src + (pos.y) * width + pos.x);
+				value.a = 255;
+				value.x = (grbg_r1 + grbg_r0) / 2;
+				value.y = (grbg_g0 + grbg_g1 + grbg_g2 + grbg_g3 + grbg_g4) / 5;
+				value.z = (grbg_b1 + grbg_b0) / 2;
 			}
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER8_BGGR)
 	{
-		if (p_pos.x == 0)
+		if (pos.x == 0)
 		{
-			if (p_pos.y == 0)
+			if (pos.y == 0)
 			{
-				p_value.a = 255;
+				value.a = 255;
 				unsigned int bggr_b0 = *src;
 				unsigned int bggr_g0 = *(src + 1);
 				unsigned int bggr_g1 = *(src + width);
 				unsigned int bggr_r0 = *(src + width + 1);
-				p_value.x = bggr_r0;
-				p_value.y = (bggr_g0 + bggr_g1) / 2;
-				p_value.z = bggr_b0;
+				value.x = bggr_r0;
+				value.y = (bggr_g0 + bggr_g1) / 2;
+				value.z = bggr_b0;
 			}
-			else if (p_pos.y == (height - 1))
+			else if (pos.y == (height - 1))
 			{
-				p_value.a = 255;
-				unsigned int bggr_b0 = *(src + (p_pos.y - 1) * width);
-				unsigned int bggr_g0 = *(src + (p_pos.y - 1) * width + 1);
-				unsigned int bggr_g1 = *(src + p_pos.y * width);
-				unsigned int bggr_r0 = *(src + p_pos.y * width + 1);
-				p_value.x = bggr_r0;
-				p_value.y = (bggr_g0 + bggr_g1) / 2;
-				p_value.z = bggr_b0;
+				value.a = 255;
+				unsigned int bggr_b0 = *(src + (pos.y - 1) * width);
+				unsigned int bggr_g0 = *(src + (pos.y - 1) * width + 1);
+				unsigned int bggr_g1 = *(src + pos.y * width);
+				unsigned int bggr_r0 = *(src + pos.y * width + 1);
+				value.x = bggr_r0;
+				value.y = (bggr_g0 + bggr_g1) / 2;
+				value.z = bggr_b0;
 			}
 			else
 			{
-				if (p_pos.y % 2)
+				if (pos.y % 2)
 				{
-					p_value.a = 255;
-					unsigned int bggr_r0 = *(src + p_pos.y * width);
-					unsigned int bggr_g0 = *(src + (p_pos.y - 1) * width);
-					unsigned int bggr_g2 = *(src + (p_pos.y + 1) * width);
-					unsigned int bggr_g1 = *(src + p_pos.y * width + 1);
-					unsigned int bggr_b0 = *(src + (p_pos.y - 1) * width + 1);
-					unsigned int bggr_b1 = *(src + (p_pos.y + 1) * width + 1);
-					p_value.x = bggr_r0;
-					p_value.y = (bggr_g1 + bggr_g2 + bggr_g0) / 3;
-					p_value.z = (bggr_b1 + bggr_b0) / 2;
+					value.a = 255;
+					unsigned int bggr_r0 = *(src + pos.y * width);
+					unsigned int bggr_g0 = *(src + (pos.y - 1) * width);
+					unsigned int bggr_g2 = *(src + (pos.y + 1) * width);
+					unsigned int bggr_g1 = *(src + pos.y * width + 1);
+					unsigned int bggr_b0 = *(src + (pos.y - 1) * width + 1);
+					unsigned int bggr_b1 = *(src + (pos.y + 1) * width + 1);
+					value.x = bggr_r0;
+					value.y = (bggr_g1 + bggr_g2 + bggr_g0) / 3;
+					value.z = (bggr_b1 + bggr_b0) / 2;
 
 				}
 				else {
-					p_value.a = 255;
-					unsigned int bggr_g1 = *(src + p_pos.y * width);
-					unsigned int bggr_b0 = *(src + (p_pos.y - 1) * width);
-					unsigned int bggr_b1 = *(src + (p_pos.y + 1) * width);
-					unsigned int bggr_r0 = *(src + p_pos.y * width + 1);
-					unsigned int bggr_g0 = *(src + (p_pos.y - 1) * width + 1);
-					unsigned int bggr_g2 = *(src + (p_pos.y + 1) * width + 1);
-					p_value.x = bggr_r0;
-					p_value.y = (bggr_g1 + bggr_g2 + bggr_g0) / 3;
-					p_value.z = bggr_b0;
+					value.a = 255;
+					unsigned int bggr_g1 = *(src + pos.y * width);
+					unsigned int bggr_b0 = *(src + (pos.y - 1) * width);
+					unsigned int bggr_b1 = *(src + (pos.y + 1) * width);
+					unsigned int bggr_r0 = *(src + pos.y * width + 1);
+					unsigned int bggr_g0 = *(src + (pos.y - 1) * width + 1);
+					unsigned int bggr_g2 = *(src + (pos.y + 1) * width + 1);
+					value.x = bggr_r0;
+					value.y = (bggr_g1 + bggr_g2 + bggr_g0) / 3;
+					value.z = bggr_b0;
 				}
 
 			}
 
 		}
-		else if (p_pos.x == (width - 1))
+		else if (pos.x == (width - 1))
 		{
-			if (p_pos.y == 0)
+			if (pos.y == 0)
 			{
-				p_value.a = 255;
-				unsigned int bggr_r0 = *(src + p_pos.x - 1);
-				unsigned int bggr_g0 = *(src + p_pos.x);
-				unsigned int bggr_g1 = *(src + (p_pos.x + 1) * width - 1);
-				unsigned int bggr_b0 = *(src + p_pos.x + width);
-				p_value.x = bggr_r0;
-				p_value.y = (bggr_g1 + bggr_g0) / 2;
-				p_value.z = bggr_b0;
+				value.a = 255;
+				unsigned int bggr_r0 = *(src + pos.x - 1);
+				unsigned int bggr_g0 = *(src + pos.x);
+				unsigned int bggr_g1 = *(src + (pos.x + 1) * width - 1);
+				unsigned int bggr_b0 = *(src + pos.x + width);
+				value.x = bggr_r0;
+				value.y = (bggr_g1 + bggr_g0) / 2;
+				value.z = bggr_b0;
 			}
-			else if (p_pos.y == (height - 1))
+			else if (pos.y == (height - 1))
 			{
-				p_value.a = 255;
-				unsigned int bggr_b0 = *(src + (p_pos.y - 1) * width - 1);
-				unsigned int bggr_g0 = *(src + (p_pos.y - 1) * width);
-				unsigned int bggr_g1 = *(src + p_pos.y * width - 1);
-				unsigned int bggr_r0 = *(src + p_pos.y * width);
-				p_value.x = bggr_r0;
-				p_value.y = (bggr_g1 + bggr_g0) / 2;
-				p_value.z = bggr_b0;
+				value.a = 255;
+				unsigned int bggr_b0 = *(src + (pos.y - 1) * width - 1);
+				unsigned int bggr_g0 = *(src + (pos.y - 1) * width);
+				unsigned int bggr_g1 = *(src + pos.y * width - 1);
+				unsigned int bggr_r0 = *(src + pos.y * width);
+				value.x = bggr_r0;
+				value.y = (bggr_g1 + bggr_g0) / 2;
+				value.z = bggr_b0;
 			}
 			else
 			{
-				if (p_pos.y % 2)
+				if (pos.y % 2)
 				{
-					p_value.a = 255;
-					unsigned int bggr_g1 = *(src + p_pos.y * width);
-					unsigned int bggr_r0 = *(src + (p_pos.y - 1) * width);
-					unsigned int bggr_r1 = *(src + (p_pos.y + 1) * width);
-					unsigned int bggr_b0 = *(src + p_pos.y * width + 1);
-					unsigned int bggr_g0 = *(src + (p_pos.y - 1) * width + 1);
-					unsigned int bggr_g2 = *(src + (p_pos.y + 1) * width + 1);
-					p_value.x = (bggr_r1 + bggr_r0) / 2;
-					p_value.y = (bggr_g1 + bggr_g2 + bggr_g0) / 3;
-					p_value.z = bggr_b0;
+					value.a = 255;
+					unsigned int bggr_g1 = *(src + pos.y * width);
+					unsigned int bggr_r0 = *(src + (pos.y - 1) * width);
+					unsigned int bggr_r1 = *(src + (pos.y + 1) * width);
+					unsigned int bggr_b0 = *(src + pos.y * width + 1);
+					unsigned int bggr_g0 = *(src + (pos.y - 1) * width + 1);
+					unsigned int bggr_g2 = *(src + (pos.y + 1) * width + 1);
+					value.x = (bggr_r1 + bggr_r0) / 2;
+					value.y = (bggr_g1 + bggr_g2 + bggr_g0) / 3;
+					value.z = bggr_b0;
 				}
 				else {
-					p_value.a = 255;
-					unsigned int bggr_r0 = *(src + p_pos.y * width);
-					unsigned int bggr_g0 = *(src + (p_pos.y - 1) * width);
-					unsigned int bggr_g2 = *(src + (p_pos.y + 1) * width);
-					unsigned int bggr_g1 = *(src + p_pos.y * width + 1);
-					unsigned int bggr_b0 = *(src + (p_pos.y - 1) * width + 1);
-					unsigned int bggr_b1 = *(src + (p_pos.y + 1) * width + 1);
-					p_value.x = bggr_r0;
-					p_value.y = (bggr_g1 + bggr_g2 + bggr_g0) / 3;
-					p_value.z = (bggr_b1 + bggr_b0) / 2;
+					value.a = 255;
+					unsigned int bggr_r0 = *(src + pos.y * width);
+					unsigned int bggr_g0 = *(src + (pos.y - 1) * width);
+					unsigned int bggr_g2 = *(src + (pos.y + 1) * width);
+					unsigned int bggr_g1 = *(src + pos.y * width + 1);
+					unsigned int bggr_b0 = *(src + (pos.y - 1) * width + 1);
+					unsigned int bggr_b1 = *(src + (pos.y + 1) * width + 1);
+					value.x = bggr_r0;
+					value.y = (bggr_g1 + bggr_g2 + bggr_g0) / 3;
+					value.z = (bggr_b1 + bggr_b0) / 2;
 				}
 
 			}
 		}
 		else
 		{
-			if ((p_pos.x % 2 == 0) && (p_pos.y % 2 == 0))
+			if ((pos.x % 2 == 0) && (pos.y % 2 == 0))
 			{
-				unsigned int bggr_g0 = *(src + (p_pos.y - 1) * width + p_pos.x);
-				unsigned int bggr_g3 = *(src + (p_pos.y + 1) * width + p_pos.x);
-				unsigned int bggr_g1 = *(src + p_pos.y * width + p_pos.x - 1);
-				unsigned int bggr_g2 = *(src + p_pos.y * width + p_pos.x + 1);
-				unsigned int bggr_r0 = *(src + (p_pos.y - 1) * width + p_pos.x - 1);
-				unsigned int bggr_r1 = *(src + (p_pos.y - 1) * width + p_pos.x + 1);
-				unsigned int bggr_r2 = *(src + (p_pos.y + 1) * width + p_pos.x - 1);
-				unsigned int bggr_r3 = *(src + (p_pos.y + 1) * width + p_pos.x + 1);
-				unsigned int bggr_b0 = *(src + (p_pos.y) * width + p_pos.x);
-				p_value.a = 255;
-				p_value.x = (bggr_r1 + bggr_r2 + bggr_r3 + bggr_r0) / 4;
-				p_value.y = (bggr_g1 + bggr_g2 + bggr_g3 + bggr_g0) / 4;
-				p_value.z = bggr_b0;
+				unsigned int bggr_g0 = *(src + (pos.y - 1) * width + pos.x);
+				unsigned int bggr_g3 = *(src + (pos.y + 1) * width + pos.x);
+				unsigned int bggr_g1 = *(src + pos.y * width + pos.x - 1);
+				unsigned int bggr_g2 = *(src + pos.y * width + pos.x + 1);
+				unsigned int bggr_r0 = *(src + (pos.y - 1) * width + pos.x - 1);
+				unsigned int bggr_r1 = *(src + (pos.y - 1) * width + pos.x + 1);
+				unsigned int bggr_r2 = *(src + (pos.y + 1) * width + pos.x - 1);
+				unsigned int bggr_r3 = *(src + (pos.y + 1) * width + pos.x + 1);
+				unsigned int bggr_b0 = *(src + (pos.y) * width + pos.x);
+				value.a = 255;
+				value.x = (bggr_r1 + bggr_r2 + bggr_r3 + bggr_r0) / 4;
+				value.y = (bggr_g1 + bggr_g2 + bggr_g3 + bggr_g0) / 4;
+				value.z = bggr_b0;
 			}
-			else if ((p_pos.x % 2 == 0) && (p_pos.y % 2 == 1))
+			else if ((pos.x % 2 == 0) && (pos.y % 2 == 1))
 			{
-				unsigned int bggr_b0 = *(src + (p_pos.y - 1) * width + p_pos.x);
-				unsigned int bggr_b1 = *(src + (p_pos.y + 1) * width + p_pos.x);
-				unsigned int bggr_r0 = *(src + p_pos.y * width + p_pos.x - 1);
-				unsigned int bggr_r1 = *(src + p_pos.y * width + p_pos.x + 1);
-				unsigned int bggr_g0 = *(src + (p_pos.y - 1) * width + p_pos.x - 1);
-				unsigned int bggr_g1 = *(src + (p_pos.y - 1) * width + p_pos.x + 1);
-				unsigned int bggr_g3 = *(src + (p_pos.y + 1) * width + p_pos.x - 1);
-				unsigned int bggr_g4 = *(src + (p_pos.y + 1) * width + p_pos.x + 1);
-				unsigned int bggr_g2 = *(src + (p_pos.y) * width + p_pos.x);
-				p_value.a = 255;
-				p_value.x = (bggr_r1 + bggr_r0) / 2;
-				p_value.y = (bggr_g0 + bggr_g1 + bggr_g2 + bggr_g3 + bggr_g4) / 5;
-				p_value.z = (bggr_b1 + bggr_b0) / 2;
+				unsigned int bggr_b0 = *(src + (pos.y - 1) * width + pos.x);
+				unsigned int bggr_b1 = *(src + (pos.y + 1) * width + pos.x);
+				unsigned int bggr_r0 = *(src + pos.y * width + pos.x - 1);
+				unsigned int bggr_r1 = *(src + pos.y * width + pos.x + 1);
+				unsigned int bggr_g0 = *(src + (pos.y - 1) * width + pos.x - 1);
+				unsigned int bggr_g1 = *(src + (pos.y - 1) * width + pos.x + 1);
+				unsigned int bggr_g3 = *(src + (pos.y + 1) * width + pos.x - 1);
+				unsigned int bggr_g4 = *(src + (pos.y + 1) * width + pos.x + 1);
+				unsigned int bggr_g2 = *(src + (pos.y) * width + pos.x);
+				value.a = 255;
+				value.x = (bggr_r1 + bggr_r0) / 2;
+				value.y = (bggr_g0 + bggr_g1 + bggr_g2 + bggr_g3 + bggr_g4) / 5;
+				value.z = (bggr_b1 + bggr_b0) / 2;
 			}
-			else if ((p_pos.x % 2 == 1) && (p_pos.y % 2 == 0))
+			else if ((pos.x % 2 == 1) && (pos.y % 2 == 0))
 			{
-				unsigned int bggr_r0 = *(src + (p_pos.y - 1) * width + p_pos.x);
-				unsigned int bggr_r1 = *(src + (p_pos.y + 1) * width + p_pos.x);
-				unsigned int bggr_b0 = *(src + p_pos.y * width + p_pos.x - 1);
-				unsigned int bggr_b1 = *(src + p_pos.y * width + p_pos.x + 1);
-				unsigned int bggr_g0 = *(src + (p_pos.y - 1) * width + p_pos.x - 1);
-				unsigned int bggr_g1 = *(src + (p_pos.y - 1) * width + p_pos.x + 1);
-				unsigned int bggr_g3 = *(src + (p_pos.y + 1) * width + p_pos.x - 1);
-				unsigned int bggr_g4 = *(src + (p_pos.y + 1) * width + p_pos.x + 1);
-				unsigned int bggr_g2 = *(src + (p_pos.y) * width + p_pos.x);
-				p_value.a = 255;
-				p_value.x = (bggr_r1 + bggr_r0) / 2;
-				p_value.y = (bggr_g0 + bggr_g1 + bggr_g2 + bggr_g3 + bggr_g4) / 5;
-				p_value.z = (bggr_b1 + bggr_b0) / 2;
+				unsigned int bggr_r0 = *(src + (pos.y - 1) * width + pos.x);
+				unsigned int bggr_r1 = *(src + (pos.y + 1) * width + pos.x);
+				unsigned int bggr_b0 = *(src + pos.y * width + pos.x - 1);
+				unsigned int bggr_b1 = *(src + pos.y * width + pos.x + 1);
+				unsigned int bggr_g0 = *(src + (pos.y - 1) * width + pos.x - 1);
+				unsigned int bggr_g1 = *(src + (pos.y - 1) * width + pos.x + 1);
+				unsigned int bggr_g3 = *(src + (pos.y + 1) * width + pos.x - 1);
+				unsigned int bggr_g4 = *(src + (pos.y + 1) * width + pos.x + 1);
+				unsigned int bggr_g2 = *(src + (pos.y) * width + pos.x);
+				value.a = 255;
+				value.x = (bggr_r1 + bggr_r0) / 2;
+				value.y = (bggr_g0 + bggr_g1 + bggr_g2 + bggr_g3 + bggr_g4) / 5;
+				value.z = (bggr_b1 + bggr_b0) / 2;
 
 			}
-			else if ((p_pos.x % 2 == 1) && (p_pos.y % 2 == 1))
+			else if ((pos.x % 2 == 1) && (pos.y % 2 == 1))
 			{
 
-				unsigned int bggr_g0 = *(src + (p_pos.y - 1) * width + p_pos.x);
-				unsigned int bggr_g3 = *(src + (p_pos.y + 1) * width + p_pos.x);
-				unsigned int bggr_g1 = *(src + p_pos.y * width + p_pos.x - 1);
-				unsigned int bggr_g2 = *(src + p_pos.y * width + p_pos.x + 1);
-				unsigned int bggr_b0 = *(src + (p_pos.y - 1) * width + p_pos.x - 1);
-				unsigned int bggr_b1 = *(src + (p_pos.y - 1) * width + p_pos.x + 1);
-				unsigned int bggr_b2 = *(src + (p_pos.y + 1) * width + p_pos.x - 1);
-				unsigned int bggr_b3 = *(src + (p_pos.y + 1) * width + p_pos.x + 1);
-				unsigned int bggr_r0 = *(src + (p_pos.y) * width + p_pos.x);
-				p_value.a = 255;
-				p_value.x = bggr_r0;
-				p_value.y = (bggr_g1 + bggr_g2 + bggr_g3 + bggr_g0) / 4;
-				p_value.z = (bggr_b1 + bggr_b2 + bggr_b3 + bggr_b0) / 4;
+				unsigned int bggr_g0 = *(src + (pos.y - 1) * width + pos.x);
+				unsigned int bggr_g3 = *(src + (pos.y + 1) * width + pos.x);
+				unsigned int bggr_g1 = *(src + pos.y * width + pos.x - 1);
+				unsigned int bggr_g2 = *(src + pos.y * width + pos.x + 1);
+				unsigned int bggr_b0 = *(src + (pos.y - 1) * width + pos.x - 1);
+				unsigned int bggr_b1 = *(src + (pos.y - 1) * width + pos.x + 1);
+				unsigned int bggr_b2 = *(src + (pos.y + 1) * width + pos.x - 1);
+				unsigned int bggr_b3 = *(src + (pos.y + 1) * width + pos.x + 1);
+				unsigned int bggr_r0 = *(src + (pos.y) * width + pos.x);
+				value.a = 255;
+				value.x = bggr_r0;
+				value.y = (bggr_g1 + bggr_g2 + bggr_g3 + bggr_g0) / 4;
+				value.z = (bggr_b1 + bggr_b2 + bggr_b3 + bggr_b0) / 4;
 
 			}
 		}
@@ -1349,181 +1349,181 @@ int getRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 	else if (raw_format == IMAGE_FORMAT_BAYER8_GBRG)
 	{
 
-		if (p_pos.x == 0)
+		if (pos.x == 0)
 		{
-			if (p_pos.y == 0)
+			if (pos.y == 0)
 			{
-				p_value.a = 255;
+				value.a = 255;
 				unsigned int grbg_g0 = *src;
 				unsigned int grbg_b0 = *(src + 1);
 				unsigned int grbg_r0 = *(src + width);
 				unsigned int grbg_g1 = *(src + width + 1);
-				p_value.x = grbg_r0;
-				p_value.y = (grbg_g0 + grbg_g1) / 2;
-				p_value.z = grbg_b0;
+				value.x = grbg_r0;
+				value.y = (grbg_g0 + grbg_g1) / 2;
+				value.z = grbg_b0;
 			}
-			else if (p_pos.y == (height - 1))
+			else if (pos.y == (height - 1))
 			{
-				p_value.a = 255;
-				unsigned int grbg_g0 = *(src + (p_pos.y - 1) * width);
-				unsigned int grbg_b0 = *(src + (p_pos.y - 1) * width + 1);
-				unsigned int grbg_r0 = *(src + p_pos.y * width);
-				unsigned int grbg_g1 = *(src + p_pos.y * width + 1);
-				p_value.x = grbg_r0;
-				p_value.y = (grbg_g0 + grbg_g1) / 2;
-				p_value.z = grbg_b0;
+				value.a = 255;
+				unsigned int grbg_g0 = *(src + (pos.y - 1) * width);
+				unsigned int grbg_b0 = *(src + (pos.y - 1) * width + 1);
+				unsigned int grbg_r0 = *(src + pos.y * width);
+				unsigned int grbg_g1 = *(src + pos.y * width + 1);
+				value.x = grbg_r0;
+				value.y = (grbg_g0 + grbg_g1) / 2;
+				value.z = grbg_b0;
 			}
 			else
 			{
-				if (p_pos.y % 2)
+				if (pos.y % 2)
 				{
-					p_value.a = 255;
-					unsigned int grbg_b0 = *(src + p_pos.y * width);
-					unsigned int grbg_g0 = *(src + (p_pos.y - 1) * width);
-					unsigned int grbg_g2 = *(src + (p_pos.y + 1) * width);
-					unsigned int grbg_g1 = *(src + p_pos.y * width + 1);
-					unsigned int grbg_r0 = *(src + (p_pos.y - 1) * width + 1);
-					unsigned int grbg_r1 = *(src + (p_pos.y + 1) * width + 1);
-					p_value.x = (grbg_r1 + grbg_r0) / 2;
-					p_value.y = (grbg_g1 + grbg_g2 + grbg_g0) / 3;
-					p_value.z = grbg_b0;
+					value.a = 255;
+					unsigned int grbg_b0 = *(src + pos.y * width);
+					unsigned int grbg_g0 = *(src + (pos.y - 1) * width);
+					unsigned int grbg_g2 = *(src + (pos.y + 1) * width);
+					unsigned int grbg_g1 = *(src + pos.y * width + 1);
+					unsigned int grbg_r0 = *(src + (pos.y - 1) * width + 1);
+					unsigned int grbg_r1 = *(src + (pos.y + 1) * width + 1);
+					value.x = (grbg_r1 + grbg_r0) / 2;
+					value.y = (grbg_g1 + grbg_g2 + grbg_g0) / 3;
+					value.z = grbg_b0;
 				}
 				else {
-					p_value.a = 255;
-					unsigned int grbg_g1 = *(src + p_pos.y * width);
-					unsigned int grbg_b0 = *(src + (p_pos.y - 1) * width);
-					unsigned int grbg_b1 = *(src + (p_pos.y + 1) * width);
-					unsigned int grbg_r0 = *(src + p_pos.y * width + 1);
-					unsigned int grbg_g0 = *(src + (p_pos.y - 1) * width + 1);
-					unsigned int grbg_g2 = *(src + (p_pos.y + 1) * width + 1);
-					p_value.x = grbg_r0;
-					p_value.y = (grbg_g1 + grbg_g2 + grbg_g0) / 3;
-					p_value.z = (grbg_b1 + grbg_b0) / 2;
+					value.a = 255;
+					unsigned int grbg_g1 = *(src + pos.y * width);
+					unsigned int grbg_b0 = *(src + (pos.y - 1) * width);
+					unsigned int grbg_b1 = *(src + (pos.y + 1) * width);
+					unsigned int grbg_r0 = *(src + pos.y * width + 1);
+					unsigned int grbg_g0 = *(src + (pos.y - 1) * width + 1);
+					unsigned int grbg_g2 = *(src + (pos.y + 1) * width + 1);
+					value.x = grbg_r0;
+					value.y = (grbg_g1 + grbg_g2 + grbg_g0) / 3;
+					value.z = (grbg_b1 + grbg_b0) / 2;
 				}
 
 			}
 
 		}
-		else if (p_pos.x == (width - 1))
+		else if (pos.x == (width - 1))
 		{
-			if (p_pos.y == 0)
+			if (pos.y == 0)
 			{
-				p_value.a = 255;
-				unsigned int grbg_g0 = *(src + p_pos.x - 1);
-				unsigned int grbg_r0 = *(src + p_pos.x);
-				unsigned int grbg_b0 = *(src + (p_pos.x + 1) * width - 1);
-				unsigned int grbg_g1 = *(src + p_pos.x + width);
-				p_value.x = grbg_r0;
-				p_value.y = (grbg_g1 + grbg_g0) / 2;
-				p_value.z = grbg_b0;
+				value.a = 255;
+				unsigned int grbg_g0 = *(src + pos.x - 1);
+				unsigned int grbg_r0 = *(src + pos.x);
+				unsigned int grbg_b0 = *(src + (pos.x + 1) * width - 1);
+				unsigned int grbg_g1 = *(src + pos.x + width);
+				value.x = grbg_r0;
+				value.y = (grbg_g1 + grbg_g0) / 2;
+				value.z = grbg_b0;
 			}
-			else if (p_pos.y == (height - 1))
+			else if (pos.y == (height - 1))
 			{
-				p_value.a = 255;
-				unsigned int grbg_g0 = *(src + (p_pos.y - 1) * width - 1);
-				unsigned int grbg_r0 = *(src + (p_pos.y - 1) * width);
-				unsigned int grbg_b0 = *(src + p_pos.y * width - 1);
-				unsigned int grbg_g1 = *(src + p_pos.y * width);
-				p_value.x = grbg_r0;
-				p_value.y = (grbg_g1 + grbg_g0) / 2;
-				p_value.z = grbg_b0;
+				value.a = 255;
+				unsigned int grbg_g0 = *(src + (pos.y - 1) * width - 1);
+				unsigned int grbg_r0 = *(src + (pos.y - 1) * width);
+				unsigned int grbg_b0 = *(src + pos.y * width - 1);
+				unsigned int grbg_g1 = *(src + pos.y * width);
+				value.x = grbg_r0;
+				value.y = (grbg_g1 + grbg_g0) / 2;
+				value.z = grbg_b0;
 			}
 			else
 			{
-				if (p_pos.y % 2)
+				if (pos.y % 2)
 				{
-					p_value.a = 255;
-					unsigned int grbg_g1 = *(src + p_pos.y * width);
-					unsigned int grbg_r0 = *(src + (p_pos.y - 1) * width);
-					unsigned int grbg_r1 = *(src + (p_pos.y + 1) * width);
-					unsigned int grbg_b0 = *(src + p_pos.y * width - 1);
-					unsigned int grbg_g0 = *(src + (p_pos.y - 1) * width - 1);
-					unsigned int grbg_g2 = *(src + (p_pos.y + 1) * width - 1);
-					p_value.x = (grbg_r1 + grbg_r0) / 2;
-					p_value.y = (grbg_g1 + grbg_g2 + grbg_g0) / 3;
-					p_value.z = grbg_b0;
+					value.a = 255;
+					unsigned int grbg_g1 = *(src + pos.y * width);
+					unsigned int grbg_r0 = *(src + (pos.y - 1) * width);
+					unsigned int grbg_r1 = *(src + (pos.y + 1) * width);
+					unsigned int grbg_b0 = *(src + pos.y * width - 1);
+					unsigned int grbg_g0 = *(src + (pos.y - 1) * width - 1);
+					unsigned int grbg_g2 = *(src + (pos.y + 1) * width - 1);
+					value.x = (grbg_r1 + grbg_r0) / 2;
+					value.y = (grbg_g1 + grbg_g2 + grbg_g0) / 3;
+					value.z = grbg_b0;
 				}
 				else {
-					p_value.a = 255;
-					unsigned int grbg_r0 = *(src + p_pos.y * width);
-					unsigned int grbg_g0 = *(src + (p_pos.y - 1) * width);
-					unsigned int grbg_g2 = *(src + (p_pos.y + 1) * width);
-					unsigned int grbg_g1 = *(src + p_pos.y * width - 1);
-					unsigned int grbg_b0 = *(src + (p_pos.y - 1) * width - 1);
-					unsigned int grbg_b1 = *(src + (p_pos.y + 1) * width - 1);
-					p_value.x = grbg_r0;
-					p_value.y = (grbg_g1 + grbg_g2 + grbg_g0) / 3;
-					p_value.z = (grbg_b1 + grbg_b0) / 2;
+					value.a = 255;
+					unsigned int grbg_r0 = *(src + pos.y * width);
+					unsigned int grbg_g0 = *(src + (pos.y - 1) * width);
+					unsigned int grbg_g2 = *(src + (pos.y + 1) * width);
+					unsigned int grbg_g1 = *(src + pos.y * width - 1);
+					unsigned int grbg_b0 = *(src + (pos.y - 1) * width - 1);
+					unsigned int grbg_b1 = *(src + (pos.y + 1) * width - 1);
+					value.x = grbg_r0;
+					value.y = (grbg_g1 + grbg_g2 + grbg_g0) / 3;
+					value.z = (grbg_b1 + grbg_b0) / 2;
 				}
 
 			}
 		}
 		else
 		{
-			if ((p_pos.x % 2 == 0) && (p_pos.y % 2 == 0))
+			if ((pos.x % 2 == 0) && (pos.y % 2 == 0))
 			{
 
-				unsigned int grbg_b0 = *(src + (p_pos.y - 1) * width + p_pos.x);
-				unsigned int grbg_b1 = *(src + (p_pos.y + 1) * width + p_pos.x);
-				unsigned int grbg_r0 = *(src + p_pos.y * width + p_pos.x - 1);
-				unsigned int grbg_r1 = *(src + p_pos.y * width + p_pos.x + 1);
-				unsigned int grbg_g0 = *(src + (p_pos.y - 1) * width + p_pos.x - 1);
-				unsigned int grbg_g1 = *(src + (p_pos.y - 1) * width + p_pos.x + 1);
-				unsigned int grbg_g3 = *(src + (p_pos.y + 1) * width + p_pos.x - 1);
-				unsigned int grbg_g4 = *(src + (p_pos.y + 1) * width + p_pos.x + 1);
-				unsigned int grbg_g2 = *(src + (p_pos.y) * width + p_pos.x);
-				p_value.a = 255;
-				p_value.x = (grbg_r1 + grbg_r0) / 2;
-				p_value.y = (grbg_g0 + grbg_g1 + grbg_g2 + grbg_g3 + grbg_g4) / 5;
-				p_value.z = (grbg_b1 + grbg_b0) / 2;
+				unsigned int grbg_b0 = *(src + (pos.y - 1) * width + pos.x);
+				unsigned int grbg_b1 = *(src + (pos.y + 1) * width + pos.x);
+				unsigned int grbg_r0 = *(src + pos.y * width + pos.x - 1);
+				unsigned int grbg_r1 = *(src + pos.y * width + pos.x + 1);
+				unsigned int grbg_g0 = *(src + (pos.y - 1) * width + pos.x - 1);
+				unsigned int grbg_g1 = *(src + (pos.y - 1) * width + pos.x + 1);
+				unsigned int grbg_g3 = *(src + (pos.y + 1) * width + pos.x - 1);
+				unsigned int grbg_g4 = *(src + (pos.y + 1) * width + pos.x + 1);
+				unsigned int grbg_g2 = *(src + (pos.y) * width + pos.x);
+				value.a = 255;
+				value.x = (grbg_r1 + grbg_r0) / 2;
+				value.y = (grbg_g0 + grbg_g1 + grbg_g2 + grbg_g3 + grbg_g4) / 5;
+				value.z = (grbg_b1 + grbg_b0) / 2;
 			}
-			else if ((p_pos.x % 2 == 0) && (p_pos.y % 2 == 1))
+			else if ((pos.x % 2 == 0) && (pos.y % 2 == 1))
 			{
-				unsigned int grbg_g0 = *(src + (p_pos.y - 1) * width + p_pos.x);
-				unsigned int grbg_g3 = *(src + (p_pos.y + 1) * width + p_pos.x);
-				unsigned int grbg_g1 = *(src + p_pos.y * width + p_pos.x - 1);
-				unsigned int grbg_g2 = *(src + p_pos.y * width + p_pos.x + 1);
-				unsigned int grbg_r0 = *(src + (p_pos.y - 1) * width + p_pos.x - 1);
-				unsigned int grbg_r1 = *(src + (p_pos.y - 1) * width + p_pos.x + 1);
-				unsigned int grbg_r2 = *(src + (p_pos.y + 1) * width + p_pos.x - 1);
-				unsigned int grbg_r3 = *(src + (p_pos.y + 1) * width + p_pos.x + 1);
-				unsigned int grbg_b0 = *(src + (p_pos.y) * width + p_pos.x);
-				p_value.a = 255;
-				p_value.x = (grbg_r1 + grbg_r2 + grbg_r3 + grbg_r0) / 4;
-				p_value.y = (grbg_g1 + grbg_g2 + grbg_g3 + grbg_g0) / 4;
-				p_value.z = grbg_b0;
+				unsigned int grbg_g0 = *(src + (pos.y - 1) * width + pos.x);
+				unsigned int grbg_g3 = *(src + (pos.y + 1) * width + pos.x);
+				unsigned int grbg_g1 = *(src + pos.y * width + pos.x - 1);
+				unsigned int grbg_g2 = *(src + pos.y * width + pos.x + 1);
+				unsigned int grbg_r0 = *(src + (pos.y - 1) * width + pos.x - 1);
+				unsigned int grbg_r1 = *(src + (pos.y - 1) * width + pos.x + 1);
+				unsigned int grbg_r2 = *(src + (pos.y + 1) * width + pos.x - 1);
+				unsigned int grbg_r3 = *(src + (pos.y + 1) * width + pos.x + 1);
+				unsigned int grbg_b0 = *(src + (pos.y) * width + pos.x);
+				value.a = 255;
+				value.x = (grbg_r1 + grbg_r2 + grbg_r3 + grbg_r0) / 4;
+				value.y = (grbg_g1 + grbg_g2 + grbg_g3 + grbg_g0) / 4;
+				value.z = grbg_b0;
 			}
-			else if ((p_pos.x % 2 == 1) && (p_pos.y % 2 == 0))
+			else if ((pos.x % 2 == 1) && (pos.y % 2 == 0))
 			{
-				unsigned int grbg_g0 = *(src + (p_pos.y - 1) * width + p_pos.x);
-				unsigned int grbg_g3 = *(src + (p_pos.y + 1) * width + p_pos.x);
-				unsigned int grbg_g1 = *(src + p_pos.y * width + p_pos.x - 1);
-				unsigned int grbg_g2 = *(src + p_pos.y * width + p_pos.x + 1);
-				unsigned int grbg_b0 = *(src + (p_pos.y - 1) * width + p_pos.x - 1);
-				unsigned int grbg_b1 = *(src + (p_pos.y - 1) * width + p_pos.x + 1);
-				unsigned int grbg_b2 = *(src + (p_pos.y + 1) * width + p_pos.x - 1);
-				unsigned int grbg_b3 = *(src + (p_pos.y + 1) * width + p_pos.x + 1);
-				unsigned int grbg_r0 = *(src + (p_pos.y) * width + p_pos.x);
-				p_value.a = 255;
-				p_value.x = grbg_r0;
-				p_value.y = (grbg_g1 + grbg_g2 + grbg_g3 + grbg_g0) / 4;
-				p_value.z = (grbg_b1 + grbg_b2 + grbg_b3 + grbg_b0) / 4;
+				unsigned int grbg_g0 = *(src + (pos.y - 1) * width + pos.x);
+				unsigned int grbg_g3 = *(src + (pos.y + 1) * width + pos.x);
+				unsigned int grbg_g1 = *(src + pos.y * width + pos.x - 1);
+				unsigned int grbg_g2 = *(src + pos.y * width + pos.x + 1);
+				unsigned int grbg_b0 = *(src + (pos.y - 1) * width + pos.x - 1);
+				unsigned int grbg_b1 = *(src + (pos.y - 1) * width + pos.x + 1);
+				unsigned int grbg_b2 = *(src + (pos.y + 1) * width + pos.x - 1);
+				unsigned int grbg_b3 = *(src + (pos.y + 1) * width + pos.x + 1);
+				unsigned int grbg_r0 = *(src + (pos.y) * width + pos.x);
+				value.a = 255;
+				value.x = grbg_r0;
+				value.y = (grbg_g1 + grbg_g2 + grbg_g3 + grbg_g0) / 4;
+				value.z = (grbg_b1 + grbg_b2 + grbg_b3 + grbg_b0) / 4;
 			}
-			else if ((p_pos.x % 2 == 1) && (p_pos.y % 2 == 1))
+			else if ((pos.x % 2 == 1) && (pos.y % 2 == 1))
 			{
-				unsigned int grbg_b0 = *(src + (p_pos.y - 1) * width + p_pos.x);
-				unsigned int grbg_b1 = *(src + (p_pos.y + 1) * width + p_pos.x);
-				unsigned int grbg_r0 = *(src + p_pos.y * width + p_pos.x - 1);
-				unsigned int grbg_r1 = *(src + p_pos.y * width + p_pos.x + 1);
-				unsigned int grbg_g0 = *(src + (p_pos.y - 1) * width + p_pos.x - 1);
-				unsigned int grbg_g1 = *(src + (p_pos.y - 1) * width + p_pos.x + 1);
-				unsigned int grbg_g3 = *(src + (p_pos.y + 1) * width + p_pos.x - 1);
-				unsigned int grbg_g4 = *(src + (p_pos.y + 1) * width + p_pos.x + 1);
-				unsigned int grbg_g2 = *(src + (p_pos.y) * width + p_pos.x);
-				p_value.a = 255;
-				p_value.x = (grbg_r1 + grbg_r0) / 2;
-				p_value.y = (grbg_g0 + grbg_g1 + grbg_g2 + grbg_g3 + grbg_g4) / 5;
-				p_value.z = (grbg_b1 + grbg_b0) / 2;
+				unsigned int grbg_b0 = *(src + (pos.y - 1) * width + pos.x);
+				unsigned int grbg_b1 = *(src + (pos.y + 1) * width + pos.x);
+				unsigned int grbg_r0 = *(src + pos.y * width + pos.x - 1);
+				unsigned int grbg_r1 = *(src + pos.y * width + pos.x + 1);
+				unsigned int grbg_g0 = *(src + (pos.y - 1) * width + pos.x - 1);
+				unsigned int grbg_g1 = *(src + (pos.y - 1) * width + pos.x + 1);
+				unsigned int grbg_g3 = *(src + (pos.y + 1) * width + pos.x - 1);
+				unsigned int grbg_g4 = *(src + (pos.y + 1) * width + pos.x + 1);
+				unsigned int grbg_g2 = *(src + (pos.y) * width + pos.x);
+				value.a = 255;
+				value.x = (grbg_r1 + grbg_r0) / 2;
+				value.y = (grbg_g0 + grbg_g1 + grbg_g2 + grbg_g3 + grbg_g4) / 5;
+				value.z = (grbg_b1 + grbg_b0) / 2;
 			}
 		}
 	}
@@ -1565,377 +1565,377 @@ int getRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 	}
 	else
 	{
-		LOGE("not supported raw format %d,%s ", raw_format, mapFormatToString(raw_format).c_str());
+		LOGE("not supported raw format %d,%s ", raw_format, MapFormatToString(raw_format).c_str());
 		return -1;
 	}
 #endif
 	return 0;
 }
 
-int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int height, PixValue& p_value, PixPos& p_pos, int raw_format)
+int SetRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int height, PixValue& value, PixPos& pos, int raw_format)
 {
 	LOG_CHECK_COND_RETURN(src == nullptr, -1, "src is nullptr");
-	if (isRAWFormat((ImgFormat)raw_format) == false)
+	if (IsRAWFormat((ImgFormat)raw_format) == false)
 	{
 		LOGE("only support raw formats to set");
 		return -1;
 	}
 	if (raw_format == IMAGE_FORMAT_BAYER8_RGGB)
 	{
-		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = p_value.x;
+			*(src + pos.y * width + pos.x) = value.x;
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = p_value.y;
+			*(src + pos.y * width + pos.x) = value.y;
 		}
-		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = p_value.y;
+			*(src + pos.y * width + pos.x) = value.y;
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = p_value.z;
+			*(src + pos.y * width + pos.x) = value.z;
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER8_GRBG)
 	{
-		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = p_value.y;
+			*(src + pos.y * width + pos.x) = value.y;
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = p_value.x;
+			*(src + pos.y * width + pos.x) = value.x;
 		}
-		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = p_value.z;
+			*(src + pos.y * width + pos.x) = value.z;
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = p_value.y;
+			*(src + pos.y * width + pos.x) = value.y;
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER8_BGGR)
 	{
-		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = p_value.z;
+			*(src + pos.y * width + pos.x) = value.z;
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = p_value.y;
+			*(src + pos.y * width + pos.x) = value.y;
 		}
-		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = p_value.y;
+			*(src + pos.y * width + pos.x) = value.y;
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = p_value.x;
+			*(src + pos.y * width + pos.x) = value.x;
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER8_GBRG)
 	{
-		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = p_value.y;
+			*(src + pos.y * width + pos.x) = value.y;
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = p_value.z;
+			*(src + pos.y * width + pos.x) = value.z;
 		}
-		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = p_value.x;
+			*(src + pos.y * width + pos.x) = value.x;
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = p_value.y;
+			*(src + pos.y * width + pos.x) = value.y;
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER10_RGGB)
 	{
 		unsigned short* short_src = (unsigned short*)src;
-		unsigned short r = p_value.x;
-		unsigned short g = p_value.y;
-		unsigned short b = p_value.z;
-		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		unsigned short r = value.x;
+		unsigned short g = value.y;
+		unsigned short b = value.z;
+		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (r << 2) | (r >> 6);
+			*(src + pos.y * width + pos.x) = (r << 2) | (r >> 6);
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 2) | (g >> 6);
+			*(src + pos.y * width + pos.x) = (g << 2) | (g >> 6);
 		}
-		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 2) | (g >> 6);
+			*(src + pos.y * width + pos.x) = (g << 2) | (g >> 6);
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (b << 2) | (b >> 6);
+			*(src + pos.y * width + pos.x) = (b << 2) | (b >> 6);
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER10_GRBG)
 	{
 		unsigned short* short_src = (unsigned short*)src;
-		unsigned short r = p_value.x;
-		unsigned short g = p_value.y;
-		unsigned short b = p_value.z;
-		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		unsigned short r = value.x;
+		unsigned short g = value.y;
+		unsigned short b = value.z;
+		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 2) | (g >> 6);
+			*(src + pos.y * width + pos.x) = (g << 2) | (g >> 6);
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (r << 2) | (r >> 6);
+			*(src + pos.y * width + pos.x) = (r << 2) | (r >> 6);
 		}
-		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (b << 2) | (b >> 6);
+			*(src + pos.y * width + pos.x) = (b << 2) | (b >> 6);
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (b << 2) | (b >> 6);
+			*(src + pos.y * width + pos.x) = (b << 2) | (b >> 6);
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER10_BGGR)
 	{
 		unsigned short* short_src = (unsigned short*)src;
-		unsigned short r = p_value.x;
-		unsigned short g = p_value.y;
-		unsigned short b = p_value.z;
-		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		unsigned short r = value.x;
+		unsigned short g = value.y;
+		unsigned short b = value.z;
+		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (b << 2) | (b >> 6);
+			*(src + pos.y * width + pos.x) = (b << 2) | (b >> 6);
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 2) | (g >> 6);
+			*(src + pos.y * width + pos.x) = (g << 2) | (g >> 6);
 		}
-		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 2) | (g >> 6);
+			*(src + pos.y * width + pos.x) = (g << 2) | (g >> 6);
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (r << 2) | (r >> 6);
+			*(src + pos.y * width + pos.x) = (r << 2) | (r >> 6);
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER10_GBRG)
 	{
 		unsigned short* short_src = (unsigned short*)src;
-		unsigned short r = p_value.x;
-		unsigned short g = p_value.y;
-		unsigned short b = p_value.z;
-		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		unsigned short r = value.x;
+		unsigned short g = value.y;
+		unsigned short b = value.z;
+		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 2) | (g >> 6);
+			*(src + pos.y * width + pos.x) = (g << 2) | (g >> 6);
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (b << 2) | (b >> 6);
+			*(src + pos.y * width + pos.x) = (b << 2) | (b >> 6);
 		}
-		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (r << 2) | (r >> 6);
+			*(src + pos.y * width + pos.x) = (r << 2) | (r >> 6);
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 2) | (g >> 6);
+			*(src + pos.y * width + pos.x) = (g << 2) | (g >> 6);
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER12_RGGB)
 	{
 		unsigned short* short_src = (unsigned short*)src;
-		unsigned short r = p_value.x;
-		unsigned short g = p_value.y;
-		unsigned short b = p_value.z;
-		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		unsigned short r = value.x;
+		unsigned short g = value.y;
+		unsigned short b = value.z;
+		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (r << 4) | (r >> 4);
+			*(src + pos.y * width + pos.x) = (r << 4) | (r >> 4);
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 4) | (g >> 4);
+			*(src + pos.y * width + pos.x) = (g << 4) | (g >> 4);
 		}
-		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 4) | (g >> 4);
+			*(src + pos.y * width + pos.x) = (g << 4) | (g >> 4);
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (b << 4) | (b >> 4);
+			*(src + pos.y * width + pos.x) = (b << 4) | (b >> 4);
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER12_GRBG)
 	{
 		unsigned short* short_src = (unsigned short*)src;
-		unsigned short r = p_value.x;
-		unsigned short g = p_value.y;
-		unsigned short b = p_value.z;
-		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		unsigned short r = value.x;
+		unsigned short g = value.y;
+		unsigned short b = value.z;
+		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 4) | (g >> 4);
+			*(src + pos.y * width + pos.x) = (g << 4) | (g >> 4);
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (r << 4) | (r >> 4);
+			*(src + pos.y * width + pos.x) = (r << 4) | (r >> 4);
 		}
-		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (b << 4) | (b >> 4);
+			*(src + pos.y * width + pos.x) = (b << 4) | (b >> 4);
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 4) | (g >> 4);
+			*(src + pos.y * width + pos.x) = (g << 4) | (g >> 4);
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER12_BGGR)
 	{
 		unsigned short* short_src = (unsigned short*)src;
-		unsigned short r = p_value.x;
-		unsigned short g = p_value.y;
-		unsigned short b = p_value.z;
-		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		unsigned short r = value.x;
+		unsigned short g = value.y;
+		unsigned short b = value.z;
+		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (b << 4) | (b >> 4);
+			*(src + pos.y * width + pos.x) = (b << 4) | (b >> 4);
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 4) | (g >> 4);
+			*(src + pos.y * width + pos.x) = (g << 4) | (g >> 4);
 		}
-		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 4) | (g >> 4);
+			*(src + pos.y * width + pos.x) = (g << 4) | (g >> 4);
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (r << 4) | (r >> 4);
+			*(src + pos.y * width + pos.x) = (r << 4) | (r >> 4);
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER12_GBRG)
 	{
 		unsigned short* short_src = (unsigned short*)src;
-		unsigned short r = p_value.x;
-		unsigned short g = p_value.y;
-		unsigned short b = p_value.z;
-		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		unsigned short r = value.x;
+		unsigned short g = value.y;
+		unsigned short b = value.z;
+		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 4) | (g >> 4);
+			*(src + pos.y * width + pos.x) = (g << 4) | (g >> 4);
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (b << 4) | (b >> 4);
+			*(src + pos.y * width + pos.x) = (b << 4) | (b >> 4);
 		}
-		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (r << 4) | (r >> 4);
+			*(src + pos.y * width + pos.x) = (r << 4) | (r >> 4);
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 4) | (g >> 4);
+			*(src + pos.y * width + pos.x) = (g << 4) | (g >> 4);
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER16_RGGB)
 	{
 		unsigned short* short_src = (unsigned short*)src;
-		unsigned short r = p_value.x;
-		unsigned short g = p_value.y;
-		unsigned short b = p_value.z;
-		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		unsigned short r = value.x;
+		unsigned short g = value.y;
+		unsigned short b = value.z;
+		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (r << 8) | r;
+			*(src + pos.y * width + pos.x) = (r << 8) | r;
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 8) | g;
+			*(src + pos.y * width + pos.x) = (g << 8) | g;
 		}
-		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 8) | g;
+			*(src + pos.y * width + pos.x) = (g << 8) | g;
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (b << 8) | b;
+			*(src + pos.y * width + pos.x) = (b << 8) | b;
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER16_GRBG)
 	{
 		unsigned short* short_src = (unsigned short*)src;
-		unsigned short r = p_value.x;
-		unsigned short g = p_value.y;
-		unsigned short b = p_value.z;
-		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		unsigned short r = value.x;
+		unsigned short g = value.y;
+		unsigned short b = value.z;
+		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 8) | g;
+			*(src + pos.y * width + pos.x) = (g << 8) | g;
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (r << 8) | r;
+			*(src + pos.y * width + pos.x) = (r << 8) | r;
 		}
-		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (b << 8) | b;
+			*(src + pos.y * width + pos.x) = (b << 8) | b;
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 8) | g;
+			*(src + pos.y * width + pos.x) = (g << 8) | g;
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER16_BGGR)
 	{
 		unsigned short* short_src = (unsigned short*)src;
-		unsigned short r = p_value.x;
-		unsigned short g = p_value.y;
-		unsigned short b = p_value.z;
-		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		unsigned short r = value.x;
+		unsigned short g = value.y;
+		unsigned short b = value.z;
+		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (b << 8) | b;
+			*(src + pos.y * width + pos.x) = (b << 8) | b;
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 8) | g;
+			*(src + pos.y * width + pos.x) = (g << 8) | g;
 		}
-		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 8) | g;
+			*(src + pos.y * width + pos.x) = (g << 8) | g;
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (r << 8) | r;
+			*(src + pos.y * width + pos.x) = (r << 8) | r;
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER16_GBRG)
 	{
 		unsigned short* short_src = (unsigned short*)src;
-		unsigned short r = p_value.x;
-		unsigned short g = p_value.y;
-		unsigned short b = p_value.z;
-		if (p_pos.x % 2 == 0 && p_pos.y % 2 == 0)
+		unsigned short r = value.x;
+		unsigned short g = value.y;
+		unsigned short b = value.z;
+		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 8) | g;
+			*(src + pos.y * width + pos.x) = (g << 8) | g;
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 0)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (b << 8) | b;
+			*(src + pos.y * width + pos.x) = (b << 8) | b;
 		}
-		else if (p_pos.x % 2 == 0 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (r << 8) | r;
+			*(src + pos.y * width + pos.x) = (r << 8) | r;
 		}
-		else if (p_pos.x % 2 == 1 && p_pos.y % 2 == 1)
+		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + p_pos.y * width + p_pos.x) = (g << 8) | g;
+			*(src + pos.y * width + pos.x) = (g << 8) | g;
 		}
 	}
 	else
 	{
 		printf("%s", __FUNCTION__);
-		LOGE("not supported raw format %d,%s ", raw_format, mapFormatToString(raw_format).c_str());
+		LOGE("not supported raw format %d,%s ", raw_format, MapFormatToString(raw_format).c_str());
 		return -1;
 	}
 	return 0;

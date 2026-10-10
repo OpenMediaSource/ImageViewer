@@ -5,12 +5,12 @@
 #include <cstdint>
 #include <vector>
 
-using namespace NsUtils;
+using namespace ImageUtils;
 
 // ============================================================================
 // Unit tests for the image evaluation metrics in ImageViewLib/utils:
-//   - NsUtils::calcImageHistogram  per-channel 256-bin histogram
-//   - NsUtils::calcPSNR            byte-wise PSNR with MSE=255 peak
+//   - ImageUtils::CalcImageHistogram  per-channel 256-bin histogram
+//   - ImageUtils::CalcPSNR            byte-wise PSNR with MSE=255 peak
 // ============================================================================
 
 namespace
@@ -43,7 +43,7 @@ std::vector<unsigned char> MakePattern(size_t len, unsigned seed)
 } // namespace
 
 // ----------------------------------------------------------------------------
-// calcImageHistogram
+// CalcImageHistogram
 // ----------------------------------------------------------------------------
 
 TEST(ImageHistogram, KnownPatternRGB)
@@ -51,7 +51,7 @@ TEST(ImageHistogram, KnownPatternRGB)
     std::vector<unsigned char> img = MakeRgb4x2();
 
     ImageHistogram h;
-    ASSERT_EQ(0, calcImageHistogram(img.data(), 4, 2, 3, &h));
+    ASSERT_EQ(0, CalcImageHistogram(img.data(), 4, 2, 3, &h));
 
     EXPECT_EQ(3, h.channels);
     EXPECT_EQ(6u, h.maxCount);
@@ -89,7 +89,7 @@ TEST(ImageHistogram, GrayConstant)
     std::vector<unsigned char> img(15, 42);   // 5x3, 1 channel
 
     ImageHistogram h;
-    ASSERT_EQ(0, calcImageHistogram(img.data(), 5, 3, 1, &h));
+    ASSERT_EQ(0, CalcImageHistogram(img.data(), 5, 3, 1, &h));
 
     EXPECT_EQ(1, h.channels);
     EXPECT_EQ(15u, h.bins[0][42]);
@@ -109,7 +109,7 @@ TEST(ImageHistogram, RgbaAlphaCounted)
     img.insert(img.end(), px[1], px[1] + 4);
 
     ImageHistogram h;
-    ASSERT_EQ(0, calcImageHistogram(img.data(), 1, 2, 4, &h));
+    ASSERT_EQ(0, CalcImageHistogram(img.data(), 1, 2, 4, &h));
 
     EXPECT_EQ(4, h.channels);
     EXPECT_EQ(1u, h.bins[3][255]);
@@ -129,7 +129,7 @@ TEST(ImageHistogram, ResetSemantics)
     h.bins[0][5] = 777u;
     h.bins[2][255] = 555u;
 
-    ASSERT_EQ(0, calcImageHistogram(img.data(), 1, 1, 1, &h));
+    ASSERT_EQ(0, CalcImageHistogram(img.data(), 1, 1, 1, &h));
     EXPECT_EQ(1, h.channels);
     EXPECT_EQ(1u, h.maxCount);
     EXPECT_EQ(0u, h.bins[0][5]);
@@ -148,16 +148,16 @@ TEST(ImageHistogram, InvalidArgs)
     std::vector<unsigned char> img(4, 0);
     ImageHistogram h;
 
-    EXPECT_EQ(-1, calcImageHistogram(nullptr, 2, 2, 1, &h));   // null data
-    EXPECT_EQ(-1, calcImageHistogram(img.data(), 2, 2, 1, nullptr)); // null out
-    EXPECT_EQ(-1, calcImageHistogram(img.data(), 0, 2, 1, &h)); // width 0
-    EXPECT_EQ(-1, calcImageHistogram(img.data(), 2, -1, 1, &h)); // height < 0
-    EXPECT_EQ(-1, calcImageHistogram(img.data(), 2, 2, 0, &h)); // channels 0
-    EXPECT_EQ(-1, calcImageHistogram(img.data(), 2, 2, 5, &h)); // channels > 4
+    EXPECT_EQ(-1, CalcImageHistogram(nullptr, 2, 2, 1, &h));   // null data
+    EXPECT_EQ(-1, CalcImageHistogram(img.data(), 2, 2, 1, nullptr)); // null out
+    EXPECT_EQ(-1, CalcImageHistogram(img.data(), 0, 2, 1, &h)); // width 0
+    EXPECT_EQ(-1, CalcImageHistogram(img.data(), 2, -1, 1, &h)); // height < 0
+    EXPECT_EQ(-1, CalcImageHistogram(img.data(), 2, 2, 0, &h)); // channels 0
+    EXPECT_EQ(-1, CalcImageHistogram(img.data(), 2, 2, 5, &h)); // channels > 4
 }
 
 // ----------------------------------------------------------------------------
-// calcPSNR
+// CalcPSNR
 // ----------------------------------------------------------------------------
 
 TEST(PSNR, IdenticalIsInfinite)
@@ -166,7 +166,7 @@ TEST(PSNR, IdenticalIsInfinite)
     std::vector<unsigned char> b = a;
 
     double mse = 1.0;
-    const double psnr = calcPSNR(a.data(), b.data(), a.size(), &mse);
+    const double psnr = CalcPSNR(a.data(), b.data(), a.size(), &mse);
     EXPECT_TRUE(std::isinf(psnr)) << psnr;
     EXPECT_GT(psnr, 0.0);                     // +inf, not -inf
     EXPECT_DOUBLE_EQ(0.0, mse);
@@ -180,13 +180,13 @@ TEST(PSNR, KnownDelta)
     b[0] = (unsigned char)(a[0] + 5);
 
     double mse = 0.0;
-    const double psnr = calcPSNR(a.data(), b.data(), a.size(), &mse);
+    const double psnr = CalcPSNR(a.data(), b.data(), a.size(), &mse);
     EXPECT_DOUBLE_EQ(25.0 / 8.0, mse);
     EXPECT_DOUBLE_EQ(10.0 * std::log10(255.0 * 255.0 / (25.0 / 8.0)), psnr);
 
     // Two diffs (+5, +3) over 8 bytes: MSE = 34/8.
     b[7] = (unsigned char)(a[7] + 3);
-    const double psnr2 = calcPSNR(a.data(), b.data(), a.size(), &mse);
+    const double psnr2 = CalcPSNR(a.data(), b.data(), a.size(), &mse);
     EXPECT_DOUBLE_EQ(34.0 / 8.0, mse);
     EXPECT_DOUBLE_EQ(10.0 * std::log10(255.0 * 255.0 / (34.0 / 8.0)), psnr2);
 }
@@ -198,7 +198,7 @@ TEST(PSNR, MaxContrastIsZeroDB)
     std::vector<unsigned char> b(64, 0xFF);
 
     double mse = 0.0;
-    const double psnr = calcPSNR(a.data(), b.data(), a.size(), &mse);
+    const double psnr = CalcPSNR(a.data(), b.data(), a.size(), &mse);
     EXPECT_DOUBLE_EQ(255.0 * 255.0, mse);
     EXPECT_DOUBLE_EQ(0.0, psnr);
 }
@@ -210,8 +210,8 @@ TEST(PSNR, Symmetric)
     b[100] ^= 0x0F;
     b[2000] ^= 0xF0;
 
-    EXPECT_DOUBLE_EQ(calcPSNR(a.data(), b.data(), a.size()),
-                     calcPSNR(b.data(), a.data(), a.size()));
+    EXPECT_DOUBLE_EQ(CalcPSNR(a.data(), b.data(), a.size()),
+                     CalcPSNR(b.data(), a.data(), a.size()));
 }
 
 TEST(PSNR, InvalidArgs)
@@ -219,9 +219,9 @@ TEST(PSNR, InvalidArgs)
     std::vector<unsigned char> a = MakePattern(16, 5);
 
     double mse = 0.0;
-    EXPECT_EQ(-1.0, calcPSNR(nullptr, a.data(), a.size(), &mse));
+    EXPECT_EQ(-1.0, CalcPSNR(nullptr, a.data(), a.size(), &mse));
     EXPECT_DOUBLE_EQ(-1.0, mse);
-    EXPECT_EQ(-1.0, calcPSNR(a.data(), nullptr, a.size(), &mse));
-    EXPECT_EQ(-1.0, calcPSNR(a.data(), a.data(), 0, &mse));
+    EXPECT_EQ(-1.0, CalcPSNR(a.data(), nullptr, a.size(), &mse));
+    EXPECT_EQ(-1.0, CalcPSNR(a.data(), a.data(), 0, &mse));
     EXPECT_DOUBLE_EQ(-1.0, mse);
 }

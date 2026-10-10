@@ -6,34 +6,34 @@
 //
 // Provides conversion functions between all major format families.
 // Each direction pair (A->B) may have an optional algorithm selector:
-//   set_A_to_B_algoritm(int algorithm)
+//   SetAToBAlgorithm(int algorithm)
 //
 // All functions operate on raw unsigned char buffers with known dimensions.
 // ============================================================================
 
 /**
  * @brief Declare an algorithm setter for a source->destination pair.
- * @code DECLARE_TRANSTR_ALGORITHM_CALL(rgb, yuv) @endcode
- * expands to:  int set_rgb_to_yuv_algoritm(int algorithm);
+ * @code DECLARE_TRANSTR_ALGORITHM_CALL(RGB, YUV) @endcode
+ * expands to:  int SetRGBToYUVAlgorithm(int algorithm);
  */
 #define DECLARE_TRANSTR_ALGORITHM_CALL(a, b) \
-        int set_##a_to_##b_algoritm(int algorithm);
+        int Set##a##To##b##Algorithm(int algorithm);
 
 /** @brief Transfer algorithm selector (primarily for RAW->RGB demosaicing). */
-typedef enum _transfer_algoritm{
-    TRANSFER_ALGRITHM_DEFAULT = 0,          ///< Default (implementation-defined)
-    TRANSFER_ALGRITHM_RAW2RGB_BILIEANER,    ///< Bilinear interpolation
-    TRANSFER_ALGRITHM_RAW2RGB_NEAREST,      ///< Nearest-neighbor
-    TRANSFER_ALGRITHM_RAW2RGB_HQLIEANER,    ///< High-quality linear
-    TRANSFER_ALGRITHM_RAW2RGB_EDGE_SENSE,   ///< Edge-aware demosaicing
-    TRANSFER_ALGRITHM_MAX
-}transfer_algoritm;
+enum TransferAlgorithm{
+    TRANSFER_ALGORITHM_DEFAULT = 0,          ///< Default (implementation-defined)
+    TRANSFER_ALGORITHM_RAW2RGB_BILINEAR,    ///< Bilinear interpolation
+    TRANSFER_ALGORITHM_RAW2RGB_NEAREST,      ///< Nearest-neighbor
+    TRANSFER_ALGORITHM_RAW2RGB_HQLINEAR,    ///< High-quality linear
+    TRANSFER_ALGORITHM_RAW2RGB_EDGE_SENSE,   ///< Edge-aware demosaicing
+    TRANSFER_ALGORITHM_MAX
+};
 
 // ====================================================================
 // RGB -> other formats
 // ====================================================================
 
-DECLARE_TRANSTR_ALGORITHM_CALL(rgb, yuv)
+DECLARE_TRANSTR_ALGORITHM_CALL(RGB, YUV)
 
 /**
  * @brief Convert RGB to YUV.
@@ -45,10 +45,10 @@ DECLARE_TRANSTR_ALGORITHM_CALL(rgb, yuv)
  * @param height      Image height in pixels.
  * @return 0 on success, non-zero on failure.
  */
-int rgb_to_yuv(unsigned char* rgb, int rgb_format, unsigned char* yuv,
+int RGBToYUV(unsigned char* rgb, int rgb_format, unsigned char* yuv,
                int yuv_format, unsigned int width, unsigned int height);
 
-DECLARE_TRANSTR_ALGORITHM_CALL(rgb, rgb)
+DECLARE_TRANSTR_ALGORITHM_CALL(RGB, RGB)
 
 /**
  * @brief Convert between RGB formats (e.g. RGB24 -> RGBA, BGR -> RGB).
@@ -60,10 +60,10 @@ DECLARE_TRANSTR_ALGORITHM_CALL(rgb, rgb)
  * @param height     Image height.
  * @return 0 on success, non-zero on failure.
  */
-int rgb_to_rgb(unsigned char* src, int rgb_format, unsigned char* dst,
+int RGBToRGB(unsigned char* src, int rgb_format, unsigned char* dst,
                int dst_format, unsigned int width, unsigned int height);
 
-DECLARE_TRANSTR_ALGORITHM_CALL(rgb, raw)
+DECLARE_TRANSTR_ALGORITHM_CALL(RGB, RAW)
 
 /**
  * @brief Convert RGB to Bayer RAW (mosaicked) format.
@@ -75,7 +75,7 @@ DECLARE_TRANSTR_ALGORITHM_CALL(rgb, raw)
  * @param height     Image height.
  * @return 0 on success, non-zero on failure.
  */
-int rgb_to_raw(unsigned char* src, int src_format, unsigned char* dst,
+int RGBToRaw(unsigned char* src, int src_format, unsigned char* dst,
                int dst_format, unsigned int width, unsigned int height);
 
 // ====================================================================
@@ -90,21 +90,21 @@ int rgb_to_raw(unsigned char* src, int src_format, unsigned char* dst,
  * @param rgb_format  Target ImgFormat.
  * @return 0 on success, non-zero on failure.
  */
-int yuv_to_rgb(unsigned char* yuv, int yuv_format, unsigned char* rgb,
+int YUVToRGB(unsigned char* yuv, int yuv_format, unsigned char* rgb,
                int rgb_format, unsigned int width, unsigned int height);
 
 /**
  * @brief Convert between YUV formats (e.g. NV12 -> I420).
  * @return 0 on success, non-zero on failure.
  */
-int yuv_to_yuv(unsigned char* src, int src_format, unsigned char* dst,
+int YUVToYUV(unsigned char* src, int src_format, unsigned char* dst,
                int dst_format, unsigned int width, unsigned int height);
 
 // ====================================================================
 // RAW -> other formats
 // ====================================================================
 
-DECLARE_TRANSTR_ALGORITHM_CALL(raw, rgb)
+DECLARE_TRANSTR_ALGORITHM_CALL(RAW, RGB)
 
 /**
  * @brief Demosaic Bayer RAW to RGB.
@@ -114,16 +114,16 @@ DECLARE_TRANSTR_ALGORITHM_CALL(raw, rgb)
  * @param dst_format Target RGB ImgFormat.
  * @return 0 on success, non-zero on failure.
  */
-int raw_to_rgb(unsigned char* src, int src_format, unsigned char* dst,
+int RawToRGB(unsigned char* src, int src_format, unsigned char* dst,
                int dst_format, unsigned int width, unsigned int height);
 
-DECLARE_TRANSTR_ALGORITHM_CALL(raw, raw)
+DECLARE_TRANSTR_ALGORITHM_CALL(RAW, RAW)
 
 /**
  * @brief Convert between RAW formats (re-mosaic / reorder Bayer pattern).
  * @return 0 on success, non-zero on failure.
  */
-int raw_to_raw(unsigned char* src, int src_format, unsigned char* dst,
+int RawToRaw(unsigned char* src, int src_format, unsigned char* dst,
                int dst_format, unsigned int width, unsigned int height);
 
 #endif

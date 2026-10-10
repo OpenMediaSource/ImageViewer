@@ -4,18 +4,18 @@
 #include "imageutils.h"
 #include "log.h"
 #include <assert.h>
-using namespace NsFormat;
-using namespace NsPixel;
+using namespace Format;
+using namespace Pixel;
 
-#define DECLARE_TRANSTR_ALGORITHM_RUNC(a, b)       \
-    static int algoritm_##a##_to_##b = 0;          \
-    int set_##a##_to_##b##_algoritm(int algorithm) \
+#define DEFINE_TRANSTR_ALGORITHM(a, b)             \
+    static int g_algorithm_##a##To##b = 0;         \
+    int Set##a##To##b##Algorithm(int algorithm)    \
     {                                              \
-        algoritm_##a##_to_##b = algorithm;         \
+        g_algorithm_##a##To##b = algorithm;        \
         return 0;                                  \
     }
 
-#define TRANSFER_ALGORITHM_VALUE(a, b) algoritm_##a##_to_##b
+#define GET_TRANSTR_ALGORITHM(a, b) g_algorithm_##a##To##b
 /*
 BT601
 Y = 0.257*R + 0.504*G + 0.098*B + 16;
@@ -42,7 +42,7 @@ static long long rgb_ur[256], rgb_ug[256], rgb_ub[256];
 static long long rgb_vr[256], rgb_vg[256], rgb_vb[256];
 
 static int init_rgb_to_yuv_table_flag = 0;
-void init_rgb_to_yuv_table()
+void InitRGBToYUVTable()
 {
 	// Y = 16  + 0.257 * R + 0.504 * g + 0.098 * b
 	// Cb = 128 - 0.148 * R - 0.291 * g + 0.439 * b
@@ -67,71 +67,71 @@ void init_rgb_to_yuv_table()
 		rgb_vb[i] = (73 * i) >> 10;
 	}
 }
-DECLARE_TRANSTR_ALGORITHM_RUNC(rgb, yuv)
-int rgb_to_yuv(unsigned char* rgb, int rgb_format, unsigned char* yuv, int yuv_format, unsigned int width, unsigned int height)
+DEFINE_TRANSTR_ALGORITHM(RGB, YUV)
+int RGBToYUV(unsigned char* rgb, int rgb_format, unsigned char* yuv, int yuv_format, unsigned int width, unsigned int height)
 {
 	unsigned char y, u, v, a;
 	if (init_rgb_to_yuv_table_flag == 0)
 	{
-		init_rgb_to_yuv_table();
+		InitRGBToYUVTable();
 		init_rgb_to_yuv_table_flag = 1;
 	}
 	for (unsigned int i = 0; i < width; i++)
 		for (unsigned int j = 0; j < height; j++)
 		{
-			PixPos p_pos = { i, j };
-			PixValue p_get_value;
-			if (getPixValueByFormat(rgb, width, height, p_get_value, p_pos, rgb_format))
+			PixPos pos = { i, j };
+			PixValue readValue;
+			if (GetPixValueByFormat(rgb, width, height, readValue, pos, rgb_format))
 			{
-				LOGE("get value by format %s failed ", mapFormatToString(rgb_format).c_str());
+				LOGE("get value by format %s failed ", MapFormatToString(rgb_format).c_str());
 				return -1;
 			}
-			y = MAX(0, MIN(255, (rgb_yr[p_get_value.x] + rgb_yg[p_get_value.y] + rgb_yb[p_get_value.z]))); // R value
-			u = MAX(0, MIN(255, (rgb_ur[p_get_value.x] - rgb_ug[p_get_value.y] + rgb_ub[p_get_value.z]))); // B value
-			v = MAX(0, MIN(255, (rgb_vr[p_get_value.x] - rgb_vg[p_get_value.y] - rgb_vb[p_get_value.z]))); // G value
-			a = p_get_value.a;
-			PixValue p_set_value = { y, u, v, a };
-			if (setPixValueByFormat(yuv, width, height, p_set_value, p_pos, yuv_format))
+			y = MAX(0, MIN(255, (rgb_yr[readValue.x] + rgb_yg[readValue.y] + rgb_yb[readValue.z]))); // R value
+			u = MAX(0, MIN(255, (rgb_ur[readValue.x] - rgb_ug[readValue.y] + rgb_ub[readValue.z]))); // B value
+			v = MAX(0, MIN(255, (rgb_vr[readValue.x] - rgb_vg[readValue.y] - rgb_vb[readValue.z]))); // G value
+			a = readValue.a;
+			PixValue writeValue = { y, u, v, a };
+			if (SetPixValueByFormat(yuv, width, height, writeValue, pos, yuv_format))
 			{
-				LOGE("set value by format %s failed ", mapFormatToString(rgb_format).c_str());
+				LOGE("set value by format %s failed ", MapFormatToString(rgb_format).c_str());
 				return -1;
 			}
 		}
 	return 0;
 }
 
-DECLARE_TRANSTR_ALGORITHM_RUNC(rgb, rgb)
-int rgb_to_rgb(unsigned char* src, int src_format, unsigned char* dst, int dst_format, unsigned int width, unsigned int height)
+DEFINE_TRANSTR_ALGORITHM(RGB, RGB)
+int RGBToRGB(unsigned char* src, int src_format, unsigned char* dst, int dst_format, unsigned int width, unsigned int height)
 {
 	unsigned char r, g, b, a;
 	for (unsigned int i = 0; i < width; i++)
 		for (unsigned int j = 0; j < height; j++)
 		{
-			PixPos p_pos = { i, j };
-			PixValue p_get_value;
-			if (getPixValueByFormat(src, width, height, p_get_value, p_pos, src_format))
+			PixPos pos = { i, j };
+			PixValue readValue;
+			if (GetPixValueByFormat(src, width, height, readValue, pos, src_format))
 			{
-				LOGE("get value by format %s failed ", mapFormatToString(src_format).c_str());
+				LOGE("get value by format %s failed ", MapFormatToString(src_format).c_str());
 				return -1;
 			}
-			r = p_get_value.x;
-			g = p_get_value.y;
-			b = p_get_value.z;
-			a = p_get_value.a;
-			PixValue p_set_value = { r, g, b, a };
-			if (setPixValueByFormat(dst, width, height, p_set_value, p_pos, dst_format))
+			r = readValue.x;
+			g = readValue.y;
+			b = readValue.z;
+			a = readValue.a;
+			PixValue writeValue = { r, g, b, a };
+			if (SetPixValueByFormat(dst, width, height, writeValue, pos, dst_format))
 			{
-				LOGE("set value by format %s failed ", mapFormatToString(dst_format).c_str());
+				LOGE("set value by format %s failed ", MapFormatToString(dst_format).c_str());
 				return -1;
 			}
 		}
 	return 0;
 }
 
-DECLARE_TRANSTR_ALGORITHM_RUNC(rgb, raw)
-int rgb_to_raw(unsigned char* src, int src_format, unsigned char* dst, int dst_format, unsigned int width, unsigned int height)
+DEFINE_TRANSTR_ALGORITHM(RGB, RAW)
+int RGBToRaw(unsigned char* src, int src_format, unsigned char* dst, int dst_format, unsigned int width, unsigned int height)
 {
-	return rgb_to_rgb(src, src_format, dst, dst_format, width, height);
+	return RGBToRGB(src, src_format, dst, dst_format, width, height);
 }
 /*
 BT601
@@ -162,7 +162,7 @@ static long long yuv_y[256], yuv_u1[256], yuv_u2[256], yuv_v1[256], yuv_v2[256];
  * B = 1.164*Y + 2.018 * U- 276.9
  */
 static int init_yuv_to_rgb_table_flag = 0; // just do it once
-void init_yuv_to_rgb_table()
+void InitYUVToRGBTable()
 {
 	//     R = 1.164*Y + 1.596 * V - 222.9
 	//     G = 1.164*Y - 0.391 * U - 0.813 * V+ 135.5
@@ -182,80 +182,80 @@ void init_yuv_to_rgb_table()
 	}
 }
 
-DECLARE_TRANSTR_ALGORITHM_RUNC(yuv, rgb)
-int yuv_to_rgb(unsigned char* yuv, int yuv_format, unsigned char* rgb, int rgb_format, unsigned int width, unsigned int height)
+DEFINE_TRANSTR_ALGORITHM(YUV, RGB)
+int YUVToRGB(unsigned char* yuv, int yuv_format, unsigned char* rgb, int rgb_format, unsigned int width, unsigned int height)
 {
 	unsigned char r, g, b, a;
 	if (init_yuv_to_rgb_table_flag == 0)
 	{
-		init_yuv_to_rgb_table();
+		InitYUVToRGBTable();
 		init_yuv_to_rgb_table_flag = 1;
 	}
-	//start_time = NsUtils::getCurrentTime();
+	//start_time = ImageUtils::GetCurrentTime();
 	//LOGD("start yuv to rgb process at %lu", start_time);
 	for (unsigned int i = 0; i < width; i++)
 		for (unsigned int j = 0; j < height; j++)
 		{
-			PixPos p_pos = { i, j };
-			PixValue p_get_value;
-			if (getPixValueByFormat(yuv, width, height, p_get_value, p_pos, yuv_format))
+			PixPos pos = { i, j };
+			PixValue readValue;
+			if (GetPixValueByFormat(yuv, width, height, readValue, pos, yuv_format))
 			{
-				LOGE("get value by format %s failed", mapFormatToString(yuv_format).c_str());
+				LOGE("get value by format %s failed", MapFormatToString(yuv_format).c_str());
 				return -1;
 			}
-			r = MAX(0, MIN(255, (yuv_y[p_get_value.x] + yuv_v1[p_get_value.z]) >> BITS_TRANSFER));                         // R value
-			g = MAX(0, MIN(255, (yuv_y[p_get_value.x] - yuv_u1[p_get_value.y] - yuv_v2[p_get_value.z]) >> BITS_TRANSFER)); // B value
-			b = MAX(0, MIN(255, (yuv_y[p_get_value.x] + yuv_u2[p_get_value.y]) >> BITS_TRANSFER));                         // G value
-			a = p_get_value.a;
-			PixValue p_set_value = { r, g, b, a };
-			if (setPixValueByFormat(rgb, width, height, p_set_value, p_pos, rgb_format))
+			r = MAX(0, MIN(255, (yuv_y[readValue.x] + yuv_v1[readValue.z]) >> BITS_TRANSFER));                         // R value
+			g = MAX(0, MIN(255, (yuv_y[readValue.x] - yuv_u1[readValue.y] - yuv_v2[readValue.z]) >> BITS_TRANSFER)); // B value
+			b = MAX(0, MIN(255, (yuv_y[readValue.x] + yuv_u2[readValue.y]) >> BITS_TRANSFER));                         // G value
+			a = readValue.a;
+			PixValue writeValue = { r, g, b, a };
+			if (SetPixValueByFormat(rgb, width, height, writeValue, pos, rgb_format))
 			{
-				LOGE("set value by format %s failed", mapFormatToString(rgb_format).c_str());
+				LOGE("set value by format %s failed", MapFormatToString(rgb_format).c_str());
 				return -1;
 			}
 		}
-	//stop_time = NsUtils::getCurrentTime();
+	//stop_time = ImageUtils::GetCurrentTime();
 	//LOGD("finish yuv to rgb process at %lu", stop_time);
 	//LOGD("yuv to rgb process cost %lu us", stop_time - start_time);
 	return 0;
 }
 
-DECLARE_TRANSTR_ALGORITHM_RUNC(yuv, yuv)
-int yuv_to_yuv(unsigned char* src, int src_format, unsigned char* dst, int dst_format, unsigned int width, unsigned int height)
+DEFINE_TRANSTR_ALGORITHM(YUV, YUV)
+int YUVToYUV(unsigned char* src, int src_format, unsigned char* dst, int dst_format, unsigned int width, unsigned int height)
 {
 	unsigned char y, u, v, a;
 	for (unsigned int i = 0; i < width; i++)
 		for (unsigned int j = 0; j < height; j++)
 		{
-			PixPos p_pos = { i, j };
-			PixValue p_get_value;
-			if (getPixValueByFormat(src, width, height, p_get_value, p_pos, src_format))
+			PixPos pos = { i, j };
+			PixValue readValue;
+			if (GetPixValueByFormat(src, width, height, readValue, pos, src_format))
 			{
-				LOGE("get value by format %s failed", mapFormatToString(src_format).c_str());
+				LOGE("get value by format %s failed", MapFormatToString(src_format).c_str());
 				return -1;
 			}
-			y = p_get_value.x;
-			u = p_get_value.y;
-			v = p_get_value.z;
-			a = p_get_value.a;
-			PixValue p_set_value = { y, u, v, a };
-			if (setPixValueByFormat(dst, width, height, p_set_value, p_pos, dst_format))
+			y = readValue.x;
+			u = readValue.y;
+			v = readValue.z;
+			a = readValue.a;
+			PixValue writeValue = { y, u, v, a };
+			if (SetPixValueByFormat(dst, width, height, writeValue, pos, dst_format))
 			{
-				LOGE("set value by format %s failed", mapFormatToString(dst_format).c_str());
+				LOGE("set value by format %s failed", MapFormatToString(dst_format).c_str());
 				return -1;
 			}
 		}
 	return 0;
 }
-extern int bayerHQLinear(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int tile);
-extern int bayerBilinear(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int tile);
-extern int bayerNearest(const uint8_t* bayer, uint8_t* rgb888, int width, int height, int tile);
-extern int bayerEdgeSense(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int tile);
+extern int BayerHQLinear(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int tile);
+extern int BayerBilinear(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int tile);
+extern int BayerNearest(const uint8_t* bayer, uint8_t* rgb888, int width, int height, int tile);
+extern int BayerEdgeSense(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int tile);
 
-DECLARE_TRANSTR_ALGORITHM_RUNC(raw, rgb)
-int raw_to_rgb(unsigned char* src, int src_format, unsigned char* dst, int dst_format, unsigned int width, unsigned int height)
+DEFINE_TRANSTR_ALGORITHM(RAW, RGB)
+int RawToRGB(unsigned char* src, int src_format, unsigned char* dst, int dst_format, unsigned int width, unsigned int height)
 {
-	if (isRAWFormat(src_format) && isRGBFormat(dst_format))
+	if (IsRAWFormat(src_format) && IsRGBFormat(dst_format))
 	{
 		uint8_t* rgb24 = NULL;
 		if (dst_format == IMAGE_FORMAT_RGB24)
@@ -266,40 +266,40 @@ int raw_to_rgb(unsigned char* src, int src_format, unsigned char* dst, int dst_f
 		{
 			rgb24 = (uint8_t*)calloc(1, width * height * 3);
 		}
-		switch (TRANSFER_ALGORITHM_VALUE(raw, rgb))
+		switch (GET_TRANSTR_ALGORITHM(RAW, RGB))
 		{
-		case TRANSFER_ALGRITHM_DEFAULT:
-		case TRANSFER_ALGRITHM_RAW2RGB_BILIEANER:
-			bayerBilinear(src, rgb24, width, height, src_format);
+		case TRANSFER_ALGORITHM_DEFAULT:
+		case TRANSFER_ALGORITHM_RAW2RGB_BILINEAR:
+			BayerBilinear(src, rgb24, width, height, src_format);
 			break;
-		case TRANSFER_ALGRITHM_RAW2RGB_NEAREST:
-			bayerNearest(src, rgb24, width, height, src_format);
+		case TRANSFER_ALGORITHM_RAW2RGB_NEAREST:
+			BayerNearest(src, rgb24, width, height, src_format);
 			break;
-		case TRANSFER_ALGRITHM_RAW2RGB_HQLIEANER:
-			bayerHQLinear(src, rgb24, width, height, src_format);
+		case TRANSFER_ALGORITHM_RAW2RGB_HQLINEAR:
+			BayerHQLinear(src, rgb24, width, height, src_format);
 			break;
-		case TRANSFER_ALGRITHM_RAW2RGB_EDGE_SENSE:
-			bayerEdgeSense(src, rgb24, width, height, src_format);
+		case TRANSFER_ALGORITHM_RAW2RGB_EDGE_SENSE:
+			BayerEdgeSense(src, rgb24, width, height, src_format);
 			break;
 		default:
-			LOGE("not supporter algorithm value %d in raw to rgb", TRANSFER_ALGORITHM_VALUE(raw, rgb));
+			LOGE("not supporter algorithm value %d in raw to rgb", GET_TRANSTR_ALGORITHM(RAW, RGB));
 			break;
 		}
 		if (dst_format != IMAGE_FORMAT_RGB24)
 		{
-			rgb_to_rgb(rgb24, IMAGE_FORMAT_RGB24, dst, dst_format, width, height);
+			RGBToRGB(rgb24, IMAGE_FORMAT_RGB24, dst, dst_format, width, height);
 			free(rgb24);
 		}
 	}
 	else
 	{
-		LOGE("not supporter src format %s to rgb", mapFormatToString(src_format).c_str());
+		LOGE("not supporter src format %s to rgb", MapFormatToString(src_format).c_str());
 	}
 	return 0;
 }
 
-DECLARE_TRANSTR_ALGORITHM_RUNC(raw, raw)
-int raw_to_raw(unsigned char* src, int src_format, unsigned char* dst, int dst_format, unsigned int width, unsigned int height)
+DEFINE_TRANSTR_ALGORITHM(RAW, RAW)
+int RawToRaw(unsigned char* src, int src_format, unsigned char* dst, int dst_format, unsigned int width, unsigned int height)
 {
 	return 0;
 }

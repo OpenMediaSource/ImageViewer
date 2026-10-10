@@ -6,7 +6,7 @@
 // ===================================================================
 // Unified error code system for all ImageView library operations
 // ===================================================================
-typedef enum _ImageError {
+enum ImageError {
     IMAGE_ERROR_OK = 0,
 
     // File errors (negative: -1xx)
@@ -35,7 +35,7 @@ typedef enum _ImageError {
 
     // Internal errors (negative: -9xx)
     IMAGE_ERROR_INTERNAL = -901,
-} ImageError;
+};
 
 // Convert error code to human-readable string
 static inline const char* ImageErrorToString(int err)

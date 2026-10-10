@@ -20,12 +20,12 @@ static int trim(char * buf)
     return (int)strlen(buf);
 }
 
-int getToken( string profile, string SectionName, string KeyName, char* KeyVal)
+int GetToken( string profile, string sectionName, string keyName, char* keyValue)
 {
     char appname[20],keyname[20];
     char buf[KEYVALLEN],*c;
     FILE *fp;
-    int found=0; /* 1 AppName 2 KeyName */
+    int found=0; /* 1 AppName 2 keyName */
 
     if( (fp=fopen(profile.c_str(),"r" ))==NULL ){
         printf( "openfile [%s] error [%s]\n", profile.c_str(),strerror(errno) );
@@ -33,7 +33,7 @@ int getToken( string profile, string SectionName, string KeyName, char* KeyVal)
     }
     fseek( fp, 0, SEEK_SET );
 
-    sprintf( appname,"[%s]", SectionName.c_str() );
+    sprintf( appname,"[%s]", sectionName.c_str() );
     memset( keyname, 0, sizeof(keyname) );
 
     while( !feof(fp) && fgets( buf, KEYVALLEN, fp )!=NULL ){
@@ -57,8 +57,8 @@ int getToken( string profile, string SectionName, string KeyName, char* KeyVal)
                     continue;
                 memset( keyname, 0, sizeof(keyname) );
                 sscanf( buf, "%[^=]", keyname );
-                if( strcmp(keyname, KeyName.c_str())==0 ){
-                    sscanf( ++c, "%[^\n]", KeyVal );
+                if( strcmp(keyname, keyName.c_str())==0 ){
+                    sscanf( ++c, "%[^\n]", keyValue );
                     found=2;
                     break;
                 } else {

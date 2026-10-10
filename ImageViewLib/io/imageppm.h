@@ -19,7 +19,7 @@
  * P1..P3 are ASCII (human-readable), P4..P6 are binary (compact).
  * P1/P4 = PBM (bitmap), P2/P5 = PGM (grayscale), P3/P6 = PPM (RGB).
  */
-typedef enum _PPMType
+enum PPMType
 {
     PPMType_FMT_P1 = 0,  ///< ASCII PBM (0/1 values per pixel)
     PPMType_FMT_P2,      ///< ASCII PGM (grayscale text)
@@ -27,7 +27,7 @@ typedef enum _PPMType
     PPMType_FMT_P4,      ///< Binary PBM (1 bit per pixel, packed)
     PPMType_FMT_P5,      ///< Binary PGM (8-bit grayscale)
     PPMType_FMT_P6       ///< Binary PPM (8-bit RGB interleaved)
-} PPMType;
+};
 
 /**
  * @brief Read a PNM (PBM/PGM/PPM) file and decode to raw 8-bit pixels.

@@ -231,7 +231,7 @@ static bool XbmWrite(const std::string& filename,
  * Supports "#RGB" and "#RRGGBB" formats.
  * Returns true on success, false otherwise.
  */
-static bool parseHexColor(const std::string& str, uint8_t& r, uint8_t& g, uint8_t& b) {
+static bool ParseHexColor(const std::string& str, uint8_t& r, uint8_t& g, uint8_t& b) {
     if (str.empty() || str[0] != '#') return false;
     size_t len = str.length();
     if (len == 4) { // #RGB
@@ -288,7 +288,7 @@ static bool XpmRead(const std::string& filename,
         return false;
 
     // ---------- Parse <Values> string ----------
-    // Format: width height num_colors chars_per_pixel [hotspot_x hotspot_y] [XPMEXT]
+    // Format: width height numColors charsPerPixel [hotspot_x hotspot_y] [XPMEXT]
     std::istringstream iss(literalLines[0]);
     int numColors = 0, charsPerPixel = 0;
     if (!(iss >> width >> height >> numColors >> charsPerPixel))
@@ -335,7 +335,7 @@ static bool XpmRead(const std::string& filename,
             hasTransparency = true;
             a = 0; // fully transparent
         } else if (colourDef.size() > 0 && colourDef[0] == '#') {
-            if (!parseHexColor(colourDef, r, g, b)) {
+            if (!ParseHexColor(colourDef, r, g, b)) {
                 // Invalid hex colour -> fallback to black
                 r = g = b = 0;
             }

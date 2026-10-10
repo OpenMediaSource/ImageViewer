@@ -23,7 +23,7 @@
 
 namespace {
 
-    inline uint32_t rdU32BE(const unsigned char* p)
+    inline uint32_t RdU32BE(const unsigned char* p)
     {
         return (static_cast<uint32_t>(p[0]) << 24) |
                (static_cast<uint32_t>(p[1]) << 16) |
@@ -64,7 +64,7 @@ int IcnsRead(const char* filename, int& width, int& height,
 
     size_t off = 8;
     while (off + 8 <= data.size()) {
-        uint32_t entryLen = rdU32BE(data.data() + off + 4);
+        uint32_t entryLen = RdU32BE(data.data() + off + 4);
         if (entryLen < 8 || off + entryLen > data.size()) break;
         const unsigned char* payload = data.data() + off + 8;
         const size_t payloadLen = entryLen - 8;

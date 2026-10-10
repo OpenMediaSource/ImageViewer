@@ -7,7 +7,7 @@
 // ============================================================================
 // Image evaluation metrics (pure 8-bit pixel buffers, no library deps).
 // ============================================================================
-namespace NsUtils
+namespace ImageUtils
 {
     /**
      * @brief Per-channel 256-bin histogram of an 8-bit image.
@@ -26,7 +26,7 @@ namespace NsUtils
         int channels = 0;                        // valid channel count (1..4)
         uint32_t maxCount = 0;                   // max bin over counted channels
 
-        /** @brief Clear counts and metadata (also called by calcImageHistogram). */
+        /** @brief Clear counts and metadata (also called by CalcImageHistogram). */
         void reset()
         {
             *this = ImageHistogram();
@@ -47,7 +47,7 @@ namespace NsUtils
      * @param out       [out] Destination histogram (must be non-null).
      * @return 0 on success, -1 on invalid arguments.
      */
-    int calcImageHistogram(const unsigned char* data, int width, int height,
+    int CalcImageHistogram(const unsigned char* data, int width, int height,
                            int channels, ImageHistogram* out);
 
     /**
@@ -64,7 +64,7 @@ namespace NsUtils
      * @return PSNR in dB; +infinity when the buffers are identical (MSE 0);
      *         -1.0 on invalid arguments (outMse then receives -1.0 too).
      */
-    double calcPSNR(const unsigned char* dataA, const unsigned char* dataB,
+    double CalcPSNR(const unsigned char* dataA, const unsigned char* dataB,
                     size_t byteCount, double* outMse = nullptr);
 };
 #endif // IMAGEEVAL_H

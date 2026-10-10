@@ -16,7 +16,7 @@
 // Supported formats (via libwebp):    WebP (when WITH_LIBWEBP is enabled)
 // ============================================================================
 
-namespace NsImageIO
+namespace ImageIO
 {
     /**
      * @brief Universal image reader — detects format, parses header, decodes pixels.
@@ -26,7 +26,7 @@ namespace NsImageIO
      *   ImageReader reader;
      *   if (reader.load("photo.jpg")) {
      *       unsigned char* data = nullptr;
-     *       reader.readFrame(data);
+     *       reader.ReadFrame(data);
      *       // use data (width, height, channels from getWidth/Height/Channels)
      *   }
      * @endcode
@@ -37,10 +37,10 @@ namespace NsImageIO
     class ImageReader {
     public:
         ImageReader() {}
-        ImageReader(const std::string description) { m_desc = description; }
+        ImageReader(const std::string description) { desc_ = description; }
         virtual ~ImageReader() {
-            if (m_gifHandle)  { GifUnload(m_gifHandle);   m_gifHandle  = nullptr; }
-            if (m_tiffHandle) { TiffUnload(m_tiffHandle); m_tiffHandle = nullptr; }
+            if (gifHandle_)  { GifUnload(gifHandle_);   gifHandle_  = nullptr; }
+            if (tiffHandle_) { TiffUnload(tiffHandle_); tiffHandle_ = nullptr; }
         }
 
         /**
@@ -48,61 +48,61 @@ namespace NsImageIO
          * @param filename  Path to the image file.
          * @return true if the format was recognized and the header is valid.
          */
-        virtual bool load(const std::string& filename);
+        virtual bool Load(const std::string& filename);
 
         /// @name Metadata accessors (valid after successful load())
         /// @{
-        virtual int getWidth() const { return m_width; }
-        virtual int getHeight() const { return m_height; }
-        virtual int getChannels() const { return m_channels; }
-        virtual size_t getFileSize() const { return m_fileSize; }
-        virtual std::string getFileName() const { return m_fileName; }
+        virtual int getWidth() const { return width_; }
+        virtual int getHeight() const { return height_; }
+        virtual int getChannels() const { return channels_; }
+        virtual size_t GetFileSize() const { return fileSize_; }
+        virtual std::string GetFileName() const { return fileName_; }
         /// @}
 
         /**
-         * @brief Decode the first frame (convenience, equivalent to readFrame(0)).
+         * @brief Decode the first frame (convenience, equivalent to ReadFrame(0)).
          * @param buffer  [out] Set to decoded pixel data on success, NULL on failure.
          * @return IMAGE_ERROR_OK on success, negative error code on failure.
          */
-        virtual int readFrame(unsigned char*& buffer);
+        virtual int ReadFrame(unsigned char*& buffer);
 
         /**
          * @brief Unified frame decoder — reads frame 0 for all formats,
          *        and additional frames for GIF / multi-page TIFF.
-         * @param index   0-based frame index (0 to getFrameCount()-1).
+         * @param index   0-based frame index (0 to GetFrameCount()-1).
          * @param buffer  [out] Decoded pixel data.
          * @return IMAGE_ERROR_OK on success.
          */
-        virtual int readFrame(int index, unsigned char*& buffer);
+        virtual int ReadFrame(int index, unsigned char*& buffer);
 
         /**
          * @brief Return the total number of frames (single-frame images return 1).
          *        Must call load() first.
          */
-        virtual int getFrameCount() const;
+        virtual int GetFrameCount() const;
 
         /**
          * @brief Get the display delay of a frame in milliseconds.
          *        GIF returns Graphic Control Extension delay; others return 0.
          */
-        virtual int getFrameDelay(int index) const;
+        virtual int GetFrameDelay(int index) const;
 
     protected:
-        int m_width = 0;
-        int m_height = 0;
-        int m_channels = 0;
-        int m_format = 0;
-        unsigned long long m_fileSize = 0;
-        std::string m_fileName;
+        int width_ = 0;
+        int height_ = 0;
+        int channels_ = 0;
+        int format_ = 0;
+        unsigned long long fileSize_ = 0;
+        std::string fileName_;
     private:
-        std::string m_desc = "unknown";
-        GifHandle  m_gifHandle  = nullptr;  // GIF session handle
-        TiffHandle m_tiffHandle = nullptr;  // TIFF session handle
+        std::string desc_ = "unknown";
+        GifHandle  gifHandle_  = nullptr;  // GIF session handle
+        TiffHandle tiffHandle_ = nullptr;  // TIFF session handle
         // Owns the last stb_image-decoded buffer for THIS reader instance.
         // Per-instance (not function-local static): two readers decoding via
         // the stb fallback no longer free each other's buffers, and the
         // buffer dies with the reader.
-        std::shared_ptr<unsigned char> m_ownBuf = nullptr;
+        std::shared_ptr<unsigned char> ownBuf_ = nullptr;
     };
 
     /**
@@ -115,7 +115,7 @@ namespace NsImageIO
      * Usage:
      * @code
      *   ImageWriter writer("png");
-     *   writer.write("output.png", pixels, width, height, 4);
+     *   writer.Write("output.png", pixels, width, height, 4);
      * @endcode
      */
     class ImageWriter {
@@ -125,7 +125,7 @@ namespace NsImageIO
          * @param description  Format hint (e.g. "png", "jpeg", "tiff").
          *                     If empty, format is inferred from file extension.
          */
-        ImageWriter(const std::string description) { m_desc = description; }
+        ImageWriter(const std::string description) { desc_ = description; }
         virtual ~ImageWriter() = default;
 
         /**
@@ -137,9 +137,9 @@ namespace NsImageIO
          * @param channels  Number of channels (1, 3, or 4).
          * @return true on success, false on failure.
          */
-        virtual bool write(const std::string& filename,
+        virtual bool Write(const std::string& filename,
             const unsigned char* data, int width, int height, int channels);
     private:
-        std::string m_desc = "unknown";
+        std::string desc_ = "unknown";
     };
 }

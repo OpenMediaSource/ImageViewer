@@ -1,6 +1,6 @@
 #ifndef IMAGE_PRO_H
 #define IMAGE_PRO_H
-typedef enum _GLImageProType
+enum GLImageProType
 {
     IMG_PRO_DEFAULT,
     IMG_PRO_DEFAULT_CODE,
@@ -30,40 +30,40 @@ typedef enum _GLImageProType
     IMG_PRO_CGA_PALETTE,
     IMG_PRO_EGA_PALETTE,
     IMG_PRO_VGA_PALETTE
-}GLImageProType;
+};
 
-typedef struct {
+struct GLImageProDesc {
     GLImageProType proType;
     const char* desc;
     const char* fragString;
-} GLImageProDesc;
+};
 /**
- * GLImageProcess only can process RGBA/RGB pixel data
+ * GLImageProcess only can process RGBA/RGB pixel data_
  */
 class GLImageProcess {
 public:
-    GLImageProcess(unsigned char* data,int w,int h,int c,int type);
+    GLImageProcess(unsigned char* d,int w,int h,int c,int type);
     ~GLImageProcess();
-    bool readPixel(unsigned char* data);
-    void render();
+    bool ReadPixel(unsigned char* data_);
+    void Render();
 private:
-    void createQuad();
-    void createOffScreenBuffer();
-    unsigned int loadTexture(unsigned char* data, int channels);
+    void CreateQuad();
+    void CreateOffscreenBuffer();
+    unsigned int LoadTexture(unsigned char* pixels, int channels);
 
-    unsigned int VAO = 0;
-    unsigned int VBO = 0;
-    unsigned int EBO = 0;
-    unsigned int fbo = 0;
-    unsigned int renderTexture = 0;
-    unsigned int inputTexture = 0;
-    unsigned int rbo = 0;
+    unsigned int vao_ = 0;
+    unsigned int vbo_ = 0;
+    unsigned int ebo_ = 0;
+    unsigned int fbo_ = 0;
+    unsigned int renderTexture_ = 0;
+    unsigned int inputTexture_ = 0;
+    unsigned int rbo_ = 0;
 
-    unsigned int width;
-    unsigned int height;
-    unsigned int channles;
-    unsigned char* data;
-    unsigned int proType;
+    unsigned int width_;
+    unsigned int height_;
+    unsigned int channels_;
+    unsigned char* data_;
+    unsigned int proType_;
 };
 
 #endif // IMAGE_PRO_H

@@ -2,80 +2,80 @@
 #include "imagepixel.h"
 #include "log.h"
 
-extern int getRGBValueByFormat(unsigned char* src, unsigned int width, unsigned int height, NsPixel::PixValue& p_value, NsPixel::PixPos& p_pos, int format);
-extern int setRGBValueByFormat(unsigned char* src, unsigned int width, unsigned int height, NsPixel::PixValue& p_value, NsPixel::PixPos& p_pos, int format);
-extern int getYUVValueByFormat(unsigned char* src, unsigned int width, unsigned int height, NsPixel::PixValue& p_value, NsPixel::PixPos& p_pos, int format);
-extern int setYUVValueByFormat(unsigned char* src, unsigned int width, unsigned int height, NsPixel::PixValue& p_value, NsPixel::PixPos& p_pos, int format);
-extern int getRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int height, NsPixel::PixValue& p_value, NsPixel::PixPos& p_pos, int format);
-extern int setRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int height, NsPixel::PixValue& p_value, NsPixel::PixPos& p_pos, int format);
+extern int GetRGBValueByFormat(unsigned char* src, unsigned int width, unsigned int height, Pixel::PixValue& value, Pixel::PixPos& pos, int format);
+extern int SetRGBValueByFormat(unsigned char* src, unsigned int width, unsigned int height, Pixel::PixValue& value, Pixel::PixPos& pos, int format);
+extern int GetYUVValueByFormat(unsigned char* src, unsigned int width, unsigned int height, Pixel::PixValue& value, Pixel::PixPos& pos, int format);
+extern int SetYUVValueByFormat(unsigned char* src, unsigned int width, unsigned int height, Pixel::PixValue& value, Pixel::PixPos& pos, int format);
+extern int GetRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int height, Pixel::PixValue& value, Pixel::PixPos& pos, int format);
+extern int SetRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int height, Pixel::PixValue& value, Pixel::PixPos& pos, int format);
 
-namespace NsPixel
+namespace Pixel
 {
-	using namespace NsFormat;
-	int getPixValueByFormat(unsigned char* src, unsigned int width, unsigned int height, PixValue& p_value, PixPos& p_pos, int format)
+	using namespace Format;
+	int GetPixValueByFormat(unsigned char* src, unsigned int width, unsigned int height, PixValue& value, PixPos& pos, int format)
 	{
-		if (isRGBFormat((ImgFormat)format))
+		if (IsRGBFormat((ImgFormat)format))
 		{
-			getRGBValueByFormat(src, width, height, p_value, p_pos, format);
+			GetRGBValueByFormat(src, width, height, value, pos, format);
 		}
-		else if (isYUVFormat((ImgFormat)format))
+		else if (IsYUVFormat((ImgFormat)format))
 		{
-			getYUVValueByFormat(src, width, height, p_value, p_pos, format);
+			GetYUVValueByFormat(src, width, height, value, pos, format);
 		}
-		else if (isRAWFormat((ImgFormat)format))
+		else if (IsRAWFormat((ImgFormat)format))
 		{
-			getRAWValueByFormat(src, width, height, p_value, p_pos, format);
+			GetRAWValueByFormat(src, width, height, value, pos, format);
 		}
-		else if (isGRAYFormat((ImgFormat)format))
+		else if (IsGRAYFormat((ImgFormat)format))
 		{
-			unsigned int offset = p_pos.y * width + p_pos.x;
+			unsigned int offset = pos.y * width + pos.x;
 			if (format == IMAGE_FORMAT_Y16)
 			{
-				unsigned short value = reinterpret_cast<unsigned short*>(src)[offset];
-				p_value.x = p_value.y = p_value.z = static_cast<unsigned char>(value >> 8);
+				unsigned short raw16 = reinterpret_cast<unsigned short*>(src)[offset];
+				value.x = value.y = value.z = static_cast<unsigned char>(raw16 >> 8);
 			}
 			else
 			{
-				p_value.x = p_value.y = p_value.z = src[offset];
+				value.x = value.y = value.z = src[offset];
 			}
-			p_value.a = 255;
+			value.a = 255;
 		}
 		else
 		{
-			LOGE("unkown format");
+			LOGE("unknown format");
 		}
 
 		return 0;
 	}
-	int setPixValueByFormat(unsigned char* src, unsigned int width, unsigned int height, PixValue& p_value, PixPos& p_pos, int format)
+	int SetPixValueByFormat(unsigned char* src, unsigned int width, unsigned int height, PixValue& value, PixPos& pos, int format)
 	{
-		if (isRGBFormat((ImgFormat)format))
+		if (IsRGBFormat((ImgFormat)format))
 		{
-			setRGBValueByFormat(src, width, height, p_value, p_pos, format);
+			SetRGBValueByFormat(src, width, height, value, pos, format);
 		}
-		else if (isYUVFormat((ImgFormat)format))
+		else if (IsYUVFormat((ImgFormat)format))
 		{
-			setYUVValueByFormat(src, width, height, p_value, p_pos, format);
+			SetYUVValueByFormat(src, width, height, value, pos, format);
 		}
-		else if (isRAWFormat((ImgFormat)format))
+		else if (IsRAWFormat((ImgFormat)format))
 		{
-			setRAWValueByFormat(src, width, height, p_value, p_pos, format);
+			SetRAWValueByFormat(src, width, height, value, pos, format);
 		}
-		else if (isGRAYFormat((ImgFormat)format))
+		else if (IsGRAYFormat((ImgFormat)format))
 		{
-			unsigned int offset = p_pos.y * width + p_pos.x;
+			unsigned int offset = pos.y * width + pos.x;
 			if (format == IMAGE_FORMAT_Y16)
 			{
-				reinterpret_cast<unsigned short*>(src)[offset] = static_cast<unsigned short>(p_value.x) << 8;
+				reinterpret_cast<unsigned short*>(src)[offset] = static_cast<unsigned short>(value.x) << 8;
 			}
 			else
 			{
-				src[offset] = p_value.x;
+				src[offset] = value.x;
 			}
 		}
 		else
 		{
-			LOGE("unkown format");
+			LOGE("unknown format");
 		}
 
 		return 0;

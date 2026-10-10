@@ -10,9 +10,6 @@
 #include "imagedefines.h"
 #include "imagefmttrans.h"
 #include "imagecstrans.h"
-#include "imagescale.h"
-#include "imagerotate.h"
-#include "imagedenoise.h"
 #include "imageprocess.h"
 #include "log.h"
 
@@ -34,9 +31,9 @@
 #  define IV_ACCESS access
 #endif
 
-namespace NsImage
+namespace Image
 {
-    using namespace NsFormat;
+    using namespace Format;
     static ImageError readFileToMem(const char* filename, int size, unsigned char* image)
     {
         if (image == nullptr)
@@ -92,15 +89,15 @@ namespace NsImage
     int ImRead(std::string path, int width, int height, int format, unsigned char*& image)
     {
         static std::shared_ptr<unsigned char> im_shared_buf = nullptr;
-        int requireSize = caculateImageSize(width, height, format);
+        int requireSize = CalculateImageSize(width, height, format);
         if (requireSize <= 0)
         {
             // File formats (PNG/JPEG/XBM/..., bits==-1 in formatStringMap)
-            // have no fixed raw pixel size — this overload only accepts raw
+            // have no fixed raw pixel size 鈥?this overload only accepts raw
             // pixel formats (YUV/RGB/RAW/BAYER).  Error out instead of
             // asserting: batch/tools callers probe file formats too.
             LOGE("ImRead: format %s has no fixed raw size (%dx%d)",
-                 NsFormat::mapFormatToString(format).c_str(), width, height);
+                 Format::MapFormatToString(format).c_str(), width, height);
             return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
         }
         bool internalAlloc = (image == NULL);
@@ -123,7 +120,7 @@ namespace NsImage
             return ret;
         }
 
-        // Transfer ownership on success — the caller gets a raw pointer while
+        // Transfer ownership on success 鈥?the caller gets a raw pointer while
         // im_shared_buf guarantees lifetime until the next ImRead or exit.
         if (internalAlloc)
             im_shared_buf = std::shared_ptr<unsigned char>(image, free);
@@ -131,15 +128,15 @@ namespace NsImage
     }
     Mat ImRead(std::string path)
     {
-        NsImageIO::ImageReader reader;
-        if (!reader.load(path))
+        ImageIO::ImageReader reader;
+        if (!reader.Load(path))
         {
             LOGE("ImRead: failed to load header for %s", path.c_str());
             return Mat(0, 0, 0);
         }
 
         unsigned char* data = NULL;
-        int ret = reader.readFrame(data);
+        int ret = reader.ReadFrame(data);
         if (ret != IMAGE_ERROR_OK)
         {
             LOGE("ImRead: failed to decode %s (error %d: %s)",
@@ -158,7 +155,7 @@ namespace NsImage
         }
 
         // Gray + alpha (stb_image comp==2, 2-sample TIFF) has no matching
-        // Mat format.  Wrapping it as RGBA would make clone() read 4 B/px
+        // Mat format.  Wrapping it as RGBA would make Clone() read 4 B/px
         // from a 2 B/px buffer (heap over-read), so expand to RGBA instead.
         if (channels == 2)
         {
@@ -174,7 +171,7 @@ namespace NsImage
                 rgba[i * 4 + 3] = a;
             }
             Mat view(width, height, IMAGE_FORMAT_RGBA, rgba.data());
-            return view.clone();
+            return view.Clone();
         }
 
         int format = (channels == 3 ? IMAGE_FORMAT_RGB24 : IMAGE_FORMAT_RGBA);
@@ -184,7 +181,7 @@ namespace NsImage
         // returned Mat would dangle as soon as the reader dies (TIFF/GIF
         // session buffers) or the next stb decode replaces the shared buffer.
         Mat view(width, height, format, data);
-        return view.clone();
+        return view.Clone();
     }
     Mat ImRead(std::string path, int width, int height, int format)
     {
@@ -192,25 +189,25 @@ namespace NsImage
         if (ImRead(path, width, height, format, data) == IMAGE_ERROR_OK)
         {
             Mat view(width, height, format, data);
-            return view.clone();
+            return view.Clone();
         }
         return Mat(0, 0, 0);
     }
     std::vector<Mat> ImReadAll(std::string path)
     {
         std::vector<Mat> frames;
-        NsImageIO::ImageReader reader;
-        if (!reader.load(path))
+        ImageIO::ImageReader reader;
+        if (!reader.Load(path))
         {
             LOGE("ImReadAll: failed to load header for %s", path.c_str());
             return frames;
         }
 
-        int count = reader.getFrameCount();
+        int count = reader.GetFrameCount();
         for (int i = 0; i < count; ++i)
         {
             unsigned char* data = NULL;
-            int ret = reader.readFrame(i, data);
+            int ret = reader.ReadFrame(i, data);
             if (ret != IMAGE_ERROR_OK)
             {
                 LOGE("ImReadAll: failed to decode frame %d of %s (error %d)",
@@ -222,7 +219,7 @@ namespace NsImage
             int height = reader.getHeight();
             int channels = reader.getChannels();
 
-            // Deep-copy: data from readFrame is owned by reader (freed when
+            // Deep-copy: data from ReadFrame is owned by reader (freed when
             // reader goes out of scope).  We must copy into Mat-owned memory.
             if (channels == 2)
             {
@@ -240,13 +237,13 @@ namespace NsImage
                     rgba[k * 4 + 3] = a;
                 }
                 Mat view(width, height, IMAGE_FORMAT_RGBA, rgba.data());
-                frames.push_back(view.clone());
+                frames.push_back(view.Clone());
                 continue;
             }
 
             size_t dataSize = static_cast<size_t>(width) * height * channels;
             Mat frame(width, height, channels);
-            memcpy(frame.data(), data, dataSize);
+            memcpy(frame.Data(), data, dataSize);
             frames.push_back(std::move(frame));
         }
         return frames;
@@ -257,130 +254,130 @@ namespace NsImage
         // Raw dump write: only raw pixel formats (YUV/RGB packed/RAW/BAYER)
         // have a fixed size.  File formats (and NONE) are rejected with an
         // error instead of asserting.
-        if (format == IMAGE_FORMAT_NONE || NsFormat::isNormalFormat(format))
+        if (format == IMAGE_FORMAT_NONE || Format::IsNormalFormat(format))
         {
-            LOGE("unsupported format %s for raw write", NsFormat::mapFormatToString(format).c_str());
+            LOGE("unsupported format %s for raw write", Format::MapFormatToString(format).c_str());
             return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
         }
-        int requireSize = caculateImageSize(width, height, format);
+        int requireSize = CalculateImageSize(width, height, format);
         if (requireSize <= 0)
         {
             LOGE("ImWrite: format %s has no fixed raw size (%dx%d)",
-                 NsFormat::mapFormatToString(format).c_str(), width, height);
+                 Format::MapFormatToString(format).c_str(), width, height);
             return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
         }
         return writeMemToFile(path.c_str(), requireSize, image);
     }
     int ImWrite(std::string path, Mat image, int format = IMAGE_FORMAT_NONE)
     {
-        // Guard BEFORE touching data(): an empty Mat (failed/pending load)
-        // used to abort here via Mat::data()'s assert(!empty()).
-        if (image.empty())
+        // Guard BEFORE touching Data(): an empty Mat (failed/pending load)
+        // used to abort here via Mat::Data()'s assert(!Empty()).
+        if (image.Empty())
         {
             LOGE("ImWrite: empty image for %s", path.c_str());
             return IMAGE_ERROR_EMPTY_IMAGE;
         }
-        unsigned char* data = image.data();
+        unsigned char* data = image.Data();
         if (format == IMAGE_FORMAT_NONE)
         {
-            NsImageIO::ImageWriter writer;
-            writer.write(path, image.data(), image.cols(), image.rows(), image.channels());
+            ImageIO::ImageWriter writer;
+            writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels());
         }
         else if (format == IMAGE_FORMAT_JPEG)
         {
-            NsImageIO::ImageWriter writer("jpeg");
-            writer.write(path, image.data(), image.cols(), image.rows(), image.channels());
+            ImageIO::ImageWriter writer("jpeg");
+            writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels());
         }
         else if (format == IMAGE_FORMAT_PPM )
         {
-            NsImageIO::ImageWriter writer("ppm");
-            writer.write(path, image.data(), image.cols(), image.rows(), image.channels());
+            ImageIO::ImageWriter writer("ppm");
+            writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels());
         }
         else if (format == IMAGE_FORMAT_PGM )
         {
-            NsImageIO::ImageWriter writer("pgm");
-            writer.write(path, image.data(), image.cols(), image.rows(), image.channels());
+            ImageIO::ImageWriter writer("pgm");
+            writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels());
         }
         else if (format == IMAGE_FORMAT_PBM )
         {
-            NsImageIO::ImageWriter writer("pbm");
-            writer.write(path, image.data(), image.cols(), image.rows(), image.channels());
+            ImageIO::ImageWriter writer("pbm");
+            writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels());
         }
         else if (format == IMAGE_FORMAT_BMP )
         {
-            NsImageIO::ImageWriter writer("bmp");
-            writer.write(path, image.data(), image.cols(), image.rows(), image.channels());
+            ImageIO::ImageWriter writer("bmp");
+            writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels());
         }
         else if (format == IMAGE_FORMAT_TIFF )
         {
-            NsImageIO::ImageWriter writer("tiff");
-            writer.write(path, image.data(), image.cols(), image.rows(), image.channels());
+            ImageIO::ImageWriter writer("tiff");
+            writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels());
         }
         else if (format == IMAGE_FORMAT_PNG )
         {
-            NsImageIO::ImageWriter writer("png");
-            writer.write(path, image.data(), image.cols(), image.rows(), image.channels());
+            ImageIO::ImageWriter writer("png");
+            writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels());
         }
         else if (format == IMAGE_FORMAT_GIF )
         {
-            NsImageIO::ImageWriter writer("gif");
-            writer.write(path, image.data(), image.cols(), image.rows(), image.channels());
+            ImageIO::ImageWriter writer("gif");
+            writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels());
         }
         else if (format == IMAGE_FORMAT_WEBP )
         {
-            NsImageIO::ImageWriter writer("webp");
-            if (!writer.write(path, image.data(), image.cols(), image.rows(), image.channels()))
+            ImageIO::ImageWriter writer("webp");
+            if (!writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels()))
                 return IMAGE_ERROR_FILE_WRITE_FAILED;
         }
         else if (format == IMAGE_FORMAT_XBM)
         {
-            NsImageIO::ImageWriter writer("xbm");
-            if (!writer.write(path, image.data(), image.cols(), image.rows(), image.channels()))
+            ImageIO::ImageWriter writer("xbm");
+            if (!writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels()))
                 return IMAGE_ERROR_FILE_WRITE_FAILED;
         }
         else if (format == IMAGE_FORMAT_XPM)
         {
-            NsImageIO::ImageWriter writer("xpm");
-            if (!writer.write(path, image.data(), image.cols(), image.rows(), image.channels()))
+            ImageIO::ImageWriter writer("xpm");
+            if (!writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels()))
                 return IMAGE_ERROR_FILE_WRITE_FAILED;
         }
         else if (format == IMAGE_FORMAT_HEIF)
         {
-            NsImageIO::ImageWriter writer("heif");
-            if (!writer.write(path, image.data(), image.cols(), image.rows(), image.channels()))
+            ImageIO::ImageWriter writer("heif");
+            if (!writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels()))
                 return IMAGE_ERROR_FILE_WRITE_FAILED;
         }
         else if (format == IMAGE_FORMAT_AVIF)
         {
-            NsImageIO::ImageWriter writer("avif");
-            if (!writer.write(path, image.data(), image.cols(), image.rows(), image.channels()))
+            ImageIO::ImageWriter writer("avif");
+            if (!writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels()))
                 return IMAGE_ERROR_FILE_WRITE_FAILED;
         }
-        else if (!NsFormat::isNormalFormat(format))
+        else if (!Format::IsNormalFormat(format))
         {
-            int width = image.cols();
-            int height = image.rows();
-            int format = image.format();
-            unsigned char* pImage = image.data();
-            int requireSize = caculateImageSize(width, height, format);
+            int width = image.Cols();
+            int height = image.Rows();
+            int format = image.Format();
+            unsigned char* pImage = image.Data();
+            int requireSize = CalculateImageSize(width, height, format);
             if (requireSize <= 0)
             {
                 LOGE("ImWrite: format %s has no fixed raw size (%dx%d)",
-                     NsFormat::mapFormatToString(format).c_str(), width, height);
+                     Format::MapFormatToString(format).c_str(), width, height);
                 return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
             }
             return writeMemToFile(path.c_str(), requireSize, pImage);
         }
         else
         {
-            LOGE("not supported format %s", mapFormatToString(format).c_str());
+            LOGE("not supported format %s", MapFormatToString(format).c_str());
             return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
         }
         return 0;
     }
     Mat ImCopy(Mat image)
     {
-        return image.clone();
+        return image.Clone();
     }
     Mat ImClip(Mat image, Rect rect)
     {
@@ -389,59 +386,59 @@ namespace NsImage
     }
     Mat ImFlip(Mat image)
     {
-        if (image.empty())
+        if (image.Empty())
             return Mat();
-        Mat result = image.clone();
-        int rows = result.rows();
-        int cols = result.cols();
-        int channels = result.channels();
+        Mat result = image.Clone();
+        int rows = result.Rows();
+        int cols = result.Cols();
+        int channels = result.Channels();
         for (int i = 0; i < rows / 2; i++)
         {
             for (int j = 0; j < cols; j++)
             {
                 for (int c = 0; c < channels; c++)
                 {
-                    unsigned char temp = result.at<unsigned char>(i, j, c);
-                    result.at<unsigned char>(i, j, c) = result.at<unsigned char>(rows - 1 - i, j, c);
-                    result.at<unsigned char>(rows - 1 - i, j, c) = temp;
+                    unsigned char temp = result.At<unsigned char>(i, j, c);
+                    result.At<unsigned char>(i, j, c) = result.At<unsigned char>(rows - 1 - i, j, c);
+                    result.At<unsigned char>(rows - 1 - i, j, c) = temp;
                 }
             }
         }
         return result;
     }
-    int ImSplit(Mat image, Mat& out, int chanel_idx)
+    int ImSplit(Mat image, Mat& out, int channelIndex)
     {
-        int width = image.rows();
-        int height = image.cols();
-        int chan = image.channels();
+        int width = image.Rows();
+        int height = image.Cols();
+        int chan = image.Channels();
         for (int i = 0; i < width; i++)
             for (int j = 0; j < height; j++)
-                out.at<unsigned char>(i, j) = image.at<unsigned char>(i, j, chanel_idx);
+                out.At<unsigned char>(i, j) = image.At<unsigned char>(i, j, channelIndex);
         return 0;
     }
     Mat ImMerge(Mat src, Mat dst)
     {
-        int width = dst.rows();
-        int height = dst.cols();
-        int chan = dst.channels();
-        Mat img = dst.clone();
+        int width = dst.Rows();
+        int height = dst.Cols();
+        int chan = dst.Channels();
+        Mat img = dst.Clone();
         for (int i = 0; i < width; i++)
             for (int j = 0; j < height; j++)
                 for (int k = 0; k < chan; k++)
                 {
-                    int dstVal = dst.at<unsigned char>(i, j, k);
-                    int srcVal = src.at<unsigned char>(i, j, k);
+                    int dstVal = dst.At<unsigned char>(i, j, k);
+                    int srcVal = src.At<unsigned char>(i, j, k);
                     int val = (srcVal + dstVal) / 2;
-                    dst.at<unsigned char>(i, j, k) = val;
+                    dst.At<unsigned char>(i, j, k) = val;
                 }
         return img;
     }
-    Mat ImShrink(Mat image, int BorderSize)
+    Mat ImShrink(Mat image, int borderSize)
     {
         Mat img;
         return img;
     }
-    Mat ImExpand(Mat image, int BorderSize)
+    Mat ImExpand(Mat image, int borderSize)
     {
         Mat img;
         return img;
@@ -450,47 +447,47 @@ namespace NsImage
     {
         switch (flags)
         {
-        case CV_TRANS_UNKOWN:
+        case CV_TRANS_UNKNOWN:
             /* code */
             break;
         case CV_TRANS_RGB_TO_XYZ:
         {
-            assert(src.format() == IMAGE_FORMAT_RGB24 || src.format() == IMAGE_FORMAT_RGBA);
-            assert(src.channels() == dst.channels());
-            assert(dst.depth() == CV_32F);
+            assert(src.Format() == IMAGE_FORMAT_RGB24 || src.Format() == IMAGE_FORMAT_RGBA);
+            assert(src.Channels() == dst.Channels());
+            assert(dst.Depth() == CV_32F);
             RGBToXYZConverter converter;
-            for (int i = 0; i < src.rows(); i++)
-                for (int j = 0; j < src.cols(); j++)
+            for (int i = 0; i < src.Rows(); i++)
+                for (int j = 0; j < src.Cols(); j++)
                 {
-                    unsigned char r = src.at<unsigned char>(i, j, 0);
-                    unsigned char g = src.at<unsigned char>(i, j, 1);
-                    unsigned char b = src.at<unsigned char>(i, j, 2);
+                    unsigned char r = src.At<unsigned char>(i, j, 0);
+                    unsigned char g = src.At<unsigned char>(i, j, 1);
+                    unsigned char b = src.At<unsigned char>(i, j, 2);
                     Eigen::Vector3d rgb(r, g, b);
-                    Eigen::Vector3d xyz = converter.rgbToXYZ(rgb);
-                    dst.at<float>(i, j, 0) = (float)xyz.x();
-                    dst.at<float>(i, j, 1) = (float)xyz.y();
-                    dst.at<float>(i, j, 2) = (float)xyz.z();
+                    Eigen::Vector3d xyz = converter.RGBToXYZ(rgb);
+                    dst.At<float>(i, j, 0) = (float)xyz.x();
+                    dst.At<float>(i, j, 1) = (float)xyz.y();
+                    dst.At<float>(i, j, 2) = (float)xyz.z();
                 }
         }
         /* code */
         break;
         case CV_TRANS_XYZ_TO_RGB:
         {
-            assert(src.format() == IMAGE_FORMAT_RGB24 || src.format() == IMAGE_FORMAT_RGBA);
-            assert(src.channels() == dst.channels());
-            assert(src.depth() == CV_32F);
+            assert(src.Format() == IMAGE_FORMAT_RGB24 || src.Format() == IMAGE_FORMAT_RGBA);
+            assert(src.Channels() == dst.Channels());
+            assert(src.Depth() == CV_32F);
             RGBToXYZConverter converter;
-            for (int i = 0; i < src.rows(); i++)
-                for (int j = 0; j < src.cols(); j++)
+            for (int i = 0; i < src.Rows(); i++)
+                for (int j = 0; j < src.Cols(); j++)
                 {
-                    float x = src.at<float>(i, j, 0);
-                    float y = src.at<float>(i, j, 1);
-                    float z = src.at<float>(i, j, 2);
+                    float x = src.At<float>(i, j, 0);
+                    float y = src.At<float>(i, j, 1);
+                    float z = src.At<float>(i, j, 2);
                     Eigen::Vector3d xyz(x, y, z);
-                    Eigen::Vector3d rgb = converter.xyzToRGB(xyz);
-                    dst.at<unsigned char>(i, j, 0) = 255 * rgb.x();
-                    dst.at<unsigned char>(i, j, 1) = 255 * rgb.y();
-                    dst.at<unsigned char>(i, j, 2) = 255 * rgb.z();
+                    Eigen::Vector3d rgb = converter.XYZToRGB(xyz);
+                    dst.At<unsigned char>(i, j, 0) = 255 * rgb.x();
+                    dst.At<unsigned char>(i, j, 1) = 255 * rgb.y();
+                    dst.At<unsigned char>(i, j, 2) = 255 * rgb.z();
                 }
         }
         break;
@@ -510,70 +507,70 @@ namespace NsImage
         bool gpuOk = false;
         // Offload GPU work to a dedicated thread (avoids blocking caller)
         std::thread gpuThread([&]() {
-            if (glInitHeadless() == 0 && glMakeHeadlessCurrent()) {
+            if (GlInitHeadless() == 0 && GlMakeHeadlessCurrent()) {
                 GLFormatConverter gpuConverter;
-                gpuOk = gpuConverter.convert(src, srcFormat, width, height, dst);
-                glMakeHeadlessNotCurrent();
+                gpuOk = gpuConverter.Convert(src, srcFormat, width, height, dst);
+                GlMakeHeadlessNotCurrent();
             }
         });
         gpuThread.join();
         if (gpuOk) {
                 return IMAGE_ERROR_OK;
             }
-            // GPU failed — fall through to CPU
+            // GPU failed 鈥?fall through to CPU
         }
 #endif
-        if (isYUVFormat(srcFormat) && isRGBFormat(dstFormat))
+        if (IsYUVFormat(srcFormat) && IsRGBFormat(dstFormat))
         {
-            if (yuv_to_rgb(src, srcFormat, dst, dstFormat, width, height))
+            if (YUVToRGB(src, srcFormat, dst, dstFormat, width, height))
             {
                 LOGE("yuv to rgb transfer failed");
                 return IMAGE_ERROR_CONVERSION_FAILED;
             }
         }
-        else if (isYUVFormat(srcFormat) && isYUVFormat(dstFormat))
+        else if (IsYUVFormat(srcFormat) && IsYUVFormat(dstFormat))
         {
-            if (yuv_to_yuv(src, srcFormat, dst, dstFormat, width, height))
+            if (YUVToYUV(src, srcFormat, dst, dstFormat, width, height))
             {
                 LOGE("yuv to yuv transfer failed");
                 return IMAGE_ERROR_CONVERSION_FAILED;
             }
         }
-        else if (isRGBFormat(srcFormat) && isYUVFormat(dstFormat))
+        else if (IsRGBFormat(srcFormat) && IsYUVFormat(dstFormat))
         {
-            if (rgb_to_yuv(src, srcFormat, dst, dstFormat, width, height))
+            if (RGBToYUV(src, srcFormat, dst, dstFormat, width, height))
             {
                 LOGE("rgb to yuv transfer failed");
                 return IMAGE_ERROR_CONVERSION_FAILED;
             }
         }
-        else if (isRGBFormat(srcFormat) && isRGBFormat(dstFormat))
+        else if (IsRGBFormat(srcFormat) && IsRGBFormat(dstFormat))
         {
-            if (rgb_to_rgb(src, srcFormat, dst, dstFormat, width, height))
+            if (RGBToRGB(src, srcFormat, dst, dstFormat, width, height))
             {
                 LOGE("rgb to rgb transfer failed");
                 return IMAGE_ERROR_CONVERSION_FAILED;
             }
         }
-        else if (isRGBFormat(srcFormat) && isRAWFormat(dstFormat))
+        else if (IsRGBFormat(srcFormat) && IsRAWFormat(dstFormat))
         {
-            if (rgb_to_raw(src, srcFormat, dst, dstFormat, width, height))
+            if (RGBToRaw(src, srcFormat, dst, dstFormat, width, height))
             {
                 LOGE("rgb to raw transfer failed");
                 return IMAGE_ERROR_CONVERSION_FAILED;
             }
         }
-        else if (isRAWFormat(srcFormat) && isRGBFormat(dstFormat))
+        else if (IsRAWFormat(srcFormat) && IsRGBFormat(dstFormat))
         {
-            if (raw_to_rgb(src, srcFormat, dst, dstFormat, width, height))
+            if (RawToRGB(src, srcFormat, dst, dstFormat, width, height))
             {
                 LOGE("raw to rgb transfer failed");
                 return IMAGE_ERROR_CONVERSION_FAILED;
             }
         }
-        else if (isRAWFormat(srcFormat) && isRAWFormat(dstFormat))
+        else if (IsRAWFormat(srcFormat) && IsRAWFormat(dstFormat))
         {
-            if (raw_to_raw(src, srcFormat, dst, dstFormat, width, height))
+            if (RawToRaw(src, srcFormat, dst, dstFormat, width, height))
             {
                 LOGE("raw to raw transfer failed");
                 return IMAGE_ERROR_CONVERSION_FAILED;
@@ -582,67 +579,67 @@ namespace NsImage
         else
         {
             LOGE("transfer src format %s to dst format %s not supported",
-                mapFormatToString(srcFormat).c_str(), mapFormatToString(dstFormat).c_str());
+                MapFormatToString(srcFormat).c_str(), MapFormatToString(dstFormat).c_str());
             return IMAGE_ERROR_UNSUPPORTED_CONVERSION;
         }
         return IMAGE_ERROR_OK;
     }
     int ImScale(int srcW, int srcH, unsigned char* src, int dstW, int dstH, int format, unsigned char* dst)
     {
-        NsProcess::ConstImageBufferView srcView{ src, srcW, srcH, format };
-        NsProcess::ImageBufferView dstView{ dst, dstW, dstH, format };
-        NsProcess::ScaleOptions options;
-        options.interpolation = NsProcess::Interpolation::Bicubic;
-        options.borderMode = NsProcess::BorderMode::Clamp;
-        return NsProcess::ScaleImage(srcView, dstView, options);
+        ImageProcess::ImageBufferView srcView{ src, srcW, srcH, format };
+        ImageProcess::ImageBufferView dstView{ dst, dstW, dstH, format };
+        ImageProcess::ScaleOptions options;
+        options.interpolation = ImageProcess::Interpolation::Bicubic;
+        options.borderMode = ImageProcess::BorderMode::Clamp;
+        return ImageProcess::ScaleImage(srcView, dstView, options);
     }
 
     int ImRotate(int srcW, int srcH, unsigned char* src, int dstW, int dstH, int format, int angle, unsigned char* dst)
     {
-        NsProcess::ConstImageBufferView srcView{ src, srcW, srcH, format };
-        NsProcess::ImageBufferView dstView{ dst, dstW, dstH, format };
-        NsProcess::RotateOptions options;
+        ImageProcess::ImageBufferView srcView{ src, srcW, srcH, format };
+        ImageProcess::ImageBufferView dstView{ dst, dstW, dstH, format };
+        ImageProcess::RotateOptions options;
         options.angleDegrees = static_cast<float>(angle);
-        options.interpolation = NsProcess::Interpolation::Bilinear;
-        options.borderMode = NsProcess::BorderMode::Constant;
+        options.interpolation = ImageProcess::Interpolation::Bilinear;
+        options.borderMode = ImageProcess::BorderMode::Constant;
         options.fillValue = 0;
-        return NsProcess::RotateImage(srcView, dstView, options);
+        return ImageProcess::RotateImage(srcView, dstView, options);
     }
 
     int ImDenoise(int width, int height, int format, unsigned char* src, unsigned char* dst, int algorithm)
     {
-        NsProcess::ConstImageBufferView srcView{ src, width, height, format };
-        NsProcess::ImageBufferView dstView{ dst, width, height, format };
-        NsProcess::DenoiseOptions options;
+        ImageProcess::ImageBufferView srcView{ src, width, height, format };
+        ImageProcess::ImageBufferView dstView{ dst, width, height, format };
+        ImageProcess::DenoiseOptions options;
         switch (algorithm)
         {
         case 0: // legacy default
         case 1: // legacy average
-            options.algorithm = NsProcess::DenoiseAlgorithm::Average;
+            options.algorithm = ImageProcess::DenoiseAlgorithm::Average;
             break;
         case 2: // legacy median
-            options.algorithm = NsProcess::DenoiseAlgorithm::Median;
+            options.algorithm = ImageProcess::DenoiseAlgorithm::Median;
             break;
         case 3: // legacy gaussian
-            options.algorithm = NsProcess::DenoiseAlgorithm::Gaussian;
+            options.algorithm = ImageProcess::DenoiseAlgorithm::Gaussian;
             break;
         default:
             return -1;
         }
         options.kernelSize = 3;
-        options.borderMode = NsProcess::BorderMode::Clamp;
-        return NsProcess::DenoiseImage(srcView, dstView, options);
+        options.borderMode = ImageProcess::BorderMode::Clamp;
+        return ImageProcess::DenoiseImage(srcView, dstView, options);
     }
 
     int ImProbe(std::string path, int& width, int& height,int& channels, int& format, unsigned long& size)
     {
         int ret = -1;
-        auto info = imageinfo::parse<imageinfo::FilePathReader>(path);
-        width = info.size().width;
-        height = info.size().height;
-        channels = info.channels();
-        size = NsUtils::getFileSize(path);
-        int kformat = info.format();
+        auto info = imageinfo::Parse<imageinfo::FilePathReader>(path);
+        width = info.GetSize().width;
+        height = info.GetSize().height;
+        channels = info.Channels();
+        size = ImageUtils::GetFileSize(path);
+        int kformat = info.GetFormat();
         switch (kformat)
         {
         case imageinfo::kFormatUnknown: { format = IMAGE_FORMAT_NONE; }break;

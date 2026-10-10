@@ -39,51 +39,51 @@ static GLImageProDesc ImageProDesc[] = {
 
 
 GLImageProcess::GLImageProcess(unsigned char* d, int w, int h, int c, int type) :
-    width(w), height(h), channles(c), data(d), proType(type)
+    width_(w), height_(h), channels_(c), data_(d), proType_(type)
 {
 }
 GLImageProcess::~GLImageProcess()
 {
-    glDeleteTextures(1, &inputTexture);
-    glDeleteTextures(1, &renderTexture);
-    glDeleteRenderbuffers(1, &rbo);
-    glDeleteFramebuffers(1, &fbo);
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
-    glDeleteBuffers(1, &EBO);
+    glDeleteTextures(1, &inputTexture_);
+    glDeleteTextures(1, &renderTexture_);
+    glDeleteRenderbuffers(1, &rbo_);
+    glDeleteFramebuffers(1, &fbo_);
+    glDeleteVertexArrays(1, &vao_);
+    glDeleteBuffers(1, &vbo_);
+    glDeleteBuffers(1, &ebo_);
 }
 
-void GLImageProcess::createOffScreenBuffer()
+void GLImageProcess::CreateOffscreenBuffer()
 {
 
     // ---------- Create framebuffer object (FBO) for offscreen rendering ----------
-    glGenFramebuffers(1, &fbo);
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glGenFramebuffers(1, &fbo_);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo_);
 
     // Create a texture to render into (same size as input image)
-    glGenTextures(1, &renderTexture);
-    glBindTexture(GL_TEXTURE_2D, renderTexture);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glGenTextures(1, &renderTexture_);
+    glBindTexture(GL_TEXTURE_2D, renderTexture_);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width_, height_, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, renderTexture, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, renderTexture_, 0);
 
     // Attach a renderbuffer for depth/stencil (not strictly needed for 2D image processing, but good practice)
-    glGenRenderbuffers(1, &rbo);
-    glBindRenderbuffer(GL_RENDERBUFFER, rbo);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, width, height);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, rbo);
+    glGenRenderbuffers(1, &rbo_);
+    glBindRenderbuffer(GL_RENDERBUFFER, rbo_);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, width_, height_);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, rbo_);
 
     // Check framebuffer completeness
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-        gl_log("Framebuffer not complete!\n");
+        GlLog("Framebuffer not complete!\n");
     }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 // -----------------------------------------------------------------------------
-//  Helper: create full-screen quad VAO, VBO, and EBO (two triangles)
+//  Helper: create full-screen quad vao_, vbo_, and ebo_ (two triangles)
 // -----------------------------------------------------------------------------
-void GLImageProcess::createQuad() {
+void GLImageProcess::CreateQuad() {
     // Vertex attributes: position (x,y) and texture coordinates (u,v)
     float vertices[] = {
         // positions       // texCoords
@@ -97,16 +97,16 @@ void GLImageProcess::createQuad() {
         0, 2, 3   // second triangle
     };
 
-    glGenVertexArrays(1, &VAO);
-    glGenBuffers(1, &VBO);
-    glGenBuffers(1, &EBO);
+    glGenVertexArrays(1, &vao_);
+    glGenBuffers(1, &vbo_);
+    glGenBuffers(1, &ebo_);
 
-    glBindVertexArray(VAO);
+    glBindVertexArray(vao_);
 
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo_);
     glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
 
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo_);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
 
     // position attribute (location = 0)
@@ -123,7 +123,7 @@ void GLImageProcess::createQuad() {
 // -----------------------------------------------------------------------------
 //  Helper: load image from file into an OpenGL texture
 // -----------------------------------------------------------------------------
-unsigned int GLImageProcess::loadTexture(unsigned char* data, int channels)
+unsigned int GLImageProcess::LoadTexture(unsigned char* pixels, int channels)
 {
     unsigned int textureID;
     glGenTextures(1, &textureID);
@@ -131,7 +131,7 @@ unsigned int GLImageProcess::loadTexture(unsigned char* data, int channels)
 
     int internalFormat = channels == 3 ? GL_RGB8 : GL_RGBA8;
     int pixelFormat = channels == 3 ? GL_RGB : GL_RGBA;
-    glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, width, height, 0, pixelFormat, GL_UNSIGNED_BYTE, data);
+    glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, width_, height_, 0, pixelFormat, GL_UNSIGNED_BYTE, pixels);
     //glGenerateMipmap(GL_TEXTURE_2D);
 
     // set texture filtering parameters
@@ -145,37 +145,37 @@ unsigned int GLImageProcess::loadTexture(unsigned char* data, int channels)
 // -----------------------------------------------------------------------------
 //  Helper: read pixels from currently bound framebuffer and save as PNG
 // -----------------------------------------------------------------------------
-bool GLImageProcess::readPixel(unsigned char* pixels) {
+bool GLImageProcess::ReadPixel(unsigned char* pixels) {
     assert(pixels != NULL);
-    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    glReadPixels(0, 0, width_, height_, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
     return true;
 }
-void GLImageProcess::render()
+void GLImageProcess::Render()
 {
-    createOffScreenBuffer();
-    inputTexture = loadTexture(data, channles);
+    CreateOffscreenBuffer();
+    inputTexture_ = LoadTexture(data_, channels_);
     // ---------- Load and compile shaders ----------
-    ShaderLoader shader(default_content, ImageProDesc[proType].fragString);
-    createQuad();
+    ShaderLoader shader(default_content, ImageProDesc[proType_].fragString);
+    CreateQuad();
     // ---------- Render ----------
     // Bind the FBO as the rendering target
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    glViewport(0, 0, width, height);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo_);
+    glViewport(0, 0, width_, height_);
 
     // Clear the framebuffer
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
     // Use our shader program
-    shader.use();
-    shader.setInt("display", 0); // bind texture unit 0
+    shader.Use();
+    shader.SetInt("display", 0); // bind texture unit 0
 
     // Activate texture unit 0 and bind the input image
     glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, inputTexture);
+    glBindTexture(GL_TEXTURE_2D, inputTexture_);
 
     // Draw the full-screen quad
-    glBindVertexArray(VAO);
+    glBindVertexArray(vao_);
     glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
     glBindVertexArray(0);
 

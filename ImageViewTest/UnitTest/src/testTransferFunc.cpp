@@ -77,7 +77,7 @@ public:
             return  false;
         if((buffer.width==0) ||(buffer.height==0))
             return  false;
-        if(buffer.format<=NsFormat::IMAGE_FORMAT_NONE &&buffer.format>=NsFormat::IMAGE_FORMAT_MAX)
+        if(buffer.format<=Format::IMAGE_FORMAT_NONE &&buffer.format>=Format::IMAGE_FORMAT_MAX)
             return false;
         return true;
     }
@@ -90,7 +90,7 @@ public:
             ret = true;
         return  ret;
     }
-    bool checkParams()
+    bool CheckParams()
     {
         return  checkInputParams();
     }
@@ -100,7 +100,7 @@ public:
 
         return  ret;
     }
-    void skipTest()
+    void SkipTest()
     {
         std::ostringstream oss;
         if(testSrcBuffer.format==testDstBuffer.format)
@@ -116,43 +116,43 @@ public:
             oss << " src file:" << testSrcBuffer.file << std::endl;
             oss << " src width:" << testSrcBuffer.width << std::endl;
             oss << " src height:" << testSrcBuffer.height << std::endl;
-            oss << " src format:" << NsFormat::mapFormatToString(testSrcBuffer.format) << std::endl;
+            oss << " src format:" << Format::MapFormatToString(testSrcBuffer.format) << std::endl;
             oss << " dst file::" << testDstBuffer.file << std::endl;
             oss << " dst width:" << testDstBuffer.width << std::endl;
             oss << " dst height:" << testDstBuffer.height << std::endl;
-            oss << " dst format:" << NsFormat::mapFormatToString(testDstBuffer.format) << std::endl;
+            oss << " dst format:" << Format::MapFormatToString(testDstBuffer.format) << std::endl;
             oss << "***********params is invalid end**************" << std::endl;
             oss <<std::endl;
         }
-        TestBase::skipTest(oss.str());
+        TestBase::SkipTest(oss.str());
     }
-    bool excute()
+    bool Execute()
     {
         int width=testSrcBuffer.width;
         int height=testSrcBuffer.height;
-        int srcFormat=(NsFormat::ImgFormat)testSrcBuffer.format;
-        int dstFormat=(NsFormat::ImgFormat)testDstBuffer.format;
+        int srcFormat=(Format::ImgFormat)testSrcBuffer.format;
+        int dstFormat=(Format::ImgFormat)testDstBuffer.format;
 
         if (!ensureDirectoryExists(testDstBuffer.file)) {
             std::cerr << "Failed to prepare directory.\n";
             return false;
         }
-        std::string output=testDstBuffer.file+"/output_"+NsFormat::mapFormatToString(testSrcBuffer.format)+"_"+NsFormat::mapFormatToString(testDstBuffer.format);
-        if(NsFormat::isYUVFormat(testDstBuffer.format))
+        std::string output=testDstBuffer.file+"/output_"+Format::MapFormatToString(testSrcBuffer.format)+"_"+Format::MapFormatToString(testDstBuffer.format);
+        if(Format::IsYUVFormat(testDstBuffer.format))
             output+=".yuv";
         else
             output += ".rgb";
 
-        unsigned int srcSize = NsFormat::caculateImageSize(width, height, srcFormat);
+        unsigned int srcSize = Format::CalculateImageSize(width, height, srcFormat);
         EXPECT_GT(srcSize, 0);
         unsigned char* srcImage = (unsigned char*)malloc(srcSize);
-        EXPECT_EQ(0, NsImage::ImRead(testSrcBuffer.file, width, height, srcFormat, srcImage));
+        EXPECT_EQ(0, Image::ImRead(testSrcBuffer.file, width, height, srcFormat, srcImage));
 
-        unsigned int dstSize = NsFormat::caculateImageSize(width, height, dstFormat);
+        unsigned int dstSize = Format::CalculateImageSize(width, height, dstFormat);
         EXPECT_GT(dstSize, 0);
         unsigned char* dstImage = (unsigned char*)malloc(dstSize);
-        EXPECT_EQ(0, NsImage::ImConvert(width, height, srcFormat, srcImage, dstFormat, dstImage));
-        EXPECT_EQ(0, NsImage::ImWrite(output, width, height, dstFormat, dstImage));
+        EXPECT_EQ(0, Image::ImConvert(width, height, srcFormat, srcImage, dstFormat, dstImage));
+        EXPECT_EQ(0, Image::ImWrite(output, width, height, dstFormat, dstImage));
 
         free(srcImage);
         free(dstImage);
@@ -167,8 +167,8 @@ protected:
 
 TEST_P(TestTransferFunc, TransferWithOutData)
 {
-    if (!checkParams()) {
-        skipTest();
+    if (!CheckParams()) {
+        SkipTest();
         return;
     }
 #if 0
@@ -177,14 +177,14 @@ TEST_P(TestTransferFunc, TransferWithOutData)
     oss <<" src file: "<<testSrcBuffer.file;
     oss <<" src width: "<<testSrcBuffer.width;
     oss <<" src height: "<<testSrcBuffer.height;
-    oss <<" src format: "<<NsFormat::mapFormatToString(testSrcBuffer.format);
+    oss <<" src format: "<<Format::MapFormatToString(testSrcBuffer.format);
     oss <<" dst file: "<<testDstBuffer.file;
     oss <<" dst width: "<<testDstBuffer.width;
     oss <<" dst height: "<<testDstBuffer.height;
-    oss <<" dst format: "<<NsFormat::mapFormatToString(testDstBuffer.format);
+    oss <<" dst format: "<<Format::MapFormatToString(testDstBuffer.format);
     SCOPED_TRACE(oss.str());
 #endif
-    EXPECT_EQ(true,excute());
+    EXPECT_EQ(true,Execute());
 }
 
 INSTANTIATE_TEST_CASE_P(
@@ -195,21 +195,21 @@ INSTANTIATE_TEST_CASE_P(
 
 TEST(Nv12TiledSwizzle, MortonHelpers)
 {
-    EXPECT_EQ(0u, NsFormat::nextPow2(0));
-    EXPECT_EQ(1u, NsFormat::nextPow2(1));
-    EXPECT_EQ(4u, NsFormat::nextPow2(3));
-    EXPECT_EQ(4u, NsFormat::nextPow2(4));
-    EXPECT_EQ(8u, NsFormat::nextPow2(5));
-    EXPECT_EQ(2u, NsFormat::mortonEncode2D(0, 1, 2, 2));
-    EXPECT_EQ(1u, NsFormat::mortonEncode2D(1, 0, 2, 2));
-    EXPECT_EQ(3u, NsFormat::mortonEncode2D(1, 1, 2, 2));
-    EXPECT_EQ(4u, NsFormat::mortonEncode2D(2, 0, 2, 2));
+    EXPECT_EQ(0u, Format::NextPow2(0));
+    EXPECT_EQ(1u, Format::NextPow2(1));
+    EXPECT_EQ(4u, Format::NextPow2(3));
+    EXPECT_EQ(4u, Format::NextPow2(4));
+    EXPECT_EQ(8u, Format::NextPow2(5));
+    EXPECT_EQ(2u, Format::MortonEncode2D(0, 1, 2, 2));
+    EXPECT_EQ(1u, Format::MortonEncode2D(1, 0, 2, 2));
+    EXPECT_EQ(3u, Format::MortonEncode2D(1, 1, 2, 2));
+    EXPECT_EQ(4u, Format::MortonEncode2D(2, 0, 2, 2));
 }
 
 static void runTiledRoundTrip(unsigned int width, unsigned int height, int format,
                               unsigned int expectedSize)
 {
-    const unsigned int size = NsFormat::caculateImageSize(width, height, format);
+    const unsigned int size = Format::CalculateImageSize(width, height, format);
     ASSERT_EQ(expectedSize, size);
     unsigned char* buffer = (unsigned char*)malloc(size);
     ASSERT_NE(nullptr, buffer);
@@ -220,10 +220,10 @@ static void runTiledRoundTrip(unsigned int width, unsigned int height, int forma
         for (unsigned int x = 0; x < width; x++)
         {
             const unsigned char groupId = (unsigned char)((y / 2) * chromaCols + (x / 2));
-            NsPixel::PixValue value{groupId, (unsigned char)(groupId ^ 0xA5),
+            Pixel::PixValue value{groupId, (unsigned char)(groupId ^ 0xA5),
                                     (unsigned char)(groupId ^ 0x5A), 0xff};
-            NsPixel::PixPos pos{x, y};
-            ASSERT_EQ(0, NsPixel::setPixValueByFormat(buffer, width, height, value, pos, format));
+            Pixel::PixPos pos{x, y};
+            ASSERT_EQ(0, Pixel::SetPixValueByFormat(buffer, width, height, value, pos, format));
         }
     }
     for (unsigned int y = 0; y < height; y++)
@@ -231,9 +231,9 @@ static void runTiledRoundTrip(unsigned int width, unsigned int height, int forma
         for (unsigned int x = 0; x < width; x++)
         {
             const unsigned char groupId = (unsigned char)((y / 2) * chromaCols + (x / 2));
-            NsPixel::PixValue value{};
-            NsPixel::PixPos pos{x, y};
-            ASSERT_EQ(0, NsPixel::getPixValueByFormat(buffer, width, height, value, pos, format));
+            Pixel::PixValue value{};
+            Pixel::PixPos pos{x, y};
+            ASSERT_EQ(0, Pixel::GetPixValueByFormat(buffer, width, height, value, pos, format));
             EXPECT_EQ(groupId, value.x) << "Y mismatch at (" << x << "," << y << ")";
             EXPECT_EQ((unsigned char)(groupId ^ 0xA5), value.y) << "U mismatch at (" << x << "," << y << ")";
             EXPECT_EQ((unsigned char)(groupId ^ 0x5A), value.z) << "V mismatch at (" << x << "," << y << ")";
@@ -244,13 +244,13 @@ static void runTiledRoundTrip(unsigned int width, unsigned int height, int forma
 
 TEST(Nv12TiledSwizzle, TwoToOneSeriesNonPow2Grid)
 {
-    runTiledRoundTrip(48, 16, NsFormat::IMAGE_FORMAT_NV12_TILED16x8, 1536);
-    EXPECT_EQ(0u, NsFormat::caculateImageSize(50, 16, NsFormat::IMAGE_FORMAT_NV12_TILED16x8));
+    runTiledRoundTrip(48, 16, Format::IMAGE_FORMAT_NV12_TILED16x8, 1536);
+    EXPECT_EQ(0u, Format::CalculateImageSize(50, 16, Format::IMAGE_FORMAT_NV12_TILED16x8));
 }
 
 TEST(Nv12TiledSwizzle, SquarePaddedSeriesPartialBlocks)
 {
-    runTiledRoundTrip(10, 10, NsFormat::IMAGE_FORMAT_NV12_TILED4x4, 384);
+    runTiledRoundTrip(10, 10, Format::IMAGE_FORMAT_NV12_TILED4x4, 384);
 }
 
 TEST(Nv12TiledSwizzle, SeparateYAndUVPlanes)
@@ -259,26 +259,26 @@ TEST(Nv12TiledSwizzle, SeparateYAndUVPlanes)
     // UV plane = 32 bytes, total 96.
     const unsigned int width = 8;
     const unsigned int height = 8;
-    const int format = NsFormat::IMAGE_FORMAT_NV12_TILED4x4;
-    const unsigned int size = NsFormat::caculateImageSize(width, height, format);
+    const int format = Format::IMAGE_FORMAT_NV12_TILED4x4;
+    const unsigned int size = Format::CalculateImageSize(width, height, format);
     ASSERT_EQ(96u, size);
     unsigned char* buffer = (unsigned char*)malloc(size);
     ASSERT_NE(nullptr, buffer);
     memset(buffer, 0, size);
 
     // Tile (0,0) pixel (0,0): Y at 0, UV pair at start of UV plane (64).
-    NsPixel::PixValue v00{0x10, 0x20, 0x30, 0xff};
-    NsPixel::PixPos p00{0, 0};
-    ASSERT_EQ(0, NsPixel::setPixValueByFormat(buffer, width, height, v00, p00, format));
+    Pixel::PixValue v00{0x10, 0x20, 0x30, 0xff};
+    Pixel::PixPos p00{0, 0};
+    ASSERT_EQ(0, Pixel::SetPixValueByFormat(buffer, width, height, v00, p00, format));
     EXPECT_EQ(0x10, buffer[0]);
     EXPECT_EQ(0x20, buffer[64]);
     EXPECT_EQ(0x30, buffer[65]);
 
     // Tile (1,0) pixel (4,0): Y tile offset = morton(1,0)*16 = 16 (not 24
     // as in the old interleaved-block layout); UV at 64 + morton(1,0)*8 = 72.
-    NsPixel::PixValue v10{0x11, 0x21, 0x31, 0xff};
-    NsPixel::PixPos p10{4, 0};
-    ASSERT_EQ(0, NsPixel::setPixValueByFormat(buffer, width, height, v10, p10, format));
+    Pixel::PixValue v10{0x11, 0x21, 0x31, 0xff};
+    Pixel::PixPos p10{4, 0};
+    ASSERT_EQ(0, Pixel::SetPixValueByFormat(buffer, width, height, v10, p10, format));
     EXPECT_EQ(0x11, buffer[16]);
     EXPECT_EQ(0x21, buffer[72]);
     EXPECT_EQ(0x31, buffer[73]);

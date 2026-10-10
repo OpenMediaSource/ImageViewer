@@ -17,20 +17,20 @@
 
 using namespace std;
 
-typedef struct _MainContext
+struct MainContext
 {
-    string src_file;
-    string dst_file;
-    string target_format;   // e.g. "jpeg", "png", "webp", "bmp", "tiff"
+    string srcFile;
+    string dstFile;
+    string targetFormat;   // e.g. "jpeg", "png", "webp", "bmp", "tiff"
     int rotation;           // rotation angle (0-360), 0 = no rotation
-    int dst_width;          // target width (0 = auto)
-    int dst_height;         // target height (0 = auto)
-    int scale_pct;          // scale percentage (0 = not set)
-    string config_file;
+    int dstWidth;          // target width (0 = auto)
+    int dstHeight;         // target height (0 = auto)
+    int scalePct;          // scale percentage (0 = not set)
+    string configFile;
     bool verbose;
-} MainContext;
+};
 
-static int print_help(void)
+static int PrintHelp(void)
 {
     printf("ImageViewUtils imgproc <options>\n");
     printf("  One-stop image processing tool: format conversion, rotation, scaling.\n");
@@ -86,14 +86,14 @@ static int formatToImgFormat(const string& format)
     string f = format;
     for (size_t i = 0; i < f.size(); i++)
         f[i] = static_cast<char>(toupper(f[i]));
-    return NsFormat::mapStringToFormat(f);
+    return Format::MapStringToFormat(f);
 }
 
 static MainContext* processCmdline(int argc, char* argv[])
 {
     static MainContext mainCtx = {};
     int c;
-    const struct xoption long_opts[] = {
+    const struct xoption longOpts[] = {
         {"help",    xno_argument,       NULL, '?'},
         {"in",      xrequired_argument, NULL, 'i'},
         {"out",     xrequired_argument, NULL, 'o'},
@@ -105,22 +105,22 @@ static MainContext* processCmdline(int argc, char* argv[])
         {"verbose", xno_argument,       NULL, 'v'},
         {NULL, xno_argument, NULL, 0}
     };
-    int long_index;
+    int longIndex;
 
-    while ((c = xgetopt_long(argc, argv, "i:o:f:r:w:h:s:v?", long_opts, &long_index)) != EOF)
+    while ((c = xgetopt_long(argc, argv, "i:o:f:r:w:h:s:v?", longOpts, &longIndex)) != EOF)
     {
         switch (c)
         {
-        case 'i': mainCtx.src_file = xoptarg; break;
-        case 'o': mainCtx.dst_file = xoptarg; break;
-        case 'f': mainCtx.target_format = xoptarg; break;
+        case 'i': mainCtx.srcFile = xoptarg; break;
+        case 'o': mainCtx.dstFile = xoptarg; break;
+        case 'f': mainCtx.targetFormat = xoptarg; break;
         case 'r': mainCtx.rotation = atoi(xoptarg); break;
-        case 'w': mainCtx.dst_width = atoi(xoptarg); break;
-        case 'h': mainCtx.dst_height = atoi(xoptarg); break;
-        case 's': mainCtx.scale_pct = atoi(xoptarg); break;
+        case 'w': mainCtx.dstWidth = atoi(xoptarg); break;
+        case 'h': mainCtx.dstHeight = atoi(xoptarg); break;
+        case 's': mainCtx.scalePct = atoi(xoptarg); break;
         case 'v': mainCtx.verbose = true; break;
         case '?':
-            print_help();
+            PrintHelp();
             exit(0);
         }
     }
@@ -131,28 +131,28 @@ int main(int argc, char** argv)
 {
     MainContext* ctx = processCmdline(argc, argv);
 
-    if (ctx->src_file.empty() || ctx->dst_file.empty())
+    if (ctx->srcFile.empty() || ctx->dstFile.empty())
     {
         fprintf(stderr, "Error: --in and --out are required\n");
-        print_help();
+        PrintHelp();
         return 1;
     }
 
     // ---- Step 1: Read input image (auto-detect format) ----
     if (ctx->verbose)
-        printf("Reading: %s\n", ctx->src_file.c_str());
+        printf("Reading: %s\n", ctx->srcFile.c_str());
 
-    NsImage::Mat img = NsImage::ImRead(ctx->src_file);
-    if (img.empty())
+    Image::Mat img = Image::ImRead(ctx->srcFile);
+    if (img.Empty())
     {
-        fprintf(stderr, "Error: failed to read image: %s\n", ctx->src_file.c_str());
+        fprintf(stderr, "Error: failed to read image: %s\n", ctx->srcFile.c_str());
         return -103;
     }
 
-    int srcW = img.cols();
-    int srcH = img.rows();
-    int channels = img.channels();
-    int format = (channels == 4) ? NsFormat::IMAGE_FORMAT_RGBA : NsFormat::IMAGE_FORMAT_RGB24;
+    int srcW = img.Cols();
+    int srcH = img.Rows();
+    int channels = img.Channels();
+    int format = (channels == 4) ? Format::IMAGE_FORMAT_RGBA : Format::IMAGE_FORMAT_RGB24;
 
     if (ctx->verbose)
         printf("Input: %dx%d, %d channel(s)\n", srcW, srcH, channels);
@@ -172,37 +172,37 @@ int main(int argc, char** argv)
     // ---- Step 3: Determine output dimensions after scaling ----
     int outW = rotW, outH = rotH;
 
-    if (ctx->scale_pct > 0 && ctx->scale_pct <= 200)
+    if (ctx->scalePct > 0 && ctx->scalePct <= 200)
     {
-        outW = rotW * ctx->scale_pct / 100;
-        outH = rotH * ctx->scale_pct / 100;
+        outW = rotW * ctx->scalePct / 100;
+        outH = rotH * ctx->scalePct / 100;
         if (outW < 1) outW = 1;
         if (outH < 1) outH = 1;
     }
-    else if (ctx->dst_width > 0 && ctx->dst_height > 0)
+    else if (ctx->dstWidth > 0 && ctx->dstHeight > 0)
     {
-        outW = ctx->dst_width;
-        outH = ctx->dst_height;
+        outW = ctx->dstWidth;
+        outH = ctx->dstHeight;
     }
-    else if (ctx->dst_width > 0)
+    else if (ctx->dstWidth > 0)
     {
         // Maintain aspect ratio based on width
-        outW = ctx->dst_width;
-        outH = rotH * ctx->dst_width / rotW;
+        outW = ctx->dstWidth;
+        outH = rotH * ctx->dstWidth / rotW;
         if (outH < 1) outH = 1;
     }
-    else if (ctx->dst_height > 0)
+    else if (ctx->dstHeight > 0)
     {
         // Maintain aspect ratio based on height
-        outH = ctx->dst_height;
-        outW = rotW * ctx->dst_height / rotH;
+        outH = ctx->dstHeight;
+        outW = rotW * ctx->dstHeight / rotH;
         if (outW < 1) outW = 1;
     }
 
     bool doScale = (outW != rotW || outH != rotH);
 
     // ---- Step 4: Process the image ----
-    unsigned char* srcData = img.data();
+    unsigned char* srcData = img.Data();
     unsigned char* currentData = srcData;
     int currentW = srcW, currentH = srcH;
     bool needsFree = false;
@@ -211,7 +211,7 @@ int main(int argc, char** argv)
     // 4a: Rotation
     if (doRotate)
     {
-        unsigned int dstSize = NsFormat::caculateImageSize(rotW, rotH, format);
+        unsigned int dstSize = Format::CalculateImageSize(rotW, rotH, format);
         if (dstSize == 0)
         {
             // Fallback: calculate manually
@@ -225,7 +225,7 @@ int main(int argc, char** argv)
             return -301;
         }
 
-        ret = NsImage::ImRotate(currentW, currentH, currentData,
+        ret = Image::ImRotate(currentW, currentH, currentData,
                                 rotW, rotH, format, ctx->rotation, rotData);
         if (ret != 0)
         {
@@ -248,7 +248,7 @@ int main(int argc, char** argv)
     // 4b: Scaling
     if (doScale)
     {
-        unsigned int dstSize = NsFormat::caculateImageSize(outW, outH, format);
+        unsigned int dstSize = Format::CalculateImageSize(outW, outH, format);
         if (dstSize == 0)
             dstSize = (unsigned int)((size_t)outW * outH * channels);
         unsigned char* scaleData = (unsigned char*)malloc(dstSize);
@@ -259,7 +259,7 @@ int main(int argc, char** argv)
             return -301;
         }
 
-        ret = NsImage::ImScale(currentW, currentH, currentData,
+        ret = Image::ImScale(currentW, currentH, currentData,
                                outW, outH, format, scaleData);
         if (ret != 0)
         {
@@ -281,35 +281,35 @@ int main(int argc, char** argv)
 
     // ---- Step 5: Write output file ----
     // Determine output format
-    string outFormat = ctx->target_format;
+    string outFormat = ctx->targetFormat;
     if (outFormat.empty())
     {
-        string ext = getExtension(ctx->dst_file);
+        string ext = getExtension(ctx->dstFile);
         outFormat = extToFormat(ext);
     }
 
     if (ctx->verbose)
-        printf("Writing: %s (%s) %dx%d\n", ctx->dst_file.c_str(),
+        printf("Writing: %s (%s) %dx%d\n", ctx->dstFile.c_str(),
                outFormat.empty() ? "auto" : outFormat.c_str(), currentW, currentH);
 
     // Create a Mat wrapping the result data
-    NsImage::Mat resultMat(currentW, currentH, format, currentData);
+    Image::Mat resultMat(currentW, currentH, format, currentData);
 
-    int outImgFormat = NsFormat::IMAGE_FORMAT_NONE;
+    int outImgFormat = Format::IMAGE_FORMAT_NONE;
     if (!outFormat.empty())
         outImgFormat = formatToImgFormat(outFormat);
 
-    ret = NsImage::ImWrite(ctx->dst_file, resultMat, outImgFormat);
+    ret = Image::ImWrite(ctx->dstFile, resultMat, outImgFormat);
     if (ret != 0)
     {
         fprintf(stderr, "Error: failed to write output: %s (err=%d)\n",
-                ctx->dst_file.c_str(), ret);
+                ctx->dstFile.c_str(), ret);
         if (needsFree) free(currentData);
         return ret;
     }
 
     if (ctx->verbose)
-        printf("Done: %s\n", ctx->dst_file.c_str());
+        printf("Done: %s\n", ctx->dstFile.c_str());
 
     if (needsFree) free(currentData);
     return 0;

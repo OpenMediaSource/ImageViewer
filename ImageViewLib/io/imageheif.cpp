@@ -112,7 +112,7 @@ int HeifRead(const char* filename, int& width, int& height,
 
 // AVIF containers store AV1; heif/heic store HEVC. The bundled aom encoder
 // plugin covers AV1; HEVC needs an x265-based encoder (not bundled).
-static bool endsWithAvif(const char* filename)
+static bool EndsWithAvif(const char* filename)
 {
     std::string s(filename);
     if (s.size() < 5) return false;
@@ -160,7 +160,7 @@ int HeifWrite(const char* filename, int width, int height,
     }
 
     struct heif_encoder* encoder = nullptr;
-    heif_compression_format wanted = endsWithAvif(filename)
+    heif_compression_format wanted = EndsWithAvif(filename)
         ? heif_compression_AV1 : heif_compression_HEVC;
     heif_context_get_encoder_for_format(ctx, wanted, &encoder);
     if (!encoder) {

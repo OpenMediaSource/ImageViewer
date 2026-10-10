@@ -1,10 +1,10 @@
-#include "imagescale.h"
+#include "imageprocess.h"
 #include "imagecommon.h"
 
-namespace NsProcess
+namespace ImageProcess
 {
 
-int ScaleImage(const ConstImageBufferView& src, ImageBufferView& dst, const ScaleOptions& options)
+int ScaleImage(const ImageBufferView& src, ImageBufferView& dst, const ScaleOptions& options)
 {
     if (!ValidateImage(src) || !ValidateImage(dst))
         return -1;
@@ -20,7 +20,7 @@ int ScaleImage(const ConstImageBufferView& src, ImageBufferView& dst, const Scal
         {
             float srcX = (x + 0.5f) * scaleX - 0.5f;
             float srcY = (y + 0.5f) * scaleY - 0.5f;
-            NsPixel::PixValue value = SampleImage(src, srcX, srcY, options.interpolation, options.borderMode);
+            Pixel::PixValue value = SampleImage(src, srcX, srcY, options.interpolation, options.borderMode);
             WritePixel(dst, x, y, value);
         }
     }
@@ -28,4 +28,4 @@ int ScaleImage(const ConstImageBufferView& src, ImageBufferView& dst, const Scal
     return 0;
 }
 
-} // namespace NsProcess
+} // namespace ImageProcess

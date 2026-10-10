@@ -6,22 +6,22 @@
  *
  * Creates a hidden window + OpenGL context suitable for offscreen rendering
  * (GPU format conversion via GLFormatConverter). The context is released
- * after init so it can be acquired by any thread via glMakeHeadlessCurrent().
+ * after init so it can be acquired by any thread via GlMakeHeadlessCurrent().
  *
  * @return 0 on success, non-zero on failure.
  */
-int glInitHeadless();
+int GlInitHeadless();
 
 /**
  * @brief Tear down the headless OpenGL context and release resources.
  */
-void glShutdownHeadless();
+void GlShutdownHeadless();
 
 /**
  * @brief Check whether a headless OpenGL context has been initialized.
- * @return true if glInitHeadless() was called successfully.
+ * @return true if GlInitHeadless() was called successfully.
  */
-bool glHasHeadlessContext();
+bool GlHasHeadlessContext();
 
 /**
  * @brief Make the headless GL context current on the calling thread.
@@ -29,11 +29,11 @@ bool glHasHeadlessContext();
  * The context must not already be current on another thread.
  * @return true on success.
  */
-bool glMakeHeadlessCurrent();
+bool GlMakeHeadlessCurrent();
 
 /**
  * @brief Release the headless GL context from the calling thread.
  */
-void glMakeHeadlessNotCurrent();
+void GlMakeHeadlessNotCurrent();
 
 #endif // GLHEADLESS_H

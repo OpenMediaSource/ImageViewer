@@ -10,10 +10,10 @@ static GLFWwindow* g_window = nullptr;
 static std::once_flag g_glfwInitFlag;
 
 static void glfw_error_callback(int error, const char* description) {
-    gl_log("GLFW Error %d: %s\n", error, description);
+    GlLog("GLFW Error %d: %s\n", error, description);
 }
 
-int glInitHeadless() {
+int GlInitHeadless() {
     if (g_initialized)
         return 0;
 
@@ -21,7 +21,7 @@ int glInitHeadless() {
     std::call_once(g_glfwInitFlag, []() {
         glfwSetErrorCallback(glfw_error_callback);
         if (!glfwInit()) {
-            gl_log("glInitHeadless: glfwInit failed\n");
+            GlLog("GlInitHeadless: glfwInit failed\n");
         }
     });
 
@@ -40,16 +40,16 @@ int glInitHeadless() {
         glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_ANY_PROFILE);
         g_window = glfwCreateWindow(1, 1, "GLHeadless", nullptr, nullptr);
         if (!g_window) {
-            gl_log("glInitHeadless: glfwCreateWindow failed\n");
+            GlLog("GlInitHeadless: glfwCreateWindow failed\n");
             return 1;
         }
-        gl_log("glInitHeadless: 3.3 core unavailable, using legacy context\n");
+        GlLog("GlInitHeadless: 3.3 core unavailable, using legacy context\n");
     }
 
     glfwMakeContextCurrent(g_window);
 
     if (gladLoadGL() == 0) {
-        gl_log("glInitHeadless: gladLoadGL failed\n");
+        GlLog("GlInitHeadless: gladLoadGL failed\n");
         glfwDestroyWindow(g_window);
         g_window = nullptr;
         return 1;
@@ -63,22 +63,22 @@ int glInitHeadless() {
     return 0;
 }
 
-bool glHasHeadlessContext() {
+bool GlHasHeadlessContext() {
     return g_initialized;
 }
 
-bool glMakeHeadlessCurrent() {
+bool GlMakeHeadlessCurrent() {
     if (!g_initialized || !g_window)
         return false;
     glfwMakeContextCurrent(g_window);
     return true;
 }
 
-void glMakeHeadlessNotCurrent() {
+void GlMakeHeadlessNotCurrent() {
     glfwMakeContextCurrent(nullptr);
 }
 
-void glShutdownHeadless() {
+void GlShutdownHeadless() {
     if (g_window) {
         glfwDestroyWindow(g_window);
         g_window = nullptr;

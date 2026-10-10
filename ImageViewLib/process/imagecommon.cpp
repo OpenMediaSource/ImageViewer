@@ -4,20 +4,15 @@
 #include <algorithm>
 #include <cassert>
 
-namespace NsProcess
+namespace ImageProcess
 {
-
-bool ValidateImage(const ConstImageBufferView& image)
-{
-    return image.data != nullptr && image.width > 0 && image.height > 0;
-}
 
 bool ValidateImage(const ImageBufferView& image)
 {
     return image.data != nullptr && image.width > 0 && image.height > 0;
 }
 
-bool ValidateSameFormat(const ConstImageBufferView& src, const ImageBufferView& dst)
+bool ValidateSameFormat(const ImageBufferView& src, const ImageBufferView& dst)
 {
     if (!ValidateImage(src) || !ValidateImage(dst))
         return false;
@@ -40,9 +35,9 @@ unsigned char ClampToByte(double value)
     return static_cast<unsigned char>(value);
 }
 
-NsPixel::PixValue MakePixel(unsigned char x, unsigned char y, unsigned char z, unsigned char a)
+Pixel::PixValue MakePixel(unsigned char x, unsigned char y, unsigned char z, unsigned char a)
 {
-    NsPixel::PixValue pv;
+    Pixel::PixValue pv;
     pv.x = x;
     pv.y = y;
     pv.z = z;
@@ -50,19 +45,14 @@ NsPixel::PixValue MakePixel(unsigned char x, unsigned char y, unsigned char z, u
     return pv;
 }
 
-static bool IsInBounds(const ConstImageBufferView& image, int x, int y)
-{
-    return x >= 0 && x < image.width && y >= 0 && y < image.height;
-}
-
 static bool IsInBounds(const ImageBufferView& image, int x, int y)
 {
     return x >= 0 && x < image.width && y >= 0 && y < image.height;
 }
 
-NsPixel::PixValue ReadPixel(const ConstImageBufferView& image, int x, int y, BorderMode borderMode, unsigned char fillValue)
+Pixel::PixValue ReadPixel(const ImageBufferView& image, int x, int y, BorderMode borderMode, unsigned char fillValue)
 {
-    NsPixel::PixValue pv;
+    Pixel::PixValue pv;
     std::memset(&pv, 0, sizeof(pv));
 
     int cx = x;
@@ -79,49 +69,49 @@ NsPixel::PixValue ReadPixel(const ConstImageBufferView& image, int x, int y, Bor
         cy = ClampInt(cy, 0, image.height - 1);
     }
 
-    NsPixel::PixPos pos;
+    Pixel::PixPos pos;
     pos.x = static_cast<unsigned int>(cx);
     pos.y = static_cast<unsigned int>(cy);
-    NsPixel::getPixValueByFormat(const_cast<unsigned char*>(image.data),
+    Pixel::GetPixValueByFormat(const_cast<unsigned char*>(image.data),
                                   static_cast<unsigned int>(image.width),
                                   static_cast<unsigned int>(image.height),
                                   pv, pos, image.format);
     return pv;
 }
 
-void WritePixel(ImageBufferView& image, int x, int y, const NsPixel::PixValue& value)
+void WritePixel(ImageBufferView& image, int x, int y, const Pixel::PixValue& value)
 {
     if (!IsInBounds(image, x, y))
         return;
-    NsPixel::PixPos pos;
+    Pixel::PixPos pos;
     pos.x = static_cast<unsigned int>(x);
     pos.y = static_cast<unsigned int>(y);
-    NsPixel::setPixValueByFormat(image.data,
+    Pixel::SetPixValueByFormat(image.data,
                                   static_cast<unsigned int>(image.width),
                                   static_cast<unsigned int>(image.height),
-                                  const_cast<NsPixel::PixValue&>(value), pos, image.format);
+                                  const_cast<Pixel::PixValue&>(value), pos, image.format);
 }
 
-NsPixel::PixValue SampleNearest(const ConstImageBufferView& image, float x, float y, BorderMode borderMode, unsigned char fillValue)
+Pixel::PixValue SampleNearest(const ImageBufferView& image, float x, float y, BorderMode borderMode, unsigned char fillValue)
 {
     int ix = static_cast<int>(std::round(x));
     int iy = static_cast<int>(std::round(y));
     return ReadPixel(image, ix, iy, borderMode, fillValue);
 }
 
-NsPixel::PixValue SampleBilinear(const ConstImageBufferView& image, float x, float y, BorderMode borderMode, unsigned char fillValue)
+Pixel::PixValue SampleBilinear(const ImageBufferView& image, float x, float y, BorderMode borderMode, unsigned char fillValue)
 {
     int ix = static_cast<int>(std::floor(x));
     int iy = static_cast<int>(std::floor(y));
     float fx = x - ix;
     float fy = y - iy;
 
-    NsPixel::PixValue p00 = ReadPixel(image, ix,     iy,     borderMode, fillValue);
-    NsPixel::PixValue p10 = ReadPixel(image, ix + 1, iy,     borderMode, fillValue);
-    NsPixel::PixValue p01 = ReadPixel(image, ix,     iy + 1, borderMode, fillValue);
-    NsPixel::PixValue p11 = ReadPixel(image, ix + 1, iy + 1, borderMode, fillValue);
+    Pixel::PixValue p00 = ReadPixel(image, ix,     iy,     borderMode, fillValue);
+    Pixel::PixValue p10 = ReadPixel(image, ix + 1, iy,     borderMode, fillValue);
+    Pixel::PixValue p01 = ReadPixel(image, ix,     iy + 1, borderMode, fillValue);
+    Pixel::PixValue p11 = ReadPixel(image, ix + 1, iy + 1, borderMode, fillValue);
 
-    NsPixel::PixValue result;
+    Pixel::PixValue result;
     result.x = ClampToByte((p00.x * (1-fx) + p10.x * fx) * (1-fy) + (p01.x * (1-fx) + p11.x * fx) * fy);
     result.y = ClampToByte((p00.y * (1-fx) + p10.y * fx) * (1-fy) + (p01.y * (1-fx) + p11.y * fx) * fy);
     result.z = ClampToByte((p00.z * (1-fx) + p10.z * fx) * (1-fy) + (p01.z * (1-fx) + p11.z * fx) * fy);
@@ -129,7 +119,7 @@ NsPixel::PixValue SampleBilinear(const ConstImageBufferView& image, float x, flo
     return result;
 }
 
-NsPixel::PixValue SampleBicubic(const ConstImageBufferView& image, float x, float y, BorderMode borderMode, unsigned char fillValue)
+Pixel::PixValue SampleBicubic(const ImageBufferView& image, float x, float y, BorderMode borderMode, unsigned char fillValue)
 {
     int ix = static_cast<int>(std::floor(x));
     int iy = static_cast<int>(std::floor(y));
@@ -159,7 +149,7 @@ NsPixel::PixValue SampleBicubic(const ConstImageBufferView& image, float x, floa
             float w = wx * wy;
             if (std::fabs(w) < 1e-6f) continue;
 
-            NsPixel::PixValue p = ReadPixel(image, ix + sx, iy + sy, borderMode, fillValue);
+            Pixel::PixValue p = ReadPixel(image, ix + sx, iy + sy, borderMode, fillValue);
             xValue += p.x * w;
             yValue += p.y * w;
             zValue += p.z * w;
@@ -167,7 +157,7 @@ NsPixel::PixValue SampleBicubic(const ConstImageBufferView& image, float x, floa
         }
     }
 
-    NsPixel::PixValue result;
+    Pixel::PixValue result;
     result.x = ClampToByte(xValue);
     result.y = ClampToByte(yValue);
     result.z = ClampToByte(zValue);
@@ -175,7 +165,7 @@ NsPixel::PixValue SampleBicubic(const ConstImageBufferView& image, float x, floa
     return result;
 }
 
-NsPixel::PixValue SampleImage(const ConstImageBufferView& image, float x, float y, Interpolation interpolation, BorderMode borderMode, unsigned char fillValue)
+Pixel::PixValue SampleImage(const ImageBufferView& image, float x, float y, Interpolation interpolation, BorderMode borderMode, unsigned char fillValue)
 {
     switch (interpolation)
     {
@@ -190,4 +180,4 @@ NsPixel::PixValue SampleImage(const ConstImageBufferView& image, float x, float 
     }
 }
 
-} // namespace NsProcess
+} // namespace ImageProcess

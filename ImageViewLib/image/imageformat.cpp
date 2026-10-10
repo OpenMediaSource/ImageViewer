@@ -7,20 +7,20 @@
 
 #include "imageformat.h"
 #include "log.h"
-namespace NsFormat
+namespace Format
 {
 
-	typedef struct _FormatDesCription
+	struct FormatDescription
 	{
 		int format;
 		int bits;
 		int depth;
 		int planes;
-		std::vector<std::string> subfix;
+		std::vector<std::string> extensions;
 		// Default: readable and writable. Overridden per entry below for
 		// decode-only formats and for optional codecs that may be absent.
 		unsigned int caps = FORMAT_CAP_READ | FORMAT_CAP_WRITE;
-	}FormatDesCription;
+	};
 
 	// Capability shortcuts for codecs gated at build time. The HAS_* macros
 	// reach this translation unit through the ImageView target's link
@@ -41,7 +41,7 @@ namespace NsFormat
 #define CAP_RAW (FORMAT_CAP_NONE)
 #endif
 
-	std::map<std::string, FormatDesCription> formatStringMap = {
+	std::map<std::string, FormatDescription> formatStringMap = {
 		{"PNG", {IMAGE_FORMAT_PNG,-1,8,1, {"png"}}},
 		{"JPEG", {IMAGE_FORMAT_JPEG,-1,8,1, {"jpg", "jpeg", "jpe", "jfif"}}},
 		{"BMP", {IMAGE_FORMAT_BMP,-1,8,1, {"bmp", "dib"}}},
@@ -185,21 +185,21 @@ namespace NsFormat
 		return a_lower == b_lower;
 	}
 
-	std::vector<int> querySupportFormats()
+	std::vector<int> QuerySupportFormats()
 	{
 		std::vector<int> suppotedFmts;
 		suppotedFmts.clear();
-		std::map<std::string, FormatDesCription>::iterator it;
+		std::map<std::string, FormatDescription>::iterator it;
 		for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)
 		{
-			FormatDesCription des = it->second;
+			FormatDescription des = it->second;
 			suppotedFmts.push_back(des.format);
 		}
 		return suppotedFmts;
 	}
-	unsigned int getFormatCapability(int format)
+	unsigned int GetFormatCapability(int format)
 	{
-		std::map<std::string, FormatDesCription>::iterator it;
+		std::map<std::string, FormatDescription>::iterator it;
 		for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)
 		{
 			if (it->second.format == format)
@@ -207,18 +207,18 @@ namespace NsFormat
 		}
 		return FORMAT_CAP_NONE;
 	}
-	bool isFormatReadable(int format)
+	bool IsFormatReadable(int format)
 	{
-		return (getFormatCapability(format) & FORMAT_CAP_READ) != 0;
+		return (GetFormatCapability(format) & FORMAT_CAP_READ) != 0;
 	}
-	bool isFormatWritable(int format)
+	bool IsFormatWritable(int format)
 	{
-		return (getFormatCapability(format) & FORMAT_CAP_WRITE) != 0;
+		return (GetFormatCapability(format) & FORMAT_CAP_WRITE) != 0;
 	}
-	std::vector<int> queryReadableFormats()
+	std::vector<int> QueryReadableFormats()
 	{
 		std::vector<int> formats;
-		std::map<std::string, FormatDesCription>::iterator it;
+		std::map<std::string, FormatDescription>::iterator it;
 		for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)
 		{
 			if (it->second.caps & FORMAT_CAP_READ)
@@ -226,10 +226,10 @@ namespace NsFormat
 		}
 		return formats;
 	}
-	std::vector<int> queryWritableFormats()
+	std::vector<int> QueryWritableFormats()
 	{
 		std::vector<int> formats;
-		std::map<std::string, FormatDesCription>::iterator it;
+		std::map<std::string, FormatDescription>::iterator it;
 		for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)
 		{
 			if (it->second.caps & FORMAT_CAP_WRITE)
@@ -237,7 +237,7 @@ namespace NsFormat
 		}
 		return formats;
 	}
-	int getFormatIndexIn(const std::vector<int>& formats, int format)
+	int GetFormatIndexIn(const std::vector<int>& formats, int format)
 	{
 		for (size_t i = 0; i < formats.size(); i++)
 		{
@@ -246,17 +246,17 @@ namespace NsFormat
 		}
 		return -1;
 	}
-	bool isNormalFormat(int format)
+	bool IsNormalFormat(int format)
 	{
 		return (format >= IMAGE_FORMAT_NONE) && (format <= IMAGE_FORMAT_NORMAL_MAX);
 	}
-	bool isYUVFormat(int format)
+	bool IsYUVFormat(int format)
 	{
 		return (format > IMAGE_FORMAT_NORMAL_MAX) && (format < IMAGE_FORMAT_YUV_MAX);
 	}
 	// Returns true and the block width/height (w x h) for NV12 Tiled variants;
 	// returns false if the format is not a tiled NV12.
-	bool getTiledBlockSize(int format, int& w, int& h)
+	bool GetTiledBlockSize(int format, int& w, int& h)
 	{
 		switch (format)
 		{
@@ -276,12 +276,12 @@ namespace NsFormat
 		default:                            w = 0;   h = 0;   return false;
 		}
 	}
-	bool isTiledFormat(int format)
+	bool IsTiledFormat(int format)
 	{
 		int w, h;
-		return getTiledBlockSize(format, w, h);
+		return GetTiledBlockSize(format, w, h);
 	}
-	bool isTiledPaddedFormat(int format)
+	bool IsTiledPaddedFormat(int format)
 	{
 		switch (format)
 		{
@@ -297,7 +297,7 @@ namespace NsFormat
 			return false;
 		}
 	}
-	unsigned int nextPow2(unsigned int v)
+	unsigned int NextPow2(unsigned int v)
 	{
 		if (v <= 1)
 		{
@@ -311,7 +311,7 @@ namespace NsFormat
 		v |= v >> 16;
 		return v + 1;
 	}
-	unsigned int mortonEncode2D(unsigned int x, unsigned int y, int xBits, int yBits)
+	unsigned int MortonEncode2D(unsigned int x, unsigned int y, int xBits, int yBits)
 	{
 		unsigned int index = 0;
 		for (int k = 0; k < xBits; k++)
@@ -330,39 +330,39 @@ namespace NsFormat
 		}
 		return index;
 	}
-	bool isRGBFormat(int format)
+	bool IsRGBFormat(int format)
 	{
 		return (format > IMAGE_FORMAT_YUV_MAX) && (format < IMAGE_FORMAT_RGB_MAX);
 	}
-	bool isGRAYFormat(int format)
+	bool IsGRAYFormat(int format)
 	{
 		return (format > IMAGE_FORMAT_RGB_MAX) && (format < IMAGE_FORMAT_GRAY_MAX);
 	}
-	bool isRAWFormat(int format)
+	bool IsRAWFormat(int format)
 	{
 		return (format > IMAGE_FORMAT_GRAY_MAX) && (format < IMAGE_FORMAT_BAYER_MAX);
 	}
-	int mapStringToFormat(std::string value)
+	int MapStringToFormat(std::string value)
 	{
-		std::map<std::string, FormatDesCription>::iterator it;
+		std::map<std::string, FormatDescription>::iterator it;
 		for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)
 		{
 			if (iequals(it->first, value))
 			{
-				FormatDesCription des = it->second;
+				FormatDescription des = it->second;
 
 				return des.format;
 			}
 		}
 		return -1;
 	}
-	int getIndexFromFormat(int value)
+	int GetIndexFromFormat(int value)
 	{
 		int index = 0;
-		std::map<std::string, FormatDesCription>::iterator it;
+		std::map<std::string, FormatDescription>::iterator it;
 		for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)
 		{
-			FormatDesCription des = it->second;
+			FormatDescription des = it->second;
 			if (des.format == value)
 			{
 				return index;
@@ -371,25 +371,25 @@ namespace NsFormat
 		}
 		return index;
 	}
-	std::vector<std::string> getSubfixFromFormat(int value)
+	std::vector<std::string> GetExtensionsFromFormat(int value)
 	{
-		std::map<std::string, FormatDesCription>::iterator it;
+		std::map<std::string, FormatDescription>::iterator it;
 		for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)
 		{
-			FormatDesCription des = it->second;
+			FormatDescription des = it->second;
 			if (des.format == value)
 			{
-				return des.subfix;
+				return des.extensions;
 			}
 		}
 		return {};
 	}
-	std::string mapFormatToString(int value)
+	std::string MapFormatToString(int value)
 	{
-		std::map<std::string, FormatDesCription>::iterator it;
+		std::map<std::string, FormatDescription>::iterator it;
 		for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)
 		{
-			FormatDesCription des = it->second;
+			FormatDescription des = it->second;
 			if (des.format == value)
 			{
 				return it->first;
@@ -397,26 +397,26 @@ namespace NsFormat
 		}
 		return "";
 	}
-	unsigned int getImageDepth(int format)
+	unsigned int GetImageDepth(int format)
 	{
-		std::map<std::string, FormatDesCription>::iterator it;
+		std::map<std::string, FormatDescription>::iterator it;
 		for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)
 		{
-			FormatDesCription des = it->second;
+			FormatDescription des = it->second;
 			if (des.format == format)
 			{
 				return des.depth;
 			}
 		}
-		LOGI("unkown format");
+		LOGI("unknown format");
 		return 0;
 	}
-	unsigned int getImageBitsPerPix(int format)
+	unsigned int GetImageBitsPerPix(int format)
 	{
-		std::map<std::string, FormatDesCription>::iterator it;
+		std::map<std::string, FormatDescription>::iterator it;
 		for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)
 		{
-			FormatDesCription des = it->second;
+			FormatDescription des = it->second;
 			if (des.format == format)
 			{
 				if (des.bits <= 0)
@@ -427,7 +427,7 @@ namespace NsFormat
 				return des.bits;
 			}
 		}
-		LOGI("unkown format");
+		LOGI("unknown format");
 		return 0;
 #if 0
 		unsigned int bitsPerPix = 0;
@@ -541,39 +541,39 @@ namespace NsFormat
 			bitsPerPix = 16;
 			break;
 		default:
-			LOGI("unkown format");
+			LOGI("unknown format");
 			break;
 		}
 		return bitsPerPix;
 #endif
 	}
 #define ALIGN_UP(x, align) (((x) + (align) - 1) / (align) * (align))
-	unsigned int getImageStride(int format, int width, int alignemnt)
+	unsigned int GetImageStride(int format, int width, int alignment)
 	{
-		std::map<std::string, FormatDesCription>::iterator it;
+		std::map<std::string, FormatDescription>::iterator it;
 		for (it = formatStringMap.begin(); it != formatStringMap.end(); it++)
 		{
-			FormatDesCription des = it->second;
+			FormatDescription des = it->second;
 			if (des.format == format)
 			{
-				int bits = getImageBitsPerPix(format);
-				return ALIGN_UP(width * bits / 8, alignemnt);
+				int bits = GetImageBitsPerPix(format);
+				return ALIGN_UP(width * bits / 8, alignment);
 			}
 		}
-		LOGI("unkown format");
+		LOGI("unknown format");
 		return 0;
 #if 0
-		unsigned int	stride = ALIGN_UP(width, alignemnt);
+		unsigned int	stride = ALIGN_UP(width, alignment);
 		switch (format)
 		{
 			// YUV444 series
 		case IMAGE_FORMAT_YUV:
 		case IMAGE_FORMAT_RGB24:
 		case IMAGE_FORMAT_BGR24:
-			stride = ALIGN_UP(width * 3, alignemnt);
+			stride = ALIGN_UP(width * 3, alignment);
 			break;
 		case IMAGE_FORMAT_AYUV:
-			stride = ALIGN_UP(width * 4, alignemnt);
+			stride = ALIGN_UP(width * 4, alignment);
 			break;
 		case IMAGE_FORMAT_P208:
 		case IMAGE_FORMAT_422H:
@@ -602,7 +602,7 @@ namespace NsFormat
 		case IMAGE_FORMAT_BAYER8_BGGR:
 		case IMAGE_FORMAT_BAYER8_GRBG:
 		case IMAGE_FORMAT_AI44:
-			stride = ALIGN_UP(width, alignemnt);
+			stride = ALIGN_UP(width, alignment);
 			break;
 		case IMAGE_FORMAT_YUY2:
 		case IMAGE_FORMAT_VYUY:
@@ -629,7 +629,7 @@ namespace NsFormat
 		case IMAGE_FORMAT_BAYER16_GBRG:
 		case IMAGE_FORMAT_BAYER16_BGGR:
 		case IMAGE_FORMAT_BAYER16_GRBG:
-			stride = ALIGN_UP(width * 2, alignemnt);
+			stride = ALIGN_UP(width * 2, alignment);
 			break;
 		case IMAGE_FORMAT_RGBA:
 		case IMAGE_FORMAT_BGRA:
@@ -641,34 +641,34 @@ namespace NsFormat
 		case IMAGE_FORMAT_XBGR:
 		case IMAGE_FORMAT_AR30:
 		case IMAGE_FORMAT_AB30:
-			stride = ALIGN_UP(width * 4, alignemnt);
+			stride = ALIGN_UP(width * 4, alignment);
 			break;
 		case IMAGE_FORMAT_ARGB64:
 		case IMAGE_FORMAT_ABGR64:
-			stride = ALIGN_UP(width * 8, alignemnt);
+			stride = ALIGN_UP(width * 8, alignment);
 			break;
 		default:
-			LOGI("unkown format");
+			LOGI("unknown format");
 			break;
 		}
 		return stride;
 #endif
 	}
-	unsigned int caculateImageSize(unsigned int width, unsigned int height, int format)
+	unsigned int CalculateImageSize(unsigned int width, unsigned int height, int format)
 	{
 		// Morton-swizzled NV12: the buffer holds two separate planes. Each
 		// plane is a pow2-extended tile grid (allocX x allocY blocks); tiles
 		// are Morton-ordered and pixels inside a tile are Morton-swizzled.
 		// The UV plane follows the Y plane contiguously and is half its size.
-		if (isTiledFormat(format))
+		if (IsTiledFormat(format))
 		{
 			int bw = 0, bh = 0;
-			if (!getTiledBlockSize(format, bw, bh) || width == 0 || height == 0)
+			if (!GetTiledBlockSize(format, bw, bh) || width == 0 || height == 0)
 			{
 				LOGI(" unsupport image size");
 				return 0;
 			}
-			if (!isTiledPaddedFormat(format) &&
+			if (!IsTiledPaddedFormat(format) &&
 				((width % bw) != 0 || (height % bh) != 0))
 			{
 				LOGI("NV12 Tiled %d requires width/height divisible by %d/%d", format, bw, bh);
@@ -676,8 +676,8 @@ namespace NsFormat
 			}
 			const uint64_t tilesX = ((uint64_t)width + bw - 1) / bw;
 			const uint64_t tilesY = ((uint64_t)height + bh - 1) / bh;
-			const uint64_t allocX = nextPow2((unsigned int)tilesX);
-			const uint64_t allocY = nextPow2((unsigned int)tilesY);
+			const uint64_t allocX = NextPow2((unsigned int)tilesX);
+			const uint64_t allocY = NextPow2((unsigned int)tilesY);
 			const uint64_t yPlaneBytes = allocX * allocY * (uint64_t)bw * bh;
 			const uint64_t totalBytes = yPlaneBytes + yPlaneBytes / 2;
 			if (totalBytes > (uint64_t)UINT32_MAX)
@@ -687,7 +687,7 @@ namespace NsFormat
 			}
 			return (unsigned int)totalBytes;
 		}
-		unsigned int bitsPerPix = getImageBitsPerPix(format);
+		unsigned int bitsPerPix = GetImageBitsPerPix(format);
 		if (bitsPerPix == 0)
 		{
 			LOGI(" unsupport image size");

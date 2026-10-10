@@ -1,8 +1,8 @@
-#include "imagerotate.h"
+#include "imageprocess.h"
 #include "imagecommon.h"
 #include <cmath>
 
-namespace NsProcess
+namespace ImageProcess
 {
 
 static int NormalizeRightAngle(float angleDegrees)
@@ -19,7 +19,7 @@ static bool IsRightAngle(float angleDegrees)
     return angle == 0 || angle == 90 || angle == 180 || angle == 270;
 }
 
-static int RotateRightAngle(const ConstImageBufferView& src, ImageBufferView& dst, int angle)
+static int RotateRightAngle(const ImageBufferView& src, ImageBufferView& dst, int angle)
 {
     if (angle == 0)
     {
@@ -63,7 +63,7 @@ static int RotateRightAngle(const ConstImageBufferView& src, ImageBufferView& ds
     return -1;
 }
 
-int RotateImage(const ConstImageBufferView& src, ImageBufferView& dst, const RotateOptions& options)
+int RotateImage(const ImageBufferView& src, ImageBufferView& dst, const RotateOptions& options)
 {
     if (!ValidateImage(src) || !ValidateImage(dst))
         return -1;
@@ -92,7 +92,7 @@ int RotateImage(const ConstImageBufferView& src, ImageBufferView& dst, const Rot
             float srcX = cosA * dx - sinA * dy + srcCenterX;
             float srcY = sinA * dx + cosA * dy + srcCenterY;
 
-            NsPixel::PixValue value = SampleImage(src, srcX, srcY, options.interpolation,
+            Pixel::PixValue value = SampleImage(src, srcX, srcY, options.interpolation,
                                                   options.borderMode, options.fillValue);
             WritePixel(dst, x, y, value);
         }
@@ -101,4 +101,4 @@ int RotateImage(const ConstImageBufferView& src, ImageBufferView& dst, const Rot
     return 0;
 }
 
-} // namespace NsProcess
+} // namespace ImageProcess

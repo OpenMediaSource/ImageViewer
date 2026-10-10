@@ -36,8 +36,8 @@ namespace Application
     {
         std::string pathA;                  // value copies
         std::string pathB;
-        NsImage::Mat imgA;                  // shallow copies: shared_ptr keeps
-        NsImage::Mat imgB;                  //   the pixel data alive
+        Image::Mat imgA;                  // shallow copies: shared_ptr keeps
+        Image::Mat imgB;                  //   the pixel data alive
         bool hasA = false;                  // image loaded at spawn time
         bool hasB = false;
         std::atomic<float> progress{ 0.0f };
@@ -67,23 +67,23 @@ namespace Application
     // Normalize a display Mat to 8-bit RGBA (gray/RGB are expanded, alpha
     // forced to 0xFF). 4-channel input is returned as-is (shared data).
     // Returns an empty Mat for unsupported inputs.
-    static NsImage::Mat ToRgbaMat(const NsImage::Mat& src)
+    static Image::Mat ToRgbaMat(const Image::Mat& src)
     {
-        if (src.empty() || src.depth() != NsImage::CV_8U)
-            return NsImage::Mat();
-        const int ch = src.channels();
+        if (src.Empty() || src.Depth() != Image::CV_8U)
+            return Image::Mat();
+        const int ch = src.Channels();
         if (ch == 4)
             return src;
         if (ch != 1 && ch != 3)
-            return NsImage::Mat();
+            return Image::Mat();
 
-        const int cols = src.cols();
-        const int rows = src.rows();
-        NsImage::Mat dst(cols, rows, 4, NsImage::CV_8U);
+        const int cols = src.Cols();
+        const int rows = src.Rows();
+        Image::Mat dst(cols, rows, 4, Image::CV_8U);
 
-        const int srcStep = src.step();
-        const unsigned char* sp = src.ptr<unsigned char>(0);
-        unsigned char* dp = dst.data();
+        const int srcStep = src.Step();
+        const unsigned char* sp = src.Ptr<unsigned char>(0);
+        unsigned char* dp = dst.Data();
         for (int r = 0; r < rows; ++r)
         {
             const unsigned char* srow = sp + (size_t)r * (size_t)srcStep;
@@ -141,37 +141,37 @@ namespace Application
 
         cmp->wp = wp;
         cmp->worker = std::thread([](VerifyWorkerParams* p) {
-            NsProcess::VerifyResult& r = p->result;
+            ImageProcess::VerifyResult& r = p->result;
 
             // ---- file level: streaming MD5 + byte diff scan ----
-            NsProcess::CompareFiles(p->pathA, p->pathB, p->opts, &r,
+            ImageProcess::CompareFiles(p->pathA, p->pathB, p->opts, &r,
                 &p->progress, &p->cancel);
 
             // ---- pixel level: only when both images were loaded at spawn ----
             if (!p->cancel.load() && p->hasA && p->hasB &&
-                !p->imgA.empty() && !p->imgB.empty())
+                !p->imgA.Empty() && !p->imgB.Empty())
             {
-                NsImage::Mat ra = ToRgbaMat(p->imgA);
-                NsImage::Mat rb = ToRgbaMat(p->imgB);
-                if (!ra.empty() && !rb.empty())
+                Image::Mat ra = ToRgbaMat(p->imgA);
+                Image::Mat rb = ToRgbaMat(p->imgB);
+                if (!ra.Empty() && !rb.Empty())
                 {
-                    const size_t bytesA = (size_t)ra.step() * (size_t)ra.rows();
-                    const size_t bytesB = (size_t)rb.step() * (size_t)rb.rows();
-                    NsUtils::Md5::Digest(ra.data(), bytesA, r.pixelMd5A);
-                    NsUtils::Md5::Digest(rb.data(), bytesB, r.pixelMd5B);
+                    const size_t bytesA = (size_t)ra.Step() * (size_t)ra.Rows();
+                    const size_t bytesB = (size_t)rb.Step() * (size_t)rb.Rows();
+                    ImageUtils::MD5::Digest(ra.Data(), bytesA, r.pixelMd5A);
+                    ImageUtils::MD5::Digest(rb.Data(), bytesB, r.pixelMd5B);
 
-                    NsProcess::ConstImageBufferView va;
-                    va.data = ra.data();
-                    va.width = ra.cols();
-                    va.height = ra.rows();
-                    va.format = NsFormat::IMAGE_FORMAT_RGBA;
-                    NsProcess::ConstImageBufferView vb;
-                    vb.data = rb.data();
-                    vb.width = rb.cols();
-                    vb.height = rb.rows();
-                    vb.format = NsFormat::IMAGE_FORMAT_RGBA;
+                    ImageProcess::ImageBufferView va;
+                    va.data = ra.Data();
+                    va.width = ra.Cols();
+                    va.height = ra.Rows();
+                    va.format = Format::IMAGE_FORMAT_RGBA;
+                    ImageProcess::ImageBufferView vb;
+                    vb.data = rb.Data();
+                    vb.width = rb.Cols();
+                    vb.height = rb.Rows();
+                    vb.format = Format::IMAGE_FORMAT_RGBA;
 
-                    NsProcess::ComparePixels(va, vb, 0, &r.pixelStats);
+                    ImageProcess::ComparePixels(va, vb, 0, &r.pixelStats);
                     r.pixelValid = true;
                 }
             }
@@ -202,21 +202,21 @@ namespace Application
     // Lifecycle
     // ========================================================================
 
-    void OpenCompareWindow(AppContext* APPCtx)
+    void OpenCompareWindow(AppContext* appCtx)
     {
-        if (APPCtx == nullptr || APPCtx->compareCtx != nullptr)
+        if (appCtx == nullptr || appCtx->compareCtx != nullptr)
             return;
-        APPCtx->compareCtx = new CompareContext();
+        appCtx->compareCtx = new CompareContext();
     }
 
-    void CloseCompareWindow(AppContext* APPCtx)
+    void CloseCompareWindow(AppContext* appCtx)
     {
-        if (APPCtx == nullptr || APPCtx->compareCtx == nullptr)
+        if (appCtx == nullptr || appCtx->compareCtx == nullptr)
             return;
-        CompareContext* cmp = (CompareContext*)APPCtx->compareCtx;
+        CompareContext* cmp = (CompareContext*)appCtx->compareCtx;
         CancelVerifyWorker(cmp);
         delete cmp;
-        APPCtx->compareCtx = nullptr;
+        appCtx->compareCtx = nullptr;
     }
 
     // ========================================================================
@@ -225,7 +225,7 @@ namespace Application
 
     static void RenderVerifyReport(CompareContext* cmp)
     {
-        const NsProcess::VerifyResult& r = cmp->result;
+        const ImageProcess::VerifyResult& r = cmp->result;
 
         const ImVec4 colOk(0.30f, 0.85f, 0.35f, 1.0f);
         const ImVec4 colWarn(0.90f, 0.75f, 0.20f, 1.0f);
@@ -270,17 +270,17 @@ namespace Application
             ImGui::TableNextColumn();
             {
                 ImGui::PushID("md5A");
-                ImGui::TextUnformatted(NsUtils::Md5::ToHex(r.fileMd5A).c_str());
+                ImGui::TextUnformatted(ImageUtils::MD5::ToHex(r.fileMd5A).c_str());
                 if (ImGui::SmallButton(_T("Copy")))
-                    ImGui::SetClipboardText(NsUtils::Md5::ToHex(r.fileMd5A).c_str());
+                    ImGui::SetClipboardText(ImageUtils::MD5::ToHex(r.fileMd5A).c_str());
                 ImGui::PopID();
             }
             ImGui::TableNextColumn();
             {
                 ImGui::PushID("md5B");
-                ImGui::TextUnformatted(NsUtils::Md5::ToHex(r.fileMd5B).c_str());
+                ImGui::TextUnformatted(ImageUtils::MD5::ToHex(r.fileMd5B).c_str());
                 if (ImGui::SmallButton(_T("Copy")))
-                    ImGui::SetClipboardText(NsUtils::Md5::ToHex(r.fileMd5B).c_str());
+                    ImGui::SetClipboardText(ImageUtils::MD5::ToHex(r.fileMd5B).c_str());
                 ImGui::PopID();
             }
             ImGui::TableNextColumn();
@@ -294,15 +294,15 @@ namespace Application
             {
                 ImGui::TableNextColumn();
                 ImGui::PushID("pmd5A");
-                ImGui::TextUnformatted(NsUtils::Md5::ToHex(r.pixelMd5A).c_str());
+                ImGui::TextUnformatted(ImageUtils::MD5::ToHex(r.pixelMd5A).c_str());
                 if (ImGui::SmallButton(_T("Copy")))
-                    ImGui::SetClipboardText(NsUtils::Md5::ToHex(r.pixelMd5A).c_str());
+                    ImGui::SetClipboardText(ImageUtils::MD5::ToHex(r.pixelMd5A).c_str());
                 ImGui::PopID();
                 ImGui::TableNextColumn();
                 ImGui::PushID("pmd5B");
-                ImGui::TextUnformatted(NsUtils::Md5::ToHex(r.pixelMd5B).c_str());
+                ImGui::TextUnformatted(ImageUtils::MD5::ToHex(r.pixelMd5B).c_str());
                 if (ImGui::SmallButton(_T("Copy")))
-                    ImGui::SetClipboardText(NsUtils::Md5::ToHex(r.pixelMd5B).c_str());
+                    ImGui::SetClipboardText(ImageUtils::MD5::ToHex(r.pixelMd5B).c_str());
                 ImGui::PopID();
                 ImGui::TableNextColumn();
                 ImGui::TextColored(pixelMd5Equal ? colOk : colBad, "%s",
@@ -348,7 +348,7 @@ namespace Application
                     _T("Common part identical, file sizes differ"));
             }
 
-            if (!r.diffSamples.empty())
+            if (!r.diffSamples.Empty())
             {
                 if (ImGui::BeginTable("##cmpSamples", 3, tableFlags))
                 {
@@ -360,7 +360,7 @@ namespace Application
                     const size_t show = count > 16 ? 16 : count;
                     for (size_t i = 0; i < show; ++i)
                     {
-                        const NsProcess::ByteDiffSample& s = r.diffSamples[i];
+                        const ImageProcess::ByteDiffSample& s = r.diffSamples[i];
                         ImGui::TableNextRow();
                         ImGui::TableNextColumn();
                         ImGui::Text("0x%llX", s.offset);
@@ -381,7 +381,7 @@ namespace Application
         ImGui::Separator();
         if (r.pixelValid)
         {
-            const NsProcess::CompareStats& ps = r.pixelStats;
+            const ImageProcess::CompareStats& ps = r.pixelStats;
             ImGui::Text("%s: %d x %d %s", _T("Pixels compared"),
                 ps.intersectW, ps.intersectH, _T("(intersection)"));
             ImGui::Text("%s: %d   %s: %.3f   RMS: %.3f",
@@ -426,11 +426,11 @@ namespace Application
         }
     }
 
-    void RenderCompareWindow(AppContext* APPCtx)
+    void RenderCompareWindow(AppContext* appCtx)
     {
-        if (APPCtx == nullptr || APPCtx->compareCtx == nullptr)
+        if (appCtx == nullptr || appCtx->compareCtx == nullptr)
             return;
-        CompareContext* cmp = (CompareContext*)APPCtx->compareCtx;
+        CompareContext* cmp = (CompareContext*)appCtx->compareCtx;
 
         // ------------------------------------------------------------------
         // Poll a finished worker (also runs while the window is collapsed).
@@ -448,14 +448,14 @@ namespace Application
                 // loading — auto re-run once both are loaded. Bounded: empty
                 // Mats (failed loads) never trigger the retry.
                 if (!cmp->result.pixelValid &&
-                    SlotIsValid(APPCtx, cmp->slotA) && SlotIsValid(APPCtx, cmp->slotB))
+                    SlotIsValid(appCtx, cmp->slotA) && SlotIsValid(appCtx, cmp->slotB))
                 {
-                    NsImage::Mat ia, ib;
+                    Image::Mat ia, ib;
                     std::string pa, pb;
                     bool la = false, lb = false;
-                    if (QueryImageForCompare(APPCtx, cmp->slotA, &pa, &ia, &la) &&
-                        QueryImageForCompare(APPCtx, cmp->slotB, &pb, &ib, &lb) &&
-                        la && lb && !ia.empty() && !ib.empty())
+                    if (QueryImageForCompare(appCtx, cmp->slotA, &pa, &ia, &la) &&
+                        QueryImageForCompare(appCtx, cmp->slotB, &pb, &ib, &lb) &&
+                        la && lb && !ia.Empty() && !ib.Empty())
                     {
                         cmp->verifyDirty = true;
                     }
@@ -469,9 +469,9 @@ namespace Application
         // Auto-run when sources/options changed and both slots are valid.
         // ------------------------------------------------------------------
         if (cmp->wp == nullptr && cmp->verifyDirty &&
-            SlotIsValid(APPCtx, cmp->slotA) && SlotIsValid(APPCtx, cmp->slotB))
+            SlotIsValid(appCtx, cmp->slotA) && SlotIsValid(appCtx, cmp->slotB))
         {
-            SpawnVerifyWorker(APPCtx, cmp);
+            SpawnVerifyWorker(appCtx, cmp);
         }
 
         // ------------------------------------------------------------------
@@ -488,7 +488,7 @@ namespace Application
         }
         else
         {
-            std::vector<CompareImageEntry> entries = QueryOpenImages(APPCtx);
+            std::vector<CompareImageEntry> entries = QueryOpenImages(appCtx);
 
             auto currentLabel = [&](int slot) -> std::string {
                 if (slot < 0)
@@ -574,8 +574,8 @@ namespace Application
             }
             else
             {
-                const bool canRun = SlotIsValid(APPCtx, cmp->slotA) &&
-                    SlotIsValid(APPCtx, cmp->slotB);
+                const bool canRun = SlotIsValid(appCtx, cmp->slotA) &&
+                    SlotIsValid(appCtx, cmp->slotB);
                 if (!canRun)
                     ImGui::BeginDisabled();
                 if (ImGui::Button(_T("Run")))
@@ -596,7 +596,7 @@ namespace Application
         }
 
         if (!windowOpen)
-            CloseCompareWindow(APPCtx);
+            CloseCompareWindow(appCtx);
     }
 
     // ========================================================================
@@ -604,34 +604,34 @@ namespace Application
     // (the full definition is private to app.cpp; compare.cpp only sees the
     // entries/snapshots declared in compare.h).
     // ========================================================================
-    std::vector<CompareImageEntry> QueryOpenImages(AppContext* APPCtx)
+    std::vector<CompareImageEntry> QueryOpenImages(AppContext* appCtx)
     {
         std::vector<CompareImageEntry> list;
-        for (std::size_t i = 0; i < APPCtx->imageBits.size(); ++i)
+        for (std::size_t i = 0; i < appCtx->imageBits.size(); ++i)
         {
-            if (!APPCtx->imageBits.test(i))
+            if (!appCtx->imageBits.test(i))
                 continue;
-            ImageContext* imgCtx = APPCtx->imageContext[i];
+            ImageContext* imgCtx = appCtx->imageContext[i];
             if (imgCtx == nullptr)
                 continue;
             CompareImageEntry entry;
             entry.slot = (int)i;
             entry.imageID = imgCtx->imageID;
-            entry.fileName = NsUtils::getFileName(imgCtx->path);
+            entry.fileName = ImageUtils::GetFileName(imgCtx->path);
             entry.loaded = imgCtx->hasImageLoaded;
             list.push_back(entry);
         }
         return list;
     }
 
-    bool QueryImageForCompare(AppContext* APPCtx, int slot,
-        std::string* outPath, NsImage::Mat* outImage, bool* outLoaded)
+    bool QueryImageForCompare(AppContext* appCtx, int slot,
+        std::string* outPath, Image::Mat* outImage, bool* outLoaded)
     {
         if (slot < 0 || slot >= MAX_IMAGE_WINDOW_COUNT)
             return false;
-        if (!APPCtx->imageBits.test((std::size_t)slot))
+        if (!appCtx->imageBits.test((std::size_t)slot))
             return false;
-        ImageContext* imgCtx = APPCtx->imageContext[slot];
+        ImageContext* imgCtx = appCtx->imageContext[slot];
         if (imgCtx == nullptr)
             return false;
         if (outPath)

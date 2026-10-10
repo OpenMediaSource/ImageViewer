@@ -21,13 +21,13 @@
 
 namespace {
 
-    inline uint32_t rdU32LE(const unsigned char* p)
+    inline uint32_t RdU32LE(const unsigned char* p)
     {
         return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) |
                (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
     }
 
-    inline void expand565(uint16_t c, unsigned char rgb[3])
+    inline void Expand565(uint16_t c, unsigned char rgb[3])
     {
         unsigned r = (c >> 11) & 0x1F;
         unsigned g = (c >> 5) & 0x3F;
@@ -39,13 +39,13 @@ namespace {
 
     // Color interpolation block shared by BC1/2/3. `allowPunchthrough` enables
     // the c0<=c1 mode where palette entry 3 is transparent black (BC1 only).
-    void decodeColorBlock(const unsigned char* b, bool allowPunchthrough,
+    void DecodeColorBlock(const unsigned char* b, bool allowPunchthrough,
                           bool& index3Transparent, unsigned char colors[4][4])
     {
         uint16_t c0 = static_cast<uint16_t>(b[0] | (b[1] << 8));
         uint16_t c1 = static_cast<uint16_t>(b[2] | (b[3] << 8));
-        expand565(c0, colors[0]);
-        expand565(c1, colors[1]);
+        Expand565(c0, colors[0]);
+        Expand565(c1, colors[1]);
         colors[0][3] = colors[1][3] = 255;
 
         if (allowPunchthrough && c0 <= c1) {
@@ -70,8 +70,8 @@ namespace {
     {
         bool t3 = false;
         unsigned char colors[4][4];
-        decodeColorBlock(b, true, t3, colors);
-        const uint32_t idx = rdU32LE(b + 4);
+        DecodeColorBlock(b, true, t3, colors);
+        const uint32_t idx = RdU32LE(b + 4);
         for (int py = 0; py < 4; ++py) {
             int y = by + py; if (y >= h) break;
             for (int px = 0; px < 4; ++px) {
@@ -89,8 +89,8 @@ namespace {
     {
         bool t3 = false;
         unsigned char colors[4][4];
-        decodeColorBlock(b + 8, false, t3, colors);   // DXT3 color is always 4-color
-        const uint32_t idx = rdU32LE(b + 12);
+        DecodeColorBlock(b + 8, false, t3, colors);   // DXT3 color is always 4-color
+        const uint32_t idx = RdU32LE(b + 12);
         uint64_t alphaBits = 0;
         for (int i = 0; i < 8; ++i) alphaBits |= static_cast<uint64_t>(b[i]) << (8 * i);
         for (int py = 0; py < 4; ++py) {
@@ -111,8 +111,8 @@ namespace {
     {
         bool t3 = false;
         unsigned char colors[4][4];
-        decodeColorBlock(b + 8, false, t3, colors);   // DXT5 color is always 4-color
-        const uint32_t idx = rdU32LE(b + 12);
+        DecodeColorBlock(b + 8, false, t3, colors);   // DXT5 color is always 4-color
+        const uint32_t idx = RdU32LE(b + 12);
 
         unsigned char a0 = b[0], a1 = b[1];
         unsigned char alphas[8];
@@ -143,13 +143,13 @@ namespace {
         }
     }
 
-    inline int maskShift(uint32_t m)
+    inline int MaskShift(uint32_t m)
     {
         int s = 0;
         while (m && !(m & 1u)) { m >>= 1; ++s; }
         return s;
     }
-    inline int maskBits(uint32_t m)
+    inline int MaskBits(uint32_t m)
     {
         int c = 0;
         while (m) { c += static_cast<int>(m & 1u); m >>= 1; }
@@ -157,10 +157,10 @@ namespace {
     }
     inline unsigned char maskValue(uint32_t px, uint32_t mask)
     {
-        int bits = maskBits(mask);
+        int bits = MaskBits(mask);
         if (bits <= 0) return 0;
         if (bits > 16) bits = 16;
-        int sh = maskShift(mask);
+        int sh = MaskShift(mask);
         uint32_t maxv = (1u << bits) - 1u;
         uint32_t v = (px >> sh) & maxv;
         if (bits == 8) return static_cast<unsigned char>(v);
@@ -195,16 +195,16 @@ int DdsRead(const char* filename, int& width, int& height,
 
     if (memcmp(data.data(), "DDS ", 4) != 0) return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
 
-    uint32_t w = rdU32LE(data.data() + 16);
-    uint32_t h = rdU32LE(data.data() + 12);
+    uint32_t w = RdU32LE(data.data() + 16);
+    uint32_t h = RdU32LE(data.data() + 12);
     if (w == 0 || h == 0 || w > 65536 || h > 65536) return IMAGE_ERROR_INVALID_SIZE;
 
     const unsigned char* ddspf = data.data() + 76;
-    uint32_t bitCount = rdU32LE(ddspf + 12);
-    uint32_t rmask = rdU32LE(ddspf + 16);
-    uint32_t gmask = rdU32LE(ddspf + 20);
-    uint32_t bmask = rdU32LE(ddspf + 24);
-    uint32_t amask = rdU32LE(ddspf + 28);
+    uint32_t bitCount = RdU32LE(ddspf + 12);
+    uint32_t rmask = RdU32LE(ddspf + 16);
+    uint32_t gmask = RdU32LE(ddspf + 20);
+    uint32_t bmask = RdU32LE(ddspf + 24);
+    uint32_t amask = RdU32LE(ddspf + 28);
 
     const unsigned char* src = data.data() + 128;
     const size_t avail = data.size() - 128;
@@ -227,7 +227,7 @@ int DdsRead(const char* filename, int& width, int& height,
     bool dxt1 = memcmp(ddspf + 8, "DXT1", 4) == 0;
     bool dxt3 = memcmp(ddspf + 8, "DXT3", 4) == 0;
     bool dxt5 = memcmp(ddspf + 8, "DXT5", 4) == 0;
-    bool hasFourCC = rdU32LE(ddspf + 8) != 0;
+    bool hasFourCC = RdU32LE(ddspf + 8) != 0;
 
     if (dxt1 || dxt3 || dxt5) {
         const size_t blockBytes = dxt1 ? 8 : 16;
@@ -254,10 +254,10 @@ int DdsRead(const char* filename, int& width, int& height,
         if (bpp == 0 || bpp > 4) return fail(IMAGE_ERROR_FORMAT_NOT_SUPPORTED);
         if (w * h * bpp > avail) return fail(IMAGE_ERROR_FILE_READ_FAILED);
 
-        uint32_t bShift = static_cast<uint32_t>(maskShift(bmask));
-        uint32_t gShift = static_cast<uint32_t>(maskShift(gmask));
-        uint32_t rShift = static_cast<uint32_t>(maskShift(rmask));
-        uint32_t aShift = static_cast<uint32_t>(maskShift(amask));
+        uint32_t bShift = static_cast<uint32_t>(MaskShift(bmask));
+        uint32_t gShift = static_cast<uint32_t>(MaskShift(gmask));
+        uint32_t rShift = static_cast<uint32_t>(MaskShift(rmask));
+        uint32_t aShift = static_cast<uint32_t>(MaskShift(amask));
 
         for (uint32_t y = 0; y < h; ++y) {
             const unsigned char* row = src + static_cast<size_t>(y) * w * bpp;

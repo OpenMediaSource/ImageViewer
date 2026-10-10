@@ -27,7 +27,7 @@ extern "C" unsigned char* stbi_write_png_to_mem(const unsigned char* pixels,
 // temp files, then decoded through both the module API and ImageReader.
 // ============================================================================
 
-using namespace NsImage;
+using namespace Image;
 
 namespace {
 
@@ -239,10 +239,10 @@ namespace {
     void expectReaderDecodes(const char* path, const std::vector<unsigned char>& expected,
                              int w, int h, int ch)
     {
-        NsImageIO::ImageReader reader;
-        ASSERT_TRUE(reader.load(path)) << "load failed: " << path;
+        ImageIO::ImageReader reader;
+        ASSERT_TRUE(reader.Load(path)) << "load failed: " << path;
         unsigned char* buf = nullptr;
-        ASSERT_EQ(reader.readFrame(buf), IMAGE_ERROR_OK) << "decode failed: " << path;
+        ASSERT_EQ(reader.ReadFrame(buf), IMAGE_ERROR_OK) << "decode failed: " << path;
         ASSERT_NE(buf, nullptr);
         EXPECT_EQ(reader.getWidth(), w);
         EXPECT_EQ(reader.getHeight(), h);
@@ -391,39 +391,39 @@ TEST(ImageFormats, KtxRgbaDecode)
 TEST(ImageFormats, FormatCapabilityQuery)
 {
     // File formats with an encoder must be writable; decode-only ones not.
-    EXPECT_TRUE(NsFormat::isFormatReadable(NsFormat::IMAGE_FORMAT_PNG));
-    EXPECT_TRUE(NsFormat::isFormatWritable(NsFormat::IMAGE_FORMAT_PNG));
+    EXPECT_TRUE(Format::IsFormatReadable(Format::IMAGE_FORMAT_PNG));
+    EXPECT_TRUE(Format::IsFormatWritable(Format::IMAGE_FORMAT_PNG));
 
-    EXPECT_TRUE(NsFormat::isFormatReadable(NsFormat::IMAGE_FORMAT_QOI));
-    EXPECT_FALSE(NsFormat::isFormatWritable(NsFormat::IMAGE_FORMAT_QOI));
-    EXPECT_TRUE(NsFormat::isFormatReadable(NsFormat::IMAGE_FORMAT_ICO));
-    EXPECT_FALSE(NsFormat::isFormatWritable(NsFormat::IMAGE_FORMAT_ICO));
-    EXPECT_TRUE(NsFormat::isFormatReadable(NsFormat::IMAGE_FORMAT_ICNS));
-    EXPECT_FALSE(NsFormat::isFormatWritable(NsFormat::IMAGE_FORMAT_ICNS));
-    EXPECT_TRUE(NsFormat::isFormatReadable(NsFormat::IMAGE_FORMAT_DDS));
-    EXPECT_FALSE(NsFormat::isFormatWritable(NsFormat::IMAGE_FORMAT_DDS));
-    EXPECT_TRUE(NsFormat::isFormatReadable(NsFormat::IMAGE_FORMAT_KTX));
-    EXPECT_FALSE(NsFormat::isFormatWritable(NsFormat::IMAGE_FORMAT_KTX));
+    EXPECT_TRUE(Format::IsFormatReadable(Format::IMAGE_FORMAT_QOI));
+    EXPECT_FALSE(Format::IsFormatWritable(Format::IMAGE_FORMAT_QOI));
+    EXPECT_TRUE(Format::IsFormatReadable(Format::IMAGE_FORMAT_ICO));
+    EXPECT_FALSE(Format::IsFormatWritable(Format::IMAGE_FORMAT_ICO));
+    EXPECT_TRUE(Format::IsFormatReadable(Format::IMAGE_FORMAT_ICNS));
+    EXPECT_FALSE(Format::IsFormatWritable(Format::IMAGE_FORMAT_ICNS));
+    EXPECT_TRUE(Format::IsFormatReadable(Format::IMAGE_FORMAT_DDS));
+    EXPECT_FALSE(Format::IsFormatWritable(Format::IMAGE_FORMAT_DDS));
+    EXPECT_TRUE(Format::IsFormatReadable(Format::IMAGE_FORMAT_KTX));
+    EXPECT_FALSE(Format::IsFormatWritable(Format::IMAGE_FORMAT_KTX));
 
     // RAW is decode-only; unknown formats have no capability.
-    EXPECT_FALSE(NsFormat::isFormatWritable(NsFormat::IMAGE_FORMAT_RAW));
-    EXPECT_EQ(NsFormat::getFormatCapability(NsFormat::IMAGE_FORMAT_NONE), 0u);
-    EXPECT_FALSE(NsFormat::isFormatReadable(NsFormat::IMAGE_FORMAT_NONE));
+    EXPECT_FALSE(Format::IsFormatWritable(Format::IMAGE_FORMAT_RAW));
+    EXPECT_EQ(Format::GetFormatCapability(Format::IMAGE_FORMAT_NONE), 0u);
+    EXPECT_FALSE(Format::IsFormatReadable(Format::IMAGE_FORMAT_NONE));
 
-    std::vector<int> writable = NsFormat::queryWritableFormats();
-    std::vector<int> readable = NsFormat::queryReadableFormats();
+    std::vector<int> writable = Format::QueryWritableFormats();
+    std::vector<int> readable = Format::QueryReadableFormats();
 
-    EXPECT_EQ(NsFormat::getFormatIndexIn(writable, NsFormat::IMAGE_FORMAT_QOI), -1);
-    EXPECT_EQ(NsFormat::getFormatIndexIn(writable, NsFormat::IMAGE_FORMAT_ICO), -1);
-    EXPECT_EQ(NsFormat::getFormatIndexIn(writable, NsFormat::IMAGE_FORMAT_KTX), -1);
-    EXPECT_EQ(NsFormat::getFormatIndexIn(writable, NsFormat::IMAGE_FORMAT_RAW), -1);
-    EXPECT_NE(NsFormat::getFormatIndexIn(writable, NsFormat::IMAGE_FORMAT_PNG), -1);
-    EXPECT_NE(NsFormat::getFormatIndexIn(readable, NsFormat::IMAGE_FORMAT_QOI), -1);
-    EXPECT_EQ(NsFormat::getFormatIndexIn(readable, NsFormat::IMAGE_FORMAT_NONE), -1);
+    EXPECT_EQ(Format::GetFormatIndexIn(writable, Format::IMAGE_FORMAT_QOI), -1);
+    EXPECT_EQ(Format::GetFormatIndexIn(writable, Format::IMAGE_FORMAT_ICO), -1);
+    EXPECT_EQ(Format::GetFormatIndexIn(writable, Format::IMAGE_FORMAT_KTX), -1);
+    EXPECT_EQ(Format::GetFormatIndexIn(writable, Format::IMAGE_FORMAT_RAW), -1);
+    EXPECT_NE(Format::GetFormatIndexIn(writable, Format::IMAGE_FORMAT_PNG), -1);
+    EXPECT_NE(Format::GetFormatIndexIn(readable, Format::IMAGE_FORMAT_QOI), -1);
+    EXPECT_EQ(Format::GetFormatIndexIn(readable, Format::IMAGE_FORMAT_NONE), -1);
 
     // Every listed format must report the corresponding capability.
-    for (int f : writable) EXPECT_TRUE(NsFormat::isFormatWritable(f)) << f;
-    for (int f : readable) EXPECT_TRUE(NsFormat::isFormatReadable(f)) << f;
+    for (int f : writable) EXPECT_TRUE(Format::IsFormatWritable(f)) << f;
+    for (int f : readable) EXPECT_TRUE(Format::IsFormatReadable(f)) << f;
 }
 
 TEST(ImageFormats, ImProbeMapsNewFormats)
@@ -432,11 +432,11 @@ TEST(ImageFormats, ImProbeMapsNewFormats)
     auto src = makePattern(w, h, 4);
 
     struct { const char* path; std::vector<unsigned char> bytes; int expect; bool checkDims; } cases[] = {
-        { "probe.qoi", makeQoi(src, w, h, 4), NsFormat::IMAGE_FORMAT_QOI, true },
-        { "probe.ico", makeIco32(src, w, h), NsFormat::IMAGE_FORMAT_ICO, true },
-        { "probe.icns", std::vector<unsigned char>{}, NsFormat::IMAGE_FORMAT_ICNS, false },
-        { "probe.dds", makeDdsRgba(src, w, h), NsFormat::IMAGE_FORMAT_DDS, true },
-        { "probe.ktx", makeKtxRgba(src, w, h), NsFormat::IMAGE_FORMAT_KTX, true },
+        { "probe.qoi", makeQoi(src, w, h, 4), Format::IMAGE_FORMAT_QOI, true },
+        { "probe.ico", makeIco32(src, w, h), Format::IMAGE_FORMAT_ICO, true },
+        { "probe.icns", std::vector<unsigned char>{}, Format::IMAGE_FORMAT_ICNS, false },
+        { "probe.dds", makeDdsRgba(src, w, h), Format::IMAGE_FORMAT_DDS, true },
+        { "probe.ktx", makeKtxRgba(src, w, h), Format::IMAGE_FORMAT_KTX, true },
     };
     cases[2].bytes = makeIcns(src, w, h);
 

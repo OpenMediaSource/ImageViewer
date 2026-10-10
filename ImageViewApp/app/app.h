@@ -8,57 +8,57 @@
 #include <mutex>
 #include <thread>
 
-namespace NsImage { class Mat; }   // fwd: compare-window data bridge below
+namespace Image { class Mat; }   // fwd: compare-window data bridge below
 
 namespace Application
 {
     // Forward declaration — full definition in app.cpp
-    struct _ImageContext;
-    struct _BatchContext;
+    struct ImageContext;
+    struct BatchContext;
     // Forward declaration — full definition in compare.cpp
     struct CompareContext;
 
-    typedef enum _APPStatus
+    enum AppStatus
     {
         STATUS_UNKNOWN,
         STATUS_OK,
         STATUS_QUIT,
         STATUS_CRASH
-    }APPStatus;
+    };
 
-    typedef enum _AppMode
+    enum AppMode
     {
         MODE_VIEWER,
         MODE_CONVERT,
         MODE_COMPARE
-    }AppMode;
+    };
 #define MAX_IMAGE_WINDOW_COUNT 32
-    typedef struct _AppContext
+    struct AppContext
     {
-        bool ShowAppLog = false;
-        bool ShowFps = false;
-        bool ShowAppNotice = false;
-        bool ShowAppColorPicker = false;
-        bool EnableLogToFile = false;
-        APPStatus AppStatus = STATUS_OK;
-        bool ShowStyleEditor = false;
-        bool ShowAbout = false;
+        bool showAppLog = false;
+        bool showFps = false;
+        bool showAppNotice = false;
+        bool showAppColorPicker = false;
+        bool enableLogToFile = false;
+        AppStatus appStatus = STATUS_OK;
+        bool showStyleEditor = false;
+        bool showAbout = false;
         // Other data
-        float ShowFontSize;
-        bool DisableSections = false;
+        float showFontSize;
+        bool disableSections = false;
         std::string openPath;
-        std::string LogString;
+        std::string logString;
         //image windows ctx and valid slots
-        struct _ImageContext* imageContext[MAX_IMAGE_WINDOW_COUNT];
+        ImageContext* imageContext[MAX_IMAGE_WINDOW_COUNT];
         std::bitset<MAX_IMAGE_WINDOW_COUNT> imageBits;
-        // Recent files list (max 10, persisted to recent_files.txt)
+        // Recent files list (max 10, persisted to recentFiles.txt)
         std::vector<std::string> recentFiles;
-        static const int MAX_RECENT_FILES = 10;
+        static const int kMaxRecentFiles = 10;
 
         // ---- Application mode ----
         AppMode currentMode = MODE_VIEWER;
 
-        struct _BatchContext* batchContext;
+        BatchContext* batchContext;
 
         // Image Compare window state (nullptr while closed; see compare.cpp)
         struct CompareContext* compareCtx = nullptr;
@@ -68,17 +68,17 @@ namespace Application
         // formats (used for the conversion output dropdowns).
         std::vector<int> supportedFormats;
         std::vector<int> writableFormats;
-    }AppContext;
-    static void RenderWindowMenuBar(AppContext* APPCtx);
-    APPStatus RenderUi();
+    };
+    static void RenderWindowMenuBar(AppContext* appCtx);
+    AppStatus RenderUi();
     void CleanUp();
-    void Initial();
+    void Initialize();
     // Drag-and-drop and recent files
     void OpenImageFiles(const std::vector<std::string>& paths);
     void HandleDropFiles(const std::vector<std::string>& paths);
-    static void OpenImageFile(AppContext* APPCtx, const std::string& filePath);
-    static void AddToRecentFiles(AppContext* APPCtx, const std::string& filePath);
-    static void LoadRecentFiles(AppContext* APPCtx);
-    static void SaveRecentFiles(const AppContext* APPCtx);
+    static void OpenImageFile(AppContext* appCtx, const std::string& filePath);
+    static void AddToRecentFiles(AppContext* appCtx, const std::string& filePath);
+    static void LoadRecentFiles(AppContext* appCtx);
+    static void SaveRecentFiles(const AppContext* appCtx);
 }; //namespace
 #endif

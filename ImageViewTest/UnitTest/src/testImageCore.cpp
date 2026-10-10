@@ -11,12 +11,12 @@
 #include <fstream>
 #include <vector>
 
-using namespace NsImage;
-using namespace NsFormat;
+using namespace Image;
+using namespace Format;
 
 // ============================================================================
 // Regression tests for the P0 fixes:
-//   - Mat::clone() (format/depth/ROI preservation, YUV flat-copy)
+//   - Mat::Clone() (format/depth/ROI preservation, YUV flat-copy)
 //   - Mat(cols, rows, ImgFormat) owning constructor (YUV444/YUVA allocation)
 //   - PPM P4 packed read/write round trip
 //   - TIFF multi-sample interleaved decode
@@ -29,28 +29,28 @@ static void fillPattern(std::vector<unsigned char>& buf, int seed)
         buf[i] = static_cast<unsigned char>((i * 7 + seed) & 0xFF);
 }
 
-// ---------- Mat::clone() ----------
+// ---------- Mat::Clone() ----------
 
 TEST(ImageCore, MatCloneInterleaved8U)
 {
     Mat src(5, 3, 3, CV_8U);            // cols=5, rows=3, 3 channels
-    for (int r = 0; r < src.rows(); ++r)
-        for (int c = 0; c < src.cols(); ++c)
-            for (int ch = 0; ch < src.channels(); ++ch)
-                src.at<unsigned char>(r, c, ch) =
+    for (int r = 0; r < src.Rows(); ++r)
+        for (int c = 0; c < src.Cols(); ++c)
+            for (int ch = 0; ch < src.Channels(); ++ch)
+                src.At<unsigned char>(r, c, ch) =
                     static_cast<unsigned char>(r * 31 + c * 7 + ch);
 
-    Mat dst = src.clone();
-    ASSERT_FALSE(dst.empty());
-    EXPECT_EQ(dst.rows(), 3);
-    EXPECT_EQ(dst.cols(), 5);
-    EXPECT_EQ(dst.channels(), 3);
-    EXPECT_EQ(dst.depth(), CV_8U);
+    Mat dst = src.Clone();
+    ASSERT_FALSE(dst.Empty());
+    EXPECT_EQ(dst.Rows(), 3);
+    EXPECT_EQ(dst.Cols(), 5);
+    EXPECT_EQ(dst.Channels(), 3);
+    EXPECT_EQ(dst.Depth(), CV_8U);
     for (int r = 0; r < 3; ++r)
         for (int c = 0; c < 5; ++c)
             for (int ch = 0; ch < 3; ++ch)
-                ASSERT_EQ(dst.at<unsigned char>(r, c, ch),
-                          src.at<unsigned char>(r, c, ch))
+                ASSERT_EQ(dst.At<unsigned char>(r, c, ch),
+                          src.At<unsigned char>(r, c, ch))
                     << "at " << r << "," << c << "," << ch;
 }
 
@@ -60,30 +60,30 @@ TEST(ImageCore, MatClonePreservesFormat)
     fillPattern(buf, 1);
 
     Mat view(4, 3, IMAGE_FORMAT_RGB24, buf.data());   // non-owning wrap
-    ASSERT_TRUE(view.format() == IMAGE_FORMAT_RGB24);
+    ASSERT_TRUE(view.Format() == IMAGE_FORMAT_RGB24);
 
-    Mat own = view.clone();                            // owning deep copy
-    EXPECT_EQ(own.format(), static_cast<int>(IMAGE_FORMAT_RGB24));
-    EXPECT_EQ(own.rows(), 3);
-    EXPECT_EQ(own.cols(), 4);
-    EXPECT_EQ(own.channels(), 3);
-    EXPECT_NE(own.data(), buf.data());
-    EXPECT_EQ(std::memcmp(own.data(), buf.data(), buf.size()), 0);
+    Mat own = view.Clone();                            // owning deep copy
+    EXPECT_EQ(own.Format(), static_cast<int>(IMAGE_FORMAT_RGB24));
+    EXPECT_EQ(own.Rows(), 3);
+    EXPECT_EQ(own.Cols(), 4);
+    EXPECT_EQ(own.Channels(), 3);
+    EXPECT_NE(own.Data(), buf.data());
+    EXPECT_EQ(std::memcmp(own.Data(), buf.data(), buf.size()), 0);
 }
 
 TEST(ImageCore, MatClonePreservesDepth)
 {
     Mat src(3, 2, 1, CV_32F);
-    for (int r = 0; r < src.rows(); ++r)
-        for (int c = 0; c < src.cols(); ++c)
-            src.at<float>(r, c) = r * 10.0f + c;
+    for (int r = 0; r < src.Rows(); ++r)
+        for (int c = 0; c < src.Cols(); ++c)
+            src.At<float>(r, c) = r * 10.0f + c;
 
-    Mat dst = src.clone();
-    EXPECT_EQ(dst.depth(), CV_32F);
-    EXPECT_EQ(dst.rows(), 2);
-    EXPECT_EQ(dst.cols(), 3);
-    EXPECT_EQ(dst.channels(), 1);
-    EXPECT_FLOAT_EQ(dst.at<float>(1, 2), 12.0f);
+    Mat dst = src.Clone();
+    EXPECT_EQ(dst.Depth(), CV_32F);
+    EXPECT_EQ(dst.Rows(), 2);
+    EXPECT_EQ(dst.Cols(), 3);
+    EXPECT_EQ(dst.Channels(), 1);
+    EXPECT_FLOAT_EQ(dst.At<float>(1, 2), 12.0f);
 }
 
 TEST(ImageCore, MatRoiClone)
@@ -91,22 +91,22 @@ TEST(ImageCore, MatRoiClone)
     Mat parent(4, 4, 1, CV_8U);
     for (int r = 0; r < 4; ++r)
         for (int c = 0; c < 4; ++c)
-            parent.at<unsigned char>(r, c) = static_cast<unsigned char>(r * 4 + c);
+            parent.At<unsigned char>(r, c) = static_cast<unsigned char>(r * 4 + c);
 
     Mat roi(parent, 1, 3, 1, 3);        // rows 1..2, cols 1..2
-    EXPECT_EQ(roi.depth(), CV_8U);      // was indeterminate before the fix
-    EXPECT_EQ(roi.format(), parent.format());
-    EXPECT_EQ(roi.rows(), 2);
-    EXPECT_EQ(roi.cols(), 2);
-    EXPECT_EQ(roi.at<unsigned char>(0, 0), 5);    // parent(1,1)
-    EXPECT_EQ(roi.at<unsigned char>(1, 1), 10);   // parent(2,2)
+    EXPECT_EQ(roi.Depth(), CV_8U);      // was indeterminate before the fix
+    EXPECT_EQ(roi.Format(), parent.Format());
+    EXPECT_EQ(roi.Rows(), 2);
+    EXPECT_EQ(roi.Cols(), 2);
+    EXPECT_EQ(roi.At<unsigned char>(0, 0), 5);    // parent(1,1)
+    EXPECT_EQ(roi.At<unsigned char>(1, 1), 10);   // parent(2,2)
 
-    Mat copy = roi.clone();
-    EXPECT_EQ(copy.depth(), CV_8U);
-    EXPECT_EQ(copy.rows(), 2);
-    EXPECT_EQ(copy.cols(), 2);
-    EXPECT_EQ(copy.at<unsigned char>(0, 0), 5);
-    EXPECT_EQ(copy.at<unsigned char>(1, 1), 10);
+    Mat copy = roi.Clone();
+    EXPECT_EQ(copy.Depth(), CV_8U);
+    EXPECT_EQ(copy.Rows(), 2);
+    EXPECT_EQ(copy.Cols(), 2);
+    EXPECT_EQ(copy.At<unsigned char>(0, 0), 5);
+    EXPECT_EQ(copy.At<unsigned char>(1, 1), 10);
 }
 
 // ---------- Mat(cols, rows, ImgFormat) — YUV/YUVA allocation ----------
@@ -115,53 +115,53 @@ TEST(ImageCore, MatYuvConstructAndClone)
 {
     const int w = 4, h = 4;
     Mat m(w, h, IMAGE_FORMAT_NV12);
-    EXPECT_TRUE(isYUVFormat(m.format()));
-    EXPECT_EQ(m.format(), static_cast<int>(IMAGE_FORMAT_NV12));
-    EXPECT_EQ(m.channels(), 2);         // format-derived plane count
+    EXPECT_TRUE(IsYUVFormat(m.Format()));
+    EXPECT_EQ(m.Format(), static_cast<int>(IMAGE_FORMAT_NV12));
+    EXPECT_EQ(m.Channels(), 2);         // format-derived plane count
 
-    unsigned actual = caculateImageSize(w, h, IMAGE_FORMAT_NV12);  // w*h*12/8
+    unsigned actual = CalculateImageSize(w, h, IMAGE_FORMAT_NV12);  // w*h*12/8
     EXPECT_EQ(actual, 24u);
 
     // Allocation must be at least the YUVA baseline (4 B/px) — the extra
     // free memory is by design.
-    EXPECT_EQ(m.getEigenMatrix<unsigned char>().size(),
+    EXPECT_EQ(m.GetEigenMatrix<unsigned char>().size(),
               static_cast<long long>(w * h * 4));
 
     for (unsigned i = 0; i < actual; ++i)
-        m.data()[i] = static_cast<unsigned char>(i * 3 + 1);
+        m.Data()[i] = static_cast<unsigned char>(i * 3 + 1);
 
-    Mat c = m.clone();
-    EXPECT_EQ(c.format(), static_cast<int>(IMAGE_FORMAT_NV12));
-    EXPECT_EQ(c.channels(), 2);
-    EXPECT_NE(c.data(), m.data());
-    EXPECT_EQ(std::memcmp(c.data(), m.data(), actual), 0);
+    Mat c = m.Clone();
+    EXPECT_EQ(c.Format(), static_cast<int>(IMAGE_FORMAT_NV12));
+    EXPECT_EQ(c.Channels(), 2);
+    EXPECT_NE(c.Data(), m.Data());
+    EXPECT_EQ(std::memcmp(c.Data(), m.Data(), actual), 0);
 }
 
 TEST(ImageCore, MatYuvAllocUpperBound)
 {
     // 444P: 3 B/px — the YUVA baseline (4 B/px) leaves extra slack.
     Mat m444(4, 2, IMAGE_FORMAT_444P);
-    unsigned need444 = caculateImageSize(4, 2, IMAGE_FORMAT_444P);   // 24
+    unsigned need444 = CalculateImageSize(4, 2, IMAGE_FORMAT_444P);   // 24
     EXPECT_EQ(need444, 24u);
-    EXPECT_EQ(m444.channels(), 3);
-    EXPECT_EQ(m444.getEigenMatrix<unsigned char>().size(), static_cast<long long>(4 * 2 * 4));
+    EXPECT_EQ(m444.Channels(), 3);
+    EXPECT_EQ(m444.GetEigenMatrix<unsigned char>().size(), static_cast<long long>(4 * 2 * 4));
     for (unsigned i = 0; i < need444; ++i)
-        m444.data()[i] = static_cast<unsigned char>(i);
-    Mat c444 = m444.clone();
-    EXPECT_EQ(c444.format(), static_cast<int>(IMAGE_FORMAT_444P));
-    EXPECT_EQ(std::memcmp(c444.data(), m444.data(), need444), 0);
+        m444.Data()[i] = static_cast<unsigned char>(i);
+    Mat c444 = m444.Clone();
+    EXPECT_EQ(c444.Format(), static_cast<int>(IMAGE_FORMAT_444P));
+    EXPECT_EQ(std::memcmp(c444.Data(), m444.Data(), need444), 0);
 
     // Y416: 8 B/px — auto-expanded beyond the 4 B/px baseline.
     Mat m416(2, 2, IMAGE_FORMAT_Y416);
-    unsigned need416 = caculateImageSize(2, 2, IMAGE_FORMAT_Y416);   // 32
+    unsigned need416 = CalculateImageSize(2, 2, IMAGE_FORMAT_Y416);   // 32
     EXPECT_EQ(need416, 32u);
-    EXPECT_EQ(m416.channels(), 8);
-    EXPECT_EQ(m416.getEigenMatrix<unsigned char>().size(), static_cast<long long>(2 * 2 * 8));
+    EXPECT_EQ(m416.Channels(), 8);
+    EXPECT_EQ(m416.GetEigenMatrix<unsigned char>().size(), static_cast<long long>(2 * 2 * 8));
     for (unsigned i = 0; i < need416; ++i)
-        m416.data()[i] = static_cast<unsigned char>(i * 5 + 3);
-    Mat c416 = m416.clone();
-    EXPECT_EQ(c416.format(), static_cast<int>(IMAGE_FORMAT_Y416));
-    EXPECT_EQ(std::memcmp(c416.data(), m416.data(), need416), 0);
+        m416.Data()[i] = static_cast<unsigned char>(i * 5 + 3);
+    Mat c416 = m416.Clone();
+    EXPECT_EQ(c416.Format(), static_cast<int>(IMAGE_FORMAT_Y416));
+    EXPECT_EQ(std::memcmp(c416.Data(), m416.Data(), need416), 0);
 }
 
 // ---------- PPM P4 / P6 round trips ----------
@@ -226,18 +226,18 @@ TEST(ImageCore, ImReadOwnsBuffer)
               IMAGE_ERROR_OK);
 
     Mat a = ImRead("test_imread.ppm");
-    ASSERT_FALSE(a.empty());
-    EXPECT_EQ(a.rows(), h);
-    EXPECT_EQ(a.cols(), w);
-    EXPECT_EQ(a.channels(), 3);
-    EXPECT_EQ(a.format(), static_cast<int>(IMAGE_FORMAT_RGB24));
-    EXPECT_EQ(std::memcmp(a.data(), src.data(), src.size()), 0);
+    ASSERT_FALSE(a.Empty());
+    EXPECT_EQ(a.Rows(), h);
+    EXPECT_EQ(a.Cols(), w);
+    EXPECT_EQ(a.Channels(), 3);
+    EXPECT_EQ(a.Format(), static_cast<int>(IMAGE_FORMAT_RGB24));
+    EXPECT_EQ(std::memcmp(a.Data(), src.data(), src.size()), 0);
 
     // A second read must not invalidate the first Mat (ownership regression).
     Mat b = ImRead("test_imread.ppm");
-    ASSERT_FALSE(b.empty());
-    EXPECT_EQ(std::memcmp(a.data(), src.data(), src.size()), 0);
-    EXPECT_NE(a.data(), b.data());
+    ASSERT_FALSE(b.Empty());
+    EXPECT_EQ(std::memcmp(a.Data(), src.data(), src.size()), 0);
+    EXPECT_NE(a.Data(), b.Data());
     remove("test_imread.ppm");
 }
 
@@ -246,7 +246,7 @@ TEST(ImageCore, ImReadOwnsBuffer)
 TEST(ImageCore, ImReadGrayAlphaExpandsToRgba)
 {
     // A 2-channel PNG (grayscale + alpha) makes stbi_load report comp==2.
-    // Before the fix ImRead wrapped it as RGBA (4 B/px) and clone() read past
+    // Before the fix ImRead wrapped it as RGBA (4 B/px) and Clone() read past
     // the 2 B/px source buffer (heap over-read).  It must now expand to RGBA.
     const int w = 6, h = 5;
     std::vector<unsigned char> src(static_cast<size_t>(w) * h * 2);
@@ -261,20 +261,20 @@ TEST(ImageCore, ImReadGrayAlphaExpandsToRgba)
     ASSERT_EQ(stbi_write_png("test_ga.png", w, h, 2, src.data(), w * 2), 1);
 
     Mat m = ImRead("test_ga.png");
-    ASSERT_FALSE(m.empty());
-    EXPECT_EQ(m.rows(), h);
-    EXPECT_EQ(m.cols(), w);
-    EXPECT_EQ(m.channels(), 4);
-    EXPECT_EQ(m.format(), static_cast<int>(IMAGE_FORMAT_RGBA));
+    ASSERT_FALSE(m.Empty());
+    EXPECT_EQ(m.Rows(), h);
+    EXPECT_EQ(m.Cols(), w);
+    EXPECT_EQ(m.Channels(), 4);
+    EXPECT_EQ(m.Format(), static_cast<int>(IMAGE_FORMAT_RGBA));
     for (int r = 0; r < h; ++r)
         for (int c = 0; c < w; ++c)
         {
             const unsigned char g = static_cast<unsigned char>(r * 40 + c * 3);
             const unsigned char a = static_cast<unsigned char>(255 - (r * 20 + c * 5));
-            EXPECT_EQ(m.at<unsigned char>(r, c, 0), g) << "R " << r << "," << c;
-            EXPECT_EQ(m.at<unsigned char>(r, c, 1), g) << "G " << r << "," << c;
-            EXPECT_EQ(m.at<unsigned char>(r, c, 2), g) << "B " << r << "," << c;
-            EXPECT_EQ(m.at<unsigned char>(r, c, 3), a) << "A " << r << "," << c;
+            EXPECT_EQ(m.At<unsigned char>(r, c, 0), g) << "R " << r << "," << c;
+            EXPECT_EQ(m.At<unsigned char>(r, c, 1), g) << "G " << r << "," << c;
+            EXPECT_EQ(m.At<unsigned char>(r, c, 2), g) << "B " << r << "," << c;
+            EXPECT_EQ(m.At<unsigned char>(r, c, 3), a) << "A " << r << "," << c;
         }
     remove("test_ga.png");
 }
@@ -326,18 +326,18 @@ TEST(ImageCore, XbmRoundTrip)
     {
         std::vector<unsigned char> one(w * h, 0);
         one[0] = 255;
-        NsImageIO::ImageWriter writer("xbm");
-        ASSERT_TRUE(writer.write("test_bit.xbm", one.data(), w, h, 1));
+        ImageIO::ImageWriter writer("xbm");
+        ASSERT_TRUE(writer.Write("test_bit.xbm", one.data(), w, h, 1));
         Mat m = ImRead("test_bit.xbm");
-        ASSERT_FALSE(m.empty());
-        EXPECT_EQ(m.channels(), 1);
-        EXPECT_EQ(m.at<unsigned char>(0, 0), 255);   // pixel 0 -> bit 0
-        EXPECT_EQ(m.at<unsigned char>(0, 7), 0);     // NOT mirrored to bit 7
+        ASSERT_FALSE(m.Empty());
+        EXPECT_EQ(m.Channels(), 1);
+        EXPECT_EQ(m.At<unsigned char>(0, 0), 255);   // pixel 0 -> bit 0
+        EXPECT_EQ(m.At<unsigned char>(0, 7), 0);     // NOT mirrored to bit 7
         remove("test_bit.xbm");
     }
 
-    NsImageIO::ImageWriter writer("xbm");
-    ASSERT_TRUE(writer.write("test.xbm", src.data(), w, h, 1));
+    ImageIO::ImageWriter writer("xbm");
+    ASSERT_TRUE(writer.Write("test.xbm", src.data(), w, h, 1));
 
     int pw = 0, ph = 0, pch = 0, pfmt = 0;
     unsigned long psz = 0;
@@ -347,13 +347,13 @@ TEST(ImageCore, XbmRoundTrip)
     EXPECT_EQ(pfmt, static_cast<int>(IMAGE_FORMAT_XBM));
 
     Mat m = ImRead("test.xbm");
-    ASSERT_FALSE(m.empty());
-    EXPECT_EQ(m.rows(), h);
-    EXPECT_EQ(m.cols(), w);
-    EXPECT_EQ(m.channels(), 1);
-    EXPECT_EQ(m.format(), static_cast<int>(IMAGE_FORMAT_Y8));
+    ASSERT_FALSE(m.Empty());
+    EXPECT_EQ(m.Rows(), h);
+    EXPECT_EQ(m.Cols(), w);
+    EXPECT_EQ(m.Channels(), 1);
+    EXPECT_EQ(m.Format(), static_cast<int>(IMAGE_FORMAT_Y8));
     for (int i = 0; i < w * h; ++i)
-        ASSERT_EQ(m.data()[i], src[i]) << "pixel " << i;
+        ASSERT_EQ(m.Data()[i], src[i]) << "pixel " << i;
     remove("test.xbm");
 }
 
@@ -376,16 +376,16 @@ TEST(ImageCore, HdrProbeAndRead)
     EXPECT_EQ(pfmt, static_cast<int>(IMAGE_FORMAT_HDR));
 
     Mat m = ImRead("test.hdr");
-    ASSERT_FALSE(m.empty());
-    EXPECT_EQ(m.rows(), h);
-    EXPECT_EQ(m.cols(), w);
-    EXPECT_EQ(m.channels(), 3);
+    ASSERT_FALSE(m.Empty());
+    EXPECT_EQ(m.Rows(), h);
+    EXPECT_EQ(m.Cols(), w);
+    EXPECT_EQ(m.Channels(), 3);
 
     // 0.5 linear tone-maps to a mid-gray 8-bit value; assert it is neither
     // black nor clipped, without depending on the exact gamma curve.
     long long sum = 0;
     for (int i = 0; i < w * h * 3; ++i)
-        sum += m.data()[i];
+        sum += m.Data()[i];
     EXPECT_GT(sum, 0);
     EXPECT_LT(sum, static_cast<long long>(w * h * 3) * 255);
     remove("test.hdr");
@@ -414,19 +414,19 @@ TEST(ImageCore, SvgProbeAndRead)
     EXPECT_EQ(pfmt, static_cast<int>(IMAGE_FORMAT_SVG));
 
     Mat m = ImRead("test.svg");
-    ASSERT_FALSE(m.empty());
-    EXPECT_EQ(m.rows(), h);
-    EXPECT_EQ(m.cols(), w);
-    EXPECT_EQ(m.channels(), 4);
-    EXPECT_EQ(m.format(), static_cast<int>(IMAGE_FORMAT_RGBA));
+    ASSERT_FALSE(m.Empty());
+    EXPECT_EQ(m.Rows(), h);
+    EXPECT_EQ(m.Cols(), w);
+    EXPECT_EQ(m.Channels(), 4);
+    EXPECT_EQ(m.Format(), static_cast<int>(IMAGE_FORMAT_RGBA));
 
     // Center of the red rectangle: solid opaque red.
-    EXPECT_EQ(m.at<unsigned char>(12, 16, 0), 255);
-    EXPECT_EQ(m.at<unsigned char>(12, 16, 1), 0);
-    EXPECT_EQ(m.at<unsigned char>(12, 16, 2), 0);
-    EXPECT_EQ(m.at<unsigned char>(12, 16, 3), 255);
+    EXPECT_EQ(m.At<unsigned char>(12, 16, 0), 255);
+    EXPECT_EQ(m.At<unsigned char>(12, 16, 1), 0);
+    EXPECT_EQ(m.At<unsigned char>(12, 16, 2), 0);
+    EXPECT_EQ(m.At<unsigned char>(12, 16, 3), 255);
     // Corner outside all shapes: fully transparent.
-    EXPECT_EQ(m.at<unsigned char>(0, 0, 3), 0);
+    EXPECT_EQ(m.At<unsigned char>(0, 0, 3), 0);
     remove("test.svg");
 }
 
@@ -434,7 +434,7 @@ TEST(ImageCore, SvgProbeAndRead)
 
 TEST(ImageCore, RawOverloadRejectsFileFormats)
 {
-    // caculateImageSize() is 0 for file formats (bits == -1 in the format
+    // CalculateImageSize() is 0 for file formats (bits == -1 in the format
     // table).  The raw overloads must return an error code instead of
     // asserting: the old assert(requireSize != 0) aborted Debug builds when
     // batch/tools callers passed a probed file format such as XBM.
@@ -444,7 +444,7 @@ TEST(ImageCore, RawOverloadRejectsFileFormats)
     EXPECT_EQ(raw, nullptr);
 
     Mat m = ImRead("whatever.xbm", 20, 9, IMAGE_FORMAT_XBM);
-    EXPECT_TRUE(m.empty());
+    EXPECT_TRUE(m.Empty());
 
     unsigned char dump[16] = {};
     EXPECT_EQ(ImWrite("out.xbm", 4, 4, IMAGE_FORMAT_XBM, dump),
@@ -460,11 +460,11 @@ TEST(ImageCore, RawOverloadRejectsFileFormats)
 
 TEST(ImageCore, ImWriteEmptyMatReturnsError)
 {
-    // ImWrite(path, Mat, format) used to call image.data() on its first
+    // ImWrite(path, Mat, format) used to call image.Data() on its first
     // line, which asserts (abort in Debug) when the Mat is empty — e.g.
     // a failed or still-pending async load in the app's convert/save path.
     Mat empty;
-    ASSERT_TRUE(empty.empty());
+    ASSERT_TRUE(empty.Empty());
     EXPECT_EQ(ImWrite("out.png", empty, IMAGE_FORMAT_PNG),
               IMAGE_ERROR_EMPTY_IMAGE);
     EXPECT_EQ(ImWrite("out.png", empty, IMAGE_FORMAT_Y8),

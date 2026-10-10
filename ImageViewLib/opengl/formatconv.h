@@ -7,7 +7,7 @@
  * @brief GPU-accelerated pixel format converter using OpenGL fragment shaders.
  *
  * Accepts raw pixel data in any supported ImgFormat, uploads it as one or more
- * OpenGL textures, renders a full-screen quad with the appropriate conversion
+ * OpenGL textures_, renders a full-screen quad with the appropriate conversion
  * fragment shader, and reads back RGBA result pixels.
  *
  * Uses GLAD for OpenGL function loading and GLFW for headless context.
@@ -26,30 +26,30 @@ public:
      * @param out_rgba  Output buffer (must be width*height*4 bytes).
      * @return true on success.
      */
-    bool convert(unsigned char* data, int format, int width, int height, unsigned char* out_rgba);
+    bool Convert(unsigned char* data, int format, int width, int height, unsigned char* out_rgba);
 
 private:
     // Texture upload helpers
-    unsigned int uploadTexture8(const void* data, int w, int h, int channels);
-    unsigned int uploadTexture16(const void* data, int w, int h, int channels);
-    unsigned int uploadTextureUI8(const void* data, int w, int h, int channels);
-    unsigned int uploadTextureUI16(const void* data, int w, int h, int channels);
+    unsigned int UploadTexture8(const void* data, int w, int h, int channels);
+    unsigned int UploadTexture16(const void* data, int w, int h, int channels);
+    unsigned int UploadTextureUI8(const void* data, int w, int h, int channels);
+    unsigned int UploadTextureUI16(const void* data, int w, int h, int channels);
 
-    void deleteTextures();
-    bool generateFBO(int width, int height);
-    void generateQuad();
+    void DeleteTextures();
+    bool GenerateFBO(int width, int height);
+    void GenerateQuad();
 
     // GL objects
-    unsigned int VAO = 0;
-    unsigned int VBO = 0;
-    unsigned int EBO = 0;
-    unsigned int fbo = 0;
-    unsigned int fboTexture = 0;
-    int fboWidth = 0;
-    int fboHeight = 0;
+    unsigned int vao_ = 0;
+    unsigned int vbo_ = 0;
+    unsigned int ebo_ = 0;
+    unsigned int fbo_ = 0;
+    unsigned int fboTexture_ = 0;
+    int fboWidth_ = 0;
+    int fboHeight_ = 0;
 
-    // Input textures
-    std::vector<unsigned int> textures;
+    // Input textures_
+    std::vector<unsigned int> textures_;
 };
 
 #endif // FORMAT_CONV_H

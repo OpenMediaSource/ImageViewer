@@ -12,16 +12,16 @@
 
 #include "app.h"
 
-static GLFWwindow*  g_Window = nullptr;
-static int          g_Width  = 1280;
-static int          g_Height = 800;
+static GLFWwindow*  g_window = nullptr;
+static int          g_width  = 1280;
+static int          g_height = 800;
 
-static void glfw_error_callback(int error, const char* description)
+static void GlfwErrorCallback(int error, const char* description)
 {
     fprintf(stderr, "GLFW Error %d: %s\n", error, description);
 }
 
-static void glfw_drop_callback(GLFWwindow* window, int count, const char** paths)
+static void GlfwDropCallback(GLFWwindow* window, int count, const char** paths)
 {
     (void)window;
     std::vector<std::string> pathList;
@@ -33,31 +33,31 @@ static void glfw_drop_callback(GLFWwindow* window, int count, const char** paths
 
 int main(int, char**)
 {
-    glfwSetErrorCallback(glfw_error_callback);
+    glfwSetErrorCallback(GlfwErrorCallback);
     if (!glfwInit())
         return 1;
 
     // GLSL version
 #if defined(__APPLE__)
-    const char* glsl_version = "#version 150";
+    const char* glslVersion = "#version 150";
 #else
-    const char* glsl_version = "#version 130";
+    const char* glslVersion = "#version 130";
 #endif
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
 
     // Create window with graphics context
-    g_Window = glfwCreateWindow(1280, 800, "ImageViewer", nullptr, nullptr);
-    if (g_Window == nullptr)
+    g_window = glfwCreateWindow(1280, 800, "ImageViewer", nullptr, nullptr);
+    if (g_window == nullptr)
         return 1;
-    glfwMakeContextCurrent(g_Window);
+    glfwMakeContextCurrent(g_window);
     glfwSwapInterval(1); // Enable vsync
 
     // Register drop callback for drag-and-drop file/folder support
-    glfwSetDropCallback(g_Window, glfw_drop_callback);
+    glfwSetDropCallback(g_window, GlfwDropCallback);
 
-    float main_scale = 1.0f;
-    bool show_demo_window = false;
+    float mainScale = 1.0f;
+    bool showDemoWindow = false;
 
     // Setup Dear ImGui context
     IMGUI_CHECKVERSION();
@@ -69,15 +69,15 @@ int main(int, char**)
     // Setup Dear ImGui style
     ImGui::StyleColorsDark();
     ImGuiStyle& style = ImGui::GetStyle();
-    style.ScaleAllSizes(main_scale);
+    style.ScaleAllSizes(mainScale);
 
     // Setup Platform/Renderer backends
-    ImGui_ImplGlfw_InitForOpenGL(g_Window, true);
-    ImGui_ImplOpenGL3_Init(glsl_version);
+    ImGui_ImplGlfw_InitForOpenGL(g_window, true);
+    ImGui_ImplOpenGL3_Init(glslVersion);
 
     // Initialize application
-    ImVec4 clear_color = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
-    Application::Initial();
+    ImVec4 clearColor = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
+    Application::Initialize();
 
     // Main loop
     bool done = false;
@@ -85,19 +85,19 @@ int main(int, char**)
     {
         // Poll and handle events
         glfwPollEvents();
-        if (glfwWindowShouldClose(g_Window))
+        if (glfwWindowShouldClose(g_window))
             done = true;
 
         // Update framebuffer size
-        glfwGetFramebufferSize(g_Window, &g_Width, &g_Height);
+        glfwGetFramebufferSize(g_window, &g_width, &g_height);
 
         // Start the Dear ImGui frame
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
 
-        if (show_demo_window)
-            ImGui::ShowDemoWindow(&show_demo_window);
+        if (showDemoWindow)
+            ImGui::ShowDemoWindow(&showDemoWindow);
 #ifndef NDEBUG
         if(0)
         {
@@ -105,22 +105,22 @@ int main(int, char**)
             static int counter = 0;
             ImGui::Begin("Hello, world!");                          // Create a window called "Hello, world!" and append into it.
             ImGui::Text("This is some useful text.");               // Display some text (you can use a format strings too)
-            ImGui::Checkbox("Demo Window", &show_demo_window);      // Edit bools storing our window open/close state
+            ImGui::Checkbox("Demo Window", &showDemoWindow);      // Edit bools storing our window open/close state
             ImGui::End();
         }
 #endif
-        if (Application::RenderUi() == Application::APPStatus::STATUS_QUIT)
+        if (Application::RenderUi() == Application::AppStatus::STATUS_QUIT)
             done = true;
 
         // Rendering
         ImGui::Render();
-        glViewport(0, 0, g_Width, g_Height);
-        glClearColor(clear_color.x, clear_color.y, clear_color.z, clear_color.w);
+        glViewport(0, 0, g_width, g_height);
+        glClearColor(clearColor.x, clearColor.y, clearColor.z, clearColor.w);
         glClear(GL_COLOR_BUFFER_BIT);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
         // Present
-        glfwSwapBuffers(g_Window);
+        glfwSwapBuffers(g_window);
     }
 
     // Cleanup
@@ -130,7 +130,7 @@ int main(int, char**)
     ImGui_ImplGlfw_Shutdown();
     ImGui::DestroyContext();
 
-    glfwDestroyWindow(g_Window);
+    glfwDestroyWindow(g_window);
     glfwTerminate();
 
     return 0;

@@ -16,29 +16,29 @@
 // ===================================================================
 
 // Skip a line: read until newline or EOF
-static void skipLine(FILE* fp) {
+static void SkipLine(FILE* fp) {
     int c;
     while ((c = fgetc(fp)) != EOF && c != '\n') { }
 }
 
 // Read next non-comment token from PPM header
-static std::string readPpmToken(FILE* fp) {
+static std::string ReadPpmToken(FILE* fp) {
     std::string token;
     int c;
     while ((c = fgetc(fp)) != EOF) {
-        if (c == '#') { skipLine(fp); }
+        if (c == '#') { SkipLine(fp); }
         else if (c != ' ' && c != '\t' && c != '\r' && c != '\n') { token.push_back((char)c); break; }
     }
     if (c == EOF) return token;
     while ((c = fgetc(fp)) != EOF) {
-        if (c == '#') { skipLine(fp); }
+        if (c == '#') { SkipLine(fp); }
         else if (c == ' ' || c == '\t' || c == '\r' || c == '\n') { break; }
         else { token.push_back((char)c); }
     }
     return token;
 }
 
-static bool parseIntToken(const std::string& token, int& value) {
+static bool ParseIntToken(const std::string& token, int& value) {
     if (token.empty()) return false;
     char* end = nullptr;
     long v = strtol(token.c_str(), &end, 10);
@@ -48,16 +48,16 @@ static bool parseIntToken(const std::string& token, int& value) {
     return true;
 }
 
-static ImageError readAsciiPixels(FILE* fp, unsigned char* image,
+static ImageError ReadAsciiPixels(FILE* fp, unsigned char* image,
                                    int pixelCount, int bytesPerPixel, int maxVal) {
     int c, channel = 0, pixelIdx = 0;
     std::string numStr;
     while (pixelIdx < pixelCount && (c = fgetc(fp)) != EOF) {
-        if (c == '#') { skipLine(fp); continue; }
+        if (c == '#') { SkipLine(fp); continue; }
         if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
             if (!numStr.empty()) {
                 int val;
-                if (!parseIntToken(numStr, val)) { return IMAGE_ERROR_FILE_READ_FAILED; }
+                if (!ParseIntToken(numStr, val)) { return IMAGE_ERROR_FILE_READ_FAILED; }
                 if (maxVal > 0 && maxVal != 255) val = (val * 255) / maxVal;
                 if (val > 255) val = 255; if (val < 0) val = 0;
                 image[pixelIdx * bytesPerPixel + channel] = (unsigned char)val;
@@ -67,7 +67,7 @@ static ImageError readAsciiPixels(FILE* fp, unsigned char* image,
         } else { numStr.push_back((char)c); }
     }
     if (!numStr.empty() && pixelIdx < pixelCount) {
-        int val; if (parseIntToken(numStr, val)) {
+        int val; if (ParseIntToken(numStr, val)) {
             if (maxVal > 0 && maxVal != 255) val = (val * 255) / maxVal;
             if (val > 255) val = 255; if (val < 0) val = 0;
             image[pixelIdx * bytesPerPixel + channel] = (unsigned char)val;
@@ -78,7 +78,7 @@ static ImageError readAsciiPixels(FILE* fp, unsigned char* image,
     return IMAGE_ERROR_OK;
 }
 
-static ImageError readBinaryPixels(FILE* fp, unsigned char* image, size_t byteCount) {
+static ImageError ReadBinaryPixels(FILE* fp, unsigned char* image, size_t byteCount) {
     size_t n = fread(image, 1, byteCount, fp);
     if (n != byteCount) { LOGE("binary read incomplete"); return IMAGE_ERROR_FILE_READ_FAILED; }
     return IMAGE_ERROR_OK;
@@ -88,7 +88,7 @@ static ImageError readBinaryPixels(FILE* fp, unsigned char* image, size_t byteCo
 // Netpbm packs each row MSB-first, (width+7)/8 bytes per row; bit 1 = black.
 // Output convention matches the P1/P2 ASCII path and PpmWrite's P1 writer:
 // nonzero byte = black (255), zero byte = white (0).
-static void unpackPbmBits(const unsigned char* packed, unsigned char* dst,
+static void UnpackPbmBits(const unsigned char* packed, unsigned char* dst,
                           int width, int height) {
     int stride = (width + 7) / 8;
     for (int y = 0; y < height; ++y) {
@@ -107,23 +107,23 @@ int PpmRead(const char* filename, int& width, int& height,
     FILE* fp = fopen(filename, "rb");
     if (!fp) { LOGE("cannot open PPM: %s", filename); return IMAGE_ERROR_FILE_OPEN_FAILED; }
 
-    std::string magic = readPpmToken(fp);
-    std::string wStr = readPpmToken(fp);
-    std::string hStr = readPpmToken(fp);
+    std::string magic = ReadPpmToken(fp);
+    std::string wStr = ReadPpmToken(fp);
+    std::string hStr = ReadPpmToken(fp);
     // P1/P4 (PBM) have no maxval token — pixel data starts right after the
-    // height.  readPpmToken already consumes the single whitespace following
+    // height.  ReadPpmToken already consumes the single whitespace following
     // each token, so reading a maxval here would swallow data bytes.
     bool hasMaxVal = (magic == "P2" || magic == "P3" || magic == "P5" || magic == "P6");
-    std::string mvStr = hasMaxVal ? readPpmToken(fp) : std::string();
+    std::string mvStr = hasMaxVal ? ReadPpmToken(fp) : std::string();
 
     if (magic.empty() || wStr.empty() || hStr.empty()) { fclose(fp); return IMAGE_ERROR_FILE_READ_FAILED; }
 
     int w = 0, h = 0, maxVal = 255;
-    if (!parseIntToken(wStr, w) || !parseIntToken(hStr, h) || w <= 0 || h <= 0)
+    if (!ParseIntToken(wStr, w) || !ParseIntToken(hStr, h) || w <= 0 || h <= 0)
     {
         fclose(fp); return IMAGE_ERROR_INVALID_SIZE;
     }
-    if (!mvStr.empty() && (!parseIntToken(mvStr, maxVal) || maxVal <= 0))
+    if (!mvStr.empty() && (!ParseIntToken(mvStr, maxVal) || maxVal <= 0))
     {
         fclose(fp); return IMAGE_ERROR_INVALID_FORMAT;
     }
@@ -169,14 +169,14 @@ int PpmRead(const char* filename, int& width, int& height,
     if (isPackedBits)
     {
         std::vector<unsigned char> packed(static_cast<size_t>(fileBytes));
-        err = readBinaryPixels(fp, packed.data(), static_cast<size_t>(fileBytes));
+        err = ReadBinaryPixels(fp, packed.data(), static_cast<size_t>(fileBytes));
         if (err == IMAGE_ERROR_OK)
-            unpackPbmBits(packed.data(), image, w, h);
+            UnpackPbmBits(packed.data(), image, w, h);
     }
     else if (isAscii)
-        err = readAsciiPixels(fp, image, static_cast<int>(pixelCount), bytesPerPixel, maxVal);
+        err = ReadAsciiPixels(fp, image, static_cast<int>(pixelCount), bytesPerPixel, maxVal);
     else {
-        err = readBinaryPixels(fp, image, static_cast<size_t>(allocBytes));
+        err = ReadBinaryPixels(fp, image, static_cast<size_t>(allocBytes));
     }
 
     fclose(fp);
@@ -228,7 +228,7 @@ int PpmWrite(const char* filename, int width, int height,
         break;
     case PPMType_FMT_P4: {
         // Netpbm packs each row MSB-first, (width+7)/8 bytes per row;
-        // bit 1 = black.  Matches unpackPbmBits on the read side.
+        // bit 1 = black.  Matches UnpackPbmBits on the read side.
         fprintf(fp, "P4\n%d %d\n", width, height);
         int stride = (width + 7) / 8;
         std::vector<unsigned char> row(static_cast<size_t>(stride));

@@ -1,16 +1,8 @@
 #ifndef IMAGEPROCESS_H
 #define IMAGEPROCESS_H
 
-namespace NsProcess
+namespace ImageProcess
 {
-    struct ConstImageBufferView
-    {
-        const unsigned char* data = nullptr;
-        int width = 0;
-        int height = 0;
-        int format = 0;
-    };
-
     struct ImageBufferView
     {
         unsigned char* data = nullptr;
@@ -60,15 +52,15 @@ namespace NsProcess
         BorderMode borderMode = BorderMode::Clamp;
     };
 
-    int ScaleImage(const ConstImageBufferView& src,
+    int ScaleImage(const ImageBufferView& src,
                    ImageBufferView& dst,
                    const ScaleOptions& options);
 
-    int RotateImage(const ConstImageBufferView& src,
+    int RotateImage(const ImageBufferView& src,
                     ImageBufferView& dst,
                     const RotateOptions& options);
 
-    int DenoiseImage(const ConstImageBufferView& src,
+    int DenoiseImage(const ImageBufferView& src,
                      ImageBufferView& dst,
                      const DenoiseOptions& options);
 }

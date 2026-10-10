@@ -21,7 +21,7 @@ extern "C" {
 #define LOG_TAG "LOG"
 #endif
 
-typedef enum {
+enum LogLevel {
     LOG_LEVEL_NONE,
     LOG_LEVEL_CRASH,
     LOG_LEVEL_PANIC,
@@ -42,45 +42,45 @@ typedef enum {
     LOG_LEVEL_VERBOSE,
     LOG_LEVEL_TEST,
     LOG_LEVEL_MAX,
-} LOG_LEVEL;
+};
 
 /**
  * Log output mode bitmask.
- * Controls where slog() output is routed.
+ * Controls where SLog() output is routed.
  * - FILE:   write to log file (default: app_debug.log)
  * - CONSOLE: write to stderr
  * Can be combined: LOG_OUTPUT_BOTH = FILE | CONSOLE
  */
-typedef enum {
+enum LogOutputMode {
     LOG_OUTPUT_NONE    = 0,  // No file/console output (callback still fires)
     LOG_OUTPUT_FILE    = 1,  // Write to file
     LOG_OUTPUT_CONSOLE = 2,  // Write to stderr
     LOG_OUTPUT_BOTH    = 3,  // File + Console
-} LOG_OUTPUT_MODE;
+};
 
-extern LOG_LEVEL defaultLevel;
-extern LOG_OUTPUT_MODE defaultOutputMode;
+extern LogLevel g_defaultLogLevel;
+extern LogOutputMode g_defaultOutputMode;
 
-extern void slog(const char* tag, const char* file, int line, const char* msg, ...);
+extern void SLog(const char* tag, const char* file, int line, const char* msg, ...);
 
-extern void set_log_level(LOG_LEVEL level);
+extern void SetLogLevel(LogLevel level);
 
 /** Set output mode: FILE, CONSOLE, or BOTH. Default is FILE. */
-extern void set_log_output_mode(LOG_OUTPUT_MODE mode);
+extern void SetLogOutputMode(LogOutputMode mode);
 
 /** Get current output mode. */
-extern LOG_OUTPUT_MODE get_log_output_mode();
+extern LogOutputMode GetLogOutputMode();
 
 /** Set log file path. Default: "app_debug.log". Reopens file on change. */
-extern void set_log_file(const char* path);
+extern void SetLogFile(const char* path);
 
 /** Callback invoked for each log message (pre-formatted). Always called when set, regardless of output mode. */
 typedef void (*LogCallback)(const char* msg);
-extern void set_log_callback(LogCallback cb);
+extern void SetLogCallback(LogCallback cb);
 
 #define LOG(level, ...)         do{\
-    if(!LOG_NODEBUG && defaultLevel >= level)\
-        slog(LOG_TAG,__FILE__, __LINE__,__VA_ARGS__);\
+    if(!LOG_NODEBUG && g_defaultLogLevel >= level)\
+        SLog(LOG_TAG,__FILE__, __LINE__,__VA_ARGS__);\
 }while(0);
 
 #ifndef LOGV

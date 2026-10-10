@@ -36,7 +36,7 @@ namespace {
     const uint32_t GL_LUMINANCE       = 0x1909;
     const uint32_t GL_LUMINANCE_ALPHA = 0x190A;
 
-    inline uint32_t rdU32LE(const unsigned char* p)
+    inline uint32_t RdU32LE(const unsigned char* p)
     {
         return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) |
                (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
@@ -70,16 +70,16 @@ int KtxRead(const char* filename, int& width, int& height,
 
     if (memcmp(data.data(), kKtx1Id, 12) != 0) return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
 
-    uint32_t endianness = rdU32LE(data.data() + 12);
-    uint32_t glType     = rdU32LE(data.data() + 16);
-    uint32_t glFormat   = rdU32LE(data.data() + 24);
-    uint32_t w          = rdU32LE(data.data() + 36);
-    uint32_t h          = rdU32LE(data.data() + 40);
-    uint32_t depth      = rdU32LE(data.data() + 44);
-    uint32_t numArray   = rdU32LE(data.data() + 48);
-    uint32_t numFaces   = rdU32LE(data.data() + 52);
-    uint32_t numMips    = rdU32LE(data.data() + 56);
-    uint32_t kvBytes    = rdU32LE(data.data() + 60);
+    uint32_t endianness = RdU32LE(data.data() + 12);
+    uint32_t glType     = RdU32LE(data.data() + 16);
+    uint32_t glFormat   = RdU32LE(data.data() + 24);
+    uint32_t w          = RdU32LE(data.data() + 36);
+    uint32_t h          = RdU32LE(data.data() + 40);
+    uint32_t depth      = RdU32LE(data.data() + 44);
+    uint32_t numArray   = RdU32LE(data.data() + 48);
+    uint32_t numFaces   = RdU32LE(data.data() + 52);
+    uint32_t numMips    = RdU32LE(data.data() + 56);
+    uint32_t kvBytes    = RdU32LE(data.data() + 60);
 
     if (endianness != 0x04030201u) {
         LOGE("KtxRead: big-endian KTX unsupported in %s", filename);
@@ -111,7 +111,7 @@ int KtxRead(const char* filename, int& width, int& height,
     // Locate the image payload (skip key/value data, mip count and imageSize).
     size_t off = 64 + kvBytes;
     if (off + 4 > data.size()) return IMAGE_ERROR_FILE_READ_FAILED;
-    uint32_t imageSize = rdU32LE(data.data() + off);
+    uint32_t imageSize = RdU32LE(data.data() + off);
     off += 4;
     const size_t pixelCount = static_cast<size_t>(w) * h;
     if (off + imageSize > data.size()) return IMAGE_ERROR_FILE_READ_FAILED;

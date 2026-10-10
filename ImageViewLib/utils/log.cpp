@@ -1,29 +1,29 @@
 #include "log.h"
 #include <string.h>
 
-LOG_LEVEL defaultLevel = LOG_LEVEL_DEBUG;
-LOG_OUTPUT_MODE defaultOutputMode = LOG_OUTPUT_FILE;
+LogLevel g_defaultLogLevel = LOG_LEVEL_DEBUG;
+LogOutputMode g_defaultOutputMode = LOG_OUTPUT_FILE;
 
 static LogCallback s_log_callback = nullptr;
 static char s_log_path[512] = "app_debug.log";
 static FILE* s_log_file = nullptr;
 
-static FILE* get_log_file() {
+static FILE* GetLogFile() {
     if (!s_log_file) {
         s_log_file = fopen(s_log_path, "a");
     }
     return s_log_file;
 }
 
-void set_log_output_mode(LOG_OUTPUT_MODE mode) {
-    defaultOutputMode = mode;
+void SetLogOutputMode(LogOutputMode mode) {
+    g_defaultOutputMode = mode;
 }
 
-LOG_OUTPUT_MODE get_log_output_mode() {
-    return defaultOutputMode;
+LogOutputMode GetLogOutputMode() {
+    return g_defaultOutputMode;
 }
 
-void set_log_file(const char* path) {
+void SetLogFile(const char* path) {
     strncpy(s_log_path, path, sizeof(s_log_path) - 1);
     s_log_path[sizeof(s_log_path) - 1] = '\0';
     // Close old file handle so it gets re-opened on next write
@@ -33,11 +33,11 @@ void set_log_file(const char* path) {
     }
 }
 
-void set_log_callback(LogCallback cb) {
+void SetLogCallback(LogCallback cb) {
     s_log_callback = cb;
 }
 
-void slog(const char* tag, const char* file, int line, const char* msg, ...)
+void SLog(const char* tag, const char* file, int line, const char* msg, ...)
 {
     char buf[4096];
     int pos = snprintf(buf, sizeof(buf), "[%s@L%d]: ", file, line);
@@ -48,8 +48,8 @@ void slog(const char* tag, const char* file, int line, const char* msg, ...)
     va_end(args);
 
     // File output
-    if (defaultOutputMode & LOG_OUTPUT_FILE) {
-        FILE* f = get_log_file();
+    if (g_defaultOutputMode & LOG_OUTPUT_FILE) {
+        FILE* f = GetLogFile();
         if (f) {
             fprintf(f, "%s\n", buf);
             fflush(f);
@@ -57,7 +57,7 @@ void slog(const char* tag, const char* file, int line, const char* msg, ...)
     }
 
     // Console output (stderr)
-    if (defaultOutputMode & LOG_OUTPUT_CONSOLE) {
+    if (g_defaultOutputMode & LOG_OUTPUT_CONSOLE) {
         fprintf(stderr, "%s\n", buf);
         fflush(stderr);
     }
@@ -68,6 +68,6 @@ void slog(const char* tag, const char* file, int line, const char* msg, ...)
     }
 }
 
-void set_log_level(LOG_LEVEL level) {
-    defaultLevel = level;
+void SetLogLevel(LogLevel level) {
+    g_defaultLogLevel = level;
 }

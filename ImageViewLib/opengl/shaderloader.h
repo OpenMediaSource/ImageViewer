@@ -12,34 +12,34 @@ public:
     ~ShaderLoader();
 
     // Activate the shader program
-    void use() const;
+    void Use() const;
 
-    // Check if the shader program linked successfully
-    bool isValid() const;
+    // Check if the shader program linked_ successfully
+    bool IsValid() const;
 
     // Get the OpenGL program handle
-    unsigned int getProgramID() const { return programID; }
+    unsigned int GetProgramID() const { return programID_; }
 
     // Utility methods to set uniform values
-    void setInt(const std::string& name, int value) const;
-    void setFloat(const std::string& name, float value) const;
-    void setVec2(const std::string& name, float x, float y) const;
-    void setVec3(const std::string& name, float x, float y, float z) const;
-    void setMat4(const std::string& name, const float* value) const;
+    void SetInt(const std::string& name, int value) const;
+    void SetFloat(const std::string& name, float value) const;
+    void SetVec2(const std::string& name, float x, float y) const;
+    void SetVec3(const std::string& name, float x, float y, float z) const;
+    void SetMat4(const std::string& name, const float* value) const;
 
 private:
-    unsigned int programID;
-    bool linked;
-    mutable std::unordered_map<std::string, unsigned int> uniformLocationCache;
+    unsigned int programID_;
+    bool linked_;
+    mutable std::unordered_map<std::string, unsigned int> uniformLocationCache_;
 
     // Shared initialization: compile and link vertex + fragment shader source
-    void init(const std::string& vertexCode, const std::string& fragmentCode);
+    void Init(const std::string& vertexCode, const std::string& fragmentCode);
 
     // Helper to compile a shader from source code
-    unsigned int compileShader(unsigned int type, const std::string& source) const;
+    unsigned int CompileShader(unsigned int type, const std::string& source) const;
 
     // Helper to get the location of a uniform (cached)
-    unsigned int getUniformLocation(const std::string& name) const;
+    unsigned int GetUniformLocation(const std::string& name) const;
 };
 
 #endif // SHADER_LOADER_H

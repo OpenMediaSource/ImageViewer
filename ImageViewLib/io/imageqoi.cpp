@@ -21,7 +21,7 @@ namespace {
     const int kQoiHeaderSize = 14;
     const unsigned char kQoiMagic[4] = { 'q', 'o', 'i', 'f' };
 
-    inline uint32_t readU32BE(const unsigned char* p)
+    inline uint32_t ReadU32BE(const unsigned char* p)
     {
         return (static_cast<uint32_t>(p[0]) << 24) |
                (static_cast<uint32_t>(p[1]) << 16) |
@@ -29,7 +29,7 @@ namespace {
                 static_cast<uint32_t>(p[3]);
     }
 
-    inline int qoiHash(int r, int g, int b, int a)
+    inline int QoiHash(int r, int g, int b, int a)
     {
         return (r * 3 + g * 5 + b * 7 + a * 11) % 64;
     }
@@ -65,8 +65,8 @@ int QoiRead(const char* filename, int& width, int& height,
         return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
     }
 
-    uint32_t w = readU32BE(data.data() + 4);
-    uint32_t h = readU32BE(data.data() + 8);
+    uint32_t w = ReadU32BE(data.data() + 4);
+    uint32_t h = ReadU32BE(data.data() + 8);
     uint32_t hdrChannels = data[12];
     if (w == 0 || h == 0 || (hdrChannels != 3 && hdrChannels != 4)) {
         LOGE("QoiRead: invalid header %ux%u ch=%u", w, h, hdrChannels);
@@ -138,7 +138,7 @@ int QoiRead(const char* filename, int& width, int& height,
         } else {
             dst[0] = px[0]; dst[1] = px[1]; dst[2] = px[2];
         }
-        const int hi = qoiHash(px[0], px[1], px[2], px[3]);
+        const int hi = QoiHash(px[0], px[1], px[2], px[3]);
         memcpy(index[hi], px, 4);
         ++pos;
     }

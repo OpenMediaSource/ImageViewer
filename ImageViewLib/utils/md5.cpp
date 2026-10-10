@@ -31,7 +31,7 @@
 #define IV_MD5_STEP(f, w, x, y, z, data, s) \
     (w += f(x, y, z) + (data), w = (w << (s)) | (w >> (32 - (s))), w += x)
 
-namespace NsUtils
+namespace ImageUtils
 {
     namespace
     {
@@ -131,7 +131,7 @@ namespace NsUtils
         }
     } // anonymous namespace
 
-    void Md5::Init(Context* ctx)
+    void MD5::Init(Context* ctx)
     {
         if (ctx == nullptr)
             return;
@@ -143,7 +143,7 @@ namespace NsUtils
         ctx->bytes[1] = 0;
     }
 
-    void Md5::Update(Context* ctx, const void* data, size_t len)
+    void MD5::Update(Context* ctx, const void* data, size_t len)
     {
         if (ctx == nullptr || len == 0)
             return;
@@ -187,7 +187,7 @@ namespace NsUtils
         std::memcpy(ctx->in, buf, len);
     }
 
-    void Md5::Final(Context* ctx, unsigned char digest[DIGEST_LEN])
+    void MD5::Final(Context* ctx, unsigned char digest[DIGEST_LEN])
     {
         if (ctx == nullptr)
             return;
@@ -224,7 +224,7 @@ namespace NsUtils
         std::memset(ctx, 0, sizeof(*ctx));   // wipe the state
     }
 
-    void Md5::Digest(const void* data, size_t len, unsigned char digest[DIGEST_LEN])
+    void MD5::Digest(const void* data, size_t len, unsigned char digest[DIGEST_LEN])
     {
         Context ctx;
         Init(&ctx);
@@ -233,7 +233,7 @@ namespace NsUtils
         Final(&ctx, digest);
     }
 
-    std::string Md5::ToHex(const unsigned char digest[DIGEST_LEN])
+    std::string MD5::ToHex(const unsigned char digest[DIGEST_LEN])
     {
         static const char kHex[] = "0123456789abcdef";
         std::string out;
@@ -246,7 +246,7 @@ namespace NsUtils
         return out;
     }
 
-    bool Md5::DigestFile(const std::string& path, unsigned char digest[DIGEST_LEN],
+    bool MD5::DigestFile(const std::string& path, unsigned char digest[DIGEST_LEN],
                          std::atomic<float>* progress)
     {
         if (progress != nullptr)
@@ -315,7 +315,7 @@ namespace NsUtils
         return true;
     }
 
-} // namespace NsUtils
+} // namespace ImageUtils
 
 #undef IV_MD5_F1
 #undef IV_MD5_F2

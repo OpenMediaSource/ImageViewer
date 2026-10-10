@@ -33,7 +33,7 @@
 #include <limits.h>         // INT_MIN, INT_MAX
 #include <math.h>           // sqrtf, powf, cosf, sinf, floorf, ceilf
 #include <stdio.h>          // vsnprintf, sscanf, printf
-#include <fstream>          // ifstream (debug auto-load from open_files.txt)
+#include <fstream>          // ifstream (debug auto-load from openFiles.txt)
 #include <stdlib.h>         // NULL, malloc, free, atoi
 #include <stdint.h>         // intptr_t
 #if !defined(_MSC_VER) || _MSC_VER >= 1800
@@ -186,7 +186,7 @@ namespace Application
 #define DEFAULT_FONT_SIZE 14.0f
 ////////////////MIROCAL DEFINES//////////////////////////
     template <std::size_t N>
-    int find_first_zero_bit(const std::bitset<N>& bits) {
+    int findFirstZeroBit(const std::bitset<N>& bits) {
         for (std::size_t i = 0; i < N; ++i) {
             if (!bits.test(i)) {    // test(i) returns true if bit i is set
                 return static_cast<int>(i);
@@ -216,19 +216,19 @@ namespace Application
 
         void AddLog(const char* fmt, ...) IM_FMTARGS(2)
         {
-            int old_size = Buf.size();
+            int oldSize = Buf.size();
             va_list args;
             va_start(args, fmt);
             Buf.appendfv(fmt, args);
             va_end(args);
-            for (int new_size = Buf.size(); old_size < new_size; old_size++)
-                if (Buf[old_size] == '\n')
-                    LineOffsets.push_back(old_size + 1);
+            for (int newSize = Buf.size(); oldSize < newSize; oldSize++)
+                if (Buf[oldSize] == '\n')
+                    LineOffsets.push_back(oldSize + 1);
         }
 
-        void Draw(const char* title, bool* p_open = NULL)
+        void Draw(const char* title, bool* openFlag = NULL)
         {
-            if (!ImGui::Begin(title, p_open))
+            if (!ImGui::Begin(title, openFlag))
             {
                 ImGui::End();
                 return;
@@ -269,12 +269,12 @@ namespace Application
                     // This is because we don't have random access to the result of our filter.
                     // A real application processing logs with ten of thousands of entries may want to store the result of
                     // search/filter.. especially if the filtering function is not trivial (e.g. reg-exp).
-                    for (int line_no = 0; line_no < LineOffsets.Size; line_no++)
+                    for (int lineNo = 0; lineNo < LineOffsets.Size; lineNo++)
                     {
-                        const char* line_start = buf + LineOffsets[line_no];
-                        const char* line_end = (line_no + 1 < LineOffsets.Size) ? (buf + LineOffsets[line_no + 1] - 1) : buf_end;
-                        if (Filter.PassFilter(line_start, line_end))
-                            ImGui::TextUnformatted(line_start, line_end);
+                        const char* lineStart = buf + LineOffsets[lineNo];
+                        const char* lineEnd = (lineNo + 1 < LineOffsets.Size) ? (buf + LineOffsets[lineNo + 1] - 1) : buf_end;
+                        if (Filter.PassFilter(lineStart, lineEnd))
+                            ImGui::TextUnformatted(lineStart, lineEnd);
                     }
                 }
                 else
@@ -296,11 +296,11 @@ namespace Application
                     clipper.Begin(LineOffsets.Size);
                     while (clipper.Step())
                     {
-                        for (int line_no = clipper.DisplayStart; line_no < clipper.DisplayEnd; line_no++)
+                        for (int lineNo = clipper.DisplayStart; lineNo < clipper.DisplayEnd; lineNo++)
                         {
-                            const char* line_start = buf + LineOffsets[line_no];
-                            const char* line_end = (line_no + 1 < LineOffsets.Size) ? (buf + LineOffsets[line_no + 1] - 1) : buf_end;
-                            ImGui::TextUnformatted(line_start, line_end);
+                            const char* lineStart = buf + LineOffsets[lineNo];
+                            const char* lineEnd = (lineNo + 1 < LineOffsets.Size) ? (buf + LineOffsets[lineNo + 1] - 1) : buf_end;
+                            ImGui::TextUnformatted(lineStart, lineEnd);
                         }
                     }
                     clipper.End();
@@ -316,19 +316,19 @@ namespace Application
             ImGui::End();
         }
     };
-    // Shared log buffer that captures slog() output for the in-app log UI.
-    static AppLog g_AppLog;
-    static std::mutex g_AppLogMutex;
+    // Shared log buffer that captures SLog() output for the in-app log UI.
+    static AppLog g_appLog;
+    static std::mutex g_appLogMutex;
     static void AppLogCallback(const char* msg) {
-        std::lock_guard<std::mutex> lock(g_AppLogMutex);
-        g_AppLog.AddLog("%s", msg);
+        std::lock_guard<std::mutex> lock(g_appLogMutex);
+        g_appLog.AddLog("%s", msg);
     }
     // Result produced by background image loading thread.
     // No OpenGL calls — only CPU-side Mat construction.
     struct AsyncLoadResult {
         bool success;
-        NsImage::Mat image;      // RGBA for OpenGL display
-        NsImage::Mat oriImage;   // original format data
+        Image::Mat image;      // RGBA for OpenGL display
+        Image::Mat oriImage;   // original format data
         int width;
         int height;
         int channels;
@@ -340,14 +340,14 @@ namespace Application
         std::vector<unsigned char> rawData;
     };
 
-    typedef struct _ImageContext
+    struct ImageContext
     {
         int imageID;
         std::string path;
         int width = 320;
         int height = 240;
         int channels = 4;
-        int format = NsFormat::IMAGE_FORMAT_RGBA;
+        int format = Format::IMAGE_FORMAT_RGBA;
         unsigned long fileSize;
         ImGuiImage::State zoomState;
         GLuint textureId;
@@ -357,9 +357,9 @@ namespace Application
         bool hasImageChecked = false;
         bool hasImageProbed = false;
         //image info value
-        NsImage::Mat oriImage;//image original data read from file
-        NsImage::Mat image;
-        unsigned char* dataPtr;//image data pointer,point to mat.data()
+        Image::Mat oriImage;//image original data read from file
+        Image::Mat image;
+        unsigned char* dataPtr;//image data pointer,point to mat.Data()
         std::vector<unsigned char> grayPixelBuffer; //per-image buffer for gray-to-RGBA conversion
 
         // Async loading state — cross-platform
@@ -382,18 +382,18 @@ namespace Application
         ImVec2 savedPos;
         ImVec2 savedSize;
         //window ctrl ui middle value
-        int last_selected_idx = 0;
-        int cur_selected_idx = 0;
+        int lastSelectedIdx = 0;
+        int curSelectedIdx = 0;
         //window output ui middle option
-        int cur_out_idx = 0;
-        int last_out_idx = 0;
+        int curOutIdx = 0;
+        int lastOutIdx = 0;
         std::string outDir = ".";
         std::string outFile = ".\\output.bin";
         std::vector<int> supportedFormats;
-    }ImageContext;
+    };
 
-    typedef struct _BatchContext {
-        typedef struct _BatchProStatus
+    struct BatchContext {
+        struct BatchProStatus
         {
 #define BATCH_PRO_STATUS_NONE 0xFF
 #define BATCH_PRO_STATUS_FAILED -1
@@ -401,7 +401,7 @@ namespace Application
             int proStatus = BATCH_PRO_STATUS_NONE;
             std::string inFile = "";
             std::string outFile = "";
-        }BatchProStatus;
+        };
         // ---- Batch conversion state ----
         std::string batchInputDir = ".";
         std::string batchOutputDir = ".";
@@ -422,23 +422,23 @@ namespace Application
         //YUV and RGB serial format property
         int batchInputWidth = 320;
         int batchInputHeight = 240;
-        int batchInputFormat = NsFormat::IMAGE_FORMAT_RGB24; // NsFormat index, set at runtime
+        int batchInputFormat = Format::IMAGE_FORMAT_RGB24; // Format index, set at runtime
         int batchOutputWidth = 320;
         int batchOutputHeight = 240;
-        int batchOutputFormat = NsFormat::IMAGE_FORMAT_RGB24; // NsFormat index, set at runtime
+        int batchOutputFormat = Format::IMAGE_FORMAT_RGB24; // Format index, set at runtime
 
         //window ctrl ui middle value
-        int last_in_idx = 0;
-        int cur_in_idx = 0;
+        int lastInIdx = 0;
+        int curInIdx = 0;
         //window output ui middle option
-        int cur_out_idx = 0;
-        int last_out_idx = 0;
+        int curOutIdx = 0;
+        int lastOutIdx = 0;
 
         // supportedFormats == decodable (input); writableFormats == encodable
         // (output). The output dropdown must only list writableFormats.
         std::vector<int> supportedFormats;
         std::vector<int> writableFormats;
-    }BatchContext;
+    };
 
     // Forward declaration (defined later in this file)
     static void AppNoticeMessage(const char* title, const char* content,
@@ -485,9 +485,9 @@ namespace Application
         // (RGB/YUV/BAYER) are intentionally excluded.
         static const std::vector<std::string> extensions = [] {
             std::vector<std::string> exts;
-            for (int f : NsFormat::queryReadableFormats()) {
-                if (!NsFormat::isNormalFormat(f)) continue;
-                for (const std::string& s : NsFormat::getSubfixFromFormat(f))
+            for (int f : Format::QueryReadableFormats()) {
+                if (!Format::IsNormalFormat(f)) continue;
+                for (const std::string& s : Format::GetExtensionsFromFormat(f))
                     exts.push_back("." + s);
             }
             return exts;
@@ -557,10 +557,10 @@ namespace Application
         std::vector<std::string> filterFiles;
         for (const auto& item : files)
         {
-            std::string ext = NsUtils::getFileExtension(item);
-            for (const auto& subfix : filters)
+            std::string ext = ImageUtils::GetFileExtension(item);
+            for (const auto& extension : filters)
             {
-                if (ext == subfix)
+                if (ext == extension)
                 {
                     filterFiles.push_back(item);
                     break;
@@ -570,26 +570,26 @@ namespace Application
         return filterFiles;
     }
     // ========================================================================
-    // Recent files list — in-memory + recent_files.txt persistence
+    // Recent files list — in-memory + recentFiles.txt persistence
     // ========================================================================
-    static void AddToRecentFiles(AppContext* APPCtx, const std::string& filePath)
+    static void AddToRecentFiles(AppContext* appCtx, const std::string& filePath)
     {
         // Deduplicate: remove existing entry if present
-        auto it = std::find(APPCtx->recentFiles.begin(), APPCtx->recentFiles.end(), filePath);
-        if (it != APPCtx->recentFiles.end())
-            APPCtx->recentFiles.erase(it);
+        auto it = std::find(appCtx->recentFiles.begin(), appCtx->recentFiles.end(), filePath);
+        if (it != appCtx->recentFiles.end())
+            appCtx->recentFiles.erase(it);
 
         // Insert at front of list
-        APPCtx->recentFiles.insert(APPCtx->recentFiles.begin(), filePath);
+        appCtx->recentFiles.insert(appCtx->recentFiles.begin(), filePath);
 
         // Trim to max count
-        while (APPCtx->recentFiles.size() > AppContext::MAX_RECENT_FILES)
-            APPCtx->recentFiles.pop_back();
+        while (appCtx->recentFiles.size() > AppContext::kMaxRecentFiles)
+            appCtx->recentFiles.pop_back();
     }
 
-    static void LoadRecentFiles(AppContext* APPCtx)
+    static void LoadRecentFiles(AppContext* appCtx)
     {
-        std::ifstream file("recent_files.txt");
+        std::ifstream file("recentFiles.txt");
         if (!file.is_open())
             return;
         std::string line;
@@ -598,49 +598,49 @@ namespace Application
             if (line.empty())
                 continue;
             // Deduplicate: skip if the path already exists in the list
-            if (std::find(APPCtx->recentFiles.begin(), APPCtx->recentFiles.end(), line)
-                != APPCtx->recentFiles.end())
+            if (std::find(appCtx->recentFiles.begin(), appCtx->recentFiles.end(), line)
+                != appCtx->recentFiles.end())
                 continue;
-            APPCtx->recentFiles.push_back(line);
+            appCtx->recentFiles.push_back(line);
         }
         // Trim to max count
-        while (APPCtx->recentFiles.size() > AppContext::MAX_RECENT_FILES)
-            APPCtx->recentFiles.pop_back();
+        while (appCtx->recentFiles.size() > AppContext::kMaxRecentFiles)
+            appCtx->recentFiles.pop_back();
     }
 
-    static void SaveRecentFiles(const AppContext* APPCtx)
+    static void SaveRecentFiles(const AppContext* appCtx)
     {
-        std::ofstream file("recent_files.txt", std::ios::trunc);
+        std::ofstream file("recentFiles.txt", std::ios::trunc);
         if (!file.is_open())
             return;
-        for (const auto& path : APPCtx->recentFiles)
+        for (const auto& path : appCtx->recentFiles)
             file << path << "\n";
     }
 
     // ========================================================================
     // Unified image file open entry (shared by dialog / drag-drop / recent files)
     // ========================================================================
-    static void OpenImageFile(AppContext* APPCtx, const std::string& filePath)
+    static void OpenImageFile(AppContext* appCtx, const std::string& filePath)
     {
         // Check if the same file is already open (avoid duplicate windows)
-        for (std::size_t i = 0; i < APPCtx->imageBits.size(); ++i)
+        for (std::size_t i = 0; i < appCtx->imageBits.size(); ++i)
         {
-            if (APPCtx->imageBits.test(i))
+            if (appCtx->imageBits.test(i))
             {
-                ImageContext* existing = APPCtx->imageContext[i];
+                ImageContext* existing = appCtx->imageContext[i];
                 if (existing && existing->path == filePath && existing->imgWindowOpen)
                 {
                     char logBuf[256];
                     snprintf(logBuf, sizeof(logBuf),
                         _T("[info] file already open: %s\n"), filePath.c_str());
-                    APPCtx->LogString.append(logBuf);
+                    appCtx->logString.append(logBuf);
                     return;
                 }
             }
         }
 
         // Find free slot
-        int slot = find_first_zero_bit(APPCtx->imageBits);
+        int slot = findFirstZeroBit(appCtx->imageBits);
         if (slot < 0)
         {
             AppNoticeMessage(_T("Error"), _T("Maximum image window count (256) reached."),
@@ -648,7 +648,7 @@ namespace Application
             return;
         }
 
-        APPCtx->openPath = filePath;
+        appCtx->openPath = filePath;
         ImageContext* imgCtx = new ImageContext();
         imgCtx->path = filePath;
         imgCtx->imageID = slot;
@@ -669,14 +669,14 @@ namespace Application
         imgCtx->initialPos = ImVec2(frameSize.x * 0.02f + cascadeOffset,
             frameSize.y * 0.08f + cascadeOffset);
         imgCtx->initialSize = ImVec2(frameSize.x * 0.5f, frameSize.y * 0.5f);
-        int ret = NsImage::ImProbe(filePath, imgCtx->width, imgCtx->height,
+        int ret = Image::ImProbe(filePath, imgCtx->width, imgCtx->height,
             imgCtx->channels, imgCtx->format, imgCtx->fileSize);
         imgCtx->hasImageProbed = (ret == 0);
-        APPCtx->imageBits.set(slot);
-        APPCtx->imageContext[slot] = imgCtx;
+        appCtx->imageBits.set(slot);
+        appCtx->imageContext[slot] = imgCtx;
 
         // Add to recent files list
-        AddToRecentFiles(APPCtx, filePath);
+        AddToRecentFiles(appCtx, filePath);
     }
 
     // ========================================================================
@@ -760,30 +760,30 @@ namespace Application
             ImGuiColorEditFlags_DisplayRGB | ImGuiColorEditFlags_InputRGB | ImGuiColorEditFlags_DisplayHex);
         ImGui::SetNextItemWidth(w * 1.8f);
         ImGui::DragFloat4("RGB##1", (float*)&color, 0.01f, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_ColorMarkers);
-        static ImVec4 color_hsv(0.23f, 1.0f, 1.0f, 1.0f); // Stored as HSV!
+        static ImVec4 colorHsv(0.23f, 1.0f, 1.0f, 1.0f); // Stored as HSV!
         ImGui::ColorConvertRGBtoHSV(
             color.x, color.y, color.z,
-            color_hsv.x, color_hsv.y, color_hsv.z
+            colorHsv.x, colorHsv.y, colorHsv.z
         );
         ImGui::SetNextItemWidth(w * 1.8f);
-        ImGui::ColorEdit4("HSV##1", (float*)&color_hsv,
+        ImGui::ColorEdit4("HSV##1", (float*)&colorHsv,
             ImGuiColorEditFlags_DisplayHSV | ImGuiColorEditFlags_InputHSV | ImGuiColorEditFlags_Float);
         ImGui::End();
     }
-    // In-app log viewer — displays slog() output captured by g_AppLog.
+    // In-app log viewer — displays SLog() output captured by g_appLog.
     static void RenderShowAppLog()
     {
         ImGui::SetNextWindowSize(ImVec2(500, 400), ImGuiCond_FirstUseEver);
         { char winBuf[64]; snprintf(winBuf, sizeof(winBuf), "%s##debugLog", _T("Debug: Log")); ImGui::Begin(winBuf); }
         IMGUI_APP_MARKER("Debug/Log");
         ImGui::End();
-        g_AppLog.Draw(_T("Debug: Log"));
+        g_appLog.Draw(_T("Debug: Log"));
     }
 
-    static void RenderAboutWindow(bool* p_open)
+    static void RenderAboutWindow(bool* openFlag)
     {
         {
-            char winBuf[64]; snprintf(winBuf, sizeof(winBuf), "%s##about", _T("About Dear ImGui")); if (!ImGui::Begin(winBuf, p_open, ImGuiWindowFlags_AlwaysAutoResize))
+            char winBuf[64]; snprintf(winBuf, sizeof(winBuf), "%s##about", _T("About Dear ImGui")); if (!ImGui::Begin(winBuf, openFlag, ImGuiWindowFlags_AlwaysAutoResize))
             {
                 ImGui::End();
                 return;
@@ -809,17 +809,17 @@ namespace Application
             ImGui::Text("Dear ImGui is licensed under the MIT License, see LICENSE for more information.");
             ImGui::Text("If your company uses this, please consider funding the project.");
 
-            static bool show_config_info = false;
-            ImGui::Checkbox(_T("Config/Build Information"), &show_config_info);
-            if (show_config_info)
+            static bool showConfigInfo = false;
+            ImGui::Checkbox(_T("Config/Build Information"), &showConfigInfo);
+            if (showConfigInfo)
             {
                 ImGuiIO& io = ImGui::GetIO();
                 ImGuiStyle& style = ImGui::GetStyle();
 
-                bool copy_to_clipboard = ImGui::Button(_T("Copy to clipboard"));
-                ImVec2 child_size = ImVec2(0, ImGui::GetTextLineHeightWithSpacing() * 18);
-                ImGui::BeginChild(ImGui::GetID("cfg_infos"), child_size, ImGuiChildFlags_FrameStyle);
-                if (copy_to_clipboard)
+                bool copyToClipboard = ImGui::Button(_T("Copy to clipboard"));
+                ImVec2 childSize = ImVec2(0, ImGui::GetTextLineHeightWithSpacing() * 18);
+                ImGui::BeginChild(ImGui::GetID("cfgInfos"), childSize, ImGuiChildFlags_FrameStyle);
+                if (copyToClipboard)
                 {
                     ImGui::LogToClipboard();
                     ImGui::LogText("// (Copy from the next line. Keep the ``` markers for formatting.)\n");
@@ -917,13 +917,13 @@ namespace Application
                 // Heuristic to detect no-op IM_ASSERT() macros
                 // - This is designed so people opening bug reports would convey and notice that they have disabled asserts for Dear ImGui code.
                 // - 16 is > strlen("((void)(_EXPR))") which we suggested in our imconfig.h template as a possible way to disable.
-                int assert_runs_expression = 0;
-                IM_ASSERT(++assert_runs_expression);
-                int assert_expand_len = (int)strlen(IM_STRINGIFY((IM_ASSERT(true))));
-                bool assert_maybe_disabled = (!assert_runs_expression || assert_expand_len <= 16);
+                int assertRunsExpression = 0;
+                IM_ASSERT(++assertRunsExpression);
+                int assertExpandLen = (int)strlen(IM_STRINGIFY((IM_ASSERT(true))));
+                bool assertMaybeDisabled = (!assertRunsExpression || assertExpandLen <= 16);
                 ImGui::Text("IM_ASSERT: runs expression: %s. expand size: %s%s",
-                    assert_runs_expression ? "OK" : "KO", (assert_expand_len > 16) ? "OK" : "KO", assert_maybe_disabled ? " (MAYBE DISABLED?!)" : "");
-                if (assert_maybe_disabled)
+                    assertRunsExpression ? "OK" : "KO", (assertExpandLen > 16) ? "OK" : "KO", assertMaybeDisabled ? " (MAYBE DISABLED?!)" : "");
+                if (assertMaybeDisabled)
                 {
                     ImGui::SameLine();
                     HelpMarker("IM_ASSERT() calls assert() by default. Compiling with NDEBUG will usually strip out assert() to nothing, which is NOT recommended because we use asserts to notify of programmer mistakes!");
@@ -989,7 +989,7 @@ namespace Application
                 ImGui::Text("style.ItemSpacing: %.2f,%.2f", style.ItemSpacing.x, style.ItemSpacing.y);
                 ImGui::Text("style.ItemInnerSpacing: %.2f,%.2f", style.ItemInnerSpacing.x, style.ItemInnerSpacing.y);
 
-                if (copy_to_clipboard)
+                if (copyToClipboard)
                 {
                     ImGui::LogText("\n```\n");
                     ImGui::LogFinish();
@@ -1000,14 +1000,14 @@ namespace Application
         }
     }
 
-    static void RenderWindowMenuBar(AppContext* APPCtx)
+    static void RenderWindowMenuBar(AppContext* appCtx)
     {
         if (ImGui::BeginMainMenuBar())
         {
             if (ImGui::BeginMenu(_T("File")))
             {
                 IMGUI_APP_MARKER("Menu/File");
-                //RenderWindowMenuBarFileOption(APPCtx);
+                //RenderWindowMenuBarFileOption(appCtx);
                 if (ImGui::MenuItem(_T("Open"), _T("Ctrl+O")))
                 {
                     IGFD::FileDialogConfig config;
@@ -1020,21 +1020,21 @@ namespace Application
                 if (ImGui::BeginMenu(_T("Recent Files")))
                 {
                     // --- Recent files list ---
-                    if (!APPCtx->recentFiles.empty())
+                    if (!appCtx->recentFiles.empty())
                     {
-                        for (size_t i = 0; i < APPCtx->recentFiles.size(); i++)
+                        for (size_t i = 0; i < appCtx->recentFiles.size(); i++)
                         {
-                            std::string fileName = NsUtils::getFileName(APPCtx->recentFiles[i]);
+                            std::string fileName = ImageUtils::GetFileName(appCtx->recentFiles[i]);
                             std::string label = std::to_string(i + 1) + ". " + fileName;
                             // Check if file still exists on disk
-                            bool exists = FileExists(APPCtx->recentFiles[i]);
+                            bool exists = FileExists(appCtx->recentFiles[i]);
                             if (ImGui::MenuItem(label.c_str(), nullptr, false, exists))
                             {
-                                OpenImageFile(APPCtx, APPCtx->recentFiles[i]);
+                                OpenImageFile(appCtx, appCtx->recentFiles[i]);
                             }
                             if (ImGui::BeginItemTooltip())
                             {
-                                ImGui::TextUnformatted(APPCtx->recentFiles[i].c_str());
+                                ImGui::TextUnformatted(appCtx->recentFiles[i].c_str());
                                 ImGui::EndTooltip();
                             }
                         }
@@ -1042,13 +1042,13 @@ namespace Application
                     ImGui::Separator();
                     if (ImGui::MenuItem(_T("Clear Recent Files")))
                     {
-                        APPCtx->recentFiles.clear();
+                        appCtx->recentFiles.clear();
                     }
                     ImGui::EndMenu();
                 }
                 ImGui::Separator();
                 if (ImGui::MenuItem(_T("Quit"), _T("Alt+F4"))) {
-                    APPCtx->AppStatus = APPStatus::STATUS_QUIT;
+                    appCtx->appStatus = AppStatus::STATUS_QUIT;
                 }
                 ImGui::EndMenu();
             }
@@ -1075,27 +1075,27 @@ namespace Application
                     IMGUI_APP_MARKER("Memu/FontSize");
 #define MAX_FONT_SIZE_CNT 12
                     int sz[MAX_FONT_SIZE_CNT] = { 10,11,12,13,14,15,16,17,18,19,20,21 };
-                    float oldFontSize = APPCtx->ShowFontSize;
+                    float oldFontSize = appCtx->showFontSize;
                     for (int i = 0; i < MAX_FONT_SIZE_CNT; i++)
                     {
-                        bool isSelected = (int(APPCtx->ShowFontSize) == sz[i]);
+                        bool isSelected = (int(appCtx->showFontSize) == sz[i]);
                         char buffer[64];
                         sprintf(buffer, "%d", sz[i]);
                         ImGui::MenuItem(buffer, "", &isSelected);
                         if (isSelected)
-                            APPCtx->ShowFontSize = 1.0 * sz[i];
+                            appCtx->showFontSize = 1.0 * sz[i];
                     }
-                    float fontScale = APPCtx->ShowFontSize / oldFontSize;
+                    float fontScale = appCtx->showFontSize / oldFontSize;
                     if (fontScale != 1.0f)
                     {
-                        float factor = APPCtx->ShowFontSize / DEFAULT_FONT_SIZE;
+                        float factor = appCtx->showFontSize / DEFAULT_FONT_SIZE;
                         ImGuiIO& io = ImGui::GetIO();
                         io.FontGlobalScale = factor;
                         ImGuiStyle& style = ImGui::GetStyle();
                         style.ScaleAllSizes(factor);
                         char logstr[256] = { 0 };
-                        sprintf(logstr, _T("[info] font size %.1f, show font size %.1f\n"), ImGui::GetFontSize(), APPCtx->ShowFontSize);
-                        APPCtx->LogString.append(logstr);
+                        sprintf(logstr, _T("[info] font size %.1f, show font size %.1f\n"), ImGui::GetFontSize(), appCtx->showFontSize);
+                        appCtx->logString.append(logstr);
                     }
 
                     ImGui::EndMenu();
@@ -1113,15 +1113,15 @@ namespace Application
             if (ImGui::BeginMenu(_T("Mode")))
             {
                 IMGUI_APP_MARKER("Menu/Mode");
-                bool isViewer = (APPCtx->currentMode == MODE_VIEWER);
-                bool isConvert = (APPCtx->currentMode == MODE_CONVERT);
-                bool isCompare = (APPCtx->currentMode == MODE_CONVERT);
+                bool isViewer = (appCtx->currentMode == MODE_VIEWER);
+                bool isConvert = (appCtx->currentMode == MODE_CONVERT);
+                bool isCompare = (appCtx->currentMode == MODE_CONVERT);
                 if (ImGui::MenuItem(_T("Viewer Mode"), "", &isViewer))
-                    APPCtx->currentMode = MODE_VIEWER;
+                    appCtx->currentMode = MODE_VIEWER;
                 if (ImGui::MenuItem(_T("Convert Mode"), "", &isConvert))
-                    APPCtx->currentMode = MODE_CONVERT;
+                    appCtx->currentMode = MODE_CONVERT;
                 if (ImGui::MenuItem(_T("Compare Mode"), "", &isCompare))
-                    APPCtx->currentMode = MODE_COMPARE;
+                    appCtx->currentMode = MODE_COMPARE;
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu(_T("Tools")))
@@ -1129,26 +1129,26 @@ namespace Application
                 IMGUI_APP_MARKER("Help");
                 if (ImGui::BeginMenu(_T("DebugLog")))
                 {
-//                  ImGui::MenuItem(_T("Show Log"), "", &APPCtx->ShowAppLog);
-                    ImGui::MenuItem(_T("Show FPS"), "", &APPCtx->ShowFps);
+//                  ImGui::MenuItem(_T("Show Log"), "", &appCtx->showAppLog);
+                    ImGui::MenuItem(_T("Show FPS"), "", &appCtx->showFps);
 #ifndef NDEBUG
-                    if (ImGui::MenuItem(_T("Log to File"), "", &APPCtx->EnableLogToFile)) {
-                        set_log_output_mode(APPCtx->EnableLogToFile ? LOG_OUTPUT_FILE : LOG_OUTPUT_NONE);
+                    if (ImGui::MenuItem(_T("Log to File"), "", &appCtx->enableLogToFile)) {
+                        SetLogOutputMode(appCtx->enableLogToFile ? LOG_OUTPUT_FILE : LOG_OUTPUT_NONE);
                     }
 #endif
                     ImGui::EndMenu();
                 }
-                //ImGui::MenuItem(_T("ColorPicker"), "", &APPCtx->ShowAppColorPicker);
+                //ImGui::MenuItem(_T("ColorPicker"), "", &appCtx->showAppColorPicker);
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu(_T("Help")))
             {
                 IMGUI_APP_MARKER("Help");
-                ImGui::MenuItem(_T("About ImageViewer"), NULL, &APPCtx->ShowAbout);
+                ImGui::MenuItem(_T("About ImageViewer"), NULL, &appCtx->showAbout);
                 ImGui::EndMenu();
             }
 
-            if (APPCtx->ShowFps)
+            if (appCtx->showFps)
             {
                 ImGuiIO& io = ImGui::GetIO();
                 char fpsText[64] = {};
@@ -1180,8 +1180,8 @@ namespace Application
     //   (RW) read+write, (R) read-only, (W) write-only.
     static const char* FormatCapabilitySuffix(int format)
     {
-        bool readable = NsFormat::isFormatReadable(format);
-        bool writable = NsFormat::isFormatWritable(format);
+        bool readable = Format::IsFormatReadable(format);
+        bool writable = Format::IsFormatWritable(format);
         if (readable && writable) return " (RW)";
         if (readable)             return " (R)";
         if (writable)             return " (W)";
@@ -1209,45 +1209,45 @@ namespace Application
         if (ImGui::Begin(winTile))
         {
             IMGUI_APP_MARKER("Image/Settings");
-            char w_str[128] = "";
-            char w_hint[128] = "";
-            char h_str[128] = "";
-            char h_hint[128] = "";
+            char wStr[128] = "";
+            char wHint[128] = "";
+            char hStr[128] = "";
+            char hHint[128] = "";
             bool imgSizeChanged = false;
-            sprintf(w_hint, "%d", imgCtx->width);
-            sprintf(h_hint, "%d", imgCtx->height);
-            ImGui::InputTextWithHint(_T("width"), w_hint, w_str, IM_COUNTOF(w_str), ImGuiInputTextFlags_EnterReturnsTrue);
-            if (ImGui::IsItemDeactivatedAfterEdit() && strlen(w_str))
+            sprintf(wHint, "%d", imgCtx->width);
+            sprintf(hHint, "%d", imgCtx->height);
+            ImGui::InputTextWithHint(_T("width"), wHint, wStr, IM_COUNTOF(wStr), ImGuiInputTextFlags_EnterReturnsTrue);
+            if (ImGui::IsItemDeactivatedAfterEdit() && strlen(wStr))
             {
-                imgCtx->width = atoi(w_str);
+                imgCtx->width = atoi(wStr);
                 imgSizeChanged = true;
             }
             ImGui::SameLine(); HelpMarker(
                 _T("image width here\n"));
-            ImGui::InputTextWithHint(_T("height"), h_hint, h_str, IM_COUNTOF(h_str), ImGuiInputTextFlags_EnterReturnsTrue);
-            if (ImGui::IsItemDeactivatedAfterEdit() && strlen(h_str))
+            ImGui::InputTextWithHint(_T("height"), hHint, hStr, IM_COUNTOF(hStr), ImGuiInputTextFlags_EnterReturnsTrue);
+            if (ImGui::IsItemDeactivatedAfterEdit() && strlen(hStr))
             {
-                imgCtx->height = atoi(h_str);
+                imgCtx->height = atoi(hStr);
                 imgSizeChanged = true;
             }
             ImGui::SameLine(); HelpMarker(
                 _T("image height here\n"));
             static ImGuiComboFlags flags = 0;
             flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
-            std::vector<int> items = NsFormat::queryReadableFormats();
+            std::vector<int> items = Format::QueryReadableFormats();
             // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
-            std::string combo_preview_value = NsFormat::mapFormatToString(imgCtx->format)
+            std::string comboPreviewValue = Format::MapFormatToString(imgCtx->format)
                 + FormatCapabilitySuffix(imgCtx->format);
-            if (ImGui::BeginCombo(_T("format"), combo_preview_value.c_str(), flags))
+            if (ImGui::BeginCombo(_T("format"), comboPreviewValue.c_str(), flags))
             {
                 for (int n = 0; n < items.size(); n++)
                 {
-                    const bool is_selected = (imgCtx->cur_selected_idx == n);
-                    std::string str = NsFormat::mapFormatToString(items[n])
+                    const bool is_selected = (imgCtx->curSelectedIdx == n);
+                    std::string str = Format::MapFormatToString(items[n])
                         + FormatCapabilitySuffix(items[n]);
-                    // const bool is_selected = (str.compare(combo_preview_value) == 0);
+                    // const bool is_selected = (str.compare(comboPreviewValue) == 0);
                     if (ImGui::Selectable(str.c_str(), is_selected))
-                        imgCtx->cur_selected_idx = n;
+                        imgCtx->curSelectedIdx = n;
 
                     // Set the initial focus when opening the combo (scrolling + keyboard navigation focus)
                     if (is_selected)
@@ -1255,19 +1255,19 @@ namespace Application
                         ImGui::SetItemDefaultFocus();
                     }
                 }
-                if (imgCtx->last_selected_idx != imgCtx->cur_selected_idx)
+                if (imgCtx->lastSelectedIdx != imgCtx->curSelectedIdx)
                 {
                     imgSizeChanged = true;
-                    imgCtx->format = items[imgCtx->cur_selected_idx];
+                    imgCtx->format = items[imgCtx->curSelectedIdx];
                 }
-                imgCtx->last_selected_idx = imgCtx->cur_selected_idx;
+                imgCtx->lastSelectedIdx = imgCtx->curSelectedIdx;
                 ImGui::EndCombo();
             }
             ImGui::SameLine(); HelpMarker(_T("image format here\n"));
             if (imgSizeChanged)
             {
                 imgCtx->hasImageLoaded = false;
-                imgCtx->image = NsImage::Mat(0, 0, 0);
+                imgCtx->image = Image::Mat(0, 0, 0);
                 imgCtx->hasImageProbed = false;
             }
         }
@@ -1285,43 +1285,43 @@ namespace Application
         int width = imgCtx->width, height = imgCtx->height;
         { char winBuf[64]; snprintf(winBuf, sizeof(winBuf), "%s##formatTrans", _T("Format Trans Window")); ImGui::Begin(winBuf); }
         IMGUI_APP_MARKER("Image/FormatTrans");
-        char w_hint[128] = "";
-        char h_hint[128] = "";
-        sprintf(w_hint, "%d", width);
-        sprintf(h_hint, "%d", height);
-        ImGui::InputText(_T("width"), w_hint, IM_COUNTOF(w_hint), ImGuiInputTextFlags_ReadOnly);
+        char wHint[128] = "";
+        char hHint[128] = "";
+        sprintf(wHint, "%d", width);
+        sprintf(hHint, "%d", height);
+        ImGui::InputText(_T("width"), wHint, IM_COUNTOF(wHint), ImGuiInputTextFlags_ReadOnly);
         ImGui::SameLine(); HelpMarker(
             _T("image width here\n"));
-        ImGui::InputText(_T("height"), h_hint, IM_COUNTOF(h_hint), ImGuiInputTextFlags_ReadOnly);
+        ImGui::InputText(_T("height"), hHint, IM_COUNTOF(hHint), ImGuiInputTextFlags_ReadOnly);
         ImGui::SameLine(); HelpMarker(
             _T("image height here\n"));
         static ImGuiComboFlags flags = 0;
         flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
         // Only writable formats may be selected as the conversion output.
-        std::vector<int> items = NsFormat::queryWritableFormats();
-        if (imgCtx->cur_out_idx < 0 || imgCtx->cur_out_idx >= (int)items.size())
-            imgCtx->cur_out_idx = 0;
-        int format = items[imgCtx->cur_out_idx];
+        std::vector<int> items = Format::QueryWritableFormats();
+        if (imgCtx->curOutIdx < 0 || imgCtx->curOutIdx >= (int)items.size())
+            imgCtx->curOutIdx = 0;
+        int format = items[imgCtx->curOutIdx];
         // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
-        std::string combo_preview_value = NsFormat::mapFormatToString(format)
+        std::string comboPreviewValue = Format::MapFormatToString(format)
             + FormatCapabilitySuffix(format);
-        if (ImGui::BeginCombo(_T("format"), combo_preview_value.c_str(), flags))
+        if (ImGui::BeginCombo(_T("format"), comboPreviewValue.c_str(), flags))
         {
             for (int n = 0; n < (int)items.size(); n++)
             {
-                const bool is_selected = (imgCtx->cur_out_idx == n);
-                std::string str = NsFormat::mapFormatToString(items[n])
+                const bool is_selected = (imgCtx->curOutIdx == n);
+                std::string str = Format::MapFormatToString(items[n])
                     + FormatCapabilitySuffix(items[n]);
                 if (ImGui::Selectable(str.c_str(), is_selected))
-                    imgCtx->cur_out_idx = n;
+                    imgCtx->curOutIdx = n;
                 // Set the initial focus when opening the combo (scrolling + keyboard navigation focus)
                 if (is_selected)
                     ImGui::SetItemDefaultFocus();
             }
             ImGui::EndCombo();
         }
-        format = items[imgCtx->cur_out_idx];
-        imgCtx->last_out_idx = imgCtx->cur_out_idx;
+        format = items[imgCtx->curOutIdx];
+        imgCtx->lastOutIdx = imgCtx->curOutIdx;
         ImGui::SameLine(); HelpMarker(_T("image format here\n"));
         std::string defaultOutdir = imgCtx->outDir;
         char output[256] = "";
@@ -1333,13 +1333,13 @@ namespace Application
             imgCtx->outDir = output;
         }
         ImGui::SameLine();
-        std::string fileName = NsUtils::getFileName(imgCtx->path);
-        std::string subfix = NsFormat::mapFormatToString(format);
-        auto defaultFilter = NsFormat::getSubfixFromFormat(format);
+        std::string fileName = ImageUtils::GetFileName(imgCtx->path);
+        std::string extension = Format::MapFormatToString(format);
+        auto defaultFilter = Format::GetExtensionsFromFormat(format);
 #ifdef _WIN32
-        std::string defaultFile = imgCtx->outDir + "\\" + fileName + "." + subfix;
+        std::string defaultFile = imgCtx->outDir + "\\" + fileName + "." + extension;
 #else
-        std::string defaultFile = imgCtx->outDir + "/" + fileName + "." + subfix;
+        std::string defaultFile = imgCtx->outDir + "/" + fileName + "." + extension;
 #endif
         if (ImGui::Button(_T("Choose Dir")))
         {
@@ -1347,7 +1347,7 @@ namespace Application
             IGFD::FileDialogConfig config;
             config.path = defaultOutdir;
             config.fileName = defaultFile;
-            ImGuiFileDialog::Instance()->OpenDialog("ChooseDirDlgKey", _T("Choose Directory"), subfix.c_str(), config);
+            ImGuiFileDialog::Instance()->OpenDialog("ChooseDirDlgKey", _T("Choose Directory"), extension.c_str(), config);
         }
         ImGui::SameLine();
         HelpMarker(_T("image output location\n"));
@@ -1358,12 +1358,12 @@ namespace Application
                 std::string filePath = ImGuiFileDialog::Instance()->GetCurrentPath();
 #ifdef _WIN32
                 if (filePathName.empty())
-                    imgCtx->outFile = filePath + "\\" + "." + subfix;
+                    imgCtx->outFile = filePath + "\\" + "." + extension;
                 else
                     imgCtx->outFile = filePath + "\\" + filePathName;
 #else
-                if (filePathName.empty())
-                    imgCtx->outFile = filePath + "/" + "." + subfix;
+                if (filePathName.Empty())
+                    imgCtx->outFile = filePath + "/" + "." + extension;
                 else
                     imgCtx->outFile = filePath + "/" + filePathName;
 #endif
@@ -1375,34 +1375,34 @@ namespace Application
         if (ImGui::Button(_T("Image Trans")))
         {
             int ret = -1;
-            if (imgCtx->image.format() == format)
+            if (imgCtx->image.Format() == format)
             {
-                ret = NsImage::ImWrite(imgCtx->outDir, imgCtx->image, format);
+                ret = Image::ImWrite(imgCtx->outDir, imgCtx->image, format);
                 if (ret)
                 {
-                    IMGUI_LOG_TEXT("ImWrite Image (%dx%d) %s to %s \n", width, height, NsFormat::mapFormatToString(imgCtx->format).c_str(),
-                        NsFormat::mapFormatToString(format).c_str());
+                    IMGUI_LOG_TEXT("ImWrite Image (%dx%d) %s to %s \n", width, height, Format::MapFormatToString(imgCtx->format).c_str(),
+                        Format::MapFormatToString(format).c_str());
                 }
             }
-            else if (imgCtx->oriImage.format() == format)
+            else if (imgCtx->oriImage.Format() == format)
             {
-                ret = NsImage::ImWrite(imgCtx->outDir, imgCtx->oriImage, format);
+                ret = Image::ImWrite(imgCtx->outDir, imgCtx->oriImage, format);
                 if (ret)
                 {
-                    IMGUI_LOG_TEXT("ImWrite Image (%dx%d) %s to %s \n", width, height, NsFormat::mapFormatToString(imgCtx->format).c_str(),
-                        NsFormat::mapFormatToString(format).c_str());
+                    IMGUI_LOG_TEXT("ImWrite Image (%dx%d) %s to %s \n", width, height, Format::MapFormatToString(imgCtx->format).c_str(),
+                        Format::MapFormatToString(format).c_str());
                 }
             }
             else
             {
-                NsImage::Mat image = imgCtx->image;
-                if (!NsFormat::isNormalFormat(imgCtx->format))
+                Image::Mat image = imgCtx->image;
+                if (!Format::IsNormalFormat(imgCtx->format))
                 {
                     image = imgCtx->oriImage;
                 }
-                if (NsFormat::isNormalFormat(format))
+                if (Format::IsNormalFormat(format))
                 {
-                    ret = NsImage::ImWrite(imgCtx->outFile, image, format);
+                    ret = Image::ImWrite(imgCtx->outFile, image, format);
                     if (ret)
                     {
                         IMGUI_LOG_TEXT("write %s failed\n", imgCtx->outFile.c_str());
@@ -1410,16 +1410,16 @@ namespace Application
                 }
                 else
                 {
-                    unsigned char* srcImage = image.data();
-                    unsigned int dstSize = NsFormat::caculateImageSize(width, height, format);
+                    unsigned char* srcImage = image.Data();
+                    unsigned int dstSize = Format::CalculateImageSize(width, height, format);
                     unsigned char* dstImage = (unsigned char*)malloc(dstSize);
-                    ret = NsImage::ImConvert(width, height, imgCtx->image.format(), srcImage, format, dstImage);
+                    ret = Image::ImConvert(width, height, imgCtx->image.Format(), srcImage, format, dstImage);
                     if (ret)
                     {
-                        IMGUI_LOG_TEXT("Covert Image (%dx%d) %s to %s \n", width, height, NsFormat::mapFormatToString(imgCtx->format).c_str(),
-                            NsFormat::mapFormatToString(format).c_str());
+                        IMGUI_LOG_TEXT("Covert Image (%dx%d) %s to %s \n", width, height, Format::MapFormatToString(imgCtx->format).c_str(),
+                            Format::MapFormatToString(format).c_str());
                     }
-                    ret = NsImage::ImWrite(imgCtx->outFile, width, height, format, dstImage);
+                    ret = Image::ImWrite(imgCtx->outFile, width, height, format, dstImage);
                     if (ret)
                     {
                         IMGUI_LOG_TEXT("write %s failed\n", imgCtx->outFile.c_str());
@@ -1442,18 +1442,18 @@ namespace Application
         std::string path, int width, int height,
         int format, bool hasProbed, unsigned long fileSize);
 
-    static std::mutex g_ImageReadMutex;
+    static std::mutex g_imageReadMutex;
 
-    static NsImage::Mat ImReadThreadSafe(const std::string& path)
+    static Image::Mat ImReadThreadSafe(const std::string& path)
     {
-        std::lock_guard<std::mutex> lock(g_ImageReadMutex);
-        return NsImage::ImRead(path);
+        std::lock_guard<std::mutex> lock(g_imageReadMutex);
+        return Image::ImRead(path);
     }
 
-    static NsImage::Mat ImReadThreadSafe(const std::string& path, int width, int height, int format)
+    static Image::Mat ImReadThreadSafe(const std::string& path, int width, int height, int format)
     {
-        std::lock_guard<std::mutex> lock(g_ImageReadMutex);
-        return NsImage::ImRead(path, width, height, format);
+        std::lock_guard<std::mutex> lock(g_imageReadMutex);
+        return Image::ImRead(path, width, height, format);
     }
 
     inline void AsyncDoneReset(std::atomic<bool>& f) { f.store(false); }
@@ -1497,31 +1497,31 @@ namespace Application
         // --- Phase 1: try loading using probed format info ---
         if (hasProbed)
         {
-            NsImage::Mat mat(0, 0, 0);
-            if (NsFormat::isNormalFormat(format))
+            Image::Mat mat(0, 0, 0);
+            if (Format::IsNormalFormat(format))
             {
                 mat = ImReadThreadSafe(path);
             }
-            else if (format == NsFormat::IMAGE_FORMAT_RGBA ||
-                format == NsFormat::IMAGE_FORMAT_RGB24)
+            else if (format == Format::IMAGE_FORMAT_RGBA ||
+                format == Format::IMAGE_FORMAT_RGB24)
             {
                 mat = ImReadThreadSafe(path, width, height, format);
             }
 
-            if (mat.cols() > 0 && mat.rows() > 0)
+            if (mat.Cols() > 0 && mat.Rows() > 0)
             {
                 result.success = true;
                 result.image = mat;
                 result.oriImage = mat;
-                result.width = mat.cols();
-                result.height = mat.rows();
-                result.channels = mat.channels();
+                result.width = mat.Cols();
+                result.height = mat.Rows();
+                result.channels = mat.Channels();
                 return result;
             }
         }
 
         // --- Phase 2: fallback raw read + convert ---
-        unsigned int srcSize = NsFormat::caculateImageSize(width, height, format);
+        unsigned int srcSize = Format::CalculateImageSize(width, height, format);
 
         if (fileSize != srcSize)
         {
@@ -1530,21 +1530,21 @@ namespace Application
             return result;
         }
 
-        NsImage::Mat mat(0, 0, 0);
-        if (format == NsFormat::IMAGE_FORMAT_RGBA ||
-            format == NsFormat::IMAGE_FORMAT_RGB24)
+        Image::Mat mat(0, 0, 0);
+        if (format == Format::IMAGE_FORMAT_RGBA ||
+            format == Format::IMAGE_FORMAT_RGB24)
         {
             mat = ImReadThreadSafe(path, width, height, format);
         }
 
-        if (mat.cols() > 0 && mat.rows() > 0)
+        if (mat.Cols() > 0 && mat.Rows() > 0)
         {
             result.success = true;
             result.image = mat;
             result.oriImage = mat;
-            result.width = mat.cols();
-            result.height = mat.rows();
-            result.channels = mat.channels();
+            result.width = mat.Cols();
+            result.height = mat.Rows();
+            result.channels = mat.Channels();
             return result;
         }
 
@@ -1557,7 +1557,7 @@ namespace Application
             return result;
         }
 
-        int ret = NsImage::ImRead(path, width, height, format, srcImage);
+        int ret = Image::ImRead(path, width, height, format, srcImage);
         if (ret != 0)
         {
             free(srcImage);
@@ -1569,10 +1569,10 @@ namespace Application
         // Deep copy oriImage into owned storage (Mat wrapping external data
         // would dangle after free(srcImage))
         {
-            int ch = (int)NsImage::formatChannels(format);
-            int depth = NsImage::formatDepth(format);
-            NsImage::Mat oriCopy(width, height, ch, depth);
-            std::memcpy(oriCopy.data(), srcImage, srcSize);
+            int ch = (int)Image::FormatChannels(format);
+            int depth = Image::FormatDepth(format);
+            Image::Mat oriCopy(width, height, ch, depth);
+            std::memcpy(oriCopy.Data(), srcImage, srcSize);
             result.oriImage = oriCopy;
         }
 
@@ -1595,7 +1595,7 @@ namespace Application
     static bool LoadImageData(ImageContext* imgCtx)
     {
         // Already loaded — ready to display
-        if (!imgCtx->image.empty())
+        if (!imgCtx->image.Empty())
         {
             return true;
         }
@@ -1659,17 +1659,17 @@ namespace Application
                 // when OpenGL context is available, CPU otherwise)
                 if (!result.rawData.empty() && result.channels == 0)
                 {
-                    unsigned int dstSize = NsFormat::caculateImageSize(
-                        result.width, result.height, NsFormat::IMAGE_FORMAT_RGBA);
+                    unsigned int dstSize = Format::CalculateImageSize(
+                        result.width, result.height, Format::IMAGE_FORMAT_RGBA);
                     std::vector<unsigned char> rgbaData(dstSize);
 
-                    int ret = NsImage::ImConvert(result.width, result.height,
+                    int ret = Image::ImConvert(result.width, result.height,
                         result.format, result.rawData.data(),
-                        NsFormat::IMAGE_FORMAT_RGBA, rgbaData.data());
+                        Format::IMAGE_FORMAT_RGBA, rgbaData.data());
                     if (ret == 0)
                     {
-                        NsImage::Mat rgbaMat(result.width, result.height, 4, NsImage::CV_8U);
-                        std::memcpy(rgbaMat.data(), rgbaData.data(), dstSize);
+                        Image::Mat rgbaMat(result.width, result.height, 4, Image::CV_8U);
+                        std::memcpy(rgbaMat.Data(), rgbaData.data(), dstSize);
                         result.image = rgbaMat;
                         result.channels = 4;
                     }
@@ -1776,7 +1776,7 @@ namespace Application
         // Set texture parameters
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        dataPtr = imgCtx->image.data();
+        dataPtr = imgCtx->image.Data();
         imgCtx->dataPtr = dataPtr;
         GLint format = GL_RGBA, interFormat = GL_RGBA;
         if (channels == 3)
@@ -1803,7 +1803,7 @@ namespace Application
                         // Mat::at(row, col): i is the row, j is the column —
                         // passing them swapped tripped the at() bounds assert
                         // for every non-square 1-channel image (e.g. XBM).
-                        unsigned char val = imgCtx->image.at<unsigned char>(i, j);
+                        unsigned char val = imgCtx->image.At<unsigned char>(i, j);
                         imgCtx->grayPixelBuffer[(i * width + j) * 4 + 0] = val;
                         imgCtx->grayPixelBuffer[(i * width + j) * 4 + 1] = val;
                         imgCtx->grayPixelBuffer[(i * width + j) * 4 + 2] = val;
@@ -1864,11 +1864,11 @@ namespace Application
         ImVec2& imageWindowPos = imgCtx->initialPos;
         ImVec2& imageWindowSize = imgCtx->initialSize;
         // ---- Window flags (maximized = no decorations) ----
-        ImGuiWindowFlags window_flags = 0;
+        ImGuiWindowFlags windowFlags = 0;
         if (!imgCtx->isMaximized)
-            window_flags |= ImGuiWindowFlags_MenuBar;
+            windowFlags |= ImGuiWindowFlags_MenuBar;
         if (imgCtx->isMaximized)
-            window_flags |= ImGuiWindowFlags_NoTitleBar
+            windowFlags |= ImGuiWindowFlags_NoTitleBar
             | ImGuiWindowFlags_NoResize
             | ImGuiWindowFlags_NoMove;
 
@@ -1904,7 +1904,7 @@ namespace Application
                 imgCtx->isLoading ? _T(" [Loading...]") : "");
             snprintf(winTitle, sizeof(winTitle), "%s##imgViewer%d", display, imgCtx->imageID);
         }
-        if (ImGui::Begin(winTitle, &imgCtx->imgWindowOpen, window_flags))
+        if (ImGui::Begin(winTitle, &imgCtx->imgWindowOpen, windowFlags))
         {
             IMGUI_APP_MARKER("Image");
 
@@ -2068,18 +2068,18 @@ namespace Application
             const std::string outPath = status.outFile;
             int& result = status.proStatus;
             // Read the source image
-            NsImage::Mat img;
-            if (NsFormat::isNormalFormat(inFormat))
+            Image::Mat img;
+            if (Format::IsNormalFormat(inFormat))
             {
-                img = NsImage::ImRead(inPath);
+                img = Image::ImRead(inPath);
             }
-            else if (NsFormat::isYUVFormat(inFormat) ||
-                NsFormat::isRGBFormat(inFormat) ||
-                NsFormat::isRAWFormat(inFormat))
+            else if (Format::IsYUVFormat(inFormat) ||
+                Format::IsRGBFormat(inFormat) ||
+                Format::IsRAWFormat(inFormat))
             {
-                img = NsImage::ImRead(inPath, batchCtx->batchInputWidth, batchCtx->batchInputHeight, inFormat);
+                img = Image::ImRead(inPath, batchCtx->batchInputWidth, batchCtx->batchInputHeight, inFormat);
             }
-            if (img.cols() <= 0 || img.rows() <= 0)
+            if (img.Cols() <= 0 || img.Rows() <= 0)
             {
                 // Try with probed format — but only raw pixel formats have a
                 // fixed raw size; re-reading file formats (PNG/JPEG/XBM/HDR/
@@ -2087,45 +2087,45 @@ namespace Application
                 // raw ImRead rejects them with an error.
                 int w = 0, h = 0, ch = 0, fmt = 0;
                 unsigned long fsize = 0;
-                if (NsImage::ImProbe(inPath, w, h, ch, fmt, fsize) == 0 &&
-                    !NsFormat::isNormalFormat(fmt))
-                    img = NsImage::ImRead(inPath, w, h, fmt);
+                if (Image::ImProbe(inPath, w, h, ch, fmt, fsize) == 0 &&
+                    !Format::IsNormalFormat(fmt))
+                    img = Image::ImRead(inPath, w, h, fmt);
             }
-            if (img.cols() > 0 && img.rows() > 0)
+            if (img.Cols() > 0 && img.Rows() > 0)
             {
                 int ret = -1;
-                if (NsFormat::isNormalFormat(outFormat))
+                if (Format::IsNormalFormat(outFormat))
                 {
-                    unsigned char* srcImage = img.data();
-                    int height = img.rows();
-                    int width = img.cols();
-                    int srcFormat = img.format();
-                    int dstSize = NsFormat::caculateImageSize(width, height, NsFormat::IMAGE_FORMAT_RGBA);
+                    unsigned char* srcImage = img.Data();
+                    int height = img.Rows();
+                    int width = img.Cols();
+                    int srcFormat = img.Format();
+                    int dstSize = Format::CalculateImageSize(width, height, Format::IMAGE_FORMAT_RGBA);
                     std::vector<unsigned char> dstBuf(dstSize);
                     unsigned char* dstImage = dstBuf.data();
-                    ret = NsImage::ImConvert(width, height, srcFormat, srcImage, NsFormat::IMAGE_FORMAT_RGBA, dstImage);
+                    ret = Image::ImConvert(width, height, srcFormat, srcImage, Format::IMAGE_FORMAT_RGBA, dstImage);
                     if (ret == 0)
                     {
-                        NsImage::Mat img(width, height, NsFormat::IMAGE_FORMAT_RGBA, dstImage);
-                        ret = NsImage::ImWrite(outPath.c_str(), img, outFormat);
+                        Image::Mat img(width, height, Format::IMAGE_FORMAT_RGBA, dstImage);
+                        ret = Image::ImWrite(outPath.c_str(), img, outFormat);
                     }
                 }
-                else if (NsFormat::isYUVFormat(outFormat) ||
-                    NsFormat::isRGBFormat(outFormat) ||
-                    NsFormat::isRAWFormat(outFormat))
+                else if (Format::IsYUVFormat(outFormat) ||
+                    Format::IsRGBFormat(outFormat) ||
+                    Format::IsRAWFormat(outFormat))
                 {
-                    unsigned char* srcImage = img.data();
-                    int height = img.rows();
-                    int width = img.cols();
-                    int srcFormat = img.format();
-                    int dstSize = NsFormat::caculateImageSize(width, height, outFormat);
+                    unsigned char* srcImage = img.Data();
+                    int height = img.Rows();
+                    int width = img.Cols();
+                    int srcFormat = img.Format();
+                    int dstSize = Format::CalculateImageSize(width, height, outFormat);
                     std::vector<unsigned char> dstBuf(dstSize);
                     unsigned char* dstImage = dstBuf.data();
-                    ret = NsImage::ImConvert(width, height, srcFormat, srcImage, outFormat, dstImage);
+                    ret = Image::ImConvert(width, height, srcFormat, srcImage, outFormat, dstImage);
                     if (ret == 0)
                     {
-                        NsImage::Mat img(width, height, outFormat, dstImage);
-                        ret = NsImage::ImWrite(outPath.c_str(), img, outFormat);
+                        Image::Mat img(width, height, outFormat, dstImage);
+                        ret = Image::ImWrite(outPath.c_str(), img, outFormat);
                     }
                 }
                 if (ret == 0)
@@ -2200,7 +2200,7 @@ namespace Application
                 // JPEG
                 if (ImGui::BeginTabItem(_T("JPEG")))
                 {
-                    batchCtx->batchInputFormat = NsFormat::IMAGE_FORMAT_JPEG;
+                    batchCtx->batchInputFormat = Format::IMAGE_FORMAT_JPEG;
                     RENDER_INPUT_UI(batchCtx->batchInputDir)
                         ImGui::SameLine(); HelpMarker(_T("ensure dir contain all files with format of jpeg "));
                     ImGui::EndTabItem();
@@ -2208,7 +2208,7 @@ namespace Application
                 // PNG
                 if (ImGui::BeginTabItem(_T("PNG")))
                 {
-                    batchCtx->batchInputFormat = NsFormat::IMAGE_FORMAT_PNG;
+                    batchCtx->batchInputFormat = Format::IMAGE_FORMAT_PNG;
                     RENDER_INPUT_UI(batchCtx->batchInputDir)
                         ImGui::SameLine(); HelpMarker(_T("ensure dir contain all files with format of png "));
                     ImGui::EndTabItem();
@@ -2216,7 +2216,7 @@ namespace Application
                 // TIFF
                 if (ImGui::BeginTabItem(_T("TIFF")))
                 {
-                    batchCtx->batchInputFormat = NsFormat::IMAGE_FORMAT_TIFF;
+                    batchCtx->batchInputFormat = Format::IMAGE_FORMAT_TIFF;
                     RENDER_INPUT_UI(batchCtx->batchInputDir)
                         ImGui::SameLine(); HelpMarker(_T("ensure dir contain all files with format of tiff "));
                     ImGui::EndTabItem();
@@ -2224,7 +2224,7 @@ namespace Application
                 // WebP
                 if (ImGui::BeginTabItem(_T("WebP")))
                 {
-                    batchCtx->batchInputFormat = NsFormat::IMAGE_FORMAT_WEBP;
+                    batchCtx->batchInputFormat = Format::IMAGE_FORMAT_WEBP;
                     RENDER_INPUT_UI(batchCtx->batchInputDir)
                         ImGui::SameLine(); HelpMarker(_T("ensure dir contain all files with format of webp "));
                     ImGui::EndTabItem();
@@ -2234,25 +2234,25 @@ namespace Application
                 {
                     RENDER_INPUT_UI(batchCtx->batchInputDir)
                     ImGui::SameLine();
-                    char w_str[128] = "";
-                    char w_hint[128] = "";
-                    char h_str[128] = "";
-                    char h_hint[128] = "";
-                    sprintf(w_hint, "%d", batchCtx->batchInputWidth);
-                    sprintf(h_hint, "%d", batchCtx->batchInputHeight);
+                    char wStr[128] = "";
+                    char wHint[128] = "";
+                    char hStr[128] = "";
+                    char hHint[128] = "";
+                    sprintf(wHint, "%d", batchCtx->batchInputWidth);
+                    sprintf(hHint, "%d", batchCtx->batchInputHeight);
                     ImGui::PushItemWidth(100);
-                    ImGui::InputTextWithHint(_T("width"), w_hint, w_str, IM_COUNTOF(w_str), ImGuiInputTextFlags_EnterReturnsTrue);
-                    if (ImGui::IsItemDeactivatedAfterEdit() && strlen(w_str))
+                    ImGui::InputTextWithHint(_T("width"), wHint, wStr, IM_COUNTOF(wStr), ImGuiInputTextFlags_EnterReturnsTrue);
+                    if (ImGui::IsItemDeactivatedAfterEdit() && strlen(wStr))
                     {
-                        batchCtx->batchInputWidth = atoi(w_str);
+                        batchCtx->batchInputWidth = atoi(wStr);
                     }
                     ImGui::PopItemWidth();
                     ImGui::SameLine();
                     ImGui::PushItemWidth(100);
-                    ImGui::InputTextWithHint(_T("height"), h_hint, h_str, IM_COUNTOF(h_str), ImGuiInputTextFlags_EnterReturnsTrue);
-                    if (ImGui::IsItemDeactivatedAfterEdit() && strlen(h_str))
+                    ImGui::InputTextWithHint(_T("height"), hHint, hStr, IM_COUNTOF(hStr), ImGuiInputTextFlags_EnterReturnsTrue);
+                    if (ImGui::IsItemDeactivatedAfterEdit() && strlen(hStr))
                     {
-                        batchCtx->batchInputHeight = atoi(h_str);
+                        batchCtx->batchInputHeight = atoi(hStr);
                     }
                     ImGui::PopItemWidth();
                     ImGui::SameLine();
@@ -2260,30 +2260,30 @@ namespace Application
                     flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
                     std::vector<int> items = batchCtx->supportedFormats;
                     // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
-                    std::string combo_preview_value = NsFormat::mapFormatToString(items[batchCtx->last_in_idx])
-                        + FormatCapabilitySuffix(items[batchCtx->last_in_idx]);
+                    std::string comboPreviewValue = Format::MapFormatToString(items[batchCtx->lastInIdx])
+                        + FormatCapabilitySuffix(items[batchCtx->lastInIdx]);
                     ImGui::PushItemWidth(100);
-                    if (ImGui::BeginCombo(_T("format"), combo_preview_value.c_str(), flags))
+                    if (ImGui::BeginCombo(_T("format"), comboPreviewValue.c_str(), flags))
                     {
                         for (int n = 0; n < items.size(); n++)
                         {
-                            const bool is_selected = (batchCtx->cur_in_idx == n);
-                            std::string str = NsFormat::mapFormatToString(items[n])
+                            const bool is_selected = (batchCtx->curInIdx == n);
+                            std::string str = Format::MapFormatToString(items[n])
                                 + FormatCapabilitySuffix(items[n]);
-                            // const bool is_selected = (str.compare(combo_preview_value) == 0);
+                            // const bool is_selected = (str.compare(comboPreviewValue) == 0);
                             if (ImGui::Selectable(str.c_str(), is_selected))
-                                batchCtx->cur_in_idx = n;
+                                batchCtx->curInIdx = n;
                             // Set the initial focus when opening the combo (scrolling + keyboard navigation focus)
                             if (is_selected)
                             {
                                 ImGui::SetItemDefaultFocus();
                             }
                         }
-                        if (batchCtx->last_in_idx != batchCtx->cur_in_idx)
+                        if (batchCtx->lastInIdx != batchCtx->curInIdx)
                         {
-                            batchCtx->batchInputFormat = items[batchCtx->cur_in_idx];
+                            batchCtx->batchInputFormat = items[batchCtx->curInIdx];
                         }
-                        batchCtx->last_in_idx = batchCtx->cur_in_idx;
+                        batchCtx->lastInIdx = batchCtx->curInIdx;
                         ImGui::EndCombo();
                     }
                     ImGui::PopItemWidth();
@@ -2332,28 +2332,28 @@ namespace Application
         ImGui::SameLine();
         ImGui::TextUnformatted(_T("Output Format"));
         ImGui::SameLine();
-        std::string previewOutFmt = NsFormat::mapFormatToString(fmtItems[batchCtx->last_out_idx])
-            + FormatCapabilitySuffix(fmtItems[batchCtx->last_out_idx]);
+        std::string previewOutFmt = Format::MapFormatToString(fmtItems[batchCtx->lastOutIdx])
+            + FormatCapabilitySuffix(fmtItems[batchCtx->lastOutIdx]);
         ImGui::PushItemWidth(200);
         ImGuiComboFlags comboFlags = 0;
         if (ImGui::BeginCombo("##outFormat", previewOutFmt.c_str(), comboFlags))
         {
             for (int n = 0; n < (int)fmtItems.size(); n++)
             {
-                bool sel = (batchCtx->cur_out_idx == n);
-                std::string s = NsFormat::mapFormatToString(fmtItems[n])
+                bool sel = (batchCtx->curOutIdx == n);
+                std::string s = Format::MapFormatToString(fmtItems[n])
                     + FormatCapabilitySuffix(fmtItems[n]);
                 if (ImGui::Selectable(s.c_str(), sel))
-                    batchCtx->cur_out_idx = n;
+                    batchCtx->curOutIdx = n;
                 if (sel) ImGui::SetItemDefaultFocus();
             }
             ImGui::EndCombo();
         }
-        if (batchCtx->last_out_idx != batchCtx->cur_out_idx)
+        if (batchCtx->lastOutIdx != batchCtx->curOutIdx)
         {
-            batchCtx->batchOutputFormat = fmtItems[batchCtx->cur_out_idx];
+            batchCtx->batchOutputFormat = fmtItems[batchCtx->curOutIdx];
         }
-        batchCtx->last_out_idx = batchCtx->cur_out_idx;
+        batchCtx->lastOutIdx = batchCtx->curOutIdx;
         ImGui::PopItemWidth();
         // ---- Scan files ----
         ImGui::SeparatorText(_T("Dir Operation"));
@@ -2361,19 +2361,19 @@ namespace Application
         {
             if (!batchCtx->batchInputDir.empty())
             {
-                std::vector<std::string> subfixVec = NsFormat::getSubfixFromFormat(batchCtx->batchInputFormat);
-                auto files = ScanDirectoryFiltersForImages(batchCtx->batchInputDir, subfixVec);
+                std::vector<std::string> extensions = Format::GetExtensionsFromFormat(batchCtx->batchInputFormat);
+                auto files = ScanDirectoryFiltersForImages(batchCtx->batchInputDir, extensions);
                 batchCtx->batchInFileList = files;
                 if (!batchCtx->batchOutputDir.empty())
                 {
                     for (auto item : files)
                     {
-                        std::string fileName = NsUtils::getFileName(item);
-                        auto subfix = NsFormat::mapFormatToString(batchCtx->batchOutputFormat);
+                        std::string fileName = ImageUtils::GetFileName(item);
+                        auto extension = Format::MapFormatToString(batchCtx->batchOutputFormat);
 #ifdef _WIN32
-                        std::string dstfile = batchCtx->batchOutputDir + "\\" + fileName + "." + subfix;
+                        std::string dstfile = batchCtx->batchOutputDir + "\\" + fileName + "." + extension;
 #else
-                        std::string dstfile = batchCtx->batchOutputDir + "/" + fileName + "." + subfix;
+                        std::string dstfile = batchCtx->batchOutputDir + "/" + fileName + "." + extension;
 #endif
                         // Skip if already in the output list
                         if (std::find(batchCtx->batchOutFileList.begin(),
@@ -2420,12 +2420,12 @@ namespace Application
         if (!batchCtx->batchProStatus.empty())
         {
             float textBaseHeight = ImGui::GetTextLineHeight();
-            ImVec2 outer_size = ImVec2(0.0f, textBaseHeight * 8);
+            ImVec2 outerSize = ImVec2(0.0f, textBaseHeight * 8);
             static ImGuiTableFlags flags = ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg |
                 ImGuiTableFlags_BordersOuter | ImGuiTableFlags_BordersV | ImGuiTableFlags_Resizable |
                 ImGuiTableFlags_Reorderable | ImGuiTableFlags_Hideable;
             int fileCnt = batchCtx->batchProStatus.size();
-            if (ImGui::BeginTable("process_table", 3, flags, outer_size))
+            if (ImGui::BeginTable("processTable", 3, flags, outerSize))
             {
                 ImGui::TableSetupScrollFreeze(0, 1); // Make top row always visible
                 ImGui::TableSetupColumn("Src", ImGuiTableColumnFlags_None);
@@ -2470,29 +2470,29 @@ namespace Application
     // ========================================================================
     static void LoadFilesFromFileList()
     {
-        std::ifstream file("open_files.txt");
+        std::ifstream file("openFiles.txt");
         if (!file.is_open())
             return; // no file list — proceed normally
 
-        appContext.LogString += "[debug] loading open_files.txt\n";
+        appContext.logString += "[debug] loading openFiles.txt\n";
         std::vector<std::string> paths;
         std::string line;
         while (std::getline(file, line))
         {
             // Trim trailing whitespace/carriage return
-            while (!line.empty() && (line.back() == ' ' || line.back() == '\t' || line.back() == '\r'))
+            while (!line.Empty() && (line.back() == ' ' || line.back() == '\t' || line.back() == '\r'))
                 line.pop_back();
             // Skip empty lines and comments
-            if (line.empty() || line[0] == '#')
+            if (line.Empty() || line[0] == '#')
                 continue;
             paths.push_back(line);
         }
-        if (!paths.empty())
+        if (!paths.Empty())
             OpenImageFiles(paths);
     }
 #endif
 
-    void Initial()
+    void Initialize()
     {
         // Initialize translation system (detect system language)
         i18n::Init();
@@ -2508,11 +2508,11 @@ namespace Application
 
         // Merge CJK font for Chinese UI (try system fonts first)
         {
-            ImFontConfig cjk_cfg;
-            cjk_cfg.MergeMode = true;
-            cjk_cfg.FontDataOwnedByAtlas = false;
+            ImFontConfig cjkCfg;
+            cjkCfg.MergeMode = true;
+            cjkCfg.FontDataOwnedByAtlas = false;
             // Build glyph ranges for CJK (Simplified Chinese)
-            static const ImWchar cjk_ranges[] = {
+            static const ImWchar cjkRanges[] = {
                 0x0020, 0x00FF,   // Basic Latin + Latin Supplement
                 0x2000, 0x206F,   // General Punctuation
                 0x3000, 0x30FF,   // CJK Symbols and Punctuation, Hiragana, Katakana
@@ -2532,7 +2532,7 @@ namespace Application
                 FILE* f = fopen(cjkFontPaths[i], "rb");
                 if (f) { fclose(f); cjkLoaded = true; }
                 if (cjkLoaded)
-                    io->Fonts->AddFontFromFileTTF(cjkFontPaths[i], DEFAULT_FONT_SIZE, &cjk_cfg, cjk_ranges);
+                    io->Fonts->AddFontFromFileTTF(cjkFontPaths[i], DEFAULT_FONT_SIZE, &cjkCfg, cjkRanges);
             }
 #else
             const char* cjkFontPaths[] = {
@@ -2545,48 +2545,48 @@ namespace Application
                 FILE* f = fopen(cjkFontPaths[i], "rb");
                 if (f) { fclose(f); cjkLoaded = true; }
                 if (cjkLoaded)
-                    io->Fonts->AddFontFromFileTTF(cjkFontPaths[i], DEFAULT_FONT_SIZE, &cjk_cfg, cjk_ranges);
+                    io->Fonts->AddFontFromFileTTF(cjkFontPaths[i], DEFAULT_FONT_SIZE, &cjkCfg, cjkRanges);
             }
 #endif
             if (!cjkLoaded) {
-                appContext.LogString += "[warn] CJK font not found; Chinese text may display as boxes\n";
+                appContext.logString += "[warn] CJK font not found; Chinese text may display as boxes\n";
             }
         }
 
         // Initialize notify
         ImGui::MergeIconsWithLatestFont(16.f, false);
         //reservered log buffer space
-        appContext.LogString.reserve(8192);
-        appContext.ShowFontSize = DEFAULT_FONT_SIZE;
+        appContext.logString.reserve(8192);
+        appContext.showFontSize = DEFAULT_FONT_SIZE;
         LoadRecentFiles(&appContext);
         appContext.imageBits.reset();
         memset(appContext.imageContext, 0, sizeof(appContext.imageContext));
         appContext.supportedFormats.reserve(256);
-        appContext.supportedFormats = NsFormat::queryReadableFormats();
-        appContext.writableFormats = NsFormat::queryWritableFormats();
-        // NOTE: debug batch open (open_files.txt) is deferred to the first
+        appContext.supportedFormats = Format::QueryReadableFormats();
+        appContext.writableFormats = Format::QueryWritableFormats();
+        // NOTE: debug batch open (openFiles.txt) is deferred to the first
         // rendered frame — see RenderUi(). Opening here would size windows
         // from a not-yet-initialized (0,0) main viewport.
-        // Route slog() output into the in-app log UI.
-        set_log_output_mode(LOG_OUTPUT_NONE);
-        set_log_callback(AppLogCallback);
-        if (!appContext.LogString.empty()) {
-            g_AppLog.AddLog("%s", appContext.LogString.c_str());
-            appContext.LogString.clear();
+        // Route SLog() output into the in-app log UI.
+        SetLogOutputMode(LOG_OUTPUT_NONE);
+        SetLogCallback(AppLogCallback);
+        if (!appContext.logString.empty()) {
+            g_appLog.AddLog("%s", appContext.logString.c_str());
+            appContext.logString.clear();
         }
     }
 
-    APPStatus RenderUi()
+    AppStatus RenderUi()
     {
 #ifndef NDEBUG
         // ImGui's logging (LogToFile/LogBegin) requires a current window,
-        // which only exists inside a frame. Initial() runs before the first
+        // which only exists inside a frame. Initialize() runs before the first
         // ImGui::NewFrame(), so starting the debug session log there would
         // dereference a NULL CurrentWindow. Start it once, here instead.
         static bool sLogStarted = false;
         if (!sLogStarted) { IMGUI_LOG_START(0); sLogStarted = true; }
 
-        // open_files.txt batch open must run inside a frame: OpenImageFile
+        // openFiles.txt batch open must run inside a frame: OpenImageFile
         // derives window geometry from the main viewport, which is (0,0)
         // before the first ImGui::NewFrame() and would yield zero-sized
         // windows that never expand.
@@ -2597,9 +2597,9 @@ namespace Application
         PollAsyncLoads(&appContext);
 
         RenderWindowMenuBar(&appContext);
-        if (appContext.ShowAbout) { RenderAboutWindow(&appContext.ShowAbout); }
-        if (appContext.ShowAppLog) { RenderShowAppLog(); }
-        if (appContext.ShowAppColorPicker) { RenderColorPicker(&appContext.ShowAppColorPicker); }
+        if (appContext.showAbout) { RenderAboutWindow(&appContext.showAbout); }
+        if (appContext.showAppLog) { RenderShowAppLog(); }
+        if (appContext.showAppColorPicker) { RenderColorPicker(&appContext.showAppColorPicker); }
 
         if (appContext.currentMode == MODE_CONVERT)
         {
@@ -2610,7 +2610,7 @@ namespace Application
                 appContext.batchContext->supportedFormats = appContext.supportedFormats;
                 appContext.batchContext->writableFormats = appContext.writableFormats;
                 {
-                    int inIdx = NsFormat::getFormatIndexIn(appContext.batchContext->supportedFormats,
+                    int inIdx = Format::GetFormatIndexIn(appContext.batchContext->supportedFormats,
                                                            appContext.batchContext->batchInputFormat);
                     if (inIdx < 0) {
                         inIdx = 0;
@@ -2618,10 +2618,10 @@ namespace Application
                             appContext.batchContext->batchInputFormat =
                                 appContext.batchContext->supportedFormats[0];
                     }
-                    appContext.batchContext->last_in_idx = inIdx;
-                    appContext.batchContext->cur_in_idx = inIdx;
+                    appContext.batchContext->lastInIdx = inIdx;
+                    appContext.batchContext->curInIdx = inIdx;
 
-                    int outIdx = NsFormat::getFormatIndexIn(appContext.batchContext->writableFormats,
+                    int outIdx = Format::GetFormatIndexIn(appContext.batchContext->writableFormats,
                                                             appContext.batchContext->batchOutputFormat);
                     if (outIdx < 0) {
                         outIdx = 0;
@@ -2629,15 +2629,15 @@ namespace Application
                             appContext.batchContext->batchOutputFormat =
                                 appContext.batchContext->writableFormats[0];
                     }
-                    appContext.batchContext->last_out_idx = outIdx;
-                    appContext.batchContext->cur_out_idx = outIdx;
+                    appContext.batchContext->lastOutIdx = outIdx;
+                    appContext.batchContext->curOutIdx = outIdx;
                 }
             }
             RenderBatchConvertWindow(appContext.batchContext);
         }
         else if(appContext.currentMode == MODE_COMPARE)
         {
-            //OpenCompareWindow(APPCtx);
+            //OpenCompareWindow(appCtx);
             //RenderCompareWindow(&appContext);
         }
         else
@@ -2668,7 +2668,7 @@ namespace Application
                 }
             }
         }
-        return appContext.AppStatus;
+        return appContext.appStatus;
     }
     void CleanUp()
     {
