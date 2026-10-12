@@ -56,7 +56,7 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 - 可调节的字体大小与 UI 主题
 - **多语言支持**（中文/英文，启动时自动检测系统语言，支持运行时切换）
 - 图像探针（Shift+点击查看像素值）
-- **跨平台支持**（Windows / Linux）
+- **跨平台支持**（Windows / Linux，x64 与 ARM64）
 
 
 ### ImageViewLib — 图像处理核心库
@@ -373,6 +373,30 @@ cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 8
 ```
 
+#### Linux aarch64（x64 主机交叉编译）
+
+在 x64 主机(Ubuntu 22.04 示例)上交叉编译 Linux aarch64 版本。产物命名自动带 `linux-arm64`。
+
+1. 安装交叉工具链与 arm64 版依赖（需先启用 multiarch，否则 `:arm64` 包无法安装）：
+
+```bash
+sudo dpkg --add-architecture arm64
+# 在 /etc/apt/sources.list 为 amd64 源加 [arch=amd64,i386]，并新增 arm64 源：
+#   deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports jammy main universe
+sudo apt update
+sudo apt install gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
+  libx11-dev:arm64 libxrandr-dev:arm64 libxinerama-dev:arm64 \
+  libxcursor-dev:arm64 libxi-dev:arm64 libgl1-mesa-dev:arm64
+```
+
+2. 构建（与 x64 构建目录相互独立，避免缓存冲突）：
+
+```bash
+cmake -S . -B build-arm64 -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_TOOLCHAIN_FILE=cmake/aarch64-linux-gnu.cmake
+cmake --build build-arm64 --parallel 8
+```
+
 ### 可选功能
 
 | 功能 | CMake 选项 | 依赖 | 说明 |
@@ -437,10 +461,20 @@ cmake -S . -B build_rel -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DWITH_LI
 cmake --build build_rel --target package_ImageViewApp_portable
 ```
 
-输出文件：
+aarch64 交叉编译打包（工具链文件见 [Linux aarch64](#linux-aarch64x64-主机交叉编译)）：
+
+```bash
+cmake -S . -B build_rel-arm64 -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release \
+      -DWITH_LIBWEBP=ON -DWITH_LIBHEIF=OFF -DWITH_LIBRAW=ON \
+      -DCMAKE_TOOLCHAIN_FILE=cmake/aarch64-linux-gnu.cmake
+cmake --build build_rel-arm64 --target package_ImageViewApp_portable
+```
+
+输出文件（按目标架构自动命名）：
 
 ```text
 build_rel/dist/ImageViewer-linux-x64-portable.tar.gz
+build_rel-arm64/dist/ImageViewer-linux-arm64-portable.tar.gz
 ```
 
 ---

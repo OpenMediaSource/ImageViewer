@@ -138,11 +138,20 @@ elseif(UNIX)
     find_package(OpenGL REQUIRED)
     target_link_libraries(${TARGET} ImageView ImageGL OpenGL::GL $<TARGET_OBJECTS:imgui>)
 
+    # Package name reflects the target architecture: native builds and
+    # cross-compilation alike (a toolchain file setting CMAKE_SYSTEM_PROCESSOR
+    # controls the cross case, e.g. aarch64 → linux-arm64).
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|ARM64)$")
+        set(LINUX_PACKAGE_NAME "ImageViewer-linux-arm64-portable")
+    else()
+        set(LINUX_PACKAGE_NAME "ImageViewer-linux-x64-portable")
+    endif()
+
     add_custom_target(package_ImageViewApp_portable
         COMMAND ${CMAKE_COMMAND}
             -DAPP_EXE=$<TARGET_FILE:${TARGET}>
             -DOUTPUT_ROOT=${CMAKE_BINARY_DIR}/dist
-            -DPACKAGE_NAME=ImageViewer-linux-x64-portable
+            -DPACKAGE_NAME=${LINUX_PACKAGE_NAME}
             -DPACKAGE_FORMAT=gnutar
             -DRESOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/res
             -DUTILS_EXES="$<TARGET_FILE:formattrans>|$<TARGET_FILE:scale>|$<TARGET_FILE:rotate>|$<TARGET_FILE:imgproc>"

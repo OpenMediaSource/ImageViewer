@@ -7,8 +7,14 @@ if(NOT DEFINED OUTPUT_ROOT)
 endif()
 
 if(NOT DEFINED PACKAGE_NAME)
+    # Fallback for manual `cmake -P` invocations only. Note: in script mode
+    # CMAKE_SYSTEM_PROCESSOR reflects the HOST; cross-builds get their
+    # arch-specific name passed in by ImageViewApp's package target (which
+    # sees the toolchain's CMAKE_SYSTEM_PROCESSOR).
     if(WIN32)
         set(PACKAGE_NAME "ImageViewer-win64-portable")
+    elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|ARM64)$")
+        set(PACKAGE_NAME "ImageViewer-linux-arm64-portable")
     else()
         set(PACKAGE_NAME "ImageViewer-linux-x64-portable")
     endif()

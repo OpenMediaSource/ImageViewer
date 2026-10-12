@@ -10,6 +10,21 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# ---- Cross-compilation support for the bundled ExternalProjects ----
+# ExternalProject_Add configures each child build with a fresh CMake instance
+# that does NOT inherit the parent's toolchain: without an explicit
+# -DCMAKE_TOOLCHAIN_FILE the external libraries below (libwebp, libde265,
+# aom, libheif, TinyTIFF) would be built for the HOST architecture and fail
+# to link against the cross-compiled targets. CMAKE_SYSTEM_PROCESSOR is
+# passed alongside so children that dispatch on it (aom's SIMD paths) see the
+# cross target even if the toolchain file omits the variable.
+set(EP_TOOLCHAIN_ARGS "")
+if(CMAKE_TOOLCHAIN_FILE)
+    list(APPEND EP_TOOLCHAIN_ARGS
+        "-DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}"
+        "-DCMAKE_SYSTEM_PROCESSOR=${CMAKE_SYSTEM_PROCESSOR}")
+endif()
+
 # ---- libwebp integration (bundled submodule, two-stage static build) ----
 option(WITH_LIBWEBP "Enable WebP read/write support via libwebp" ON)
 
@@ -48,7 +63,7 @@ if(WITH_LIBWEBP)
         ExternalProject_Add(webp_build
             SOURCE_DIR ${WEBP_SOURCE_DIR}
             BINARY_DIR ${WEBP_BUILD_DIR}
-            CMAKE_ARGS ${WEBP_CMAKE_ARGS}
+            CMAKE_ARGS ${WEBP_CMAKE_ARGS} ${EP_TOOLCHAIN_ARGS}
             # Build ALL (not just --target webp): the install rules reference
             # webpdecoder/webpdemux too (INSTALLED_LIBRARIES), so the install
             # step fails if those archives are missing. The tools are all OFF,
@@ -183,6 +198,7 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
                         -DENABLE_ENCODER=OFF
                         -DENABLE_SHERLOCK265=OFF
                         -DENABLE_INTERNAL_DEVELOPMENT_TOOLS=OFF
+                        ${EP_TOOLCHAIN_ARGS}
                     BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG> --target de265
                     INSTALL_COMMAND ${CMAKE_COMMAND} --install . --config $<CONFIG> --prefix ${DE265_INSTALL_DIR}/$<CONFIG>
                     BUILD_ALWAYS OFF
@@ -211,15 +227,22 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
                     -DCONFIG_WEBM_IO=0)
                 # aom needs yasm/nasm for x86 assembly; without one, fall back
                 # to the officially supported generic (pure C, no SIMD) build.
-                find_program(AOM_YASM_EXECUTABLE yasm)
-                find_program(AOM_NASM_EXECUTABLE nasm)
-                if(AOM_YASM_EXECUTABLE)
-                    # aom prefers yasm by default — nothing to pass.
-                elseif(AOM_NASM_EXECUTABLE)
-                    list(APPEND AOM_CMAKE_ARGS -DENABLE_NASM=ON)
-                else()
-                    list(APPEND AOM_CMAKE_ARGS -DAOM_TARGET_CPU=generic)
-                    message(STATUS "aom: no yasm/nasm found — building with AOM_TARGET_CPU=generic (no SIMD)")
+                # ARM64 NEON is pure intrinsics and needs no external
+                # assembler, so the generic fallback must never trigger there
+                # (it would silently disable SIMD). Guard on the TARGET
+                # processor — a cross toolchain sets CMAKE_SYSTEM_PROCESSOR to
+                # the cross target (e.g. aarch64), even on an x86 host.
+                if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|i[3-6]86)$")
+                    find_program(AOM_YASM_EXECUTABLE yasm)
+                    find_program(AOM_NASM_EXECUTABLE nasm)
+                    if(AOM_YASM_EXECUTABLE)
+                        # aom prefers yasm by default — nothing to pass.
+                    elseif(AOM_NASM_EXECUTABLE)
+                        list(APPEND AOM_CMAKE_ARGS -DENABLE_NASM=ON)
+                    else()
+                        list(APPEND AOM_CMAKE_ARGS -DAOM_TARGET_CPU=generic)
+                        message(STATUS "aom: no yasm/nasm found — building with AOM_TARGET_CPU=generic (no SIMD)")
+                    endif()
                 endif()
                 # aom generates its RTCD sources with Perl. Fall back to the
                 # perl bundled with Git for Windows when no system perl is on
@@ -252,7 +275,7 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
                 ExternalProject_Add(aom_build
                     SOURCE_DIR ${AOM_SOURCE_DIR}
                     BINARY_DIR ${AOM_BUILD_DIR}
-                    CMAKE_ARGS ${AOM_CMAKE_ARGS}
+                    CMAKE_ARGS ${AOM_CMAKE_ARGS} ${EP_TOOLCHAIN_ARGS}
                     # aom_pc generates aom.pc, which the install rules copy —
                     # it must be built alongside the aom library itself.
                     BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG> --target aom aom_pc
@@ -318,6 +341,7 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
                     -DWITH_FUZZERS=OFF
                     -DCMAKE_CXX_FLAGS=${LIBHEIF_CXX_FLAGS}
                     ${HEIF_CODEC_CMAKE_ARGS}
+                    ${EP_TOOLCHAIN_ARGS}
                 DEPENDS ${HEIF_CODEC_DEPENDS}
                 # Only the library itself — skip heifio/examples/etc.
                 BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG> --target heif
@@ -485,7 +509,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tinytiff/CMakeLists.txt")
     ExternalProject_Add(tinytiff_build
         SOURCE_DIR ${TINYTIFF_SOURCE_DIR}
         BINARY_DIR ${TINYTIFF_BUILD_DIR}
-        CMAKE_ARGS ${TINYTIFF_CMAKE_ARGS}
+        CMAKE_ARGS ${TINYTIFF_CMAKE_ARGS} ${EP_TOOLCHAIN_ARGS}
         BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG>
         INSTALL_COMMAND ${CMAKE_COMMAND} --install . --config $<CONFIG> --prefix ${TINYTIFF_INSTALL_DIR}/$<CONFIG>
         BUILD_ALWAYS OFF

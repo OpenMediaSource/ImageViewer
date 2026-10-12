@@ -1362,7 +1362,7 @@ namespace Application
                 else
                     imgCtx->outFile = filePath + "\\" + filePathName;
 #else
-                if (filePathName.Empty())
+                if (filePathName.empty())
                     imgCtx->outFile = filePath + "/" + "." + extension;
                 else
                     imgCtx->outFile = filePath + "/" + filePathName;
@@ -2480,14 +2480,14 @@ namespace Application
         while (std::getline(file, line))
         {
             // Trim trailing whitespace/carriage return
-            while (!line.Empty() && (line.back() == ' ' || line.back() == '\t' || line.back() == '\r'))
+            while (!line.empty() && (line.back() == ' ' || line.back() == '\t' || line.back() == '\r'))
                 line.pop_back();
             // Skip empty lines and comments
-            if (line.Empty() || line[0] == '#')
+            if (line.empty() || line[0] == '#')
                 continue;
             paths.push_back(line);
         }
-        if (!paths.Empty())
+        if (!paths.empty())
             OpenImageFiles(paths);
     }
 #endif
