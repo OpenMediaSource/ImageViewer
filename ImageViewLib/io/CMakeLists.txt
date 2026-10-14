@@ -18,10 +18,29 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # to link against the cross-compiled targets. CMAKE_SYSTEM_PROCESSOR is
 # passed alongside so children that dispatch on it (aom's SIMD paths) see the
 # cross target even if the toolchain file omits the variable.
+#
+# The toolchain path MUST be absolute: a relative CMAKE_TOOLCHAIN_FILE only
+# resolves for the parent configure (run from the directory that was current
+# on the command line), whereas each child runs its cmake with its own build
+# directory as CWD and would fail with "Could not find toolchain file".
+# Normalize against the top-level source dir, which matches the documented
+# invocation (cmake -S . -B build-arm64
+# -DCMAKE_TOOLCHAIN_FILE=cmake/aarch64-linux-gnu.cmake from the repo root).
 set(EP_TOOLCHAIN_ARGS "")
 if(CMAKE_TOOLCHAIN_FILE)
+    set(_ep_toolchain_file "${CMAKE_TOOLCHAIN_FILE}")
+    if(NOT IS_ABSOLUTE "${_ep_toolchain_file}")
+        get_filename_component(_ep_toolchain_file
+            "${CMAKE_SOURCE_DIR}/${CMAKE_TOOLCHAIN_FILE}" ABSOLUTE)
+        if(NOT EXISTS "${_ep_toolchain_file}")
+            message(FATAL_ERROR
+                "CMAKE_TOOLCHAIN_FILE '${CMAKE_TOOLCHAIN_FILE}' was not found "
+                "under ${CMAKE_SOURCE_DIR}. Pass an absolute path, or invoke "
+                "cmake from the top-level source directory.")
+        endif()
+    endif()
     list(APPEND EP_TOOLCHAIN_ARGS
-        "-DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}"
+        "-DCMAKE_TOOLCHAIN_FILE=${_ep_toolchain_file}"
         "-DCMAKE_SYSTEM_PROCESSOR=${CMAKE_SYSTEM_PROCESSOR}")
 endif()
 
