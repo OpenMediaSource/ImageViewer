@@ -1262,7 +1262,7 @@ namespace Application
     {
         ImVec2 frameSize = ImGui::GetMainViewport()->Size;
         ImVec2 imageWindowPos = ImVec2(frameSize.x * 0.7f, frameSize.y * 0.1f);
-        ImVec2 imageWindowSize = ImVec2(frameSize.x * 0.5f, frameSize.y * 0.2f);
+        ImVec2 imageWindowSize = ImVec2(frameSize.x * 0.35f, frameSize.y * 0.2f);
         // Create a window to display the test image
         ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
         ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
@@ -1273,12 +1273,14 @@ namespace Application
         char hHint[128] = "";
         sprintf(wHint, "%d", width);
         sprintf(hHint, "%d", height);
+        ImGui::SetNextItemWidth(60.0f);
+        ImGui::SameLine();
         ImGui::InputText(_T("width"), wHint, IM_COUNTOF(wHint), ImGuiInputTextFlags_ReadOnly);
-        ImGui::SameLine(); HelpMarker(
-            _T("image width here\n"));
+        ImGui::SetNextItemWidth(60.0f);
+        ImGui::SameLine();
         ImGui::InputText(_T("height"), hHint, IM_COUNTOF(hHint), ImGuiInputTextFlags_ReadOnly);
-        ImGui::SameLine(); HelpMarker(
-            _T("image height here\n"));
+        ImGui::SetNextItemWidth(120.0f);
+        ImGui::SameLine();
         static ImGuiComboFlags flags = 0;
         flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
         // Only writable formats may be selected as the conversion output.
@@ -1910,9 +1912,16 @@ namespace Application
                     imgCtx->isMaximized = true;
                 }
             }
+            //ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8, 16));
             // ---- Menu bar (hidden when maximized) ----
             if (ImGui::BeginMenuBar())
             {
+                if (ImGui::BeginMenu(_T("View")))
+                {
+                    ImGui::MenuItem(_T("CtrlPanel"), "", &imgCtx->ctrlWindowOpen);
+                    ImGui::MenuItem(_T("HexPanel"), "", &imgCtx->hexWindowOpen);
+                    ImGui::EndMenu();
+                }
                 if (ImGui::Checkbox(_T("MaxView"), &imgCtx->isMaximized))
                 {
                     if (imgCtx->isMaximized)
@@ -1926,15 +1935,11 @@ namespace Application
                     }
                 }
                 ImGui::SameLine(); HelpMarker(_T("ctrl+f"));
-                ImGui::SameLine();
-                ImGui::Checkbox(_T("CtrlPanel"), &imgCtx->ctrlWindowOpen);
-                ImGui::SameLine();
-                ImGui::Checkbox(_T("HexPanel"), &imgCtx->hexWindowOpen);
-                ImGui::SameLine();
                 ImGui::Checkbox(_T("Format Trans"), &imgCtx->formatTransOpen);
                 RenderImageSettingMenu(imgCtx);
                 ImGui::EndMenuBar();
             }
+            //ImGui::PopStyleVar();
             // --- Loading indicator ---
             if (imgCtx->isLoading)
             {
@@ -1971,13 +1976,13 @@ namespace Application
         ImGui::End();
         if (imgCtx->ctrlWindowOpen)
         {
-            ImVec2 frameSize = ImGui::GetMainViewport()->Size;
+            //ImVec2 frameSize = ImGui::GetMainViewport()->Size;
             // Position controls panel to the right of the image window, using
             // the same cascade offset so they stay together.
             ImVec2 controlsWindowPos = ImVec2(
                 imgCtx->initialPos.x,
                 imgCtx->initialPos.y + imgCtx->initialSize.y + 30);
-            ImVec2 controlsWindowSize = ImVec2(frameSize.x * 0.3f, frameSize.y * 0.4f);
+            ImVec2 controlsWindowSize = ImVec2(frameSize.x * 0.4f, frameSize.y * 0.2f);
             ImGui::SetNextWindowPos(controlsWindowPos, ImGuiCond_Appearing);
             ImGui::SetNextWindowSize(controlsWindowSize, ImGuiCond_Appearing);
             {
@@ -1988,8 +1993,11 @@ namespace Application
                     snprintf(windowTile, sizeof(windowTile), "%s##imgCtrls", display);
                 }
                 ImGui::Begin(windowTile);
+                ImGui::SameLine();
                 ImGui::Checkbox(_T("Enable Zoom/Pan"), &zoomState.zoomPanEnabled);
+                ImGui::SameLine();
                 ImGui::Checkbox(_T("Maintain Aspect Ratio"), &zoomState.maintainAspectRatio);
+                ImGui::SameLine();
                 if (ImGui::Button(_T("Reset Zoom/Pan")))
                 {
                     zoomState.zoomLevel = 1.0f;
@@ -1997,10 +2005,14 @@ namespace Application
                 }
                 ImGui::Separator();
                 ImGui::Text(_T("Texture Size: %zu x %zu"), width, height);
+                ImGui::SameLine();
                 ImGui::Text(_T("Display Size: %.0f x %.0f"), displaySize.x, displaySize.y);
+                ImGui::SameLine();
                 ImGui::Text(_T("Zoom Level: %.2f%%"), zoomState.zoomLevel * 100.0f);
+                ImGui::Separator();
                 ImGui::Text(_T("Pan Offset: (%.2f, %.2f)"), zoomState.panOffset.x * width,
                     zoomState.panOffset.y * height);
+                ImGui::SameLine();
                 ImGui::Text(_T("Mouse Pos: (%.2f, %.2f)"), zoomState.mousePosition.x,
                     zoomState.mousePosition.y);
                 ImGui::End();
