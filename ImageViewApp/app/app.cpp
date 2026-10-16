@@ -1188,90 +1188,74 @@ namespace Application
         return "";
     }
 
-    static void RenderImageSettingWindow(ImageContext* imgCtx)
+    static void RenderImageSettingMenu(ImageContext* imgCtx)
     {
-        ImVec2 frameSize = ImGui::GetMainViewport()->Size;
-        // Position setting panel to the right of the image window, using
-        // the same cascade offset so they stay together.
-        ImVec2 settingWindowPos = ImVec2(
-            imgCtx->initialPos.x + imgCtx->initialSize.x + 10,
-            imgCtx->initialPos.y);
-        ImVec2 settingWindowSize = ImVec2(frameSize.x * 0.3f, frameSize.y * 0.2f);
-        ImGui::SetNextWindowPos(settingWindowPos, ImGuiCond_Appearing);
-        ImGui::SetNextWindowSize(settingWindowSize, ImGuiCond_Appearing);
-
-        char winTile[256] = {};
+        IMGUI_APP_MARKER("Image/Settings");
+        char wStr[128] = "";
+        char wHint[128] = "";
+        char hStr[128] = "";
+        char hHint[128] = "";
+        bool imgSizeChanged = false;
+        sprintf(wHint, "%d", imgCtx->width);
+        sprintf(hHint, "%d", imgCtx->height);
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(60.0f);
+        ImGui::InputTextWithHint(_T("width"), wHint, wStr, IM_COUNTOF(wStr), ImGuiInputTextFlags_EnterReturnsTrue);
+        if (ImGui::IsItemDeactivatedAfterEdit() && strlen(wStr))
         {
-            char display[128];
-            sprintf(display, _T("Image ID %d Setting Window"), imgCtx->imageID);
-            snprintf(winTile, sizeof(winTile), "%s##imgSettings", display);
+            imgCtx->width = atoi(wStr);
+            imgSizeChanged = true;
         }
-        if (ImGui::Begin(winTile))
+        ImGui::SameLine(); HelpMarker(
+            _T("image width here\n"));
+        ImGui::SetNextItemWidth(60.0f);
+        ImGui::InputTextWithHint(_T("height"), hHint, hStr, IM_COUNTOF(hStr), ImGuiInputTextFlags_EnterReturnsTrue);
+        if (ImGui::IsItemDeactivatedAfterEdit() && strlen(hStr))
         {
-            IMGUI_APP_MARKER("Image/Settings");
-            char wStr[128] = "";
-            char wHint[128] = "";
-            char hStr[128] = "";
-            char hHint[128] = "";
-            bool imgSizeChanged = false;
-            sprintf(wHint, "%d", imgCtx->width);
-            sprintf(hHint, "%d", imgCtx->height);
-            ImGui::InputTextWithHint(_T("width"), wHint, wStr, IM_COUNTOF(wStr), ImGuiInputTextFlags_EnterReturnsTrue);
-            if (ImGui::IsItemDeactivatedAfterEdit() && strlen(wStr))
-            {
-                imgCtx->width = atoi(wStr);
-                imgSizeChanged = true;
-            }
-            ImGui::SameLine(); HelpMarker(
-                _T("image width here\n"));
-            ImGui::InputTextWithHint(_T("height"), hHint, hStr, IM_COUNTOF(hStr), ImGuiInputTextFlags_EnterReturnsTrue);
-            if (ImGui::IsItemDeactivatedAfterEdit() && strlen(hStr))
-            {
-                imgCtx->height = atoi(hStr);
-                imgSizeChanged = true;
-            }
-            ImGui::SameLine(); HelpMarker(
-                _T("image height here\n"));
-            static ImGuiComboFlags flags = 0;
-            flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
-            std::vector<int> items = Format::QueryReadableFormats();
-            // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
-            std::string comboPreviewValue = Format::MapFormatToString(imgCtx->format)
-                + FormatCapabilitySuffix(imgCtx->format);
-            if (ImGui::BeginCombo(_T("format"), comboPreviewValue.c_str(), flags))
-            {
-                for (int n = 0; n < items.size(); n++)
-                {
-                    const bool is_selected = (imgCtx->curSelectedIdx == n);
-                    std::string str = Format::MapFormatToString(items[n])
-                        + FormatCapabilitySuffix(items[n]);
-                    // const bool is_selected = (str.compare(comboPreviewValue) == 0);
-                    if (ImGui::Selectable(str.c_str(), is_selected))
-                        imgCtx->curSelectedIdx = n;
-
-                    // Set the initial focus when opening the combo (scrolling + keyboard navigation focus)
-                    if (is_selected)
-                    {
-                        ImGui::SetItemDefaultFocus();
-                    }
-                }
-                if (imgCtx->lastSelectedIdx != imgCtx->curSelectedIdx)
-                {
-                    imgSizeChanged = true;
-                    imgCtx->format = items[imgCtx->curSelectedIdx];
-                }
-                imgCtx->lastSelectedIdx = imgCtx->curSelectedIdx;
-                ImGui::EndCombo();
-            }
-            ImGui::SameLine(); HelpMarker(_T("image format here\n"));
-            if (imgSizeChanged)
-            {
-                imgCtx->hasImageLoaded = false;
-                imgCtx->image = Image::Mat(0, 0, 0);
-                imgCtx->hasImageProbed = false;
-            }
+            imgCtx->height = atoi(hStr);
+            imgSizeChanged = true;
         }
-        ImGui::End();
+        ImGui::SameLine(); HelpMarker(
+            _T("image height here\n"));
+        ImGui::SetNextItemWidth(120.0f);
+        static ImGuiComboFlags flags = 0;
+        flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
+        std::vector<int> items = Format::QueryReadableFormats();
+        // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
+        std::string comboPreviewValue = Format::MapFormatToString(imgCtx->format)
+            + FormatCapabilitySuffix(imgCtx->format);
+        if (ImGui::BeginCombo(_T("format"), comboPreviewValue.c_str(), flags))
+        {
+            for (int n = 0; n < items.size(); n++)
+            {
+                const bool is_selected = (imgCtx->curSelectedIdx == n);
+                std::string str = Format::MapFormatToString(items[n])
+                    + FormatCapabilitySuffix(items[n]);
+                // const bool is_selected = (str.compare(comboPreviewValue) == 0);
+                if (ImGui::Selectable(str.c_str(), is_selected))
+                    imgCtx->curSelectedIdx = n;
+
+                // Set the initial focus when opening the combo (scrolling + keyboard navigation focus)
+                if (is_selected)
+                {
+                    ImGui::SetItemDefaultFocus();
+                }
+            }
+            if (imgCtx->lastSelectedIdx != imgCtx->curSelectedIdx)
+            {
+                imgSizeChanged = true;
+                imgCtx->format = items[imgCtx->curSelectedIdx];
+            }
+            imgCtx->lastSelectedIdx = imgCtx->curSelectedIdx;
+            ImGui::EndCombo();
+        }
+        ImGui::SameLine(); HelpMarker(_T("image format here\n"));
+        if (imgSizeChanged)
+        {
+            imgCtx->hasImageLoaded = false;
+            imgCtx->image = Image::Mat(0, 0, 0);
+            imgCtx->hasImageProbed = false;
+        }
     }
 
     static void RenderFmtTransSettingWindow(ImageContext* imgCtx)
@@ -1831,7 +1815,6 @@ namespace Application
     static void RenderImageWindow(ImageContext* imgCtx)
     {
         GLuint textureId = 0;
-        RenderImageSettingWindow(imgCtx);
 
         if (LoadImageData(imgCtx))
         {
@@ -1959,9 +1942,9 @@ namespace Application
                     ImGui::MenuItem(_T("Format Trans"), "", &imgCtx->formatTransOpen);
                     ImGui::EndMenu();
                 }
+                RenderImageSettingMenu(imgCtx);
                 ImGui::EndMenuBar();
             }
-
             // --- Loading indicator ---
             if (imgCtx->isLoading)
             {
