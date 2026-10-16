@@ -668,7 +668,7 @@ namespace Application
             frameSize = ImVec2(1280.0f, 800.0f);
         imgCtx->initialPos = ImVec2(frameSize.x * 0.02f + cascadeOffset,
             frameSize.y * 0.08f + cascadeOffset);
-        imgCtx->initialSize = ImVec2(frameSize.x * 0.5f, frameSize.y * 0.5f);
+        imgCtx->initialSize = ImVec2(frameSize.x * 0.6f, frameSize.y * 0.6f);
         int ret = Image::ImProbe(filePath, imgCtx->width, imgCtx->height,
             imgCtx->channels, imgCtx->format, imgCtx->fileSize);
         imgCtx->hasImageProbed = (ret == 0);
@@ -1847,9 +1847,7 @@ namespace Application
         ImVec2& imageWindowPos = imgCtx->initialPos;
         ImVec2& imageWindowSize = imgCtx->initialSize;
         // ---- Window flags (maximized = no decorations) ----
-        ImGuiWindowFlags windowFlags = 0;
-        if (!imgCtx->isMaximized)
-            windowFlags |= ImGuiWindowFlags_MenuBar;
+        ImGuiWindowFlags windowFlags = ImGuiWindowFlags_MenuBar;
         if (imgCtx->isMaximized)
             windowFlags |= ImGuiWindowFlags_NoTitleBar
             | ImGuiWindowFlags_NoResize
@@ -1912,36 +1910,28 @@ namespace Application
                     imgCtx->isMaximized = true;
                 }
             }
-
             // ---- Menu bar (hidden when maximized) ----
-            if (!imgCtx->isMaximized && ImGui::BeginMenuBar())
+            if (ImGui::BeginMenuBar())
             {
-                if (ImGui::BeginMenu(_T("View")))
+                if (ImGui::Checkbox(_T("MaxView"), &imgCtx->isMaximized))
                 {
-                    IMGUI_APP_MARKER("Menu/View");
-                    ImGui::MenuItem(_T("CtrlPanel"), "", &imgCtx->ctrlWindowOpen);
-                    ImGui::MenuItem(_T("HexPanel"), "", &imgCtx->hexWindowOpen);
-                    ImGui::Separator();
-                    if (ImGui::MenuItem(_T("Maximize (F11/Ctrl+F)"), _T("F11"), &imgCtx->isMaximized))
+                    if (imgCtx->isMaximized)
                     {
-                        if (imgCtx->isMaximized)
-                        {
-                            imgCtx->savedPos = ImGui::GetWindowPos();
-                            imgCtx->savedSize = ImGui::GetWindowSize();
-                        }
-                        else
-                        {
-                            imgCtx->needsRestore = true;
-                        }
+                        imgCtx->savedPos = ImGui::GetWindowPos();
+                        imgCtx->savedSize = ImGui::GetWindowSize();
                     }
-                    ImGui::EndMenu();
+                    else
+                    {
+                        imgCtx->needsRestore = true;
+                    }
                 }
-                if (ImGui::BeginMenu(_T("Operation")))
-                {
-                    IMGUI_APP_MARKER("Menu/Operation");
-                    ImGui::MenuItem(_T("Format Trans"), "", &imgCtx->formatTransOpen);
-                    ImGui::EndMenu();
-                }
+                ImGui::SameLine(); HelpMarker(_T("ctrl+f"));
+                ImGui::SameLine();
+                ImGui::Checkbox(_T("CtrlPanel"), &imgCtx->ctrlWindowOpen);
+                ImGui::SameLine();
+                ImGui::Checkbox(_T("HexPanel"), &imgCtx->hexWindowOpen);
+                ImGui::SameLine();
+                ImGui::Checkbox(_T("Format Trans"), &imgCtx->formatTransOpen);
                 RenderImageSettingMenu(imgCtx);
                 ImGui::EndMenuBar();
             }
