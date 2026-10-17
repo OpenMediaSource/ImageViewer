@@ -324,7 +324,7 @@ namespace Application
         g_appLog.AddLog("%s", msg);
     }
     // Result produced by background image loading thread.
-    // No OpenGL calls — only CPU-side Mat construction.
+    // No OpenGL calls — only CPU-side Mat construction/conversion.
     struct AsyncLoadResult {
         bool success;
         Image::Mat image;      // RGBA for OpenGL display
@@ -332,12 +332,8 @@ namespace Application
         int width;
         int height;
         int channels;
-        int format;              // original pixel format (for GPU conversion)
         int errorCode;
         std::string errorMessage;
-
-        // Raw pixel data (for GPU conversion on main thread)
-        std::vector<unsigned char> rawData;
     };
 
     struct ImageContext
@@ -1258,6 +1254,130 @@ namespace Application
         }
     }
 
+    // ========================================================================
+    // Shared per-file conversion core — used by the async image open path,
+    // the per-image "Image Trans" action and BatchConvertThreadProc, so all
+    // three go through one read/convert/write implementation.
+    // ========================================================================
+    static std::mutex g_imageReadMutex;
+
+    // Read the source image: normal (file) formats are decoded directly; raw
+    // pixel formats are read with the given dimensions (validated against
+    // expectedFileSize unless it is 0). On failure the file is re-probed and,
+    // when a raw format is detected, read again with the probed dimensions.
+    // Returns an empty Mat on failure (errorCode/errorMessage describe why).
+    static Image::Mat ReadSourceImage(const std::string& path,
+        int inFormat, int width, int height, unsigned long expectedFileSize,
+        int& errorCode, std::string& errorMessage)
+    {
+        // Serializes the library's function-static decode buffers (XbmRead,
+        // QoiRead, raw ImRead) across the open worker threads and the batch
+        // conversion thread.
+        std::lock_guard<std::mutex> lock(g_imageReadMutex);
+        Image::Mat img;
+
+        if (Format::IsNormalFormat(inFormat))
+        {
+            img = Image::ImRead(path);
+        }
+        else if (Format::IsYUVFormat(inFormat) ||
+            Format::IsRGBFormat(inFormat) ||
+            Format::IsRAWFormat(inFormat))
+        {
+            unsigned int srcSize = Format::CalculateImageSize(width, height, inFormat);
+            if (expectedFileSize != 0 &&
+                (srcSize == 0 || expectedFileSize != (unsigned long)srcSize))
+            {
+                errorCode = IMAGE_ERROR_INVALID_SIZE;
+                errorMessage = _T("File size mismatch with expected image dimensions");
+                return Image::Mat();
+            }
+            img = Image::ImRead(path, width, height, inFormat);
+        }
+
+        if (img.Empty())
+        {
+            // Probe fallback — only raw pixel formats have a fixed raw size;
+            // re-reading file formats (PNG/JPEG/XBM/HDR/SVG, ...) through the
+            // raw overload is meaningless and the raw ImRead rejects them.
+            int w = 0, h = 0, ch = 0, fmt = 0;
+            unsigned long fsize = 0;
+            if (Image::ImProbe(path, w, h, ch, fmt, fsize) == 0 &&
+                !Format::IsNormalFormat(fmt))
+            {
+                errorCode = IMAGE_ERROR_OK;
+                errorMessage.clear();
+                img = Image::ImRead(path, w, h, fmt);
+            }
+        }
+
+        if (img.Empty() && errorCode == IMAGE_ERROR_OK)
+        {
+            errorCode = IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+            errorMessage = _T("Failed to read source image");
+        }
+        return img;
+    }
+
+    // Convert a source Mat to dstFormat: same-format input is returned as-is;
+    // normal (file) targets go through an RGBA intermediate (the encoders
+    // consume RGBA), raw targets are converted directly. Returns an owning
+    // Mat; empty on failure.
+    static Image::Mat ConvertImageMat(Image::Mat& src, int dstFormat,
+        int& errorCode, std::string& errorMessage)
+    {
+        if (src.Empty())
+        {
+            errorCode = IMAGE_ERROR_NULL_POINTER;
+            errorMessage = _T("Empty source image");
+            return Image::Mat();
+        }
+        if (src.Format() == dstFormat)
+        {
+            return src;
+        }
+        if ((Format::IsYUVFormat(dstFormat) || Format::IsRGBFormat(dstFormat) ||
+            Format::IsRAWFormat(dstFormat)) &&
+            Format::CalculateImageSize(src.Cols(), src.Rows(), dstFormat) == 0)
+        {
+            errorCode = IMAGE_ERROR_INVALID_SIZE;
+            errorMessage = _T("Unsupported target format size");
+            return Image::Mat();
+        }
+
+        int convertFormat = Format::IsNormalFormat(dstFormat)
+            ? Format::IMAGE_FORMAT_RGBA : dstFormat;
+        Image::Mat dst(src.Cols(), src.Rows(), convertFormat);
+        int ret = Image::ImConvert(src.Cols(), src.Rows(), src.Format(),
+            src.Data(), convertFormat, dst.Data());
+        if (ret != 0)
+        {
+            errorCode = ret;
+            errorMessage = ImageErrorToString(ret);
+            return Image::Mat();
+        }
+        return dst;
+    }
+
+    // Write a converted Mat to disk: normal targets encode via ImWrite's Mat
+    // path, raw targets dump the raw buffer.
+    static bool WriteImageFile(const std::string& path, Image::Mat& mat,
+        int dstFormat, int& errorCode, std::string& errorMessage)
+    {
+        int ret;
+        if (Format::IsNormalFormat(dstFormat))
+            ret = Image::ImWrite(path, mat, dstFormat);
+        else
+            ret = Image::ImWrite(path, mat.Cols(), mat.Rows(), dstFormat, mat.Data());
+        if (ret != 0)
+        {
+            errorCode = ret;
+            errorMessage = ImageErrorToString(ret);
+            return false;
+        }
+        return true;
+    }
+
     static void RenderFmtTransSettingWindow(ImageContext* imgCtx)
     {
         ImVec2 frameSize = ImGui::GetMainViewport()->Size;
@@ -1360,58 +1480,34 @@ namespace Application
         }
         if (ImGui::Button(_T("Image Trans")))
         {
-            int ret = -1;
+            // Pick the conversion source: an exact-format match wins, then
+            // the decoded image for file formats / the original data for raw
+            // formats.
+            Image::Mat src;
             if (imgCtx->image.Format() == format)
-            {
-                ret = Image::ImWrite(imgCtx->outDir, imgCtx->image, format);
-                if (ret)
-                {
-                    IMGUI_LOG_TEXT("ImWrite Image (%dx%d) %s to %s \n", width, height, Format::MapFormatToString(imgCtx->format).c_str(),
-                        Format::MapFormatToString(format).c_str());
-                }
-            }
+                src = imgCtx->image;
             else if (imgCtx->oriImage.Format() == format)
+                src = imgCtx->oriImage;
+            else if (Format::IsNormalFormat(imgCtx->format))
+                src = imgCtx->image;
+            else
+                src = imgCtx->oriImage;
+
+            int errorCode = IMAGE_ERROR_OK;
+            std::string errorMessage;
+            Image::Mat out = ConvertImageMat(src, format, errorCode, errorMessage);
+            if (!out.Empty() &&
+                WriteImageFile(imgCtx->outFile, out, format, errorCode, errorMessage))
             {
-                ret = Image::ImWrite(imgCtx->outDir, imgCtx->oriImage, format);
-                if (ret)
-                {
-                    IMGUI_LOG_TEXT("ImWrite Image (%dx%d) %s to %s \n", width, height, Format::MapFormatToString(imgCtx->format).c_str(),
-                        Format::MapFormatToString(format).c_str());
-                }
+                IMGUI_LOG_TEXT("Image Trans (%dx%d) %s to %s -> %s\n",
+                    out.Cols(), out.Rows(),
+                    Format::MapFormatToString(src.Format()).c_str(),
+                    Format::MapFormatToString(format).c_str(),
+                    imgCtx->outFile.c_str());
             }
             else
             {
-                Image::Mat image = imgCtx->image;
-                if (!Format::IsNormalFormat(imgCtx->format))
-                {
-                    image = imgCtx->oriImage;
-                }
-                if (Format::IsNormalFormat(format))
-                {
-                    ret = Image::ImWrite(imgCtx->outFile, image, format);
-                    if (ret)
-                    {
-                        IMGUI_LOG_TEXT("write %s failed\n", imgCtx->outFile.c_str());
-                    }
-                }
-                else
-                {
-                    unsigned char* srcImage = image.Data();
-                    unsigned int dstSize = Format::CalculateImageSize(width, height, format);
-                    unsigned char* dstImage = (unsigned char*)malloc(dstSize);
-                    ret = Image::ImConvert(width, height, imgCtx->image.Format(), srcImage, format, dstImage);
-                    if (ret)
-                    {
-                        IMGUI_LOG_TEXT("Covert Image (%dx%d) %s to %s \n", width, height, Format::MapFormatToString(imgCtx->format).c_str(),
-                            Format::MapFormatToString(format).c_str());
-                    }
-                    ret = Image::ImWrite(imgCtx->outFile, width, height, format, dstImage);
-                    if (ret)
-                    {
-                        IMGUI_LOG_TEXT("write %s failed\n", imgCtx->outFile.c_str());
-                    }
-                    if (dstImage)free(dstImage);
-                }
+                IMGUI_LOG_TEXT("Image Trans failed: %s\n", errorMessage.c_str());
             }
         }
         ImGui::End();
@@ -1427,20 +1523,6 @@ namespace Application
     static AsyncLoadResult LoadImageDataAsync(
         std::string path, int width, int height,
         int format, bool hasProbed, unsigned long fileSize);
-
-    static std::mutex g_imageReadMutex;
-
-    static Image::Mat ImReadThreadSafe(const std::string& path)
-    {
-        std::lock_guard<std::mutex> lock(g_imageReadMutex);
-        return Image::ImRead(path);
-    }
-
-    static Image::Mat ImReadThreadSafe(const std::string& path, int width, int height, int format)
-    {
-        std::lock_guard<std::mutex> lock(g_imageReadMutex);
-        return Image::ImRead(path, width, height, format);
-    }
 
     inline void AsyncDoneReset(std::atomic<bool>& f) { f.store(false); }
     inline void AsyncDoneSignal(std::atomic<bool>& f) { f.store(true); }
@@ -1474,103 +1556,46 @@ namespace Application
     // ========================================================================
     static AsyncLoadResult LoadImageDataAsync(
         std::string path, int width, int height,
-        int format, bool hasProbed, unsigned long fileSize)
+        int format, bool /*hasProbed*/, unsigned long fileSize)
     {
         AsyncLoadResult result;
         result.success = false;
         result.errorCode = IMAGE_ERROR_OK;
 
-        // --- Phase 1: try loading using probed format info ---
-        if (hasProbed)
+        // Size validation applies to raw pixel formats only — file formats
+        // carry headers, so their size never matches the pixel buffer. With
+        // format == NONE the check rejects unverifiable inputs, matching the
+        // previous behaviour for files whose probe failed.
+        unsigned long expectSize = Format::IsNormalFormat(format) ? 0 : fileSize;
+
+        int errorCode = IMAGE_ERROR_OK;
+        std::string errorMessage;
+        Image::Mat src = ReadSourceImage(path, format, width, height,
+            expectSize, errorCode, errorMessage);
+        if (src.Empty())
         {
-            Image::Mat mat(0, 0, 0);
-            if (Format::IsNormalFormat(format))
-            {
-                mat = ImReadThreadSafe(path);
-            }
-            else if (format == Format::IMAGE_FORMAT_RGBA ||
-                format == Format::IMAGE_FORMAT_RGB24)
-            {
-                mat = ImReadThreadSafe(path, width, height, format);
-            }
-
-            if (mat.Cols() > 0 && mat.Rows() > 0)
-            {
-                result.success = true;
-                result.image = mat;
-                result.oriImage = mat;
-                result.width = mat.Cols();
-                result.height = mat.Rows();
-                result.channels = mat.Channels();
-                return result;
-            }
-        }
-
-        // --- Phase 2: fallback raw read + convert ---
-        unsigned int srcSize = Format::CalculateImageSize(width, height, format);
-
-        if (fileSize != srcSize)
-        {
-            result.errorCode = IMAGE_ERROR_INVALID_SIZE;
-            result.errorMessage = _T("File size mismatch with expected image dimensions");
+            result.errorCode = errorCode;
+            result.errorMessage = errorMessage;
             return result;
         }
 
-        Image::Mat mat(0, 0, 0);
-        if (format == Format::IMAGE_FORMAT_RGBA ||
-            format == Format::IMAGE_FORMAT_RGB24)
+        // Convert to RGBA on this worker thread through the same shared core
+        // the batch converter uses; GPU conversion is handled inside ImConvert.
+        Image::Mat display = ConvertImageMat(src, Format::IMAGE_FORMAT_RGBA,
+            errorCode, errorMessage);
+        if (display.Empty())
         {
-            mat = ImReadThreadSafe(path, width, height, format);
-        }
-
-        if (mat.Cols() > 0 && mat.Rows() > 0)
-        {
-            result.success = true;
-            result.image = mat;
-            result.oriImage = mat;
-            result.width = mat.Cols();
-            result.height = mat.Rows();
-            result.channels = mat.Channels();
+            result.errorCode = errorCode;
+            result.errorMessage = errorMessage;
             return result;
         }
 
-        // Raw load as opaque format, then convert to RGBA
-        unsigned char* srcImage = (unsigned char*)malloc(srcSize);
-        if (!srcImage)
-        {
-            result.errorCode = IMAGE_ERROR_OUT_OF_MEMORY;
-            result.errorMessage = _T("Out of memory");
-            return result;
-        }
-
-        int ret = Image::ImRead(path, width, height, format, srcImage);
-        if (ret != 0)
-        {
-            free(srcImage);
-            result.errorCode = ret;
-            result.errorMessage = ImageErrorToString(ret);
-            return result;
-        }
-
-        // Deep copy oriImage into owned storage (Mat wrapping external data
-        // would dangle after free(srcImage))
-        {
-            int ch = (int)Image::FormatChannels(format);
-            int depth = Image::FormatDepth(format);
-            Image::Mat oriCopy(width, height, ch, depth);
-            std::memcpy(oriCopy.Data(), srcImage, srcSize);
-            result.oriImage = oriCopy;
-        }
-
-        // Store raw data for GPU conversion on main thread (requires OpenGL context)
-        result.rawData.assign(srcImage, srcImage + srcSize);
-        result.format = format;
         result.success = true;
-        result.width = width;
-        result.height = height;
-        result.channels = 0; // Not yet converted
-
-        free(srcImage);
+        result.image = display;
+        result.oriImage = src;
+        result.width = src.Cols();
+        result.height = src.Rows();
+        result.channels = display.Channels();
         return result;
     }
 
@@ -1641,32 +1666,6 @@ namespace Application
 
             if (result.success)
             {
-                // Format conversion (ImConvert internally uses GPU for >1080p
-                // when OpenGL context is available, CPU otherwise)
-                if (!result.rawData.empty() && result.channels == 0)
-                {
-                    unsigned int dstSize = Format::CalculateImageSize(
-                        result.width, result.height, Format::IMAGE_FORMAT_RGBA);
-                    std::vector<unsigned char> rgbaData(dstSize);
-
-                    int ret = Image::ImConvert(result.width, result.height,
-                        result.format, result.rawData.data(),
-                        Format::IMAGE_FORMAT_RGBA, rgbaData.data());
-                    if (ret == 0)
-                    {
-                        Image::Mat rgbaMat(result.width, result.height, 4, Image::CV_8U);
-                        std::memcpy(rgbaMat.Data(), rgbaData.data(), dstSize);
-                        result.image = rgbaMat;
-                        result.channels = 4;
-                    }
-                    else
-                    {
-                        result.success = false;
-                        result.errorCode = ret;
-                        result.errorMessage = ImageErrorToString(ret);
-                    }
-                }
-
                 imgCtx->image = result.image;
                 imgCtx->oriImage = result.oriImage;
                 imgCtx->width = result.width;
@@ -2052,77 +2051,22 @@ namespace Application
             const std::string inPath = status.inFile;
             const std::string outPath = status.outFile;
             int& result = status.proStatus;
-            // Read the source image
-            Image::Mat img;
-            if (Format::IsNormalFormat(inFormat))
+
+            // Shared per-file conversion core — the same read/convert/write
+            // path the image open flow uses.
+            int errorCode = IMAGE_ERROR_OK;
+            std::string errorMessage;
+            Image::Mat src = ReadSourceImage(inPath, inFormat,
+                batchCtx->batchInputWidth, batchCtx->batchInputHeight, 0,
+                errorCode, errorMessage);
+            Image::Mat out;
+            if (!src.Empty())
+                out = ConvertImageMat(src, outFormat, errorCode, errorMessage);
+            if (!out.Empty() &&
+                WriteImageFile(outPath, out, outFormat, errorCode, errorMessage))
             {
-                img = Image::ImRead(inPath);
-            }
-            else if (Format::IsYUVFormat(inFormat) ||
-                Format::IsRGBFormat(inFormat) ||
-                Format::IsRAWFormat(inFormat))
-            {
-                img = Image::ImRead(inPath, batchCtx->batchInputWidth, batchCtx->batchInputHeight, inFormat);
-            }
-            if (img.Cols() <= 0 || img.Rows() <= 0)
-            {
-                // Try with probed format — but only raw pixel formats have a
-                // fixed raw size; re-reading file formats (PNG/JPEG/XBM/HDR/
-                // SVG, ...) through the raw overload is meaningless and the
-                // raw ImRead rejects them with an error.
-                int w = 0, h = 0, ch = 0, fmt = 0;
-                unsigned long fsize = 0;
-                if (Image::ImProbe(inPath, w, h, ch, fmt, fsize) == 0 &&
-                    !Format::IsNormalFormat(fmt))
-                    img = Image::ImRead(inPath, w, h, fmt);
-            }
-            if (img.Cols() > 0 && img.Rows() > 0)
-            {
-                int ret = -1;
-                if (Format::IsNormalFormat(outFormat))
-                {
-                    unsigned char* srcImage = img.Data();
-                    int height = img.Rows();
-                    int width = img.Cols();
-                    int srcFormat = img.Format();
-                    int dstSize = Format::CalculateImageSize(width, height, Format::IMAGE_FORMAT_RGBA);
-                    std::vector<unsigned char> dstBuf(dstSize);
-                    unsigned char* dstImage = dstBuf.data();
-                    ret = Image::ImConvert(width, height, srcFormat, srcImage, Format::IMAGE_FORMAT_RGBA, dstImage);
-                    if (ret == 0)
-                    {
-                        Image::Mat img(width, height, Format::IMAGE_FORMAT_RGBA, dstImage);
-                        ret = Image::ImWrite(outPath.c_str(), img, outFormat);
-                    }
-                }
-                else if (Format::IsYUVFormat(outFormat) ||
-                    Format::IsRGBFormat(outFormat) ||
-                    Format::IsRAWFormat(outFormat))
-                {
-                    unsigned char* srcImage = img.Data();
-                    int height = img.Rows();
-                    int width = img.Cols();
-                    int srcFormat = img.Format();
-                    int dstSize = Format::CalculateImageSize(width, height, outFormat);
-                    std::vector<unsigned char> dstBuf(dstSize);
-                    unsigned char* dstImage = dstBuf.data();
-                    ret = Image::ImConvert(width, height, srcFormat, srcImage, outFormat, dstImage);
-                    if (ret == 0)
-                    {
-                        Image::Mat img(width, height, outFormat, dstImage);
-                        ret = Image::ImWrite(outPath.c_str(), img, outFormat);
-                    }
-                }
-                if (ret == 0)
-                {
-                    result = BATCH_PRO_STATUS_SUCCESS;
-                    batchCtx->batchSuccessCount++;
-                }
-                else
-                {
-                    result = BATCH_PRO_STATUS_FAILED;
-                    batchCtx->batchFailCount++;
-                }
+                result = BATCH_PRO_STATUS_SUCCESS;
+                batchCtx->batchSuccessCount++;
             }
             else
             {
