@@ -181,9 +181,11 @@ namespace ImageIO
             img = stbi_load(fileName_.c_str(), &width_, &height_, &channels_, 0);
             if (img) {
                 ownBuf_ = std::shared_ptr<unsigned char>(img, stbi_image_free);
+                LOGI("load image: %s with %d x %d,channels is %d", fileName_.c_str(), width_, height_, channels_);
                 result = IMAGE_ERROR_OK;
             } else {
                 result = IMAGE_ERROR_FILE_READ_FAILED;
+                LOGE("load image: %s err with code %d",fileName_.c_str(),result);
             }
         }
 

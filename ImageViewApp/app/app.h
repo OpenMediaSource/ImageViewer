@@ -35,7 +35,6 @@ namespace Application
 #define MAX_IMAGE_WINDOW_COUNT 32
     struct AppContext
     {
-        bool showAppLog = false;
         bool showFps = false;
         bool showAppNotice = false;
         bool showAppColorPicker = false;
@@ -47,7 +46,6 @@ namespace Application
         float showFontSize;
         bool disableSections = false;
         std::string openPath;
-        std::string logString;
         //image windows ctx and valid slots
         ImageContext* imageContext[MAX_IMAGE_WINDOW_COUNT];
         std::bitset<MAX_IMAGE_WINDOW_COUNT> imageBits;

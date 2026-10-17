@@ -165,24 +165,6 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 namespace Application
 {
     ////////////////MIROCAL DEFINES//////////////////////////
-#ifndef NDEBUG
-#define IMGUI_LOG_START(X) do{\
-        if(X==0)\
-            ImGui::LogToFile(-1, "my_log.txt");\
-        else\
-            ImGui::LogToTTY(-1);\
-    }while(0);
-
-#define IMGUI_LOG_TEXT ImGui::LogText
-
-#define IMGUI_LOG_FINISH do{\
-        ImGui::LogFinish();\
-    }while(0);
-#else
-#define IMGUI_LOG_START(X) do{}while(0);
-#define IMGUI_LOG_TEXT(...) ((void)0)
-#define IMGUI_LOG_FINISH do{}while(0);
-#endif
 #define DEFAULT_FONT_SIZE 14.0f
 ////////////////MIROCAL DEFINES//////////////////////////
     template <std::size_t N>
@@ -193,135 +175,6 @@ namespace Application
             }
         }
         return -1;   // all bits are set
-    }
-    struct AppLog
-    {
-        ImGuiTextBuffer     Buf;
-        ImGuiTextFilter     Filter;
-        ImVector<int>       LineOffsets; // Index to lines offset. We maintain this with AddLog() calls.
-        bool                AutoScroll;  // Keep scrolling if already at the bottom.
-
-        AppLog()
-        {
-            AutoScroll = true;
-            Clear();
-        }
-
-        void Clear()
-        {
-            Buf.clear();
-            LineOffsets.clear();
-            LineOffsets.push_back(0);
-        }
-
-        void AddLog(const char* fmt, ...) IM_FMTARGS(2)
-        {
-            int oldSize = Buf.size();
-            va_list args;
-            va_start(args, fmt);
-            Buf.appendfv(fmt, args);
-            va_end(args);
-            for (int newSize = Buf.size(); oldSize < newSize; oldSize++)
-                if (Buf[oldSize] == '\n')
-                    LineOffsets.push_back(oldSize + 1);
-        }
-
-        void Draw(const char* title, bool* openFlag = NULL)
-        {
-            if (!ImGui::Begin(title, openFlag))
-            {
-                ImGui::End();
-                return;
-            }
-
-            // Options menu
-            if (ImGui::BeginPopup("Options"))
-            {
-                ImGui::Checkbox(_T("Auto-scroll"), &AutoScroll);
-                ImGui::EndPopup();
-            }
-
-            // Main window
-            if (ImGui::Button(_T("Options")))
-                ImGui::OpenPopup("Options");
-            ImGui::SameLine();
-            bool clear = ImGui::Button(_T("Clear"));
-            ImGui::SameLine();
-            bool copy = ImGui::Button(_T("Copy"));
-            ImGui::SameLine();
-            Filter.Draw(_T("Filter"), -100.0f);
-
-            ImGui::Separator();
-
-            if (ImGui::BeginChild("scrolling", ImVec2(0, 0), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar))
-            {
-                if (clear)
-                    Clear();
-                if (copy)
-                    ImGui::LogToClipboard();
-
-                ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
-                const char* buf = Buf.begin();
-                const char* buf_end = Buf.end();
-                if (Filter.IsActive())
-                {
-                    // In this example we don't use the clipper when Filter is enabled.
-                    // This is because we don't have random access to the result of our filter.
-                    // A real application processing logs with ten of thousands of entries may want to store the result of
-                    // search/filter.. especially if the filtering function is not trivial (e.g. reg-exp).
-                    for (int lineNo = 0; lineNo < LineOffsets.Size; lineNo++)
-                    {
-                        const char* lineStart = buf + LineOffsets[lineNo];
-                        const char* lineEnd = (lineNo + 1 < LineOffsets.Size) ? (buf + LineOffsets[lineNo + 1] - 1) : buf_end;
-                        if (Filter.PassFilter(lineStart, lineEnd))
-                            ImGui::TextUnformatted(lineStart, lineEnd);
-                    }
-                }
-                else
-                {
-                    // The simplest and easy way to display the entire buffer:
-                    //   ImGui::TextUnformatted(buf_begin, buf_end);
-                    // And it'll just work. TextUnformatted() has specialization for large blob of text and will fast-forward
-                    // to skip non-visible lines. Here we instead demonstrate using the clipper to only process lines that are
-                    // within the visible area.
-                    // If you have tens of thousands of items and their processing cost is non-negligible, coarse clipping them
-                    // on your side is recommended. Using ImGuiListClipper requires
-                    // - A) random access into your data
-                    // - B) items all being the  same height,
-                    // both of which we can handle since we have an array pointing to the beginning of each line of text.
-                    // When using the filter (in the block of code above) we don't have random access into the data to display
-                    // anymore, which is why we don't use the clipper. Storing or skimming through the search result would make
-                    // it possible (and would be recommended if you want to search through tens of thousands of entries).
-                    ImGuiListClipper clipper;
-                    clipper.Begin(LineOffsets.Size);
-                    while (clipper.Step())
-                    {
-                        for (int lineNo = clipper.DisplayStart; lineNo < clipper.DisplayEnd; lineNo++)
-                        {
-                            const char* lineStart = buf + LineOffsets[lineNo];
-                            const char* lineEnd = (lineNo + 1 < LineOffsets.Size) ? (buf + LineOffsets[lineNo + 1] - 1) : buf_end;
-                            ImGui::TextUnformatted(lineStart, lineEnd);
-                        }
-                    }
-                    clipper.End();
-                }
-                ImGui::PopStyleVar();
-
-                // Keep up at the bottom of the scroll region if we were already at the bottom at the beginning of the frame.
-                // Using a scrollbar or mouse-wheel will take away from the bottom edge.
-                if (AutoScroll && ImGui::GetScrollY() >= ImGui::GetScrollMaxY())
-                    ImGui::SetScrollHereY(1.0f);
-            }
-            ImGui::EndChild();
-            ImGui::End();
-        }
-    };
-    // Shared log buffer that captures SLog() output for the in-app log UI.
-    static AppLog g_appLog;
-    static std::mutex g_appLogMutex;
-    static void AppLogCallback(const char* msg) {
-        std::lock_guard<std::mutex> lock(g_appLogMutex);
-        g_appLog.AddLog("%s", msg);
     }
     // Result produced by background image loading thread.
     // No OpenGL calls — only CPU-side Mat construction/conversion.
@@ -626,10 +479,7 @@ namespace Application
                 ImageContext* existing = appCtx->imageContext[i];
                 if (existing && existing->path == filePath && existing->imgWindowOpen)
                 {
-                    char logBuf[256];
-                    snprintf(logBuf, sizeof(logBuf),
-                        _T("[info] file already open: %s\n"), filePath.c_str());
-                    appCtx->logString.append(logBuf);
+                    LOGI("file already open: %s", filePath.c_str());
                     return;
                 }
             }
@@ -670,6 +520,8 @@ namespace Application
         imgCtx->hasImageProbed = (ret == 0);
         appCtx->imageBits.set(slot);
         appCtx->imageContext[slot] = imgCtx;
+        LOGI("open image: %s (slot %d, probed=%d)",
+            filePath.c_str(), slot, imgCtx->hasImageProbed ? 1 : 0);
 
         // Add to recent files list
         AddToRecentFiles(appCtx, filePath);
@@ -765,15 +617,6 @@ namespace Application
         ImGui::ColorEdit4("HSV##1", (float*)&colorHsv,
             ImGuiColorEditFlags_DisplayHSV | ImGuiColorEditFlags_InputHSV | ImGuiColorEditFlags_Float);
         ImGui::End();
-    }
-    // In-app log viewer — displays SLog() output captured by g_appLog.
-    static void RenderShowAppLog()
-    {
-        ImGui::SetNextWindowSize(ImVec2(500, 400), ImGuiCond_FirstUseEver);
-        { char winBuf[64]; snprintf(winBuf, sizeof(winBuf), "%s##debugLog", _T("Debug: Log")); ImGui::Begin(winBuf); }
-        IMGUI_APP_MARKER("Debug/Log");
-        ImGui::End();
-        g_appLog.Draw(_T("Debug: Log"));
     }
 
     static void RenderAboutWindow(bool* openFlag)
@@ -1089,9 +932,8 @@ namespace Application
                         io.FontGlobalScale = factor;
                         ImGuiStyle& style = ImGui::GetStyle();
                         style.ScaleAllSizes(factor);
-                        char logstr[256] = { 0 };
-                        sprintf(logstr, _T("[info] font size %.1f, show font size %.1f\n"), ImGui::GetFontSize(), appCtx->showFontSize);
-                        appCtx->logString.append(logstr);
+                        LOGI("font size %.1f, show font size %.1f\n",
+                            ImGui::GetFontSize(), appCtx->showFontSize);
                     }
 
                     ImGui::EndMenu();
@@ -1125,7 +967,6 @@ namespace Application
                 IMGUI_APP_MARKER("Help");
                 if (ImGui::BeginMenu(_T("DebugLog")))
                 {
-//                  ImGui::MenuItem(_T("Show Log"), "", &appCtx->showAppLog);
                     ImGui::MenuItem(_T("Show FPS"), "", &appCtx->showFps);
 #ifndef NDEBUG
                     if (ImGui::MenuItem(_T("Log to File"), "", &appCtx->enableLogToFile)) {
@@ -1347,7 +1188,11 @@ namespace Application
 
         int convertFormat = Format::IsNormalFormat(dstFormat)
             ? Format::IMAGE_FORMAT_RGBA : dstFormat;
-        Image::Mat dst(src.Cols(), src.Rows(), convertFormat);
+        // Must use the ImgFormat overload: passing the int format constant to
+        // Mat(cols, rows, channels, depth) would set channels_ to the raw enum
+        // value (e.g. 67 for RGBA) and format_ to NONE.
+        Image::Mat dst(src.Cols(), src.Rows(),
+            static_cast<Format::ImgFormat>(convertFormat));
         int ret = Image::ImConvert(src.Cols(), src.Rows(), src.Format(),
             src.Data(), convertFormat, dst.Data());
         if (ret != 0)
@@ -1499,7 +1344,7 @@ namespace Application
             if (!out.Empty() &&
                 WriteImageFile(imgCtx->outFile, out, format, errorCode, errorMessage))
             {
-                IMGUI_LOG_TEXT("Image Trans (%dx%d) %s to %s -> %s\n",
+                LOGI("Image Trans (%dx%d) %s to %s -> %s\n",
                     out.Cols(), out.Rows(),
                     Format::MapFormatToString(src.Format()).c_str(),
                     Format::MapFormatToString(format).c_str(),
@@ -1507,7 +1352,7 @@ namespace Application
             }
             else
             {
-                IMGUI_LOG_TEXT("Image Trans failed: %s\n", errorMessage.c_str());
+                LOGI("Image Trans failed: %s\n", errorMessage.c_str());
             }
         }
         ImGui::End();
@@ -1579,15 +1424,26 @@ namespace Application
             return result;
         }
 
-        // Convert to RGBA on this worker thread through the same shared core
-        // the batch converter uses; GPU conversion is handled inside ImConvert.
-        Image::Mat display = ConvertImageMat(src, Format::IMAGE_FORMAT_RGBA,
-            errorCode, errorMessage);
-        if (display.Empty())
+        // 8-bit grayscale has no ImConvert source branch, so converting to
+        // RGBA here would fail. Keep it 1-channel and let LoadUserImageToGL
+        // expand gray -> RGBA on the GL side.
+        Image::Mat display;
+        if (Format::IsGRAYFormat(src.Format()) && src.Channels() == 1)
         {
-            result.errorCode = errorCode;
-            result.errorMessage = errorMessage;
-            return result;
+            display = src;
+        }
+        else
+        {
+            // Convert to RGBA on this worker thread through the same shared
+            // core the batch converter uses; GPU is handled inside ImConvert.
+            display = ConvertImageMat(src, Format::IMAGE_FORMAT_RGBA,
+                errorCode, errorMessage);
+            if (display.Empty())
+            {
+                result.errorCode = errorCode;
+                result.errorMessage = errorMessage;
+                return result;
+            }
         }
 
         result.success = true;
@@ -1675,6 +1531,9 @@ namespace Application
 
                 // Upload texture on main thread (OpenGL required)
                 LoadUserImageToGL(imgCtx);
+                LOGI("image loaded: %s (%dx%d, %d ch)\n",
+                    imgCtx->path.c_str(), imgCtx->width, imgCtx->height,
+                    imgCtx->channels);
             }
             else
             {
@@ -1684,6 +1543,8 @@ namespace Application
                     result.errorMessage.c_str());
                 AppNoticeMessage(_T("Load Failed"), errBuf,
                     ImGuiToastType_Error, 500);
+                LOGI("image load failed: %s (%s)\n",
+                    imgCtx->path.c_str(), result.errorMessage.c_str());
             }
         }
     }
@@ -2043,6 +1904,8 @@ namespace Application
         int outFormat = batchCtx->batchOutputFormat;
         int inFormat = batchCtx->batchInputFormat;
         std::string outDir = batchCtx->batchOutputDir;
+        LOGI("batch convert start: %zu files, format %d -> %d",
+            batchCtx->batchProStatus.size(), inFormat, outFormat);
         for (size_t i = 0; i < batchCtx->batchProStatus.size(); i++)
         {
             if (!batchCtx->batchRunning.load())
@@ -2072,9 +1935,13 @@ namespace Application
             {
                 result = BATCH_PRO_STATUS_FAILED;
                 batchCtx->batchFailCount++;
+                LOGE("batch convert failed: %s -> %s (%s)",
+                    inPath.c_str(), outPath.c_str(), errorMessage.c_str());
             }
         }
         batchCtx->batchRunning = false;
+        LOGI("batch convert done: %d ok, %d failed",
+            batchCtx->batchSuccessCount, batchCtx->batchFailCount);
     }
     // ========================================================================
     // Batch Conversion UI
@@ -2403,7 +2270,7 @@ namespace Application
         if (!file.is_open())
             return; // no file list — proceed normally
 
-        appContext.logString += "[debug] loading openFiles.txt\n";
+        LOGI("[debug] loading openFiles.txt\n");
         std::vector<std::string> paths;
         std::string line;
         while (std::getline(file, line))
@@ -2478,14 +2345,12 @@ namespace Application
             }
 #endif
             if (!cjkLoaded) {
-                appContext.logString += "[warn] CJK font not found; Chinese text may display as boxes\n";
+                LOGW("CJK font not found; Chinese text may display as boxes");
             }
         }
 
         // Initialize notify
         ImGui::MergeIconsWithLatestFont(16.f, false);
-        //reservered log buffer space
-        appContext.logString.reserve(8192);
         appContext.showFontSize = DEFAULT_FONT_SIZE;
         LoadRecentFiles(&appContext);
         appContext.imageBits.reset();
@@ -2496,25 +2361,12 @@ namespace Application
         // NOTE: debug batch open (openFiles.txt) is deferred to the first
         // rendered frame — see RenderUi(). Opening here would size windows
         // from a not-yet-initialized (0,0) main viewport.
-        // Route SLog() output into the in-app log UI.
         SetLogOutputMode(LOG_OUTPUT_NONE);
-        SetLogCallback(AppLogCallback);
-        if (!appContext.logString.empty()) {
-            g_appLog.AddLog("%s", appContext.logString.c_str());
-            appContext.logString.clear();
-        }
     }
 
     AppStatus RenderUi()
     {
 #ifndef NDEBUG
-        // ImGui's logging (LogToFile/LogBegin) requires a current window,
-        // which only exists inside a frame. Initialize() runs before the first
-        // ImGui::NewFrame(), so starting the debug session log there would
-        // dereference a NULL CurrentWindow. Start it once, here instead.
-        static bool sLogStarted = false;
-        if (!sLogStarted) { IMGUI_LOG_START(0); sLogStarted = true; }
-
         // openFiles.txt batch open must run inside a frame: OpenImageFile
         // derives window geometry from the main viewport, which is (0,0)
         // before the first ImGui::NewFrame() and would yield zero-sized
@@ -2527,7 +2379,6 @@ namespace Application
 
         RenderWindowMenuBar(&appContext);
         if (appContext.showAbout) { RenderAboutWindow(&appContext.showAbout); }
-        if (appContext.showAppLog) { RenderShowAppLog(); }
         if (appContext.showAppColorPicker) { RenderColorPicker(&appContext.showAppColorPicker); }
 
         if (appContext.currentMode == MODE_CONVERT)
@@ -2641,7 +2492,6 @@ namespace Application
                 batchCtx->batchThread.join();
             delete batchCtx;
         }
-        IMGUI_LOG_FINISH;
     }
 }; //namespace
 #endif
