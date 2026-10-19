@@ -121,3 +121,27 @@ ensure dir contain all files with format of tiff =确保目录包含所有 tiff 
 ensure dir contain all files with format of webp =确保目录包含所有 webp 格式的文件
 
 unkown=未知
+
+# ---- Compare Mode ----
+Compare Mode=对比模式
+Image Compare=图像对比
+Open A...=打开 A...
+Open B...=打开 B...
+Open Image A=打开图像 A
+Open Image B=打开图像 B
+no file selected=未选择文件
+Load failed=加载失败
+Binary(A)=二进制(A)
+Binary(B)=二进制(B)
+Recompute=重新计算
+Results below=结果如下
+Select two images to compare=请选择两张图像进行对比
+none=无
+closed=已关闭
+No image=无图像
+No data=无数据
+PSNR: computing...=PSNR: 计算中...
+PSNR: -=PSNR: -
+PSNR: N/A (image not loaded)=PSNR: 不可用（图像未加载）
+PSNR: N/A (dimensions differ: %dx%d vs %dx%d)=PSNR: 不可用（尺寸不同: %dx%d vs %dx%d）
+PSNR: N/A (unsupported pixel depth)=PSNR: 不可用（像素位深不支持）

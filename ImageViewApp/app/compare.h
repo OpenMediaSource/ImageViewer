@@ -1,8 +1,15 @@
 #ifndef APP_COMPARE_H
 #define APP_COMPARE_H
 
-// Image Compare window — Verify mode: file bytes + MD5 + decoded pixels.
-// (Framework ready for further view modes: SBS / Wipe / Blend / Diff.)
+// Image Compare window — side-by-side viewer.
+//
+// Two panes (left = A, right = B). Each pane loads its own image file via a
+// file picker (or drag-and-drop) and independently shows either the decoded
+// image or the binary of the image's original-format data (checkbox per
+// pane). The bottom line reports the PSNR between the two images.
+//
+// Only existing ImageViewLib interfaces are used (CalcPSNR, Mat access);
+// file/std handling and OpenGL upload live in the app layer.
 
 #include "app.h"
 
@@ -21,21 +28,27 @@ void CloseCompareWindow(AppContext* appCtx);
 /** @brief Render the compare window; call every frame from RenderUi(). */
 void RenderCompareWindow(AppContext *appCtx);
 
-// ---- Compare window data bridge (implemented in app.cpp) ----
-// One entry per currently open image window, for the A/B selectors.
-struct CompareImageEntry
-{
-    int slot; // index into AppContext::imageContext
-    int imageID;
-    std::string fileName;
-    bool loaded; // async load finished
-};
-std::vector<CompareImageEntry> QueryOpenImages(AppContext *appCtx);
-// Snapshot one image window for comparison: path is copied, the Mat is
-// shallow-copied (shared pixel data stays alive after window close).
-// Returns false when the slot is invalid/closed.
-bool QueryImageForCompare(AppContext *appCtx, int slot,
-                          std::string *outPath, Image::Mat *outImage, bool *outLoaded);
+// ---- Compare window file bridge (implemented in app.cpp) ----
+// Decode any image file for a compare pane. No Viewer window is created and
+// nothing is added to the recent-files list.
+//
+// outDisplay — owning Mat normalized for display (RGBA, or 1-channel gray).
+// outOri     — owning Mat with the original-format data (hex view).
+// outFormat  — the probed format tag (Format::IMAGE_FORMAT_*).
+// outError   — localized failure description when false is returned.
+//
+// Any output pointer may be null. Safe to call from a worker thread.
+bool LoadImageFileForCompare(const std::string &path,
+                             Image::Mat *outDisplay, Image::Mat *outOri,
+                             int *outFormat, std::string *outError);
+
+// ---- Drag-and-drop bridge (implemented in compare.cpp) ----
+// Route dropped files to a compare pane while Compare Mode is active.
+// The target pane is chosen from the mouse position (left/right half);
+// when two or more files are dropped, the first two fill A and B.
+// Returns true when the drop was consumed by the compare window.
+bool HandleCompareDrop(AppContext *appCtx,
+                       const std::vector<std::string> &filePaths);
 
 } // namespace Application
 

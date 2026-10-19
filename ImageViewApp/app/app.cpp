@@ -132,6 +132,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "app.h"
 #include "i18n.h"
 #include "compare.h"
+#include "image_gl.h"
 
 #include "image.h"
 #include "imageformat.h"
@@ -550,6 +551,23 @@ namespace Application
 
     void HandleDropFiles(const std::vector<std::string>& paths)
     {
+        // In Compare Mode the compare window owns drops (it has no viewer
+        // windows). Directories are ignored there — panes take files only.
+        if (appContext.currentMode == MODE_COMPARE)
+        {
+            if (appContext.compareCtx != nullptr)
+            {
+                std::vector<std::string> files;
+                files.reserve(paths.size());
+                for (const std::string& path : paths)
+                    if (!IsDirectoryPath(path) && FileExists(path))
+                        files.push_back(path);
+                HandleCompareDrop(&appContext, files);
+            }
+            // Never fall back to viewer windows while Compare Mode owns the
+            // frame — they would stay hidden and leak until mode changes.
+            return;
+        }
         OpenImageFiles(paths);
     }
     static void AppNoticeMessage(const char* title, const char* content, ImGuiToastType type, int duration)
@@ -953,7 +971,7 @@ namespace Application
                 IMGUI_APP_MARKER("Menu/Mode");
                 bool isViewer = (appCtx->currentMode == MODE_VIEWER);
                 bool isConvert = (appCtx->currentMode == MODE_CONVERT);
-                bool isCompare = (appCtx->currentMode == MODE_CONVERT);
+                bool isCompare = (appCtx->currentMode == MODE_COMPARE);
                 if (ImGui::MenuItem(_T("Viewer Mode"), "", &isViewer))
                     appCtx->currentMode = MODE_VIEWER;
                 if (ImGui::MenuItem(_T("Convert Mode"), "", &isConvert))
@@ -1357,14 +1375,8 @@ namespace Application
         }
         ImGui::End();
     }
-    // Forward declarations for GL functions called from PollAsyncLoads
-    static void LoadUserImageToGL(ImageContext* imgCtx);
-    static void LoadDefaultImageToGL(ImageContext* imgCtx);
-
-    // ========================================================================
-    // Cross-platform async loading
-    // ========================================================================
-
+    // Forward declaration for the CPU-side loader called from PollAsyncLoads
+    // (texture upload lives in image_gl.cpp).
     static AsyncLoadResult LoadImageDataAsync(
         std::string path, int width, int height,
         int format, bool hasProbed, unsigned long fileSize);
@@ -1425,8 +1437,8 @@ namespace Application
         }
 
         // 8-bit grayscale has no ImConvert source branch, so converting to
-        // RGBA here would fail. Keep it 1-channel and let LoadUserImageToGL
-        // expand gray -> RGBA on the GL side.
+        // RGBA here would fail. Keep it 1-channel and let the GL upload
+        // (GLTexture::UploadImage) expand gray -> RGBA on the render thread.
         Image::Mat display;
         if (Format::IsGRAYFormat(src.Format()) && src.Channels() == 1)
         {
@@ -1530,7 +1542,9 @@ namespace Application
                 imgCtx->hasImageLoaded = true;
 
                 // Upload texture on main thread (OpenGL required)
-                LoadUserImageToGL(imgCtx);
+                imgCtx->textureId = GLTexture::UploadImage(imgCtx->image,
+                    imgCtx->textureId, &imgCtx->grayPixelBuffer,
+                    &imgCtx->dataPtr);
                 LOGI("image loaded: %s (%dx%d, %d ch)\n",
                     imgCtx->path.c_str(), imgCtx->width, imgCtx->height,
                     imgCtx->channels);
@@ -1548,132 +1562,6 @@ namespace Application
             }
         }
     }
-    static void LoadDefaultImageToGL(ImageContext* imgCtx)
-    {
-        unsigned char* dataPtr = NULL;
-        const size_t width = 320, height = 240;
-        GLuint& textureId = imgCtx->demoTextureId;
-        if (textureId == 0)
-        {
-            // Create an OpenGL texture
-            // Initialize OpenGL texture
-            glGenTextures(1, &textureId);
-        }
-        glBindTexture(GL_TEXTURE_2D, textureId);
-
-        // Set texture parameters
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        static std::vector<uint8_t> data(width * height * 4);
-        static bool hasFillData = false;
-        if (hasFillData == false)
-        {
-            const size_t checkerSize = 20;
-            for (size_t y = 0; y < height; ++y)
-            {
-                uint8_t* row = &data[y * width * 4];
-                for (size_t x = 0; x < width; ++x)
-                {
-                    const bool isWhite = ((x / checkerSize) % 2) == ((y / checkerSize) % 2);
-                    row[x * 4 + 0] = isWhite ? 200 : 50;
-                    row[x * 4 + 1] = isWhite ? 200 : 50;
-                    row[x * 4 + 2] = isWhite ? 200 : 50;
-                    row[x * 4 + 3] = 255;
-                }
-            }
-            hasFillData = true;
-        }
-        dataPtr = data.data();
-        // Upload image data to texture
-        glTexImage2D(
-            GL_TEXTURE_2D,
-            0,
-            GL_RGBA,
-            static_cast<GLsizei>(width),
-            static_cast<GLsizei>(height),
-            0,
-            GL_RGBA,
-            GL_UNSIGNED_BYTE,
-            dataPtr);
-        // Unbind texture
-        glBindTexture(GL_TEXTURE_2D, 0);
-        imgCtx->dataPtr = dataPtr;
-    }
-
-    static void LoadUserImageToGL(ImageContext* imgCtx)
-    {
-        unsigned char* dataPtr = NULL;
-        const size_t width = imgCtx->width, height = imgCtx->height, channels = imgCtx->channels;
-        // Only 1/3/4-channel layouts map to a GL upload.  Anything else (e.g.
-        // a stray 2-channel buffer) would make glTexImage2D read more bytes
-        // than the Mat owns, so skip the upload instead of over-reading.
-        if (channels != 1 && channels != 3 && channels != 4)
-        {
-            return;
-        }
-        GLuint& textureId = imgCtx->textureId;
-        if (textureId == 0)
-        {
-            // Create an OpenGL texture
-            // Initialize OpenGL texture
-            glGenTextures(1, &textureId);
-        }
-        glBindTexture(GL_TEXTURE_2D, textureId);
-        // Set texture parameters
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        dataPtr = imgCtx->image.Data();
-        imgCtx->dataPtr = dataPtr;
-        GLint format = GL_RGBA, interFormat = GL_RGBA;
-        if (channels == 3)
-        {
-            interFormat = GL_RGB;
-            format = GL_RGB;
-        }
-        else if (channels == 1)
-        {
-#if 0
-            interFormat = GL_R8;
-            format = GL_RED;
-#else
-            //convert gray color to RGBA format
-            interFormat = GL_RGBA;
-            format = GL_RGBA;
-            size_t requiredSize = width * height * 4;
-            if (imgCtx->grayPixelBuffer.size() != requiredSize)
-            {
-                imgCtx->grayPixelBuffer.resize(requiredSize);
-                for (int i = 0;i < height;i++)
-                    for (int j = 0;j < width;j++)
-                    {
-                        // Mat::at(row, col): i is the row, j is the column —
-                        // passing them swapped tripped the at() bounds assert
-                        // for every non-square 1-channel image (e.g. XBM).
-                        unsigned char val = imgCtx->image.At<unsigned char>(i, j);
-                        imgCtx->grayPixelBuffer[(i * width + j) * 4 + 0] = val;
-                        imgCtx->grayPixelBuffer[(i * width + j) * 4 + 1] = val;
-                        imgCtx->grayPixelBuffer[(i * width + j) * 4 + 2] = val;
-                        imgCtx->grayPixelBuffer[(i * width + j) * 4 + 3] = 0xff;
-                    }
-            }
-            dataPtr = imgCtx->grayPixelBuffer.data();
-#endif
-        }
-        // Upload image data to texture
-        glTexImage2D(
-            GL_TEXTURE_2D,
-            0,
-            interFormat,
-            static_cast<GLsizei>(width),
-            static_cast<GLsizei>(height),
-            0,
-            format,
-            GL_UNSIGNED_BYTE,
-            dataPtr);
-
-        // Unbind texture
-        glBindTexture(GL_TEXTURE_2D, 0);
-    }
     static void RenderImageWindow(ImageContext* imgCtx)
     {
         GLuint textureId = 0;
@@ -1686,13 +1574,15 @@ namespace Application
         else if (imgCtx->isLoading)
         {
             // Async load in progress — show default while waiting
-            LoadDefaultImageToGL(imgCtx);
+            imgCtx->demoTextureId = GLTexture::UploadDefault(
+                imgCtx->demoTextureId, &imgCtx->dataPtr);
             textureId = imgCtx->demoTextureId;
         }
         else
         {
             // Load failed or no path — show default
-            LoadDefaultImageToGL(imgCtx);
+            imgCtx->demoTextureId = GLTexture::UploadDefault(
+                imgCtx->demoTextureId, &imgCtx->dataPtr);
             textureId = imgCtx->demoTextureId;
         }
 
@@ -2417,8 +2307,8 @@ namespace Application
         }
         else if(appContext.currentMode == MODE_COMPARE)
         {
-            //OpenCompareWindow(appCtx);
-            //RenderCompareWindow(&appContext);
+            OpenCompareWindow(&appContext);
+            RenderCompareWindow(&appContext);
         }
         else
         {
@@ -2437,10 +2327,8 @@ namespace Application
                             AsyncThreadReap(imgCtx->loadThread);
                             imgCtx->isLoading = false;
                         }
-                        if (imgCtx->textureId)
-                            glDeleteTextures(1, &imgCtx->textureId);
-                        if (imgCtx->demoTextureId)
-                            glDeleteTextures(1, &imgCtx->demoTextureId);
+                        GLTexture::Delete(imgCtx->textureId);
+                        GLTexture::Delete(imgCtx->demoTextureId);
                         appContext.imageContext[i] = NULL;
                         appContext.imageBits.set(i, false);
                         delete imgCtx;
@@ -2450,6 +2338,39 @@ namespace Application
         }
         return appContext.appStatus;
     }
+    // ========================================================================
+    // Compare window file bridge — lives here because it reuses the shared
+    // read/convert core (ReadSourceImage / ConvertImageMat / the read mutex).
+    // ========================================================================
+    bool LoadImageFileForCompare(const std::string& path,
+        Image::Mat* outDisplay, Image::Mat* outOri,
+        int* outFormat, std::string* outError)
+    {
+        int width = 0, height = 0, channels = 0, format = Format::IMAGE_FORMAT_NONE;
+        unsigned long fileSize = 0;
+        const bool probed =
+            (Image::ImProbe(path, width, height, channels, format, fileSize) == 0);
+
+        AsyncLoadResult result = LoadImageDataAsync(path, width, height,
+            probed ? format : Format::IMAGE_FORMAT_NONE, probed, fileSize);
+
+        if (!result.success)
+        {
+            if (outError)
+                *outError = result.errorMessage.empty()
+                    ? std::string(_T("Load failed")) : result.errorMessage;
+            return false;
+        }
+
+        if (outDisplay)
+            *outDisplay = result.image;
+        if (outOri)
+            *outOri = result.oriImage;
+        if (outFormat)
+            *outFormat = format;
+        return true;
+    }
+
     void CleanUp()
     {
         // Persist recent files list
@@ -2457,8 +2378,8 @@ namespace Application
 
         // Stop the compare worker first — it holds its own Mat snapshots
         // (shared pixel data), so joining before the image windows are
-        // reaped below is safe either way.
-        //CloseCompareWindow(&appContext);
+        // reaped below is safe either way. Also frees its GL textures.
+        CloseCompareWindow(&appContext);
 
         // Wait for any pending async image loads before destroying contexts
         for (std::size_t i = 0; i < appContext.imageBits.size(); ++i) {
@@ -2474,10 +2395,8 @@ namespace Application
         for (std::size_t i = 0; i < appContext.imageBits.size(); ++i) {
             if (appContext.imageBits.test(i)) {
                 ImageContext* imgCtx = appContext.imageContext[i];
-                if (imgCtx->textureId)
-                    glDeleteTextures(1, &imgCtx->textureId);
-                if (imgCtx->demoTextureId)
-                    glDeleteTextures(1, &imgCtx->demoTextureId);
+                GLTexture::Delete(imgCtx->textureId);
+                GLTexture::Delete(imgCtx->demoTextureId);
                 appContext.imageContext[i] = NULL;
                 appContext.imageBits.set(i, false);
                 delete imgCtx;
