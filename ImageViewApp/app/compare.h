@@ -1,15 +1,16 @@
 #ifndef APP_COMPARE_H
 #define APP_COMPARE_H
 
-// Image Compare window — side-by-side viewer.
+// Image Compare window — tabbed hex comparison.
 //
-// Two panes (left = A, right = B). Each pane loads its own image file via a
-// file picker (or drag-and-drop) and independently shows either the decoded
-// image or the binary of the image's original-format data (checkbox per
-// pane). The bottom line reports the PSNR between the two images.
+// Each tab owns two panes (left = A, right = B). A pane loads its own image
+// file via a file picker (or drag-and-drop) and shows the original-format
+// bytes in a read-only hex editor; no image preview is rendered. Tabs can be
+// added and closed independently. The bottom line reports the PSNR between
+// the two decoded RGBA buffers.
 //
 // Only existing ImageViewLib interfaces are used (CalcPSNR, Mat access);
-// file/std handling and OpenGL upload live in the app layer.
+// file/std handling lives in the app layer.
 
 #include "app.h"
 
@@ -28,7 +29,7 @@ void CloseCompareWindow(AppContext* appCtx);
 /** @brief Render the compare window; call every frame from RenderUi(). */
 void RenderCompareWindow(AppContext *appCtx);
 
-// ---- Compare window file bridge (implemented in app.cpp) ----
+// ---- Compare window file bridge (implemented in image_loader.cpp) ----
 // Decode any image file for a compare pane. No Viewer window is created and
 // nothing is added to the recent-files list.
 //
@@ -43,10 +44,10 @@ bool LoadImageFileForCompare(const std::string &path,
                              int *outFormat, std::string *outError);
 
 // ---- Drag-and-drop bridge (implemented in compare.cpp) ----
-// Route dropped files to a compare pane while Compare Mode is active.
-// The target pane is chosen from the mouse position (left/right half);
-// when two or more files are dropped, the first two fill A and B.
-// Returns true when the drop was consumed by the compare window.
+// Route dropped files to the active compare tab while Compare Mode is active.
+// A single file goes to the pane under the cursor; when two or more files are
+// dropped, the first two fill A and B. Returns true when the drop was consumed
+// by the compare window.
 bool HandleCompareDrop(AppContext *appCtx,
                        const std::vector<std::string> &filePaths);
 
