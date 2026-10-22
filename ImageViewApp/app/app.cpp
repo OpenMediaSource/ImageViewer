@@ -260,6 +260,20 @@ namespace Application
         return (stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode));
 #endif
     }
+
+    static std::string GetDirectoryFromFilePath(const std::string& filePath)
+    {
+        const size_t pos = filePath.find_last_of("/\\");
+        if (pos == std::string::npos)
+            return ".";
+        if (pos == 0)
+            return filePath.substr(0, 1);
+#ifdef _WIN32
+        if (pos == 2 && filePath.size() > 1 && filePath[1] == ':')
+            return filePath.substr(0, 3);
+#endif
+        return filePath.substr(0, pos);
+    }
     // ========================================================================
     // Image file extension check
     // ========================================================================
@@ -804,7 +818,8 @@ namespace Application
                 if (ImGui::MenuItem(_T("Open"), _T("Ctrl+O")))
                 {
                     IGFD::FileDialogConfig config;
-                    config.path = ".";
+                    const std::string lastDir = GetDirectoryFromFilePath(appCtx->openPath);
+                    config.path = IsDirectoryPath(lastDir) ? lastDir : ".";
                     config.countSelectionMax = 0;
                     ImGuiFileDialog::Instance()->OpenDialog("ChooseFileDlgKey", _T("Choose Files"), ".*", config);
                 }
