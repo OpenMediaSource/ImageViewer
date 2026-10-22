@@ -34,6 +34,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <memory>
@@ -89,12 +90,15 @@ namespace Application
         int width = 0;
         int height = 0;
         size_t binarySize = 0;
+        std::vector<char> pathBuf{ '\0' };  // read-only path field storage
 
         MemoryEditor mem;                   // independent read-only hex editor
 
         ImVec2 rectMin = ImVec2(0.0f, 0.0f);
         ImVec2 rectMax = ImVec2(0.0f, 0.0f);
         bool rectValid = false;             // pane was rendered at least once
+        bool hexHovered = false;            // mouse is over this pane's hex area
+        float prevScrollY = 0.0f;           // hex scroll position seen last frame
     };
 
     // ========================================================================
@@ -122,6 +126,7 @@ namespace Application
         bool psnrValid = false;
         double psnr = 0.0;
         double mse = 0.0;
+        bool syncScroll = true;             // keep both hex panes aligned
 
         bool dirty = true;                  // sources changed - re-run worker
         CompareJob* job = nullptr;          // non-null while worker runs
@@ -473,12 +478,19 @@ namespace Application
         }
     }
 
+    // Keep the pane's path and its read-only field buffer in sync.
+    static void SetPanePath(ComparePane& pane, const std::string& path)
+    {
+        pane.path = path;
+        pane.pathBuf.assign(path.c_str(), path.c_str() + path.size() + 1);
+    }
+
     // Assign a file to a pane and invalidate any cached result.
     static void SetPaneFile(CompareContext* cmp, CompareTab& tab,
         ComparePane& pane, const std::string& path)
     {
         CancelJob(cmp, tab, false);  // park: do not block on the old decode
-        pane.path = path;
+        SetPanePath(pane, path);
         ClearPaneResult(pane);
         ClearTabResult(tab);
         tab.dirty = true;
@@ -525,17 +537,14 @@ namespace Application
     // ========================================================================
     // Rendering helpers
     // ========================================================================
-
-    static std::string FileLabel(const std::string& path)
-    {
-        if (path.empty())
-            return std::string("(") + _T("no file selected") + ")";
-        return ImageUtils::GetFileName(path);
-    }
-
     static bool PaneReady(const ComparePane& p)
     {
         return !p.path.empty();
+    }
+
+    static bool PaneHasHex(const ComparePane& p)
+    {
+        return p.error.empty() && !p.ori.Empty() && p.binarySize > 0;
     }
 
     static bool RectContains(const ImVec2& min, const ImVec2& max,
@@ -559,7 +568,7 @@ namespace Application
             ImGui::TextColored(ImVec4(0.90f, 0.35f, 0.30f, 1.0f), "%s",
                 pane.error.c_str());
         }
-        else if (!pane.ori.Empty() && pane.binarySize > 0)
+        else if (PaneHasHex(pane))
         {
             pane.mem.DrawContents(pane.ori.Data(), pane.binarySize);
         }
@@ -567,6 +576,10 @@ namespace Application
         {
             ImGui::TextUnformatted(_T("No data"));
         }
+
+        pane.hexHovered = ImGui::IsWindowHovered(
+            ImGuiHoveredFlags_ChildWindows |
+            ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
 
         ImGui::EndChild();
     }
@@ -609,6 +622,16 @@ namespace Application
         }
     }
 
+    static void RenderPathField(ComparePane& pane, const char* id)
+    {
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        ImGui::InputTextWithHint(id, _T("no file selected"),
+            pane.pathBuf.data(), pane.pathBuf.size(),
+            ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_ElideLeft);
+        if (!pane.path.empty() && ImGui::IsItemHovered() && !ImGui::IsItemActive())
+            ImGui::SetTooltip("%s", pane.path.c_str());
+    }
+
     static void RenderTab(CompareContext* cmp, CompareTab& tab)
     {
         ImGui::PushID((int)tab.id);
@@ -623,10 +646,7 @@ namespace Application
                 _T("Open Image A"), ".*", config);
         }
         ImGui::SameLine();
-        ImGui::TextUnformatted(FileLabel(tab.a.path).c_str());
-        if (!tab.a.path.empty() && ImGui::IsItemHovered())
-            ImGui::SetTooltip("%s", tab.a.path.c_str());
-
+        RenderPathField(tab.a, "##pathA");
         // ---- B file picker ----
         if (ImGui::Button(_T("Open B...")))
         {
@@ -637,9 +657,7 @@ namespace Application
                 _T("Open Image B"), ".*", config);
         }
         ImGui::SameLine();
-        ImGui::TextUnformatted(FileLabel(tab.b.path).c_str());
-        if (!tab.b.path.empty() && ImGui::IsItemHovered())
-            ImGui::SetTooltip("%s", tab.b.path.c_str());
+        RenderPathField(tab.b, "##pathB");
 
         // ---- actions ----
         const bool canRun = PaneReady(tab.a) && PaneReady(tab.b);
@@ -655,6 +673,12 @@ namespace Application
         }
         if (!canRun)
             ImGui::EndDisabled();
+        ImGui::SameLine();
+        if (ImGui::Checkbox(_T("Sync scroll"), &tab.syncScroll) && tab.syncScroll)
+        {
+            if (PaneHasHex(tab.a) && PaneHasHex(tab.b))
+                tab.b.mem.SetScrollY(tab.a.mem.LastScrollY);
+        }
         ImGui::SameLine();
         ImGui::TextUnformatted(tab.valid ? _T("Results below")
             : _T("Select two images to compare"));
@@ -673,6 +697,25 @@ namespace Application
         RenderHexPane("##hexA", tab.a, ImVec2(paneW, paneH));
         ImGui::SameLine();
         RenderHexPane("##hexB", tab.b, ImVec2(paneW, paneH));
+
+        if (tab.syncScroll && PaneHasHex(tab.a) && PaneHasHex(tab.b))
+        {
+            const float aY = tab.a.mem.LastScrollY;
+            const float bY = tab.b.mem.LastScrollY;
+            const bool aScrolled = std::fabs(aY - tab.a.prevScrollY) > 0.5f;
+            const bool bScrolled = std::fabs(bY - tab.b.prevScrollY) > 0.5f;
+            if (tab.a.hexHovered && aScrolled)
+                tab.b.mem.SetScrollY(aY);
+            else if (tab.b.hexHovered && bScrolled)
+                tab.a.mem.SetScrollY(bY);
+            tab.a.prevScrollY = aY;
+            tab.b.prevScrollY = bY;
+        }
+        else
+        {
+            tab.a.prevScrollY = tab.a.mem.LastScrollY;
+            tab.b.prevScrollY = tab.b.mem.LastScrollY;
+        }
 
         // ---- bottom PSNR line ----
         RenderBottomLine(tab);

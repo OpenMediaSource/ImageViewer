@@ -115,6 +115,7 @@ struct MemoryEditor
     // Public read-only data
     bool            MouseHovered;                               // set when mouse is hovering a value.
     size_t          MouseHoveredAddr;                           // the address currently being hovered if MouseHovered is set.
+    float           LastScrollY;                                // scroll position used by the last DrawContents().
 
     // [Internal State]
     bool            ContentsWidthChanged;
@@ -124,6 +125,7 @@ struct MemoryEditor
     char            DataInputBuf[32];
     char            AddrInputBuf[32];
     size_t          GotoAddr;
+    float           ScrollYRequest;                             // if >= 0.0f, scroll position applied at the end of next DrawContents().
     size_t          HighlightMin, HighlightMax;
     int             PreviewEndianness;
     ImGuiDataType   PreviewDataType;
@@ -157,8 +159,10 @@ struct MemoryEditor
         memset(DataInputBuf, 0, sizeof(DataInputBuf));
         memset(AddrInputBuf, 0, sizeof(AddrInputBuf));
         GotoAddr = (size_t)-1;
+        ScrollYRequest = -1.0f;
         MouseHovered = false;
         MouseHoveredAddr = 0;
+        LastScrollY = 0.0f;
         HighlightMin = HighlightMax = (size_t)-1;
         PreviewEndianness = 0;
         PreviewDataType = ImGuiDataType_S32;
@@ -169,6 +173,11 @@ struct MemoryEditor
         GotoAddr = addr_min;
         HighlightMin = addr_min;
         HighlightMax = addr_max;
+    }
+
+    void SetScrollY(float scroll_y)
+    {
+        ScrollYRequest = scroll_y;
     }
 
     struct Sizes
@@ -254,6 +263,7 @@ struct MemoryEditor
         if (OptShowDataPreview)
             footer_height += height_separator + ImGui::GetFrameHeightWithSpacing() * 1 + ImGui::GetTextLineHeightWithSpacing() * 3;
         ImGui::BeginChild("##scrolling", ImVec2(-FLT_MIN, -footer_height), ImGuiChildFlags_None, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoNav);
+        LastScrollY = ImGui::GetScrollY();
         ImDrawList* draw_list = ImGui::GetWindowDrawList();
 
         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0, 0));
@@ -522,6 +532,14 @@ struct MemoryEditor
         {
             ImGui::Separator();
             DrawPreviewLine(s, mem_data, mem_size, base_display_addr);
+        }
+
+        if (ScrollYRequest >= 0.0f)
+        {
+            ImGui::BeginChild("##scrolling");
+            ImGui::SetScrollY(ScrollYRequest);
+            ImGui::EndChild();
+            ScrollYRequest = -1.0f;
         }
 
         if (GotoAddr != (size_t)-1)
