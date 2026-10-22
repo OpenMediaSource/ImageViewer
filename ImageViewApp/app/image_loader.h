@@ -38,8 +38,8 @@ namespace Application
         int format = Format::IMAGE_FORMAT_RGBA;
         unsigned long fileSize;
         ImGuiImage::State zoomState;
-        GLuint textureId;
-        GLuint demoTextureId;
+        GLuint textureId = 0;
+        GLuint demoTextureId = 0;
         //read image ctrl flags
         bool hasImageLoaded = false;
         bool hasImageChecked = false;
@@ -47,7 +47,7 @@ namespace Application
         //image info value
         Image::Mat oriImage;//image original data read from file
         Image::Mat image;
-        unsigned char* dataPtr;//image data pointer,point to mat.Data()
+        unsigned char* dataPtr = nullptr;//image data pointer,point to mat.Data()
         std::vector<unsigned char> grayPixelBuffer; //per-image buffer for gray-to-RGBA conversion
 
         // Async loading state — cross-platform

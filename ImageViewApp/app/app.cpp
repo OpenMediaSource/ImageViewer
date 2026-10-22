@@ -1350,12 +1350,19 @@ namespace Application
             {
                 displaySize = ImGui::GetContentRegionAvail();
                 ImGuiImage::Zoomable(textureId, displaySize, &zoomState);
-                ImRect rc = ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
-                ImVec2 mouseUVCoord = (io.MousePos - rc.Min) / rc.GetSize();
-                mouseUVCoord.y = 1.f - mouseUVCoord.y;
-                if (io.KeyShift && io.MouseDown[0] && mouseUVCoord.x >= 0.f && mouseUVCoord.y >= 0.f)
+                // The inspector reads the zoom/pan adjusted pixel from the
+                // widget state (top-left origin, pixel units) instead of
+                // re-deriving UV from the display rect, which ignored zoom.
+                const ImVec2 mousePos = zoomState.mousePosition;
+                const bool mouseOnImage =
+                    mousePos.x >= 0.0f && mousePos.x <= (float)width &&
+                    mousePos.y >= 0.0f && mousePos.y <= (float)height;
+                if (io.KeyShift && io.MouseDown[0] && mouseOnImage &&
+                    imgCtx->hasImageLoaded && !imgCtx->image.Empty() &&
+                    dataPtr != nullptr)
                 {
-                    ImageInspect::inspect(width, height, channels, dataPtr, mouseUVCoord, displaySize);
+                    ImageInspect::inspect((int)width, (int)height, (int)channels,
+                        dataPtr, mousePos);
                 }
             }
         }
@@ -1407,14 +1414,20 @@ namespace Application
         if (imgCtx->hexWindowOpen)
         {
             static MemoryEditor memEditor;
-            size_t dataSize = width * height * channels;
-            char windowTile[256] = {};
+            // Only inspect the decoded image. While loading or after a failed
+            // load dataPtr points at the 320x240 checkerboard, which does not
+            // match width/height, so using it would read out of bounds.
+            if (!imgCtx->image.Empty() && dataPtr != nullptr)
             {
-                char display[128];
-                sprintf(display, _T("ImageID %d Memory Editor"), imgCtx->imageID);
-                snprintf(windowTile, sizeof(windowTile), "%s##imgMemEd", display);
+                size_t dataSize = width * height * channels;
+                char windowTile[256] = {};
+                {
+                    char display[128];
+                    sprintf(display, _T("ImageID %d Memory Editor"), imgCtx->imageID);
+                    snprintf(windowTile, sizeof(windowTile), "%s##imgMemEd", display);
+                }
+                memEditor.DrawWindow(windowTile, dataPtr, dataSize);
             }
-            memEditor.DrawWindow(windowTile, dataPtr, dataSize);
         }
         if (imgCtx->formatTransOpen) {
             RenderFmtTransSettingWindow(imgCtx);

@@ -87,7 +87,13 @@ namespace Application
             glBindTexture(GL_TEXTURE_2D, 0);
 
             if (outDataPtr)
-                *outDataPtr = const_cast<unsigned char*>(dataPtr);
+            {
+                // The CPU-side pointer must describe the decoded pixels (1 byte
+                // per pixel for gray), not the RGBA scratch used only for the
+                // GPU upload, so the inspector and hex view stay consistent with
+                // ImageContext::channels.
+                *outDataPtr = const_cast<unsigned char*>(image.ptr<unsigned char>(0));
+            }
             return textureId;
         }
 

@@ -27,34 +27,93 @@ example
 Image pickerImage;
 ImGui::ImageButton(pickerImage.textureID, ImVec2(pickerImage.mWidth, pickerImage.mHeight));
 ImRect rc = ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
-ImVec2 mouseUVCoord = (io.MousePos - rc.Min) / rc.GetSize();
-mouseUVCoord.y = 1.f - mouseUVCoord.y;
+// pixelCoord is in texture pixels, with a top-left origin. When the image is
+// displayed zoomed/panned, map the mouse through the same transform first.
+ImVec2 pixelCoord = (io.MousePos - rc.Min) / rc.GetSize() * ImVec2(pickerImage.mWidth, pickerImage.mHeight);
                         
 
 
 
 
 
-if (io.KeyShift && io.MouseDown[0] && mouseUVCoord.x >= 0.f && mouseUVCoord.y >= 0.f)
+if (io.KeyShift && io.MouseDown[0] &&
+    pixelCoord.x >= 0.f && pixelCoord.y >= 0.f &&
+    pixelCoord.x < pickerImage.mWidth && pixelCoord.y < pickerImage.mHeight)
 {
-        int width = pickerImage.mWidth;
-        int height = pickerImage.mHeight;
-
-        imageInspect(width, height, pickerImage.GetBits(), mouseUVCoord, displayedTextureSize);
+    ImageInspect::inspect(pickerImage.mWidth, pickerImage.mHeight, 4,
+        pickerImage.GetBits(), pixelCoord);
 }
 */
 #pragma once
 
 namespace ImageInspect
 {
+    // One decoded pixel with the channels present in the source data. Grayscale
+    // is replicated to r/g/b so the zoom preview renders gray; a is 255 when the
+    // source has no alpha channel.
+    struct Pixel
+    {
+        unsigned char r = 0;
+        unsigned char g = 0;
+        unsigned char b = 0;
+        unsigned char a = 255;
+    };
+
+    // Reads one pixel from a tightly packed, top-to-bottom buffer. `channels`
+    // must be 1 (gray), 3 (RGB) or 4 (RGBA). Returns false when the coordinate
+    // is outside the image or the layout is unsupported, so callers never index
+    // out of bounds.
+    inline bool samplePixel(const int width, const int height, const int channels,
+        const unsigned char* const bits, const int x, const int y, Pixel& out)
+    {
+        if (!bits || (channels != 1 && channels != 3 && channels != 4))
+            return false;
+        if (x < 0 || y < 0 || x >= width || y >= height)
+            return false;
+
+        const unsigned char* p =
+            bits + ((size_t)y * (size_t)width + (size_t)x) * (size_t)channels;
+        if (channels == 1)
+        {
+            out.r = out.g = out.b = p[0];
+            out.a = 255;
+        }
+        else if (channels == 3)
+        {
+            out.r = p[0];
+            out.g = p[1];
+            out.b = p[2];
+            out.a = 255;
+        }
+        else
+        {
+            out.r = p[0];
+            out.g = p[1];
+            out.b = p[2];
+            out.a = p[3];
+        }
+        return true;
+    }
+
+    inline ImU32 pixelToTexel(const Pixel& p)
+    {
+        return IM_COL32(p.r, p.g, p.b, p.a);
+    }
+
     inline void histogram(const int width, const int height,const int channels, const unsigned char* const bits)
     {
+        if (width <= 0 || height <= 0 || !bits)
+            return;
+        if (channels != 1 && channels != 3 && channels != 4)
+            return;
+
         unsigned int count[4][256] = {0};
 
         const unsigned char* ptrCols = bits;
 
         ImGui::InvisibleButton("histogram", ImVec2(512, 256));
-        for (int l = 0; l < height * width; l++)
+        const size_t pixelCount = (size_t)width * (size_t)height;
+        for (size_t l = 0; l < pixelCount; l++)
         {
 
             if (channels == 4)
@@ -82,6 +141,8 @@ namespace ImageInspect
         {
             maxv = (maxv > *pCount) ? maxv : *pCount;
         }
+        if (maxv == 0)
+            return;
 
         ImDrawList* drawList = ImGui::GetWindowDrawList();
         const ImVec2 rmin = ImGui::GetItemRectMin();
@@ -139,13 +200,28 @@ namespace ImageInspect
         draw_list->AddLine(rc.GetCenter(), rc.GetCenter() + ImVec2(x, y) * rc.GetWidth() / 2.f, 0xFF0000FF, 2.f);
     }
 
+    // Shows the pixel inspector tooltip for the pixel at `pixelCoord`
+    // (top-left origin, pixel units). Callers must pass coordinates that are
+    // already zoom/pan adjusted.
     inline void inspect(const int width,
                         const int height,
                         const int channels,
                         const unsigned char* const bits,
-                        ImVec2 mouseUVCoord,
-                        ImVec2 displayedTextureSize)
+                        ImVec2 pixelCoord)
     {
+        if (width <= 0 || height <= 0 || !bits)
+            return;
+        if (channels != 1 && channels != 3 && channels != 4)
+            return;
+        // Reject NaN/inf (mouse is not over the image) before converting to int.
+        if (!(pixelCoord.x == pixelCoord.x) || !(pixelCoord.y == pixelCoord.y))
+            return;
+
+        // Clamp in float space first so an out-of-range coordinate cannot
+        // overflow the int conversion, then clamp per axis to a valid pixel.
+        const int basex = ImClamp(int(ImClamp(pixelCoord.x, 0.f, float(width - 1))), 0, width - 1);
+        const int basey = ImClamp(int(ImClamp(pixelCoord.y, 0.f, float(height - 1))), 0, height - 1);
+
         ImGui::BeginTooltip();
         ImGui::BeginGroup();
         ImDrawList* draw_list = ImGui::GetWindowDrawList();
@@ -154,35 +230,21 @@ namespace ImageInspect
         // bitmap zoom
         ImGui::InvisibleButton("AnotherInvisibleMan", ImVec2(zoomRectangleWidth, zoomRectangleWidth));
         const ImRect pickRc(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
-        draw_list->AddRectFilled(pickRc.Min, pickRc.Max, 0xFF000000);
+        draw_list->AddRectFilled(pickRc.Min, pickRc.Max, IM_COL32(0, 0, 0, 255));
         static int zoomSize = 4;
         const float quadWidth = zoomRectangleWidth / float(zoomSize * 2 + 1);
         const ImVec2 quadSize(quadWidth, quadWidth);
-        const int basex = ImClamp(int(mouseUVCoord.x * width), zoomSize, width - zoomSize);
-        const int basey = ImClamp(int(mouseUVCoord.y * height), zoomSize, height - zoomSize);
+        // Top-left origin: the grid's top row (y == -zoomSize) is above the
+        // cursor, matching the on-screen image orientation.
         for (int y = -zoomSize; y <= zoomSize; y++)
         {
             for (int x = -zoomSize; x <= zoomSize; x++)
             {
-                uint32_t texel = 0;
-                if (channels == 3)
-                {
-                    uint8_t r = ((uint8_t*)bits)[(basey - y) * width + x + basex];
-                    uint8_t g = ((uint8_t*)bits)[(basey - y) * width + x + basex + 1];
-                    uint8_t b = ((uint8_t*)bits)[(basey - y) * width + x + basex + 2];
-                    texel = (255 << 24) | (b << 16) | (g << 8) | r;
-                }
-                else if (channels == 4)
-                {
-                    texel = ((uint32_t*)bits)[(basey - y) * width + x + basex];
-                }
-                else if (channels == 1)
-                {
-                    uint8_t r = ((uint8_t*)bits)[(basey - y) * width + x + basex];
-                    uint8_t g = 0x0;
-                    uint8_t b = 0x0;
-                    texel = (255 << 24) | (b << 16) | (g << 8) | r;
-                }
+                Pixel px;
+                const ImU32 texel = samplePixel(width, height, channels, bits,
+                    basex + x, basey + y, px)
+                    ? pixelToTexel(px)
+                    : IM_COL32(0, 0, 0, 255);
                 ImVec2 pos = pickRc.Min + ImVec2(float(x + zoomSize), float(y + zoomSize)) * quadSize;
                 draw_list->AddRectFilled(pos, pos + quadSize, texel);
             }
@@ -200,29 +262,14 @@ namespace ImageInspect
         {
             for (int x = -zoomSize; x <= zoomSize; x++)
             {
-                uint32_t texel = 0;
-                if (channels == 3)
-                {
-                    uint8_t r = ((uint8_t*)bits)[(basey - y) * width + x + basex];
-                    uint8_t g = ((uint8_t*)bits)[(basey - y) * width + x + basex + 1];
-                    uint8_t b = ((uint8_t*)bits)[(basey - y) * width + x + basex + 2];
-                    texel = (255 << 24) | (b << 16) | (g << 8) | r;
-                }
-                else if (channels == 4)
-                {
-                    texel = ((uint32_t*)bits)[(basey - y) * width + x + basex];
-                }
-                else if (channels == 1)
-                {
-                    uint8_t r = ((uint8_t*)bits)[(basey - y) * width + x + basex];
-                    uint8_t g = 0x0;
-                    uint8_t b = 0x0;
-                    texel = (255 << 24) | (b << 16) | (g << 8) | r;
-                }
+                Pixel px;
+                const ImU32 texel = samplePixel(width, height, channels, bits,
+                    basex + x, basey + y, px)
+                    ? pixelToTexel(px)
+                    : IM_COL32(0, 0, 0, 255);
                 const ImVec2 posQuad = normRc.Min + ImVec2(float(x + zoomSize), float(y + zoomSize)) * quadSize;
-                //draw_list->AddRectFilled(pos, pos + quadSize, texel);
                 const float nx = float(texel & 0xFF) / 128.f - 1.f;
-                const float ny = float((texel & 0xFF00)>>8) / 128.f - 1.f;
+                const float ny = float((texel & 0xFF00) >> 8) / 128.f - 1.f;
                 const ImRect rc(posQuad, posQuad + quadSize);
                 drawNormal(draw_list, rc, nx, ny);
             }
@@ -230,44 +277,52 @@ namespace ImageInspect
         ImGui::EndGroup();
         ImGui::SameLine();
         ImGui::BeginGroup();
-        uint32_t texel = 0;
+
+        // Same pixel as the outlined center quad.
+        Pixel center;
+        if (!samplePixel(width, height, channels, bits, basex, basey, center))
+        {
+            center.r = center.g = center.b = 0;
+            center.a = 255;
+        }
+
+        ImGui::Text("Coord %d %d", basex, basey);
+        ImGui::Text("U %1.3f V %1.3f",
+            (basex + 0.5f) / float(width), (basey + 0.5f) / float(height));
+        ImGui::Separator();
         if (channels == 1)
         {
-            uint8_t r = ((uint8_t*)bits)[(basey - zoomSize * 2 - 1) * width + basex];
-            uint8_t g = 0;
-            uint8_t b = 0;
-            texel = (255 << 24) | (b << 16) | (g << 8) | r;
+            ImGui::Text("Y 0x%02x", int(center.r));
+            ImGui::Text("Y %1.3f", float(center.r) / 255.f);
         }
-        else if (channels == 3)
+        else
         {
-            uint8_t r = ((uint8_t*)bits)[(basey - zoomSize * 2 - 1) * width + basex];
-            uint8_t g = ((uint8_t*)bits)[(basey - zoomSize * 2 - 1) * width + basex + 1];
-            uint8_t b = ((uint8_t*)bits)[(basey - zoomSize * 2 - 1) * width + basex + 2];
-            texel = (255 << 24) | (b << 16) | (g << 8) | r;
+            ImGui::Text("R 0x%02x  G 0x%02x  B 0x%02x", int(center.r), int(center.g), int(center.b));
+            ImGui::Text("R %1.3f G %1.3f B %1.3f",
+                float(center.r) / 255.f, float(center.g) / 255.f, float(center.b) / 255.f);
+            ImVec4 colHSV;
+            ImGui::ColorConvertRGBtoHSV(
+                float(center.r) / 255.f, float(center.g) / 255.f, float(center.b) / 255.f,
+                colHSV.x, colHSV.y, colHSV.z);
+            ImGui::Separator();
+            ImGui::Text("H 0x%02x  S 0x%02x  V 0x%02x",
+                int(colHSV.x * 255.f), int(colHSV.y * 255.f), int(colHSV.z * 255.f));
+            ImGui::Text("H %1.3f S %1.3f V %1.3f", colHSV.x, colHSV.y, colHSV.z);
         }
-        else if(channels == 4)
+        ImGui::Separator();
+        if (channels == 4)
         {
-            texel = ((uint32_t*)bits)[(basey - zoomSize * 2 - 1) * width + basex];
+            ImGui::Text("Alpha 0x%02x", int(center.a));
+            ImGui::Text("Alpha %1.3f", float(center.a) / 255.f);
         }
-        ImVec4 color = ImColor(texel);
-        ImVec4 colHSV;
-        ImGui::ColorConvertRGBtoHSV(color.x, color.y, color.z, colHSV.x, colHSV.y, colHSV.z);
-        ImGui::Text("U %1.3f V %1.3f", mouseUVCoord.x, mouseUVCoord.y);
-        ImGui::Text("Coord %d %d", int(mouseUVCoord.x * width), int(mouseUVCoord.y * height));
+        else
+        {
+            ImGui::Text("Alpha N/A");
+        }
         ImGui::Separator();
-        ImGui::Text("R 0x%02x  G 0x%02x  B 0x%02x", int(color.x * 255.f), int(color.y * 255.f), int(color.z * 255.f));
-        ImGui::Text("R %1.3f G %1.3f B %1.3f", color.x, color.y, color.z);
-        ImGui::Separator();
-        ImGui::Text(
-            "H 0x%02x  S 0x%02x  V 0x%02x", int(colHSV.x * 255.f), int(colHSV.y * 255.f), int(colHSV.z * 255.f));
-        ImGui::Text("H %1.3f S %1.3f V %1.3f", colHSV.x, colHSV.y, colHSV.z);
-        ImGui::Separator();
-        ImGui::Text("Alpha 0x%02x", int(color.w * 255.f));
-        ImGui::Text("Alpha %1.3f", color.w);
-        ImGui::Separator();
-        ImGui::Text("Size %d, %d", int(displayedTextureSize.x), int(displayedTextureSize.y));
+        ImGui::Text("Size %d, %d", width, height);
         ImGui::EndGroup();
-        histogram(width, height,channels, bits);
+        histogram(width, height, channels, bits);
         ImGui::EndTooltip();
     }
 } // namespace ImageInspect

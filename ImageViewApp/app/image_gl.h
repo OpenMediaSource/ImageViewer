@@ -23,12 +23,12 @@ namespace Application
         // Upload a CV_8U image (1, 3 or 4 channels) as a GL texture.
         //   textureId    - 0 creates a new texture, otherwise it is re-uploaded.
         //   grayScratch  - optional caller-owned buffer used to expand 1-channel
-        //                  input to RGBA. Pass a buffer if any later code reads
-        //                  the uploaded pointer (e.g. the pixel inspector);
-        //                  pass nullptr when only the texture is needed
-        //                  (1-channel input is then refused).
-        //   outDataPtr   - optional; receives the CPU-side pointer that was
-        //                  uploaded (points into `image` or `*grayScratch`).
+        //                  input to RGBA for the GPU upload only. Pass nullptr
+        //                  when only the texture is needed (1-channel input is
+        //                  then refused).
+        //   outDataPtr   - optional; receives the CPU-side decoded pixel pointer
+        //                  (always points into `image`, so 1-channel gray stays
+        //                  1 byte per pixel and matches ImageContext::channels).
         // Returns the texture id (unchanged when the image cannot be uploaded:
         // empty, non-8U depth, or a channel count other than 1/3/4). The
         // texture is left unbound on return.
