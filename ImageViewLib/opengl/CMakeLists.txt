@@ -26,6 +26,7 @@ add_subdirectory(${GLFW_DIR} ${CMAKE_CURRENT_BINARY_DIR}/glfw EXCLUDE_FROM_ALL)
 file(GLOB_RECURSE SHADER_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.vert
     ${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.frag
+    ${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.glsl
 )
 
 # Resolve a usable Python interpreter: "python3" is not a valid command on

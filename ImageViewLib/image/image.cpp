@@ -505,15 +505,23 @@ namespace Image
             static_cast<long long>(width) * height > k1080pThreshold)
         {
         bool gpuOk = false;
-        // Offload GPU work to a dedicated thread (avoids blocking caller)
-        std::thread gpuThread([&]() {
-            if (GlInitHeadless() == 0 && GlMakeHeadlessCurrent()) {
-                GLFormatConverter gpuConverter;
-                gpuOk = gpuConverter.Convert(src, srcFormat, width, height, dst);
-                GlMakeHeadlessNotCurrent();
-            }
-        });
-        gpuThread.join();
+        if (GlIsHeadlessCurrent()) {
+            // The caller already owns the headless context (e.g. scale --hw).
+            // Re-acquiring it from a worker thread would deadlock.
+            GLFormatConverter gpuConverter;
+            gpuOk = gpuConverter.Convert(src, srcFormat, width, height, dst);
+        }
+        else {
+            // Offload GPU work to a dedicated thread (avoids blocking caller)
+            std::thread gpuThread([&]() {
+                if (GlInitHeadless() == 0 && GlMakeHeadlessCurrent()) {
+                    GLFormatConverter gpuConverter;
+                    gpuOk = gpuConverter.Convert(src, srcFormat, width, height, dst);
+                    GlMakeHeadlessNotCurrent();
+                }
+            });
+            gpuThread.join();
+        }
         if (gpuOk) {
                 return IMAGE_ERROR_OK;
             }
@@ -586,6 +594,12 @@ namespace Image
     }
     int ImScale(int srcW, int srcH, unsigned char* src, int dstW, int dstH, int format, unsigned char* dst)
     {
+        if (format == IMAGE_FORMAT_RGBA &&
+            GlAnime4KScale(src, srcW, srcH, dst, dstW, dstH) == 0)
+        {
+            return IMAGE_ERROR_OK;
+        }
+
         ImageProcess::ImageBufferView srcView{ src, srcW, srcH, format };
         ImageProcess::ImageBufferView dstView{ dst, dstW, dstH, format };
         ImageProcess::ScaleOptions options;

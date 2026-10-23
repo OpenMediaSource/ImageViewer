@@ -1,19 +1,28 @@
 #include "glheadless.h"
+#include "glheadless_anime4k.h"
 #include "gl_debug.h"
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 #include <cstdio>
+#include <cstring>
 #include <mutex>
 
 static bool g_initialized = false;
 static GLFWwindow* g_window = nullptr;
 static std::once_flag g_glfwInitFlag;
+static std::mutex g_contextMutex;
+static std::recursive_mutex g_contextUseMutex;
+static thread_local int g_contextHoldDepth = 0;
+static thread_local GLFWwindow* g_previousContext = nullptr;
+static int g_glMajor = 0;
+static int g_glMinor = 0;
 
 static void glfw_error_callback(int error, const char* description) {
     GlLog("GLFW Error %d: %s\n", error, description);
 }
 
 int GlInitHeadless() {
+    std::lock_guard<std::mutex> lock(g_contextMutex);
     if (g_initialized)
         return 0;
 
@@ -46,45 +55,126 @@ int GlInitHeadless() {
         GlLog("GlInitHeadless: 3.3 core unavailable, using legacy context\n");
     }
 
+    GLFWwindow* previous = glfwGetCurrentContext();
     glfwMakeContextCurrent(g_window);
 
     if (gladLoadGL() == 0) {
         GlLog("GlInitHeadless: gladLoadGL failed\n");
         glfwDestroyWindow(g_window);
         g_window = nullptr;
+        glfwMakeContextCurrent(previous);
         return 1;
     }
     // glad2 may produce stray GL errors during initialization
     for (int i = 0; i < 16 && glGetError() != GL_NO_ERROR; i++) {}
 
-    // Release context so worker threads can acquire it
-    glfwMakeContextCurrent(nullptr);
+    g_glMajor = 0;
+    g_glMinor = 0;
+    const GLubyte* version = glGetString(GL_VERSION);
+    if (version) {
+        std::sscanf(reinterpret_cast<const char*>(version), "%d.%d",
+                    &g_glMajor, &g_glMinor);
+    }
+
+    // Release the headless context so worker threads can acquire it.
+    glfwMakeContextCurrent(previous);
     g_initialized = true;
+    GlAnime4KConfigureFromEnv();
     return 0;
 }
 
-bool GlHasHeadlessContext() {
-    return g_initialized;
-}
-
-bool GlMakeHeadlessCurrent() {
-    if (!g_initialized || !g_window)
-        return false;
-    glfwMakeContextCurrent(g_window);
-    return true;
-}
-
-void GlMakeHeadlessNotCurrent() {
-    glfwMakeContextCurrent(nullptr);
-}
-
 void GlShutdownHeadless() {
+    std::lock_guard<std::mutex> lock(g_contextMutex);
+    if (!g_initialized)
+        return;
+
+    if (g_contextHoldDepth > 0) {
+        GlLog("GlShutdownHeadless: context is still held by the calling thread\n");
+        return;
+    }
+
+    std::unique_lock<std::recursive_mutex> useLock(g_contextUseMutex,
+                                                   std::try_to_lock);
+    if (!useLock.owns_lock()) {
+        GlLog("GlShutdownHeadless: context is in use by another thread\n");
+        return;
+    }
+
     if (g_window) {
+        GLFWwindow* previous = glfwGetCurrentContext();
+        glfwMakeContextCurrent(g_window);
+        GlAnime4KShutdown();
+        glfwMakeContextCurrent(previous == g_window ? nullptr : previous);
         glfwDestroyWindow(g_window);
         g_window = nullptr;
     }
     // NOTE: Do NOT call glfwTerminate() here — it is process-wide and would
     // destroy any other GLFW windows (e.g. the Linux app's main window).
     // Process exit handles GLFW cleanup.
+    GlAnime4KResetConfig();
     g_initialized = false;
+    g_glMajor = 0;
+    g_glMinor = 0;
+}
+
+bool GlHasHeadlessContext() {
+    std::lock_guard<std::mutex> lock(g_contextMutex);
+    return g_initialized;
+}
+
+bool GlMakeHeadlessCurrent() {
+    g_contextUseMutex.lock();
+    std::lock_guard<std::mutex> lock(g_contextMutex);
+    if (!g_initialized || !g_window) {
+        g_contextUseMutex.unlock();
+        return false;
+    }
+    if (g_contextHoldDepth == 0) {
+        g_previousContext = glfwGetCurrentContext();
+    }
+    glfwMakeContextCurrent(g_window);
+    if (glfwGetCurrentContext() != g_window) {
+        if (g_contextHoldDepth == 0) {
+            g_previousContext = nullptr;
+        }
+        g_contextUseMutex.unlock();
+        return false;
+    }
+    ++g_contextHoldDepth;
+    return true;
+}
+
+void GlMakeHeadlessNotCurrent() {
+    std::lock_guard<std::mutex> lock(g_contextMutex);
+    if (g_contextHoldDepth <= 0)
+        return;
+    --g_contextHoldDepth;
+    if (g_contextHoldDepth == 0) {
+        glfwMakeContextCurrent(g_previousContext);
+        g_previousContext = nullptr;
+    }
+    g_contextUseMutex.unlock();
+}
+
+bool GlIsHeadlessCurrent() {
+    return g_contextHoldDepth > 0;
+}
+
+bool GlHeadlessSupportsGL33() {
+    std::lock_guard<std::mutex> lock(g_contextMutex);
+    return g_initialized &&
+           (g_glMajor > 3 || (g_glMajor == 3 && g_glMinor >= 3));
+}
+
+GlHeadlessScope::GlHeadlessScope()
+    : valid_(false)
+{
+    if (GlInitHeadless() == 0 && GlMakeHeadlessCurrent())
+        valid_ = true;
+}
+
+GlHeadlessScope::~GlHeadlessScope()
+{
+    if (valid_)
+        GlMakeHeadlessNotCurrent();
 }

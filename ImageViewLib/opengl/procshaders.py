@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
 """
-This script scans a folder, reads every file (text files assumed), and generates
-a C/C++ header file that contains a 'const char*' global variable for each file.
+This script scans a folder, reads every shader source file, and generates a
+C/C++ header file that contains a 'const char*' global variable for each file.
 The variable name is derived from the file's path (with extensions removed and
 non-alphanumeric characters replaced by underscores). The variable holds the
-entire content of the file as a string literal.
+entire content of the file as a string literal. A C++ lookup table mapping
+relative paths and basenames to the generated strings is emitted as well.
 """
 
 import os
 import sys
 import re
+
+SHADER_EXTENSIONS = { '.vert', '.frag', '.glsl' }
+STRING_CHUNK_SIZE = 4096
 
 def sanitize_identifier(path: str) -> str:
     """
@@ -70,13 +74,28 @@ def escape_c_string(content: str) -> str:
     # For simplicity, we only cover the most common ones.
     return escaped
 
-def generate_header_content(file_contents: dict) -> str:
+def format_string_literal(content: str, indent: str) -> list:
+    """
+    Split a string into adjacent C string literal chunks.
+
+    MSVC rejects a single string literal larger than 65535 bytes, and several
+    Anime4K shaders are much larger than that. Adjacent literals are
+    concatenated by the compiler, so chunking keeps the generated header valid.
+    """
+    chunks = [content[i:i + STRING_CHUNK_SIZE]
+              for i in range(0, len(content), STRING_CHUNK_SIZE)]
+    if not chunks:
+        chunks = ['']
+    return [f'{indent}"{escape_c_string(chunk)}"' for chunk in chunks]
+
+
+def generate_header_content(file_entries: list) -> str:
     """
     Generate the complete header file content as a string.
 
     Args:
-        file_contents: A dictionary mapping variable names (C identifiers) to
-                       the raw file content strings.
+        file_entries: A list of (relative_path, variable_name, raw_content)
+                      tuples.
 
     Returns:
         A string containing the header guard, comments, and all const char* definitions.
@@ -87,7 +106,7 @@ def generate_header_content(file_contents: dict) -> str:
         "",
         "/**",
         " * @file shaders_string.h",
-        " * @brief Automatically generated header containing file contents as C strings.",
+        " * @brief Automatically generated header containing shader sources as C strings.",
         " * @note Do not edit manually. Regenerate with the Python script.",
         " */",
         "",
@@ -97,16 +116,36 @@ def generate_header_content(file_contents: dict) -> str:
         ""
     ]
 
-    for var_name, raw_content in file_contents.items():
-        # Escape the raw content for C string literal
-        escaped_content = escape_c_string(raw_content)
+    for relative_path, var_name, raw_content in file_entries:
         # Create a static const char* variable (static to avoid multiple definition errors)
-        header_lines.append(f"static const char* {var_name} = \"{escaped_content}\";")
+        header_lines.append(f"static const char* {var_name} =")
+        header_lines.extend(format_string_literal(raw_content, "    "))
+        header_lines[-1] += ";"
         header_lines.append("")  # empty line between variables
 
     header_lines.extend([
         "#ifdef __cplusplus",
         "}",
+        "#endif",
+        "",
+        "#ifdef __cplusplus",
+        "struct ShaderStringEntry",
+        "{",
+        "    const char* path;",
+        "    const char* name;",
+        "    const char* source;",
+        "};",
+        "",
+        "static const ShaderStringEntry shader_string_entries[] = {",
+    ])
+    for relative_path, var_name, _ in file_entries:
+        file_name = relative_path.rsplit('/', 1)[-1]
+        header_lines.append(
+            f'    {{ "{escape_c_string(relative_path)}", '
+            f'"{escape_c_string(file_name)}", {var_name} }},'
+        )
+    header_lines.extend([
+        "};",
         "#endif",
         "",
         "#endif /* GENERATED_STRINGS_H */"
@@ -126,17 +165,25 @@ def process_folder(input_folder: str, output_header: str) -> None:
         print(f"Error: '{input_folder}' is not a valid directory.", file=sys.stderr)
         sys.exit(1)
 
-    # Dictionary to store variable name -> raw file content
-    file_contents = {}
+    # List of (relative path, variable name, raw content)
+    file_entries = []
+    seen_variables = set()
 
-    # Walk through all files recursively (including subdirectories)
+    # Walk through all shader files recursively (including subdirectories)
     for root, dirs, files in os.walk(input_folder):
+        dirs.sort()
+        files.sort()
+
         # Determine the relative path from input_folder to the current root
         rel_root = os.path.relpath(root, input_folder)
         if rel_root == '.':
             rel_root = ''
 
         for filename in files:
+            extension = os.path.splitext(filename)[1].lower()
+            if extension not in SHADER_EXTENSIONS:
+                continue
+
             file_path = os.path.join(root, filename)
 
             # Build a relative path (without the input_folder prefix)
@@ -144,6 +191,7 @@ def process_folder(input_folder: str, output_header: str) -> None:
                 relative_path = os.path.join(rel_root, filename)
             else:
                 relative_path = filename
+            relative_path = relative_path.replace(os.sep, '/')
 
             # Generate a valid C variable name from the relative path
             var_name = sanitize_identifier(relative_path) + "_content"
@@ -161,24 +209,26 @@ def process_folder(input_folder: str, output_header: str) -> None:
                 continue
 
             # Store the content
-            if var_name in file_contents:
+            if var_name in seen_variables:
                 # Duplicate variable name? This shouldn't happen with proper path conversion,
                 # but if it does, we rename to avoid collision.
                 orig_name = var_name
                 counter = 2
-                while var_name in file_contents:
+                while var_name in seen_variables:
                     var_name = f"{orig_name}_{counter}"
                     counter += 1
                 print(f"Note: Variable name collision for '{relative_path}', using '{var_name}' instead.")
 
-            file_contents[var_name] = raw_content
+            seen_variables.add(var_name)
+            file_entries.append((relative_path, var_name, raw_content))
             print(f"Processed: {relative_path} -> {var_name}")
 
-    if not file_contents:
-        print("No valid text files found. Header file will be empty (still created).")
+    if not file_entries:
+        print("No valid shader files found. Header file will be empty (still created).")
 
     # Generate the header content
-    header_code = generate_header_content(file_contents)
+    file_entries.sort(key=lambda entry: entry[0])
+    header_code = generate_header_content(file_entries)
 
     # Write the header file
     try:

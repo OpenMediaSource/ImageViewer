@@ -1,0 +1,11 @@
+Anime4K shader sources
+======================
+
+Upstream: https://github.com/bloc97/Anime4K
+Commit:   7684e9586f8dcc738af08a1cdceb024cc184f426
+License:  MIT (see LICENSE in this directory)
+
+The shader files are copied verbatim from the upstream glsl/ directory at the
+commit above and organized under the shader category folders in this tree.
+Only the official preset shaders are executed by ImageGL. All shader sources
+are embedded into shaders_string.h at build time by procshaders.py.
