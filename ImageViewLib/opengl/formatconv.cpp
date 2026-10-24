@@ -16,7 +16,7 @@
 static FILE* g_debugLog = nullptr;
 static bool g_debugEn = true;
 static void DbgInit() {
-    if (!g_debugLog && g_debugEn) g_debugLog = fopen("glconv_debug.log", "w");
+    if (!g_debugLog && g_debugEn) g_debugLog = fopen("glconv_debug.log", "a");
 }
 #define DBG(fmt, ...) do { DbgInit(); if (g_debugLog) fprintf(g_debugLog, fmt "\n", ##__VA_ARGS__); } while(0)
 #define DBG_FLUSH() do { if (g_debugLog) fflush(g_debugLog); } while(0)

@@ -57,6 +57,10 @@ struct SamplerBinding
     GLuint texture = 0;
 };
 
+const char* GlErrorName(GLenum error);
+bool LogGlErrors(const char* where);
+const char* GlString(GLenum name);
+
 struct Renderer
 {
     GLuint fbo = 0;
@@ -86,6 +90,7 @@ struct Renderer
 
     bool Init(std::string& error)
     {
+        GlLog("[Anime4K] Renderer::Init begin\n");
         const float vertices[] = {
             -1.0f, -1.0f, 0.0f, 0.0f,
              1.0f, -1.0f, 1.0f, 0.0f,
@@ -98,9 +103,12 @@ struct Renderer
         glGenBuffers(1, &vbo);
         glGenBuffers(1, &ebo);
         glGenFramebuffers(1, &fbo);
+        GlLog("[Anime4K] Renderer::Init objects fbo=%u vao=%u vbo=%u ebo=%u\n",
+              fbo, vao, vbo, ebo);
 
         if (vao == 0 || vbo == 0 || ebo == 0 || fbo == 0) {
             error = "failed to create Anime4K GL objects";
+            LogGlErrors("Renderer::Init::objects");
             return false;
         }
 
@@ -121,16 +129,19 @@ struct Renderer
         glBindBuffer(GL_ARRAY_BUFFER, 0);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 
-        if (glGetError() != GL_NO_ERROR) {
+        if (LogGlErrors("Renderer::Init")) {
             error = "failed to initialize Anime4K GL objects";
             return false;
         }
+        GlLog("[Anime4K] Renderer::Init ok\n");
         return true;
     }
 
     bool Draw(ShaderLoader& program, GLuint target, int width, int height,
               const std::vector<SamplerBinding>& samplers, std::string& error)
     {
+        GlLog("[Anime4K] Renderer::Draw target=%u size=%dx%d samplers=%zu\n",
+              target, width, height, samplers.size());
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
                                GL_TEXTURE_2D, target, 0);
@@ -140,6 +151,8 @@ struct Renderer
             stream << "incomplete Anime4K framebuffer: 0x"
                    << std::hex << status;
             error = stream.str();
+            GlLog("[Anime4K] %s\n", error.c_str());
+            LogGlErrors("Renderer::Draw::framebuffer");
             return false;
         }
 
@@ -150,6 +163,8 @@ struct Renderer
             glActiveTexture(unit);
             glBindTexture(GL_TEXTURE_2D, samplers[i].texture);
             program.SetInt(samplers[i].uniform, static_cast<int>(i));
+            GlLog("[Anime4K]   sampler[%zu] %s=texture:%u unit=%zu\n",
+                  i, samplers[i].uniform.c_str(), samplers[i].texture, i);
         }
 
         glBindVertexArray(vao);
@@ -157,10 +172,11 @@ struct Renderer
         glBindVertexArray(0);
         glUseProgram(0);
 
-        if (glGetError() != GL_NO_ERROR) {
+        if (LogGlErrors("Renderer::Draw")) {
             error = "Anime4K draw failed";
             return false;
         }
+        GlLog("[Anime4K] Renderer::Draw ok target=%u\n", target);
         return true;
     }
 };
@@ -258,6 +274,47 @@ void SetLastError(const std::string& error)
     g_lastError = error;
 }
 
+const char* GlErrorName(GLenum error)
+{
+    switch (error) {
+    case GL_NO_ERROR:
+        return "GL_NO_ERROR";
+    case GL_INVALID_ENUM:
+        return "GL_INVALID_ENUM";
+    case GL_INVALID_VALUE:
+        return "GL_INVALID_VALUE";
+    case GL_INVALID_OPERATION:
+        return "GL_INVALID_OPERATION";
+    case GL_INVALID_FRAMEBUFFER_OPERATION:
+        return "GL_INVALID_FRAMEBUFFER_OPERATION";
+    case GL_OUT_OF_MEMORY:
+        return "GL_OUT_OF_MEMORY";
+    default:
+        return "GL_UNKNOWN_ERROR";
+    }
+}
+
+bool LogGlErrors(const char* where)
+{
+    bool found = false;
+    for (;;) {
+        const GLenum error = glGetError();
+        if (error == GL_NO_ERROR) {
+            break;
+        }
+        found = true;
+        GlLog("[Anime4K] GL error at %s: 0x%04X (%s)\n",
+              where, static_cast<unsigned>(error), GlErrorName(error));
+    }
+    return found;
+}
+
+const char* GlString(GLenum name)
+{
+    const GLubyte* value = glGetString(name);
+    return value == nullptr ? "(null)" : reinterpret_cast<const char*>(value);
+}
+
 std::string Trim(const std::string& value)
 {
     size_t begin = 0;
@@ -281,6 +338,21 @@ std::string Lower(std::string value)
     return value;
 }
 
+void EnableAnime4KDebugLog()
+{
+    static std::once_flag once;
+    std::call_once(once, []() {
+        const char* value = std::getenv("IMAGEVIEW_GL_DEBUG");
+        if (value == nullptr) {
+            GlSetDebugEnabled(true);
+            return;
+        }
+        const std::string flag = Lower(Trim(value));
+        GlSetDebugEnabled(!(flag.empty() || flag == "0" ||
+                            flag == "false" || flag == "off"));
+    });
+}
+
 bool ParsePreset(const std::string& value, Preset& preset)
 {
     if (value == "hq-a" || value == "hq_a") {
@@ -299,6 +371,27 @@ bool ParsePreset(const std::string& value, Preset& preset)
         return false;
     }
     return true;
+}
+
+const char* PresetName(Preset preset)
+{
+    switch (preset) {
+    case Preset::HQ_A:
+        return "hq-a";
+    case Preset::HQ_B:
+        return "hq-b";
+    case Preset::HQ_C:
+        return "hq-c";
+    case Preset::FastA:
+        return "fast-a";
+    case Preset::FastB:
+        return "fast-b";
+    case Preset::FastC:
+        return "fast-c";
+    case Preset::Off:
+        return "off";
+    }
+    return "unknown";
 }
 
 bool GetPresetFiles(Preset preset, std::vector<std::string>& files)
@@ -402,6 +495,7 @@ std::shared_ptr<const Anime4K::ShaderFile> LoadShader(const std::string& name,
         std::lock_guard<std::mutex> lock(g_shaderCacheMutex);
         auto it = g_shaderCache.find(name);
         if (it != g_shaderCache.end()) {
+            GlLog("[Anime4K] shader cache hit: %s\n", name.c_str());
             return it->second;
         }
     }
@@ -409,13 +503,18 @@ std::shared_ptr<const Anime4K::ShaderFile> LoadShader(const std::string& name,
     const ShaderStringEntry* entry = FindShaderEntry(name);
     if (entry == nullptr || entry->source == nullptr) {
         error = "missing Anime4K shader: " + name;
+        GlLog("[Anime4K] shader missing: %s\n", name.c_str());
         return nullptr;
     }
 
+    GlLog("[Anime4K] parse shader: %s\n", name.c_str());
     Anime4K::ShaderFile parsed;
     if (!Anime4K::ParseShaderText(entry->source, name, parsed, error)) {
+        GlLog("[Anime4K] parse failed: %s: %s\n", name.c_str(), error.c_str());
         return nullptr;
     }
+    GlLog("[Anime4K] parse ok: %s passes=%zu\n",
+          name.c_str(), parsed.passes.size());
 
     auto result = std::make_shared<const Anime4K::ShaderFile>(std::move(parsed));
     std::lock_guard<std::mutex> lock(g_shaderCacheMutex);
@@ -505,20 +604,26 @@ bool GetPassProgram(const Anime4K::Pass& pass, CompiledProgram& result,
     std::lock_guard<std::mutex> lock(g_programMutex);
     auto it = g_programs.find(key);
     if (it != g_programs.end()) {
+        GlLog("[Anime4K] program cache hit: %s\n", key.c_str());
         result.program = it->second.get();
         result.samplers = samplers;
         return true;
     }
 
+    GlLog("[Anime4K] compile program: %s samplers=%zu\n",
+          key.c_str(), samplers.size());
     auto program = std::make_unique<ShaderLoader>(default_content, source);
     if (!program->IsValid()) {
         error = "failed to compile Anime4K shader " + key;
+        GlLog("[Anime4K] compile failed: %s\n", key.c_str());
         return false;
     }
 
     result.program = program.get();
     result.samplers = samplers;
     g_programs.emplace(key, std::move(program));
+    GlLog("[Anime4K] compile ok: %s program=%u\n",
+          key.c_str(), result.program->GetProgramID());
     return true;
 }
 
@@ -528,17 +633,22 @@ bool GetSpecialProgram(const std::string& key, const std::string& fragment,
     std::lock_guard<std::mutex> lock(g_programMutex);
     auto it = g_programs.find(key);
     if (it != g_programs.end()) {
+        GlLog("[Anime4K] helper program cache hit: %s\n", key.c_str());
         program = it->second.get();
         return true;
     }
 
+    GlLog("[Anime4K] compile helper program: %s\n", key.c_str());
     auto compiled = std::make_unique<ShaderLoader>(default_content, fragment);
     if (!compiled->IsValid()) {
         error = "failed to compile Anime4K helper shader " + key;
+        GlLog("[Anime4K] helper compile failed: %s\n", key.c_str());
         return false;
     }
     program = compiled.get();
     g_programs.emplace(key, std::move(compiled));
+    GlLog("[Anime4K] helper compile ok: %s program=%u\n",
+          key.c_str(), program->GetProgramID());
     return true;
 }
 
@@ -579,8 +689,14 @@ std::shared_ptr<Texture> CreateTexture(int width, int height, int components,
     texture->components = components;
 
     glGenTextures(1, &texture->id);
+    GlLog("[Anime4K] CreateTexture %dx%d components=%d internal=0x%04X "
+          "data=%p id=%u\n",
+          width, height, components, static_cast<unsigned>(internalFormat),
+          data, texture->id);
     if (texture->id == 0) {
         error = "failed to create Anime4K texture";
+        GlLog("[Anime4K] CreateTexture failed: %s\n", error.c_str());
+        LogGlErrors("CreateTexture::glGenTextures");
         return nullptr;
     }
 
@@ -594,8 +710,10 @@ std::shared_ptr<Texture> CreateTexture(int width, int height, int components,
     glTexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(internalFormat),
                  width, height, 0, format, type, data);
 
-    if (glGetError() != GL_NO_ERROR) {
+    if (LogGlErrors("CreateTexture::glTexImage2D")) {
         error = "failed to allocate Anime4K texture";
+        GlLog("[Anime4K] CreateTexture allocation failed: %dx%d components=%d\n",
+              width, height, components);
         return nullptr;
     }
     return texture;
@@ -604,6 +722,9 @@ std::shared_ptr<Texture> CreateTexture(int width, int height, int components,
 bool CopyTexture(Renderer& renderer, const std::shared_ptr<Texture>& source,
                  const std::shared_ptr<Texture>& target, std::string& error)
 {
+    GlLog("[Anime4K] CopyTexture src=%u %dx%d -> dst=%u %dx%d\n",
+          source->id, source->width, source->height,
+          target->id, target->width, target->height);
     static const char* const copyFragment =
         "#version 330 core\n"
         "uniform sampler2D uTex;\n"
@@ -694,29 +815,39 @@ void AddSizeUses(const std::vector<std::string>& tokens,
 int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
                unsigned char* dst, int dstW, int dstH)
 {
+    GlLog("[Anime4K] RunAnime4K enter preset=%s src=%dx%d dst=%dx%d\n",
+          PresetName(preset), srcW, srcH, dstW, dstH);
     std::string error;
     std::vector<std::string> files;
     if (!GetPresetFiles(preset, files)) {
         error = "invalid Anime4K preset";
         SetLastError(error);
+        GlLog("Anime4K: %s\n", error.c_str());
         return -1;
     }
+    GlLog("[Anime4K] preset %s uses %zu shader files\n",
+          PresetName(preset), files.size());
 
     std::vector<Anime4K::Pass> passes;
     for (const std::string& file : files) {
+        GlLog("[Anime4K] loading preset shader: %s\n", file.c_str());
         auto shader = LoadShader(file, error);
         if (!shader) {
             SetLastError(error);
             GlLog("Anime4K: %s\n", error.c_str());
             return -1;
         }
+        GlLog("[Anime4K] appending %zu passes from %s\n",
+              shader->passes.size(), file.c_str());
         passes.insert(passes.end(), shader->passes.begin(), shader->passes.end());
     }
     if (passes.empty()) {
         error = "Anime4K preset has no passes";
         SetLastError(error);
+        GlLog("Anime4K: %s\n", error.c_str());
         return -1;
     }
+    GlLog("[Anime4K] total passes=%zu\n", passes.size());
 
     std::vector<size_t> passOrder;
     passOrder.reserve(passes.size());
@@ -730,6 +861,7 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
             passOrder.push_back(i);
         }
     }
+    GlLog("[Anime4K] execution order passes=%zu\n", passOrder.size());
 
     std::unordered_map<std::string, int> lastUse;
     for (size_t exec = 0; exec < passOrder.size(); ++exec) {
@@ -748,10 +880,18 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTextureSize);
     glGetIntegerv(GL_MAX_VIEWPORT_DIMS, maxViewport);
     glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &maxTextureUnits);
+    LogGlErrors("RunAnime4K::glGetIntegerv");
+    GlLog("[Anime4K] GL_VERSION=%s\n", GlString(GL_VERSION));
+    GlLog("[Anime4K] GL_RENDERER=%s\n", GlString(GL_RENDERER));
+    GlLog("[Anime4K] GL_VENDOR=%s\n", GlString(GL_VENDOR));
+    GlLog("[Anime4K] GLSL=%s\n", GlString(GL_SHADING_LANGUAGE_VERSION));
+    GlLog("[Anime4K] limits texture=%d viewport=%dx%d units=%d\n",
+          maxTextureSize, maxViewport[0], maxViewport[1], maxTextureUnits);
     if (maxTextureSize <= 0 || maxViewport[0] <= 0 || maxViewport[1] <= 0 ||
         maxTextureUnits <= 0) {
         error = "Anime4K GL limits unavailable";
         SetLastError(error);
+        GlLog("Anime4K: %s\n", error.c_str());
         return -1;
     }
     if (srcW > maxTextureSize || srcH > maxTextureSize ||
@@ -763,7 +903,9 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
         return -1;
     }
 
+    LogGlErrors("RunAnime4K::before-state");
     GlStateGuard state;
+    GlLog("[Anime4K] saved GL state and disabled sRGB/blend/depth/scissor/cull\n");
     glDisable(GL_FRAMEBUFFER_SRGB);
     glDisable(GL_BLEND);
     glDisable(GL_DEPTH_TEST);
@@ -771,7 +913,7 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
     glDisable(GL_CULL_FACE);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    while (glGetError() != GL_NO_ERROR) {}
+    LogGlErrors("RunAnime4K::set-state");
 
     Renderer renderer;
     if (!renderer.Init(error)) {
@@ -795,6 +937,8 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
     sizes["MAIN"] = { srcW, srcH };
     sizes["NATIVE"] = { srcW, srcH };
     sizes["OUTPUT"] = { dstW, dstH };
+    GlLog("[Anime4K] source texture id=%u MAIN/NATIVE=%dx%d OUTPUT=%dx%d\n",
+          source->id, srcW, srcH, dstW, dstH);
 
     bool hasPrekernel = false;
     for (const Anime4K::Pass& pass : passes) {
@@ -810,6 +954,7 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
         const Anime4K::Pass& pass = passes[passOrder[exec]];
 
         if (pass.hook == "PREKERNEL" && !prekernelInitialized) {
+            GlLog("[Anime4K] initialize PREKERNEL from MAIN\n");
             auto mainTexture = textures.find("MAIN");
             auto mainSize = sizes.find("MAIN");
             if (mainTexture == textures.end() || mainSize == sizes.end()) {
@@ -830,6 +975,8 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
             textures["PREKERNEL"] = prekernel;
             sizes["PREKERNEL"] = mainSize->second;
             prekernelInitialized = true;
+            GlLog("[Anime4K] PREKERNEL texture id=%u %dx%d\n",
+                  prekernel->id, prekernel->width, prekernel->height);
         }
 
         bool enabled = true;
@@ -838,7 +985,13 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
             GlLog("Anime4K: %s\n", error.c_str());
             return -1;
         }
+        GlLog("[Anime4K] pass %zu/%zu name='%s' index=%d hook=%s save='%s' "
+              "when=%s enabled=%d\n",
+              exec + 1, passOrder.size(), pass.name.c_str(), pass.index,
+              pass.hook.c_str(), pass.save.c_str(), pass.when.empty()
+                  ? "(none)" : "(set)", enabled ? 1 : 0);
         if (!enabled) {
+            GlLog("[Anime4K] skip pass '%s' due to WHEN\n", pass.name.c_str());
             continue;
         }
 
@@ -875,6 +1028,8 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
             GlLog("Anime4K: %s\n", error.c_str());
             return -1;
         }
+        GlLog("[Anime4K] pass '%s' target=%dx%d components=%d\n",
+              pass.name.c_str(), targetW, targetH, pass.components);
 
         const std::string targetName = pass.save.empty()
                                            ? hook
@@ -949,6 +1104,8 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
             auto use = lastUse.find(name);
             const int last = use == lastUse.end() ? -1 : use->second;
             if (last <= static_cast<int>(exec)) {
+                GlLog("[Anime4K] release texture '%s' id=%u after pass %zu\n",
+                      name.c_str(), it->second->id, exec + 1);
                 sizes.erase(name);
                 it = textures.erase(it);
             } else {
@@ -971,6 +1128,10 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
         GlLog("Anime4K: %s\n", error.c_str());
         return -1;
     }
+    GlLog("[Anime4K] final texture '%s' id=%u %dx%d, alpha source id=%u\n",
+          finalName.c_str(), finalTexture->second->id,
+          finalTexture->second->width, finalTexture->second->height,
+          source->id);
 
     static const char* const finalFragment =
         "#version 330 core\n"
@@ -1009,19 +1170,24 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
         return -1;
     }
 
+    GlLog("[Anime4K] readback begin output id=%u %dx%d dst=%p\n",
+          output->id, dstW, dstH, static_cast<void*>(dst));
     glBindFramebuffer(GL_FRAMEBUFFER, renderer.fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
                            GL_TEXTURE_2D, output->id, 0);
     glReadBuffer(GL_COLOR_ATTACHMENT0);
     glReadPixels(0, 0, dstW, dstH, GL_RGBA, GL_UNSIGNED_BYTE, dst);
-    if (glGetError() != GL_NO_ERROR) {
+    if (LogGlErrors("RunAnime4K::glReadPixels")) {
         error = "Anime4K readback failed";
         SetLastError(error);
         GlLog("Anime4K: %s\n", error.c_str());
         return -1;
     }
+    GlLog("[Anime4K] readback ok bytes=%lld\n",
+          static_cast<long long>(dstW) * dstH * 4);
 
     g_lastError.clear();
+    GlLog("[Anime4K] RunAnime4K done\n");
     return 0;
 }
 
@@ -1029,6 +1195,7 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
 
 void GlAnime4KConfigureFromEnv()
 {
+    EnableAnime4KDebugLog();
     std::lock_guard<std::mutex> lock(g_configMutex);
     if (g_configLoaded) {
         return;
@@ -1038,6 +1205,7 @@ void GlAnime4KConfigureFromEnv()
     const char* value = std::getenv("IMAGEVIEW_ANIME4K_PRESET");
     if (value == nullptr || value[0] == '\0') {
         g_preset = Preset::Off;
+        GlLog("[Anime4K] IMAGEVIEW_ANIME4K_PRESET not set, disabled\n");
         return;
     }
 
@@ -1045,6 +1213,8 @@ void GlAnime4KConfigureFromEnv()
     const std::string lower = Lower(trimmed);
     if (lower.empty() || lower == "off") {
         g_preset = Preset::Off;
+        GlLog("[Anime4K] preset disabled by IMAGEVIEW_ANIME4K_PRESET='%s'\n",
+              trimmed.c_str());
         return;
     }
 
@@ -1071,6 +1241,7 @@ void GlAnime4KResetConfig()
 void GlAnime4KShutdown()
 {
     std::lock_guard<std::mutex> lock(g_programMutex);
+    GlLog("[Anime4K] shutdown programs=%zu\n", g_programs.size());
     g_programs.clear();
 }
 
@@ -1079,10 +1250,12 @@ bool GlAnime4KIsAvailable()
     for (const char* required : kRequiredShaders) {
         if (FindShaderEntry(required) == nullptr) {
             SetLastError(std::string("missing Anime4K shader: ") + required);
+            GlLog("[Anime4K] unavailable: %s\n", g_lastError.c_str());
             return false;
         }
     }
     g_lastError.clear();
+    GlLog("[Anime4K] availability check ok\n");
     return true;
 }
 
@@ -1094,9 +1267,14 @@ const char* GlAnime4KLastError()
 int GlAnime4KScale(const unsigned char* srcRgba, int srcW, int srcH,
                    unsigned char* dstRgba, int dstW, int dstH)
 {
+    EnableAnime4KDebugLog();
+    GlLog("[Anime4K] GlAnime4KScale src=%p %dx%d dst=%p %dx%d\n",
+          static_cast<const void*>(srcRgba), srcW, srcH,
+          static_cast<void*>(dstRgba), dstW, dstH);
     if (srcRgba == nullptr || dstRgba == nullptr || srcW <= 0 || srcH <= 0 ||
         dstW <= 0 || dstH <= 0) {
         SetLastError("invalid Anime4K image arguments");
+        GlLog("[Anime4K] invalid arguments\n");
         return -1;
     }
 
@@ -1108,6 +1286,8 @@ int GlAnime4KScale(const unsigned char* srcRgba, int srcW, int srcH,
     const bool exact4x = dstW == width4 && dstH == height4;
     if (!exact2x && !exact4x) {
         SetLastError("Anime4K requires an exact 2x or 4x target");
+        GlLog("[Anime4K] unsupported scale factor: %dx%d -> %dx%d\n",
+              srcW, srcH, dstW, dstH);
         return -1;
     }
 
@@ -1119,20 +1299,25 @@ int GlAnime4KScale(const unsigned char* srcRgba, int srcW, int srcH,
     }
     if (preset == Preset::Off) {
         SetLastError("Anime4K is disabled (IMAGEVIEW_ANIME4K_PRESET=off)");
+        GlLog("[Anime4K] disabled, skipping scale\n");
         return -1;
     }
+    GlLog("[Anime4K] selected preset=%s\n", PresetName(preset));
 
     if (!GlAnime4KIsAvailable()) {
         return -1;
     }
 
     if (!GlHeadlessSupportsGL33()) {
+        GlLog("[Anime4K] GL 3.3 not available, initializing headless context\n");
         if (!GlHasHeadlessContext() && GlInitHeadless() != 0) {
             SetLastError("failed to initialize headless OpenGL context");
+            GlLog("[Anime4K] headless context initialization failed\n");
             return -1;
         }
         if (!GlHeadlessSupportsGL33()) {
             SetLastError("Anime4K requires OpenGL 3.3");
+            GlLog("[Anime4K] headless context does not support GL 3.3\n");
             return -1;
         }
     }
@@ -1141,19 +1326,25 @@ int GlAnime4KScale(const unsigned char* srcRgba, int srcW, int srcH,
     if (!GlIsHeadlessCurrent()) {
         if (!GlHasHeadlessContext() && GlInitHeadless() != 0) {
             SetLastError("failed to initialize headless OpenGL context");
+            GlLog("[Anime4K] headless context initialization failed\n");
             return -1;
         }
         if (!GlMakeHeadlessCurrent()) {
             SetLastError("failed to acquire headless OpenGL context");
+            GlLog("[Anime4K] failed to make headless context current\n");
             return -1;
         }
         acquired = true;
     }
+    GlLog("[Anime4K] headless context ready acquired=%d\n", acquired ? 1 : 0);
 
     const int result = RunAnime4K(preset, srcRgba, srcW, srcH,
                                   dstRgba, dstW, dstH);
     if (acquired) {
         GlMakeHeadlessNotCurrent();
+        GlLog("[Anime4K] headless context released\n");
     }
+    GlLog("[Anime4K] GlAnime4KScale result=%d error='%s'\n",
+          result, result == 0 ? "" : g_lastError.c_str());
     return result;
 }

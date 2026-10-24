@@ -4,14 +4,26 @@
 #include <cstdio>
 #include <cstdarg>
 
-static bool g_glDebugEnabled = false;
+inline bool& GlDebugEnabledRef() {
+    static bool enabled = false;
+    return enabled;
+}
+
+inline void GlSetDebugEnabled(bool enabled) {
+    GlDebugEnabledRef() = enabled;
+}
+
+inline bool GlIsDebugEnabled() {
+    return GlDebugEnabledRef();
+}
+
 // Shared debug log file for OpenGL module.  stderr is invisible in Windows GUI
 // apps, so all error/diagnostic output goes here for post-mortem analysis.
 inline FILE* GlDebugFile() {
-    if(!g_glDebugEnabled)
+    if (!GlDebugEnabledRef())
         return nullptr;
     static FILE* f = nullptr;
-    if (!f) f = fopen("glconv_debug.log", "a");
+    if (!f) f = fopen("gl_debug.log", "a");
     return f;
 }
 
