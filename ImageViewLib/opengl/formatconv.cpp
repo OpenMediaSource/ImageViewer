@@ -4,27 +4,17 @@
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 #include "imageformat.h"
+#include "gl_debug.h"
 #include <cassert>
 #include <cstdio>
 #include <iostream>
 #include <map>
 #include <vector>
 
-// ============================================================================
-// Debug logging — writes to file since stderr is invisible in Windows GUI
-// ============================================================================
-static FILE* g_debugLog = nullptr;
-static bool g_debugEn = true;
-static void DbgInit() {
-    if (!g_debugLog && g_debugEn) g_debugLog = fopen("glconv_debug.log", "a");
-}
-#define DBG(fmt, ...) do { DbgInit(); if (g_debugLog) fprintf(g_debugLog, fmt "\n", ##__VA_ARGS__); } while(0)
-#define DBG_FLUSH() do { if (g_debugLog) fflush(g_debugLog); } while(0)
-
 static void dbg_check_gl_error(const char* where) {
     GLenum err = glGetError();
     if (err != GL_NO_ERROR) {
-        DBG("GL_ERROR at %s: 0x%X", where, err);
+        GlLog("GL_ERROR at %s: 0x%X\n", where, err);
     }
 }
 
@@ -298,7 +288,7 @@ bool GLFormatConverter::GenerateFBO(int width, int height) {
     // Color-only FBO: no depth/stencil needed for a full-screen quad pass.
 
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-        DBG("GLFormatConverter: FBO not complete");
+        GlLog("GLFormatConverter: FBO not complete\n");
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         return false;
     }
@@ -329,9 +319,9 @@ void GLFormatConverter::GenerateQuad() {
         dbg_check_gl_error("after glGenBuffers(ebo_)");
 
     }
-    DBG("  GenerateQuad: vbo_=%u ebo_=%u (glGetError=0x%X)", vbo_, ebo_, glGetError());
+    GlLog("  GenerateQuad: vbo_=%u ebo_=%u (glGetError=0x%X)\n", vbo_, ebo_, glGetError());
     glBindVertexArray(vao_);
-    DBG("  GenerateQuad: after BindVertexArray (glGetError=0x%X)", glGetError());
+    GlLog("  GenerateQuad: after BindVertexArray (glGetError=0x%X)\n", glGetError());
     float vertices[] = {
         -1.0f, -1.0f,  0.0f, 0.0f,
          1.0f, -1.0f,  1.0f, 0.0f,
@@ -341,17 +331,17 @@ void GLFormatConverter::GenerateQuad() {
     unsigned int indices[] = { 0, 1, 2, 0, 2, 3 };
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);
     glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
-    DBG("  GenerateQuad: after vbo_ BufferData (glGetError=0x%X)", glGetError());
+    GlLog("  GenerateQuad: after vbo_ BufferData (glGetError=0x%X)\n", glGetError());
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo_);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
-    DBG("  GenerateQuad: after ebo_ BufferData (glGetError=0x%X)", glGetError());
+    GlLog("  GenerateQuad: after ebo_ BufferData (glGetError=0x%X)\n", glGetError());
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)(2 * sizeof(float)));
     glEnableVertexAttribArray(1);
-    DBG("  GenerateQuad: after vao_ setup (glGetError=0x%X)", glGetError());
+    GlLog("  GenerateQuad: after vao_ setup (glGetError=0x%X)\n", glGetError());
     glBindVertexArray(0);
-    DBG("  GenerateQuad: before DrawElements (glGetError=0x%X)", glGetError());
+    GlLog("  GenerateQuad: before DrawElements (glGetError=0x%X)\n", glGetError());
 }
 
 // ============================================================================
@@ -444,10 +434,10 @@ bool GLFormatConverter::Convert(unsigned char* data, int format, int width, int 
     // === DEBUG: check GL context and source data ===
     {
         GLFWwindow* ctx = glfwGetCurrentContext();
-        DBG("=== GLFormatConverter::Convert() entry ===");
-        DBG("  GL context: %p", (void*)ctx);
-        DBG("  format=%d size=%dx%d", format, width, height);
-        DBG("  src[0..15]: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x",
+        GlLog("=== GLFormatConverter::Convert() entry ===\n");
+        GlLog("  GL context: %p\n", (void*)ctx);
+        GlLog("  format=%d size=%dx%d\n", format, width, height);
+        GlLog("  src[0..15]: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\n",
             (unsigned)data[0], (unsigned)data[1], (unsigned)data[2], (unsigned)data[3],
             (unsigned)data[4], (unsigned)data[5], (unsigned)data[6], (unsigned)data[7],
             (unsigned)data[8], (unsigned)data[9], (unsigned)data[10], (unsigned)data[11],
@@ -461,7 +451,7 @@ bool GLFormatConverter::Convert(unsigned char* data, int format, int width, int 
         bool yAllZero = true;
         for (size_t i = 0; i < srcBytes && yAllZero; i++)
             if (data[i] != 0) yAllZero = false;
-        DBG("  Y plane all-zero: %s", yAllZero ? "YES" : "NO");
+        GlLog("  Y plane all-zero: %s\n", yAllZero ? "YES" : "NO");
         // Check if UV plane is all zeros (only when the buffer really holds one)
         const size_t uvOff = static_cast<size_t>(width) * static_cast<size_t>(height);
         const size_t uvSize = static_cast<size_t>(width / 2) * static_cast<size_t>(height / 2) * 2;
@@ -470,16 +460,15 @@ bool GLFormatConverter::Convert(unsigned char* data, int format, int width, int 
         if (hasUV)
             for (size_t i = 0; i < uvSize && uvAllZero; i++)
                 if (data[uvOff + i] != 0) uvAllZero = false;
-        DBG("  UV plane all-zero: %s", hasUV ? (uvAllZero ? "YES" : "NO") : "N/A");
+        GlLog("  UV plane all-zero: %s\n", hasUV ? (uvAllZero ? "YES" : "NO") : "N/A");
         // Query GL version
         {
             int major = 0, minor = 0;
             glGetIntegerv(GL_MAJOR_VERSION, &major);
             glGetIntegerv(GL_MINOR_VERSION, &minor);
             GLenum verr = glGetError();
-            DBG("  GL version: %d.%d (err=0x%X)", major, minor, verr);
+            GlLog("  GL version: %d.%d (err=0x%X)\n", major, minor, verr);
         }
-        DBG_FLUSH();
     }
     // Force a clean fixed-function state for the full-screen quad pass so the
     // conversion result doesn't depend on whatever the caller had enabled.
@@ -566,7 +555,7 @@ bool GLFormatConverter::Convert(unsigned char* data, int format, int width, int 
             UploadTexture16(data, width, height, 1);
             break;
         default:
-            DBG("GLFormatConverter: unsupported format %d \n", format);
+            GlLog("GLFormatConverter: unsupported format %d \n", format);
             return false;
         }
     }
@@ -574,7 +563,7 @@ bool GLFormatConverter::Convert(unsigned char* data, int format, int width, int 
     // Select shader
     const char* fragShader = selectShaderName(format);
     if (!fragShader) {
-        DBG("GLFormatConverter: no shader for format %d \n", format);
+        GlLog("GLFormatConverter: no shader for format %d \n", format);
         return false;
     }
 
@@ -678,6 +667,5 @@ bool GLFormatConverter::Convert(unsigned char* data, int format, int width, int 
     }
     // Free input plane textures_ so repeated calls don't accumulate GPU memory.
     DeleteTextures();
-    DBG_FLUSH();
     return true;
 }
