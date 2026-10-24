@@ -19,3 +19,5 @@ link_directories(${ImageViewLibDir})
 add_executable(ImageViewTest ${SRC_FILE})
 target_link_libraries(ImageViewTest gtest ImageView)
 
+add_test(NAME ImageViewTest COMMAND ImageViewTest)
+

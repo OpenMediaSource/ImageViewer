@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.16)
 
 project(ImageViewer)
 
+enable_testing()
+
 # Required by libwebp (>= Windows Vista)
 if(WIN32)
     add_compile_definitions(_WIN32_WINNT=0x0601)
