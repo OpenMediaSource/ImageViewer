@@ -7,6 +7,19 @@ if(WIN32)
     add_compile_definitions(_WIN32_WINNT=0x0601)
 endif()
 
+# Single-config generators (MinGW Makefiles, Ninja, Unix Makefiles) leave
+# $<CONFIG> empty when CMAKE_BUILD_TYPE is unset. The bundled third-party
+# ExternalProjects install into <prefix>/$<CONFIG>, while the imported
+# webp/heif/tinytiff targets resolve to <prefix>/Release, so an empty build
+# type makes make/ninja fail with "No rule to make target
+# .../Release/lib/libwebp.a". Default to Release when no type was given.
+if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING
+        "Choose the type of build: Debug Release RelWithDebInfo MinSizeRel" FORCE)
+    set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS
+        Debug Release RelWithDebInfo MinSizeRel)
+endif()
+
 # ---- MSVC global settings (apply to every target) ----
 if(MSVC)
     # Sources are UTF-8 (Chinese comments); interpret them as such instead of
