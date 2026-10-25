@@ -583,6 +583,7 @@ namespace Application
         const char* interpolationItems[] = {
             _T("Nearest"), _T("Bilinear"), _T("Bicubic")
         };
+        ImGui::SameLine();
         ImGui::TextUnformatted(_T("Interpolation"));
         ImGui::SameLine();
         ImGui::PushItemWidth(140);
