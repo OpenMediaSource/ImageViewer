@@ -4,9 +4,6 @@
 #include <string>
 #include <vector>
 #include <bitset>
-#include <atomic>
-#include <mutex>
-#include <thread>
 
 namespace Image { class Mat; }   // fwd: compare-window data bridge below
 
@@ -15,6 +12,7 @@ namespace Application
     // Forward declaration — full definition in app.cpp
     struct ImageContext;
     struct BatchContext;
+    struct BatchScaleContext;
     // Forward declaration — full definition in compare.cpp
     struct CompareContext;
 
@@ -29,8 +27,9 @@ namespace Application
     enum AppMode
     {
         MODE_VIEWER,
-        MODE_CONVERT,
-        MODE_COMPARE
+        MODE_COMPARE,
+        MODE_BATCH_FMTTRANS,
+        MODE_BATCH_SCALE
     };
 #define MAX_IMAGE_WINDOW_COUNT 32
     struct AppContext
@@ -56,7 +55,8 @@ namespace Application
         // ---- Application mode ----
         AppMode currentMode = MODE_VIEWER;
 
-        BatchContext* batchContext;
+        BatchContext* batchContext = nullptr;
+        BatchScaleContext* batchScaleContext = nullptr;
 
         // Image Compare window state (nullptr while closed; see compare.cpp)
         struct CompareContext* compareCtx = nullptr;
@@ -71,6 +71,13 @@ namespace Application
     AppStatus RenderUi();
     void CleanUp();
     void Initialize();
+    // Shared UI/file helpers (defined in app.cpp, also used by the batch modes)
+    void HelpMarker(const char* desc);
+    const char* FormatCapabilitySuffix(int format);
+    std::vector<std::string> ScanDirectoryForImages(const std::string& dirPath);
+    std::vector<std::string> ScanDirectoryByExtensions(
+        const std::string& dirPath, const std::vector<std::string>& extensions);
+    bool IsDirectoryPath(const std::string& path);
     // Drag-and-drop and recent files
     void OpenImageFiles(const std::vector<std::string>& paths);
     void HandleDropFiles(const std::vector<std::string>& paths);

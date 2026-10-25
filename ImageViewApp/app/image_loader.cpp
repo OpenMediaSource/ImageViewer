@@ -47,7 +47,8 @@ namespace Application
         }
         else if (Format::IsYUVFormat(inFormat) ||
             Format::IsRGBFormat(inFormat) ||
-            Format::IsRAWFormat(inFormat))
+            Format::IsRAWFormat(inFormat) ||
+            Format::IsGRAYFormat(inFormat))
         {
             unsigned int srcSize = Format::CalculateImageSize(width, height, inFormat);
             if (expectedFileSize != 0 &&
