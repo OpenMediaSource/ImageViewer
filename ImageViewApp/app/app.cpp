@@ -1015,7 +1015,20 @@ namespace Application
         bool imgSizeChanged = false;
         sprintf(wHint, "%d", imgCtx->width);
         sprintf(hHint, "%d", imgCtx->height);
-        ImGui::SameLine();
+
+        // Right-align the width/height/format controls in the menu bar.
+        // The group width mirrors the fixed item widths set below, the three
+        // "(?)" help markers and the ItemSpacing between the six items.
+        const ImGuiStyle& style = ImGui::GetStyle();
+        const float helpWidth = ImGui::CalcTextSize("(?)").x;
+        const float groupWidth = 60.0f + 60.0f + 120.0f
+            + helpWidth * 3.0f + style.ItemSpacing.x * 5.0f;
+        const float menuBarOffset = style.WindowPadding.x > style.ItemSpacing.x
+            ? style.WindowPadding.x : style.ItemSpacing.x;
+        const float rightAlignedX = ImGui::GetWindowWidth() - groupWidth - menuBarOffset;
+        const float currentX = ImGui::GetCursorPosX();
+        ImGui::SameLine(rightAlignedX > currentX ? rightAlignedX : currentX);
+
         ImGui::SetNextItemWidth(60.0f);
         ImGui::InputTextWithHint(_T("width"), wHint, wStr, IM_COUNTOF(wStr), ImGuiInputTextFlags_EnterReturnsTrue);
         if (ImGui::IsItemDeactivatedAfterEdit() && strlen(wStr))
@@ -1288,6 +1301,13 @@ namespace Application
         {
             IMGUI_APP_MARKER("Image");
 
+            // Capture the real window geometry before any menu popup is
+            // opened. Inside a popup GetWindowPos/GetWindowSize would return
+            // the popup's geometry, which is tiny and would corrupt the
+            // saved size used to restore the window after maximizing.
+            const ImVec2 windowPos = ImGui::GetWindowPos();
+            const ImVec2 windowSize = ImGui::GetWindowSize();
+
             // ---- F11 / Ctrl+F: toggle maximize / restore ----
             bool toggleMax = false;
             if (ImGui::IsKeyPressed(ImGuiKey_F11))
@@ -1304,8 +1324,8 @@ namespace Application
                 }
                 else
                 {
-                    imgCtx->savedPos = ImGui::GetWindowPos();
-                    imgCtx->savedSize = ImGui::GetWindowSize();
+                    imgCtx->savedPos = windowPos;
+                    imgCtx->savedSize = windowSize;
                     imgCtx->isMaximized = true;
                 }
             }
@@ -1315,24 +1335,34 @@ namespace Application
             {
                 if (ImGui::BeginMenu(_T("View")))
                 {
+                    IMGUI_APP_MARKER("Menu/View");
                     ImGui::MenuItem(_T("CtrlPanel"), "", &imgCtx->ctrlWindowOpen);
                     ImGui::MenuItem(_T("HexPanel"), "", &imgCtx->hexWindowOpen);
                     ImGui::EndMenu();
                 }
-                if (ImGui::Checkbox(_T("MaxView"), &imgCtx->isMaximized))
+                if (ImGui::BeginMenu(_T("Window")))
                 {
-                    if (imgCtx->isMaximized)
+                    IMGUI_APP_MARKER("Menu/Window");
+                    if (ImGui::MenuItem(_T("MaxView"), _T("F11"), &imgCtx->isMaximized))
                     {
-                        imgCtx->savedPos = ImGui::GetWindowPos();
-                        imgCtx->savedSize = ImGui::GetWindowSize();
+                        if (imgCtx->isMaximized)
+                        {
+                            imgCtx->savedPos = windowPos;
+                            imgCtx->savedSize = windowSize;
+                        }
+                        else
+                        {
+                            imgCtx->needsRestore = true;
+                        }
                     }
-                    else
-                    {
-                        imgCtx->needsRestore = true;
-                    }
+                    ImGui::EndMenu();
                 }
-                ImGui::SameLine(); HelpMarker(_T("ctrl+f"));
-                ImGui::Checkbox(_T("Format Trans"), &imgCtx->formatTransOpen);
+                if (ImGui::BeginMenu(_T("Operation")))
+                {
+                    IMGUI_APP_MARKER("Menu/Operation");
+                    ImGui::MenuItem(_T("Format Trans"), "", &imgCtx->formatTransOpen);
+                    ImGui::EndMenu();
+                }
                 RenderImageSettingMenu(imgCtx);
                 ImGui::EndMenuBar();
             }
