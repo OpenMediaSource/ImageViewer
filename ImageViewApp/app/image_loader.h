@@ -7,6 +7,7 @@
 #include <thread>
 #include <vector>
 
+#include "image_job.h"                        // shared read/convert/write core
 #include "imgui_impl_opengl3_loader.h"        // GLuint
 #include "image.h"                            // Image::Mat
 #include "imageformat.h"                      // Format::IMAGE_FORMAT_*
@@ -121,21 +122,6 @@ namespace Application
         FmtTransResult fmtTransResult;
         std::vector<int> supportedFormats;
     };
-
-    // ------------------------------------------------------------------------
-    // Shared synchronous read/convert/write core.
-    // Used by the async viewer loader, the per-image "Image Trans" action,
-    // the batch converter and the compare window. Safe to call from workers.
-    // ------------------------------------------------------------------------
-    Image::Mat ReadSourceImage(const std::string& path,
-        int inFormat, int width, int height, unsigned long expectedFileSize,
-        int& errorCode, std::string& errorMessage);
-
-    Image::Mat ConvertImageMat(Image::Mat& src, int dstFormat,
-        int& errorCode, std::string& errorMessage);
-
-    bool WriteImageFile(const std::string& path, Image::Mat& mat,
-        int dstFormat, int& errorCode, std::string& errorMessage);
 
     // ------------------------------------------------------------------------
     // Per-image "Image Trans" background job. StartFmtTrans snapshots the

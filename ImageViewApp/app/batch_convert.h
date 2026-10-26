@@ -1,63 +1,25 @@
 #ifndef IMAGEVIEW_APP_BATCH_CONVERT_H
 #define IMAGEVIEW_APP_BATCH_CONVERT_H
 
-// Batch format conversion mode: state, worker and ImGui panel.
+// Batch format conversion mode — ImGui panel.
 //
-// The batch context owns the file lists, progress flags and the conversion
-// worker thread. Rendering lives entirely in batch_convert.cpp; app.cpp only
-// creates/destroys the context and calls RenderBatchConvertWindow().
+// All business state and the worker live in image_job.h/.cpp. This header only
+// holds the UI selector state; app.cpp creates/destroys the context and calls
+// RenderBatchConvertWindow().
 
-#include <atomic>
-#include <mutex>
-#include <string>
-#include <thread>
 #include <vector>
 
-#include "imageformat.h"
+#include "image_job.h"
 
 namespace Application
 {
     struct BatchContext
     {
-        struct BatchProStatus
-        {
-#define BATCH_PRO_STATUS_NONE 0xFF
-#define BATCH_PRO_STATUS_FAILED -1
-#define BATCH_PRO_STATUS_SUCCESS 0
-            int proStatus = BATCH_PRO_STATUS_NONE;
-            std::string inFile = "";
-            std::string outFile = "";
-        };
+        BatchConvertJob job;
 
-        // ---- Batch conversion state ----
-        std::string batchInputDir = ".";
-        std::string batchOutputDir = ".";
-
-        std::vector<std::string> batchInFileList;
-        std::vector<std::string> batchOutFileList;
-        std::vector<BatchProStatus> batchProStatus;
-        std::atomic<bool> batchRunning{ false };
-        std::atomic<int> batchProgress{ 0 };  // 0-100
-        std::atomic<int> batchCurrent{ 0 };
-        std::atomic<int> batchTotal{ 0 };
-        int batchSuccessCount = 0;
-        int batchFailCount = 0;
-        std::string batchLog;
-        std::mutex batchLogMutex;
-        std::thread batchThread;
-
-        // YUV and RGB serial format property
-        int batchInputWidth = 320;
-        int batchInputHeight = 240;
-        int batchInputFormat = Format::IMAGE_FORMAT_RGB24; // Format index, set at runtime
-        int batchOutputWidth = 320;
-        int batchOutputHeight = 240;
-        int batchOutputFormat = Format::IMAGE_FORMAT_RGB24; // Format index, set at runtime
-
-        // window ctrl ui middle value
+        // ---- UI-only selector state ----
         int lastInIdx = 0;
         int curInIdx = 0;
-        // window output ui middle option
         int curOutIdx = 0;
         int lastOutIdx = 0;
 

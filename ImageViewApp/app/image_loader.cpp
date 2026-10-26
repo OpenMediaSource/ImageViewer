@@ -1,6 +1,7 @@
-// Image loading pipeline: synchronous read/convert/write core, the
-// background loader used by viewer windows, and the per-frame completion
-// poll. UI/rendering integration (toasts, window lifetime) stays in app.cpp.
+// Image loading pipeline: the background loader used by viewer windows, the
+// per-image "Image Trans" job, and the per-frame completion poll. The shared
+// CPU read/convert/write core lives in image_job.cpp. UI/rendering
+// integration (toasts, window lifetime) stays in app.cpp.
 
 #include "app.h"
 #include "image_loader.h"
@@ -22,135 +23,6 @@
 
 namespace Application
 {
-    // ========================================================================
-    // Shared per-file conversion core — used by the async image open path,
-    // the per-image "Image Trans" action and BatchConvertThreadProc, so all
-    // three go through one read/convert/write implementation.
-    // ========================================================================
-    static std::mutex g_imageReadMutex;
-
-    // Read the source image: normal (file) formats are decoded directly; raw
-    // pixel formats are read with the given dimensions (validated against
-    // expectedFileSize unless it is 0). On failure the file is re-probed and,
-    // when a raw format is detected, read again with the probed dimensions.
-    // Returns an empty Mat on failure (errorCode/errorMessage describe why).
-    Image::Mat ReadSourceImage(const std::string& path,
-        int inFormat, int width, int height, unsigned long expectedFileSize,
-        int& errorCode, std::string& errorMessage)
-    {
-        // Serializes the library's function-static decode buffers (XbmRead,
-        // QoiRead, raw ImRead) across the open worker threads and the batch
-        // conversion thread.
-        std::lock_guard<std::mutex> lock(g_imageReadMutex);
-        Image::Mat img;
-
-        if (Format::IsNormalFormat(inFormat))
-        {
-            img = Image::ImRead(path);
-        }
-        else if (Format::IsYUVFormat(inFormat) ||
-            Format::IsRGBFormat(inFormat) ||
-            Format::IsRAWFormat(inFormat) ||
-            Format::IsGRAYFormat(inFormat))
-        {
-            unsigned int srcSize = Format::CalculateImageSize(width, height, inFormat);
-            if (expectedFileSize != 0 &&
-                (srcSize == 0 || expectedFileSize != (unsigned long)srcSize))
-            {
-                errorCode = IMAGE_ERROR_INVALID_SIZE;
-                errorMessage = _T("File size mismatch with expected image dimensions");
-                return Image::Mat();
-            }
-            img = Image::ImRead(path, width, height, inFormat);
-        }
-
-        if (img.Empty())
-        {
-            // Probe fallback — only raw pixel formats have a fixed raw size;
-            // re-reading file formats (PNG/JPEG/XBM/HDR/SVG, ...) through the
-            // raw overload is meaningless and the raw ImRead rejects them.
-            int w = 0, h = 0, ch = 0, fmt = 0;
-            unsigned long fsize = 0;
-            if (Image::ImProbe(path, w, h, ch, fmt, fsize) == 0 &&
-                !Format::IsNormalFormat(fmt))
-            {
-                errorCode = IMAGE_ERROR_OK;
-                errorMessage.clear();
-                img = Image::ImRead(path, w, h, fmt);
-            }
-        }
-
-        if (img.Empty() && errorCode == IMAGE_ERROR_OK)
-        {
-            errorCode = IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
-            errorMessage = _T("Failed to read source image");
-        }
-        return img;
-    }
-
-    // Convert a source Mat to dstFormat: same-format input is returned as-is;
-    // normal (file) targets go through an RGBA intermediate (the encoders
-    // consume RGBA), raw targets are converted directly. Returns an owning
-    // Mat; empty on failure.
-    Image::Mat ConvertImageMat(Image::Mat& src, int dstFormat,
-        int& errorCode, std::string& errorMessage)
-    {
-        if (src.Empty())
-        {
-            errorCode = IMAGE_ERROR_NULL_POINTER;
-            errorMessage = _T("Empty source image");
-            return Image::Mat();
-        }
-        if (src.Format() == dstFormat)
-        {
-            return src;
-        }
-        if ((Format::IsYUVFormat(dstFormat) || Format::IsRGBFormat(dstFormat) ||
-            Format::IsRAWFormat(dstFormat)) &&
-            Format::CalculateImageSize(src.Cols(), src.Rows(), dstFormat) == 0)
-        {
-            errorCode = IMAGE_ERROR_INVALID_SIZE;
-            errorMessage = _T("Unsupported target format size");
-            return Image::Mat();
-        }
-
-        int convertFormat = Format::IsNormalFormat(dstFormat)
-            ? Format::IMAGE_FORMAT_RGBA : dstFormat;
-        // Must use the ImgFormat overload: passing the int format constant to
-        // Mat(cols, rows, channels, depth) would set channels_ to the raw enum
-        // value (e.g. 67 for RGBA) and format_ to NONE.
-        Image::Mat dst(src.Cols(), src.Rows(),
-            static_cast<Format::ImgFormat>(convertFormat));
-        int ret = Image::ImConvert(src.Cols(), src.Rows(), src.Format(),
-            src.Data(), convertFormat, dst.Data());
-        if (ret != 0)
-        {
-            errorCode = ret;
-            errorMessage = ImageErrorToString(ret);
-            return Image::Mat();
-        }
-        return dst;
-    }
-
-    // Write a converted Mat to disk: normal targets encode via ImWrite's Mat
-    // path, raw targets dump the raw buffer.
-    bool WriteImageFile(const std::string& path, Image::Mat& mat,
-        int dstFormat, int& errorCode, std::string& errorMessage)
-    {
-        int ret;
-        if (Format::IsNormalFormat(dstFormat))
-            ret = Image::ImWrite(path, mat, dstFormat);
-        else
-            ret = Image::ImWrite(path, mat.Cols(), mat.Rows(), dstFormat, mat.Data());
-        if (ret != 0)
-        {
-            errorCode = ret;
-            errorMessage = ImageErrorToString(ret);
-            return false;
-        }
-        return true;
-    }
-
     // ========================================================================
     // Per-image "Image Trans" background job
     // ========================================================================
