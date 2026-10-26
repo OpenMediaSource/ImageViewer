@@ -1347,9 +1347,9 @@ namespace Application
         ImGui::SetNextWindowSizeConstraints(ImVec2(480.0f, 620.0f),
             ImVec2(FLT_MAX, FLT_MAX));
 
-        char winBuf[64];
-        snprintf(winBuf, sizeof(winBuf), "%s##formatTrans%d",
-            _T("Format Trans Window"), imgCtx->imageID);
+        char winBuf[160];
+        snprintf(winBuf, sizeof(winBuf), "%s - ImageID %d##formatTrans%d",
+            _T("Format Trans Window"), imgCtx->imageID, imgCtx->imageID);
         if (!ImGui::Begin(winBuf, &imgCtx->formatTransOpen))
         {
             ImGui::End();
