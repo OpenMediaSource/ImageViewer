@@ -1008,45 +1008,91 @@ namespace Application
         sprintf(wHint, "%d", imgCtx->width);
         sprintf(hHint, "%d", imgCtx->height);
 
-        // Right-align the width/height/format controls in the menu bar.
-        // The group width mirrors the fixed item widths set below, the three
-        // "(?)" help markers and the ItemSpacing between the six items.
+        // Right-align the width/height/format controls in the menu bar. The
+        // format combo width follows its preview text so long raw format
+        // names are not clipped, and the labels drawn after every framed
+        // item are part of the group width as well.
         const ImGuiStyle& style = ImGui::GetStyle();
         const float helpWidth = ImGui::CalcTextSize("(?)").x;
-        const float groupWidth = 60.0f + 60.0f + 120.0f
-            + helpWidth * 3.0f + style.ItemSpacing.x * 5.0f;
+        const float inputWidth = 60.0f;
+        const float minComboWidth = 120.0f;
         const float menuBarOffset = style.WindowPadding.x > style.ItemSpacing.x
             ? style.WindowPadding.x : style.ItemSpacing.x;
-        const float rightAlignedX = ImGui::GetWindowWidth() - groupWidth - menuBarOffset;
+        const float rightBoundary = ImGui::GetWindowWidth() - menuBarOffset;
         const float currentX = ImGui::GetCursorPosX();
-        ImGui::SameLine(rightAlignedX > currentX ? rightAlignedX : currentX);
 
-        ImGui::SetNextItemWidth(60.0f);
+        std::vector<int> items = Format::QueryReadableFormats();
+        std::string comboPreviewValue = Format::MapFormatToString(imgCtx->format)
+            + FormatCapabilitySuffix(imgCtx->format);
+        const float comboTextWidth = ImGui::CalcTextSize(
+            comboPreviewValue.c_str()).x;
+        const float comboArrowWidth = ImGui::GetFrameHeight();
+        float comboWidth = ImMax(minComboWidth,
+            comboTextWidth + comboArrowWidth + style.FramePadding.x * 2.0f);
+
+        auto labelWidth = [&](const char* label)
+        {
+            const float width = ImGui::CalcTextSize(label).x;
+            return width > 0.0f ? style.ItemInnerSpacing.x + width : 0.0f;
+        };
+        const char* formatLabel = _T("format");
+        const float labelsWidth = labelWidth(_T("width"))
+            + labelWidth(_T("height")) + labelWidth(formatLabel);
+
+        auto fixedGroupWidth = [&](bool showHelp)
+        {
+            const int itemCount = showHelp ? 6 : 3;
+            return inputWidth * 2.0f + labelsWidth
+                + (showHelp ? helpWidth * 3.0f : 0.0f)
+                + style.ItemSpacing.x * (itemCount - 1);
+        };
+
+        bool showHelpMarkers = true;
+        float fixedWidth = fixedGroupWidth(true);
+        float groupStartX = rightBoundary - fixedWidth - comboWidth;
+        if (groupStartX < currentX)
+        {
+            // Not enough room to keep the whole group right-aligned. Drop
+            // the help markers first and shrink the format preview to the
+            // remaining space so the format label stays inside the window.
+            showHelpMarkers = false;
+            fixedWidth = fixedGroupWidth(false);
+            groupStartX = currentX;
+            const float availableComboWidth =
+                rightBoundary - groupStartX - fixedWidth;
+            comboWidth = ImClamp(comboWidth, 40.0f,
+                ImMax(40.0f, availableComboWidth));
+        }
+        ImGui::SameLine(groupStartX);
+
+        ImGui::SetNextItemWidth(inputWidth);
         ImGui::InputTextWithHint(_T("width"), wHint, wStr, IM_COUNTOF(wStr), ImGuiInputTextFlags_EnterReturnsTrue);
         if (ImGui::IsItemDeactivatedAfterEdit() && strlen(wStr))
         {
             imgCtx->width = atoi(wStr);
             imgSizeChanged = true;
         }
-        ImGui::SameLine(); HelpMarker(
-            _T("image width here\n"));
-        ImGui::SetNextItemWidth(60.0f);
+        if (showHelpMarkers)
+        {
+            ImGui::SameLine(); HelpMarker(
+                _T("image width here\n"));
+        }
+        ImGui::SetNextItemWidth(inputWidth);
         ImGui::InputTextWithHint(_T("height"), hHint, hStr, IM_COUNTOF(hStr), ImGuiInputTextFlags_EnterReturnsTrue);
         if (ImGui::IsItemDeactivatedAfterEdit() && strlen(hStr))
         {
             imgCtx->height = atoi(hStr);
             imgSizeChanged = true;
         }
-        ImGui::SameLine(); HelpMarker(
-            _T("image height here\n"));
-        ImGui::SetNextItemWidth(120.0f);
+        if (showHelpMarkers)
+        {
+            ImGui::SameLine(); HelpMarker(
+                _T("image height here\n"));
+        }
+        ImGui::SetNextItemWidth(comboWidth);
         static ImGuiComboFlags flags = 0;
         flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
-        std::vector<int> items = Format::QueryReadableFormats();
-        // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
-        std::string comboPreviewValue = Format::MapFormatToString(imgCtx->format)
-            + FormatCapabilitySuffix(imgCtx->format);
-        if (ImGui::BeginCombo(_T("format"), comboPreviewValue.c_str(), flags))
+        if (ImGui::BeginCombo(formatLabel, comboPreviewValue.c_str(), flags))
         {
             for (int n = 0; n < items.size(); n++)
             {
@@ -1071,7 +1117,14 @@ namespace Application
             imgCtx->lastSelectedIdx = imgCtx->curSelectedIdx;
             ImGui::EndCombo();
         }
-        ImGui::SameLine(); HelpMarker(_T("image format here\n"));
+        else
+        {
+            ImGui::SetItemTooltip("%s", comboPreviewValue.c_str());
+        }
+        if (showHelpMarkers)
+        {
+            ImGui::SameLine(); HelpMarker(_T("image format here\n"));
+        }
         if (imgSizeChanged)
         {
             imgCtx->hasImageLoaded = false;
