@@ -158,6 +158,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include <cctype>
 #ifdef _WIN32
 #include <windows.h>
+#include <shellapi.h>
 #else
 #include <sys/stat.h>
 #include <dirent.h>
@@ -525,19 +526,10 @@ namespace Application
     }
     static void AppNoticeMessage(const char* title, const char* content, ImGuiToastType type, int duration)
     {
-        ImGui::SetNextWindowPos({ 50, 50 }, ImGuiCond_Once);
-        ImGui::SetNextWindowSize({ 550, 550 }, ImGuiCond_Once);
         ImGuiToast toast(type, duration);
         toast.set_title(title);
         toast.set_content(content);
         ImGui::InsertNotification(toast);
-        // Render toasts on top of everything, at the end of your code!
-        // You should push style vars here
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 5.f);
-        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(43.f / 255.f, 43.f / 255.f, 43.f / 255.f, 100.f / 255.f));
-        ImGui::RenderNotifications();
-        ImGui::PopStyleVar(1); // Don't forget to Pop()
-        ImGui::PopStyleColor(1);
     }
     void HelpMarker(const char* desc)
     {
@@ -1088,142 +1080,721 @@ namespace Application
         }
     }
 
+    // ========================================================================
+    // Image Trans window helpers
+    // ========================================================================
+    static std::string FmtTransTrim(const std::string& s)
+    {
+        size_t start = 0;
+        while (start < s.size() && (s[start] == ' ' || s[start] == '\t'))
+            ++start;
+        size_t end = s.size();
+        while (end > start && (s[end - 1] == ' ' || s[end - 1] == '\t'))
+            --end;
+        return s.substr(start, end - start);
+    }
+
+    static std::string FmtTransFileStem(const std::string& path)
+    {
+        std::string name = ImageUtils::GetFileName(path);
+        const size_t dot = name.find_last_of('.');
+        if (dot != std::string::npos && dot > 0)
+            name = name.substr(0, dot);
+        return name;
+    }
+
+    static std::string FmtTransExtension(int format)
+    {
+        std::vector<std::string> exts = Format::GetExtensionsFromFormat(format);
+        if (!exts.empty())
+            return exts.front();
+        std::string name = Format::MapFormatToString(format);
+        std::transform(name.begin(), name.end(), name.begin(),
+            [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return name.empty() ? std::string("bin") : name;
+    }
+
+    static std::string FmtTransJoinPath(const std::string& dir,
+        const std::string& name)
+    {
+        if (dir.empty())
+            return name;
+#ifdef _WIN32
+        const char sep = '\\';
+#else
+        const char sep = '/';
+#endif
+        const char last = dir[dir.size() - 1];
+        if (last == '/' || last == '\\')
+            return dir + name;
+        return dir + sep + name;
+    }
+
+    static std::string FmtTransNormalizePath(std::string path)
+    {
+        // Collapse a leading "./" (or ".\\" on Windows) so "photo.png" and
+        // ".\\photo.png" compare equal.
+        for (;;)
+        {
+            if (path.size() >= 2 && path[0] == '.' && path[1] == '/')
+                path.erase(0, 2);
+#ifdef _WIN32
+            else if (path.size() >= 2 && path[0] == '.' && path[1] == '\\')
+                path.erase(0, 2);
+#endif
+            else
+                break;
+        }
+#ifdef _WIN32
+        for (char& c : path)
+        {
+            if (c == '/')
+                c = '\\';
+            c = static_cast<char>(
+                std::tolower(static_cast<unsigned char>(c)));
+        }
+#endif
+        return path;
+    }
+
+    static bool FmtTransSamePath(const std::string& a, const std::string& b)
+    {
+        return FmtTransNormalizePath(a) == FmtTransNormalizePath(b);
+    }
+
+    static std::string FmtTransAutoFileName(const ImageContext* imgCtx,
+        int format)
+    {
+        std::string stem = FmtTransFileStem(imgCtx->path);
+        if (stem.empty())
+            stem = "output";
+        const std::string ext = FmtTransExtension(format);
+        std::string name = stem + "." + ext;
+        if (FmtTransSamePath(FmtTransJoinPath(imgCtx->outDir, name),
+            imgCtx->path))
+            name = stem + "_converted." + ext;
+        return name;
+    }
+
+    // Strip any directory component and force the selected format's extension.
+    static std::string FmtTransNormalizeFileName(const std::string& raw,
+        int format)
+    {
+        std::string name = ImageUtils::GetFileName(raw);
+        name = FmtTransTrim(name);
+        const size_t dot = name.find_last_of('.');
+        if (dot != std::string::npos && dot > 0)
+            name = name.substr(0, dot);
+        name = FmtTransTrim(name);
+        if (name.empty())
+            name = "output";
+        return name + "." + FmtTransExtension(format);
+    }
+
+    static bool FmtTransFileNameValid(const std::string& name)
+    {
+        if (name.empty())
+            return false;
+#ifdef _WIN32
+        return name.find_first_of("<>:\"/\\|?*") == std::string::npos;
+#else
+        return name.find('/') == std::string::npos;
+#endif
+    }
+
+    static bool FmtTransValidateOutput(const ImageContext* imgCtx, int format,
+        std::string& outPath, std::string& error)
+    {
+        outPath.clear();
+        if (imgCtx->outDir.empty() || !IsDirectoryPath(imgCtx->outDir))
+        {
+            error = _T("Output directory does not exist");
+            return false;
+        }
+        if (imgCtx->outFileName.empty())
+        {
+            error = _T("File name is empty");
+            return false;
+        }
+        if (!FmtTransFileNameValid(imgCtx->outFileName))
+        {
+            error = _T("Invalid file name");
+            return false;
+        }
+        outPath = FmtTransJoinPath(imgCtx->outDir, imgCtx->outFileName);
+        if (FmtTransSamePath(outPath, imgCtx->path))
+        {
+            error = _T("Output path matches the source image");
+            return false;
+        }
+        return true;
+    }
+
+    static std::string FmtTransFormatBytes(long long bytes)
+    {
+        if (bytes < 0)
+            return std::string("-");
+        static const char* units[] = { "B", "KB", "MB", "GB", "TB" };
+        double value = static_cast<double>(bytes);
+        int unit = 0;
+        while (value >= 1024.0 && unit < 4)
+        {
+            value /= 1024.0;
+            ++unit;
+        }
+        char buf[64];
+        if (unit == 0)
+            snprintf(buf, sizeof(buf), "%lld %s", bytes, units[unit]);
+        else
+            snprintf(buf, sizeof(buf), "%.2f %s", value, units[unit]);
+        return std::string(buf);
+    }
+
+    static void FmtTransOpenFolder(const std::string& dir)
+    {
+        if (dir.empty())
+            return;
+#ifdef _WIN32
+        // Paths are UTF-8; convert before handing them to the shell.
+        int len = MultiByteToWideChar(CP_UTF8, 0, dir.c_str(), -1, nullptr, 0);
+        if (len <= 0)
+            return;
+        std::wstring wide(static_cast<size_t>(len), L'\0');
+        MultiByteToWideChar(CP_UTF8, 0, dir.c_str(), -1, &wide[0], len);
+        ShellExecuteW(nullptr, L"open", wide.c_str(), nullptr, nullptr,
+            SW_SHOWNORMAL);
+#else
+        std::string quoted = "'";
+        for (char c : dir)
+        {
+            if (c == '\'')
+                quoted += "'\\''";
+            else
+                quoted += c;
+        }
+        quoted += "'";
+        std::string cmd = "xdg-open " + quoted + " >/dev/null 2>&1 &";
+        std::system(cmd.c_str());
+#endif
+    }
+
     static void RenderFmtTransSettingWindow(ImageContext* imgCtx)
     {
         ImVec2 frameSize = ImGui::GetMainViewport()->Size;
-        ImVec2 imageWindowPos = ImVec2(frameSize.x * 0.7f, frameSize.y * 0.1f);
-        ImVec2 imageWindowSize = ImVec2(frameSize.x * 0.35f, frameSize.y * 0.2f);
-        // Create a window to display the test image
-        ImGui::SetNextWindowPos(imageWindowPos, ImGuiCond_Once);
-        ImGui::SetNextWindowSize(imageWindowSize, ImGuiCond_Once);
-        int width = imgCtx->width, height = imgCtx->height;
-        { char winBuf[64]; snprintf(winBuf, sizeof(winBuf), "%s##formatTrans", _T("Format Trans Window")); ImGui::Begin(winBuf); }
+        ImVec2 windowPos = ImVec2(frameSize.x * 0.60f, frameSize.y * 0.10f);
+        ImVec2 windowSize = ImVec2(540.0f, 640.0f);
+        if (windowPos.x + windowSize.x > frameSize.x)
+            windowPos.x = IM_MAX(20.0f, frameSize.x - windowSize.x - 20.0f);
+        if (windowPos.y + windowSize.y > frameSize.y)
+            windowPos.y = IM_MAX(20.0f, frameSize.y - windowSize.y - 20.0f);
+        ImGui::SetNextWindowPos(windowPos, ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize(windowSize, ImGuiCond_FirstUseEver);
+        // Older sessions may have persisted a window too short to show the
+        // result actions; clamp it so the buttons remain reachable.
+        ImGui::SetNextWindowSizeConstraints(ImVec2(480.0f, 620.0f),
+            ImVec2(FLT_MAX, FLT_MAX));
+
+        char winBuf[64];
+        snprintf(winBuf, sizeof(winBuf), "%s##formatTrans%d",
+            _T("Format Trans Window"), imgCtx->imageID);
+        if (!ImGui::Begin(winBuf, &imgCtx->formatTransOpen))
+        {
+            ImGui::End();
+            return;
+        }
         IMGUI_APP_MARKER("Image/FormatTrans");
-        char wHint[128] = "";
-        char hHint[128] = "";
-        sprintf(wHint, "%d", width);
-        sprintf(hHint, "%d", height);
-        ImGui::SetNextItemWidth(60.0f);
-        ImGui::SameLine();
-        ImGui::InputText(_T("width"), wHint, IM_COUNTOF(wHint), ImGuiInputTextFlags_ReadOnly);
-        ImGui::SetNextItemWidth(60.0f);
-        ImGui::SameLine();
-        ImGui::InputText(_T("height"), hHint, IM_COUNTOF(hHint), ImGuiInputTextFlags_ReadOnly);
-        ImGui::SetNextItemWidth(120.0f);
-        ImGui::SameLine();
-        static ImGuiComboFlags flags = 0;
-        flags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
-        // Only writable formats may be selected as the conversion output.
+
+        const ImVec4 okColor(0.35f, 0.85f, 0.45f, 1.0f);
+        const ImVec4 errColor(0.95f, 0.35f, 0.35f, 1.0f);
+        const ImVec4 warnColor(1.0f, 0.75f, 0.20f, 1.0f);
+        const ImVec4 mutedColor =
+            ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+
+        // ---- Source ----
+        ImGui::SeparatorText(_T("Source"));
+        if (ImGui::BeginTable("##fmtTransSrc", 2,
+            ImGuiTableFlags_SizingFixedFit))
+        {
+            ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, 92.0f);
+            ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthStretch);
+
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("File"));
+            ImGui::TableSetColumnIndex(1);
+            ImGui::TextWrapped("%s",
+                ImageUtils::GetFileName(imgCtx->path).c_str());
+
+            char sizeBuf[64];
+            snprintf(sizeBuf, sizeof(sizeBuf), "%d x %d",
+                imgCtx->width, imgCtx->height);
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("Size"));
+            ImGui::TableSetColumnIndex(1);
+            ImGui::TextUnformatted(sizeBuf);
+
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("Format"));
+            ImGui::TableSetColumnIndex(1);
+            ImGui::TextUnformatted(
+                Format::MapFormatToString(imgCtx->format).c_str());
+
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("Channels"));
+            ImGui::TableSetColumnIndex(1);
+            ImGui::Text("%d", imgCtx->channels);
+
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("File size"));
+            ImGui::TableSetColumnIndex(1);
+            ImGui::TextUnformatted(imgCtx->fileSize > 0
+                ? FmtTransFormatBytes(
+                    static_cast<long long>(imgCtx->fileSize)).c_str()
+                : "-");
+            ImGui::EndTable();
+        }
+
+        ImGui::Spacing();
+
+        // ---- Output settings ----
+        ImGui::SeparatorText(_T("Output Settings"));
         std::vector<int> items = Format::QueryWritableFormats();
+        if (items.empty())
+        {
+            ImGui::TextColored(errColor, "%s",
+                _T("No writable formats available"));
+            ImGui::End();
+            return;
+        }
+        // First open: prefer the source format (so normal pictures stay
+        // openable) and fall back to PNG. Raw formats are never picked
+        // implicitly because they have no header to reopen from.
+        if (imgCtx->outFileName.empty())
+        {
+            int preferred = -1;
+            if (Format::IsNormalFormat(imgCtx->format)
+                && Format::IsFormatWritable(imgCtx->format))
+                preferred = Format::GetFormatIndexIn(items, imgCtx->format);
+            if (preferred < 0)
+                preferred = Format::GetFormatIndexIn(items,
+                    Format::IMAGE_FORMAT_PNG);
+            if (preferred >= 0)
+                imgCtx->curOutIdx = preferred;
+        }
         if (imgCtx->curOutIdx < 0 || imgCtx->curOutIdx >= (int)items.size())
             imgCtx->curOutIdx = 0;
         int format = items[imgCtx->curOutIdx];
-        // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
-        std::string comboPreviewValue = Format::MapFormatToString(format)
-            + FormatCapabilitySuffix(format);
-        if (ImGui::BeginCombo(_T("format"), comboPreviewValue.c_str(), flags))
+
+        // First open: default to the source directory and a matching name.
+        if (imgCtx->outFileName.empty())
         {
-            for (int n = 0; n < (int)items.size(); n++)
+            if (imgCtx->outDir.empty() || imgCtx->outDir == ".")
+                imgCtx->outDir = GetDirectoryFromFilePath(imgCtx->path);
+            imgCtx->outFileName = FmtTransAutoFileName(imgCtx, format);
+            imgCtx->outFileNameAuto = true;
+            imgCtx->lastFmtTransFormat = format;
+        }
+        else if (imgCtx->lastFmtTransFormat != format)
+        {
+            if (imgCtx->outFileNameAuto)
+                imgCtx->outFileName = FmtTransAutoFileName(imgCtx, format);
+            imgCtx->lastFmtTransFormat = format;
+        }
+
+        bool browseRequested = false;
+        const bool running = imgCtx->fmtTrans.running.load();
+
+        // Inputs are locked while a job is running so the displayed path and
+        // format always describe the job that is actually in flight.
+        ImGui::BeginDisabled(running);
+        if (ImGui::BeginTable("##fmtTransOut", 2,
+            ImGuiTableFlags_SizingFixedFit))
+        {
+            ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, 92.0f);
+            ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthStretch);
+
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("Format"));
+            ImGui::TableSetColumnIndex(1);
+            ImGui::SetNextItemWidth(-1.0f);
+            static ImGuiComboFlags comboFlags = 0;
+            comboFlags &= ~(ImGuiComboFlags_HeightMask_
+                & ~ImGuiComboFlags_HeightRegular);
+            std::string comboPreview = Format::MapFormatToString(format)
+                + FormatCapabilitySuffix(format);
+            if (ImGui::BeginCombo("##fmtTransFormat",
+                comboPreview.c_str(), comboFlags))
             {
-                const bool is_selected = (imgCtx->curOutIdx == n);
-                std::string str = Format::MapFormatToString(items[n])
-                    + FormatCapabilitySuffix(items[n]);
-                if (ImGui::Selectable(str.c_str(), is_selected))
-                    imgCtx->curOutIdx = n;
-                // Set the initial focus when opening the combo (scrolling + keyboard navigation focus)
-                if (is_selected)
-                    ImGui::SetItemDefaultFocus();
+                for (int n = 0; n < (int)items.size(); ++n)
+                {
+                    const bool selected = (imgCtx->curOutIdx == n);
+                    std::string label = Format::MapFormatToString(items[n])
+                        + FormatCapabilitySuffix(items[n]);
+                    if (ImGui::Selectable(label.c_str(), selected))
+                        imgCtx->curOutIdx = n;
+                    if (selected)
+                        ImGui::SetItemDefaultFocus();
+                }
+                ImGui::EndCombo();
             }
-            ImGui::EndCombo();
+            format = items[imgCtx->curOutIdx];
+            if (format != imgCtx->lastFmtTransFormat)
+            {
+                // The extension always follows the target format; only the
+                // base name is preserved when the user typed a custom one.
+                if (imgCtx->outFileNameAuto)
+                    imgCtx->outFileName = FmtTransAutoFileName(imgCtx, format);
+                else
+                    imgCtx->outFileName =
+                        FmtTransNormalizeFileName(imgCtx->outFileName, format);
+                imgCtx->lastFmtTransFormat = format;
+            }
+            imgCtx->lastOutIdx = imgCtx->curOutIdx;
+            ImGui::SameLine();
+            HelpMarker(_T("image format here\n"));
+
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("Directory"));
+            ImGui::TableSetColumnIndex(1);
+            {
+                const float browseWidth = 96.0f;
+                char dirBuf[512];
+                snprintf(dirBuf, sizeof(dirBuf), "%s", imgCtx->outDir.c_str());
+                ImGui::SetNextItemWidth(
+                    -(browseWidth + ImGui::GetStyle().ItemSpacing.x));
+                ImGui::InputText("##fmtTransDir", dirBuf, sizeof(dirBuf),
+                    ImGuiInputTextFlags_ElideLeft);
+                if (ImGui::IsItemDeactivatedAfterEdit())
+                {
+                    std::string dir = FmtTransTrim(dirBuf);
+                    if (!dir.empty())
+                        imgCtx->outDir = dir;
+                }
+                ImGui::SameLine();
+                if (ImGui::Button(_T("Browse##fmtTransDir"),
+                    ImVec2(browseWidth, 0.0f)))
+                    browseRequested = true;
+            }
+
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("File name"));
+            ImGui::TableSetColumnIndex(1);
+            {
+                char nameBuf[256];
+                snprintf(nameBuf, sizeof(nameBuf), "%s",
+                    imgCtx->outFileName.c_str());
+                ImGui::SetNextItemWidth(-1.0f);
+                ImGui::InputText("##fmtTransName", nameBuf, sizeof(nameBuf),
+                    ImGuiInputTextFlags_ElideLeft);
+                if (ImGui::IsItemDeactivatedAfterEdit())
+                {
+                    imgCtx->outFileName =
+                        FmtTransNormalizeFileName(nameBuf, format);
+                    imgCtx->outFileNameAuto = false;
+                }
+            }
+
+            std::string finalPath;
+            std::string pathError;
+            const bool pathValid =
+                FmtTransValidateOutput(imgCtx, format, finalPath, pathError);
+            if (pathValid)
+                imgCtx->outFile = finalPath;
+
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("Final path"));
+            ImGui::TableSetColumnIndex(1);
+            ImGui::PushStyleColor(ImGuiCol_Text, mutedColor);
+            ImGui::TextWrapped("%s",
+                finalPath.empty() ? "-" : finalPath.c_str());
+            ImGui::PopStyleColor();
+
+            ImGui::EndTable();
         }
-        format = items[imgCtx->curOutIdx];
-        imgCtx->lastOutIdx = imgCtx->curOutIdx;
-        ImGui::SameLine(); HelpMarker(_T("image format here\n"));
-        std::string defaultOutdir = imgCtx->outDir;
-        char output[256] = "";
-        snprintf(output, sizeof(output), "%s", defaultOutdir.c_str());
-        ImGui::InputText(_T("output"), output, IM_COUNTOF(output), ImGuiInputTextFlags_ElideLeft);
-        //ImGui::InputTextWithHint("output", defaultOutdir.c_str(), output, IM_COUNTOF(output),ImGuiInputTextFlags_AutoSelectAll);
-        if (ImGui::IsItemDeactivatedAfterEdit() && strlen(output))
+        ImGui::EndDisabled();
+
+        std::string finalPath;
+        std::string pathError;
+        const bool pathValid =
+            FmtTransValidateOutput(imgCtx, format, finalPath, pathError);
+        if (pathValid)
+            imgCtx->outFile = finalPath;
+        else
+            ImGui::TextColored(errColor, "%s", pathError.c_str());
+
+        char dlgKey[64];
+        snprintf(dlgKey, sizeof(dlgKey), "FmtTransDirDlg_%d", imgCtx->imageID);
+        if (browseRequested)
         {
-            imgCtx->outDir = output;
-        }
-        ImGui::SameLine();
-        std::string fileName = ImageUtils::GetFileName(imgCtx->path);
-        std::string extension = Format::MapFormatToString(format);
-        auto defaultFilter = Format::GetExtensionsFromFormat(format);
-#ifdef _WIN32
-        std::string defaultFile = imgCtx->outDir + "\\" + fileName + "." + extension;
-#else
-        std::string defaultFile = imgCtx->outDir + "/" + fileName + "." + extension;
-#endif
-        if (ImGui::Button(_T("Choose Dir")))
-        {
-            ImGuiFileDialog::Instance()->SetFileStyle(IGFD_FileStyleByTypeDir, "", ImVec4(0.5f, 1.0f, 0.9f, 0.9f));
             IGFD::FileDialogConfig config;
-            config.path = defaultOutdir;
-            config.fileName = defaultFile;
-            ImGuiFileDialog::Instance()->OpenDialog("ChooseDirDlgKey", _T("Choose Directory"), extension.c_str(), config);
+            config.path = imgCtx->outDir.empty() ? "." : imgCtx->outDir;
+            ImGuiFileDialog::Instance()->OpenDialog(dlgKey,
+                _T("Choose Directory"), nullptr, config);
         }
-        ImGui::SameLine();
-        HelpMarker(_T("image output location\n"));
-        // display
-        if (ImGuiFileDialog::Instance()->Display("ChooseDirDlgKey")) {
-            if (ImGuiFileDialog::Instance()->IsOk()) { // action if OK
-                std::string filePathName = ImGuiFileDialog::Instance()->GetFilePathName();
-                std::string filePath = ImGuiFileDialog::Instance()->GetCurrentPath();
-#ifdef _WIN32
-                if (filePathName.empty())
-                    imgCtx->outFile = filePath + "\\" + "." + extension;
-                else
-                    imgCtx->outFile = filePath + "\\" + filePathName;
-#else
-                if (filePathName.empty())
-                    imgCtx->outFile = filePath + "/" + "." + extension;
-                else
-                    imgCtx->outFile = filePath + "/" + filePathName;
-#endif
-                // action
+        if (ImGuiFileDialog::Instance()->Display(dlgKey))
+        {
+            if (ImGuiFileDialog::Instance()->IsOk())
+            {
+                std::string dir =
+                    ImGuiFileDialog::Instance()->GetCurrentPath();
+                if (!dir.empty())
+                    imgCtx->outDir = dir;
             }
-            // close
             ImGuiFileDialog::Instance()->Close();
         }
-        if (ImGui::Button(_T("Image Trans")))
-        {
-            // Pick the conversion source: an exact-format match wins, then
-            // the decoded image for file formats / the original data for raw
-            // formats.
-            Image::Mat src;
-            if (imgCtx->image.Format() == format)
-                src = imgCtx->image;
-            else if (imgCtx->oriImage.Format() == format)
-                src = imgCtx->oriImage;
-            else if (Format::IsNormalFormat(imgCtx->format))
-                src = imgCtx->image;
-            else
-                src = imgCtx->oriImage;
 
-            int errorCode = IMAGE_ERROR_OK;
-            std::string errorMessage;
-            Image::Mat out = ConvertImageMat(src, format, errorCode, errorMessage);
-            if (!out.Empty() &&
-                WriteImageFile(imgCtx->outFile, out, format, errorCode, errorMessage))
+        ImGui::Spacing();
+
+        // ---- Actions / progress ----
+        // The decoded display Mat is the reliable "loaded" signal; oriImage
+        // may still hold data from a previous load after a reload failure.
+        const bool hasSource = !imgCtx->image.Empty();
+        const bool canStart = pathValid && !running
+            && !imgCtx->isLoading && hasSource;
+
+        if (running)
+        {
+            const int progress = imgCtx->fmtTrans.progress.load();
+            ImGui::ProgressBar(progress / 100.0f,
+                ImVec2(ImGui::GetContentRegionAvail().x, 0.0f));
+            ImGui::TextColored(warnColor, "%s", _T("Converting..."));
+            ImGui::SameLine();
+            ImGui::Text("%d%%", progress);
+            if (ImGui::Button(_T("Cancel")))
+                CancelFmtTrans(imgCtx);
+        }
+        else
+        {
+            ImGui::BeginDisabled(!canStart);
+            if (ImGui::Button(_T("Image Trans")))
             {
-                LOGI("Image Trans (%dx%d) %s to %s -> %s\n",
-                    out.Cols(), out.Rows(),
-                    Format::MapFormatToString(src.Format()).c_str(),
-                    Format::MapFormatToString(format).c_str(),
-                    imgCtx->outFile.c_str());
+                // Pick the conversion source: an exact-format match wins,
+                // then the decoded image for file formats / the original
+                // data for raw formats.
+                Image::Mat src;
+                if (imgCtx->image.Format() == format)
+                    src = imgCtx->image;
+                else if (imgCtx->oriImage.Format() == format)
+                    src = imgCtx->oriImage;
+                else if (Format::IsNormalFormat(imgCtx->format))
+                    src = imgCtx->image;
+                else
+                    src = imgCtx->oriImage;
+                if (src.Empty())
+                    src = imgCtx->image.Empty()
+                        ? imgCtx->oriImage : imgCtx->image;
+
+                if (src.Empty())
+                {
+                    AppNoticeMessage(_T("Failed"),
+                        _T("Source image is not available"),
+                        ImGuiToastType_Error, 3000);
+                }
+                else
+                {
+                    StartFmtTrans(imgCtx, src, format, finalPath);
+                    LOGI("Image Trans started: %s -> %s\n",
+                        imgCtx->path.c_str(), finalPath.c_str());
+                }
             }
-            else
+            ImGui::EndDisabled();
+        }
+        if (!canStart && !running)
+        {
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
             {
-                LOGI("Image Trans failed: %s\n", errorMessage.c_str());
+                if (!pathValid)
+                    ImGui::SetTooltip("%s", pathError.c_str());
+                else if (!hasSource)
+                    ImGui::SetTooltip("%s",
+                        _T("Source image is not available"));
+                else if (imgCtx->isLoading)
+                    ImGui::SetTooltip("%s", _T("Image is still loading"));
             }
         }
+
+        ImGui::Spacing();
+
+        // ---- Result ----
+        ImGui::SeparatorText(_T("Result"));
+        const FmtTransResult& result = imgCtx->fmtTransResult;
+        if (running)
+        {
+            ImGui::TextColored(warnColor, "%s", _T("Converting..."));
+        }
+        else if (!result.valid)
+        {
+            ImGui::TextColored(mutedColor, "%s", _T("No conversion yet"));
+        }
+        else if (result.success)
+        {
+            ImGui::TextColored(okColor, "%s", _T("Success"));
+            if (ImGui::BeginTable("##fmtTransResult", 2,
+                ImGuiTableFlags_SizingFixedFit))
+            {
+                ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed,
+                    92.0f);
+                ImGui::TableSetupColumn("",
+                    ImGuiTableColumnFlags_WidthStretch);
+
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextUnformatted(_T("Output"));
+                ImGui::TableSetColumnIndex(1);
+                ImGui::TextWrapped("%s", result.outPath.c_str());
+
+                char sizeBuf[64];
+                snprintf(sizeBuf, sizeof(sizeBuf), "%d x %d",
+                    result.outWidth, result.outHeight);
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextUnformatted(_T("Size"));
+                ImGui::TableSetColumnIndex(1);
+                ImGui::TextUnformatted(sizeBuf);
+
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextUnformatted(_T("Format"));
+                ImGui::TableSetColumnIndex(1);
+                ImGui::TextUnformatted(
+                    Format::MapFormatToString(result.dstFormat).c_str());
+
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextUnformatted(_T("File size"));
+                ImGui::TableSetColumnIndex(1);
+                ImGui::TextUnformatted(
+                    FmtTransFormatBytes(result.outBytes).c_str());
+
+                if (result.srcBytes > 0 && result.outBytes >= 0)
+                {
+                    const double pct = static_cast<double>(
+                        result.outBytes - result.srcBytes) * 100.0
+                        / static_cast<double>(result.srcBytes);
+                    char changeBuf[160];
+                    snprintf(changeBuf, sizeof(changeBuf), "%s -> %s (%+.1f%%)",
+                        FmtTransFormatBytes(result.srcBytes).c_str(),
+                        FmtTransFormatBytes(result.outBytes).c_str(), pct);
+                    ImGui::TableNextRow();
+                    ImGui::TableSetColumnIndex(0);
+                    ImGui::AlignTextToFramePadding();
+                    ImGui::TextUnformatted(_T("Change"));
+                    ImGui::TableSetColumnIndex(1);
+                    ImGui::TextUnformatted(changeBuf);
+                }
+
+                char elapsedBuf[64];
+                snprintf(elapsedBuf, sizeof(elapsedBuf), "%.1f ms",
+                    result.elapsedMs);
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextUnformatted(_T("Elapsed"));
+                ImGui::TableSetColumnIndex(1);
+                ImGui::TextUnformatted(elapsedBuf);
+
+                ImGui::EndTable();
+            }
+
+            if (ImGui::Button(_T("Copy Path")))
+                ImGui::SetClipboardText(result.outPath.c_str());
+            ImGui::SameLine();
+            const bool openable = Format::IsNormalFormat(result.dstFormat);
+            ImGui::BeginDisabled(!openable || !FileExists(result.outPath));
+            if (ImGui::Button(_T("Open Result")))
+                OpenImageFile(&appContext, result.outPath);
+            ImGui::EndDisabled();
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)
+                && !openable)
+                ImGui::SetTooltip("%s",
+                    _T("Raw formats cannot be opened directly"));
+            ImGui::SameLine();
+            if (ImGui::Button(_T("Open Folder")))
+                FmtTransOpenFolder(GetDirectoryFromFilePath(result.outPath));
+
+            const bool stale = !FmtTransSamePath(result.outPath, finalPath)
+                || result.dstFormat != format
+                || result.srcPath != imgCtx->path
+                || result.srcFormat != imgCtx->format
+                || result.srcWidth != imgCtx->width
+                || result.srcHeight != imgCtx->height;
+            if (stale)
+                ImGui::TextColored(warnColor, "%s",
+                    _T("Settings changed since last conversion"));
+        }
+        else if (result.cancelled)
+        {
+            ImGui::TextColored(warnColor, "%s", _T("Cancelled"));
+        }
+        else
+        {
+            ImGui::TextColored(errColor, "%s", _T("Failed"));
+            ImGui::TextWrapped("%s", result.error.empty()
+                ? _T("Unknown error") : result.error.c_str());
+            if (ImGui::Button(_T("Copy")))
+                ImGui::SetClipboardText(result.error.c_str());
+        }
+
         ImGui::End();
     }
     static void RenderImageWindow(ImageContext* imgCtx)
     {
+        // Finalize a completed "Image Trans" job even when its window is
+        // closed, so the user still gets a notification.
+        if (PollFmtTrans(imgCtx))
+        {
+            const FmtTransResult& result = imgCtx->fmtTransResult;
+            char msg[600];
+            if (result.success)
+            {
+                snprintf(msg, sizeof(msg), _T("Converted to: %s"),
+                    result.outPath.c_str());
+                AppNoticeMessage(_T("Success"), msg,
+                    ImGuiToastType_Success, 3000);
+                LOGI("Image Trans (%dx%d) -> %s\n",
+                    result.outWidth, result.outHeight,
+                    result.outPath.c_str());
+            }
+            else if (result.cancelled)
+            {
+                AppNoticeMessage(_T("Cancelled"),
+                    _T("Conversion cancelled"),
+                    ImGuiToastType_Info, 2000);
+                LOGI("Image Trans cancelled: %s\n",
+                    result.outPath.c_str());
+            }
+            else
+            {
+                snprintf(msg, sizeof(msg), _T("Convert failed: %s"),
+                    result.error.empty()
+                        ? _T("Unknown error") : result.error.c_str());
+                AppNoticeMessage(_T("Failed"), msg,
+                    ImGuiToastType_Error, 5000);
+                LOGI("Image Trans failed: %s\n", result.error.c_str());
+            }
+        }
+
         GLuint textureId = 0;
 
         if (LoadImageData(imgCtx))
@@ -1641,6 +2212,7 @@ namespace Application
                             AsyncThreadReap(imgCtx->loadThread);
                             imgCtx->isLoading = false;
                         }
+                        DestroyFmtTrans(imgCtx);
                         GLTexture::Delete(imgCtx->textureId);
                         GLTexture::Delete(imgCtx->demoTextureId);
                         appContext.imageContext[i] = NULL;
@@ -1650,6 +2222,14 @@ namespace Application
                 }
             }
         }
+
+        // Toasts must be rendered every frame so their lifetime can expire.
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 5.f);
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(43.f / 255.f, 43.f / 255.f, 43.f / 255.f, 100.f / 255.f));
+        ImGui::RenderNotifications();
+        ImGui::PopStyleVar(1);
+        ImGui::PopStyleColor(1);
+
         return appContext.appStatus;
     }
     void CleanUp()
@@ -1676,6 +2256,8 @@ namespace Application
         for (std::size_t i = 0; i < appContext.imageBits.size(); ++i) {
             if (appContext.imageBits.test(i)) {
                 ImageContext* imgCtx = appContext.imageContext[i];
+                // Join the conversion worker before the context is freed.
+                DestroyFmtTrans(imgCtx);
                 GLTexture::Delete(imgCtx->textureId);
                 GLTexture::Delete(imgCtx->demoTextureId);
                 appContext.imageContext[i] = NULL;

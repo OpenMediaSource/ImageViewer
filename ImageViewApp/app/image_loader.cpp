@@ -15,7 +15,10 @@
 #include "log.h"
 #include "imagedefines.h"
 
+#include <chrono>
+#include <filesystem>
 #include <mutex>
+#include <system_error>
 
 namespace Application
 {
@@ -146,6 +149,185 @@ namespace Application
             return false;
         }
         return true;
+    }
+
+    // ========================================================================
+    // Per-image "Image Trans" background job
+    // ========================================================================
+    // Worker thread procedure: convert + write, then publish the result under
+    // the job mutex. No OpenGL, no ImGui, and no ImageContext field mutation
+    // other than the job block itself.
+    static void FmtTransThreadProc(ImageContext* imgCtx)
+    {
+        FmtTransJob& job = imgCtx->fmtTrans;
+
+        FmtTransResult res;
+        {
+            std::lock_guard<std::mutex> lock(job.mutex);
+            res = job.result;
+        }
+
+        const auto startTime = std::chrono::steady_clock::now();
+        int errorCode = IMAGE_ERROR_OK;
+        std::string errorMessage;
+        Image::Mat out;
+
+        if (!job.cancel.load())
+        {
+            job.progress.store(30);
+            Image::Mat src = job.src;
+            out = ConvertImageMat(src, job.dstFormat, errorCode, errorMessage);
+        }
+
+        bool ok = !out.Empty();
+        if (ok && job.cancel.load())
+        {
+            // Cancellation is checked before the write so a pending request
+            // does not truncate/replace the destination file.
+            res.cancelled = true;
+            ok = false;
+        }
+        // Encode to a sibling temp file, then publish it atomically. This
+        // keeps a cancelled or failed conversion from truncating an existing
+        // destination and lets cancellation take effect after a long encode.
+        const std::string tempPath = job.outPath + ".tmp";
+        if (ok)
+        {
+            job.progress.store(70);
+            ok = WriteImageFile(tempPath, out, job.dstFormat,
+                errorCode, errorMessage);
+        }
+
+        if (ok)
+        {
+            std::error_code ec;
+            if (job.cancel.load())
+            {
+                std::filesystem::remove(tempPath, ec);
+                ok = false;
+            }
+            else
+            {
+                std::filesystem::rename(tempPath, job.outPath, ec);
+                if (ec)
+                {
+                    std::filesystem::remove(tempPath, ec);
+                    errorCode = IMAGE_ERROR_FILE_WRITE_FAILED;
+                    errorMessage = ImageErrorToString(errorCode);
+                    ok = false;
+                }
+            }
+        }
+        else
+        {
+            std::error_code ec;
+            std::filesystem::remove(tempPath, ec);
+        }
+
+        if (ok)
+        {
+            res.success = true;
+            res.dstFormat = job.dstFormat;
+            res.outWidth = out.Cols();
+            res.outHeight = out.Rows();
+            res.outBytes = ImageUtils::GetFileSize(job.outPath);
+        }
+        else
+        {
+            res.success = false;
+            if (job.cancel.load())
+                res.cancelled = true;
+            res.error = errorMessage;
+        }
+
+        const auto endTime = std::chrono::steady_clock::now();
+        res.elapsedMs =
+            std::chrono::duration<double, std::milli>(endTime - startTime).count();
+        res.valid = true;
+
+        {
+            std::lock_guard<std::mutex> lock(job.mutex);
+            job.result = res;
+        }
+        job.src = Image::Mat();
+        job.progress.store(100);
+        job.running.store(false);
+        job.completed.store(true);
+    }
+
+    void StartFmtTrans(ImageContext* imgCtx, Image::Mat src,
+        int dstFormat, const std::string& outPath)
+    {
+        if (!imgCtx || src.Empty() || outPath.empty())
+            return;
+
+        // Reap a previous job before reusing the slot.
+        DestroyFmtTrans(imgCtx);
+
+        FmtTransJob& job = imgCtx->fmtTrans;
+        FmtTransResult seed;
+        seed.srcPath = imgCtx->path;
+        seed.srcFormat = imgCtx->format;
+        seed.srcWidth = imgCtx->width;
+        seed.srcHeight = imgCtx->height;
+        seed.srcBytes = imgCtx->fileSize > 0
+            ? static_cast<long long>(imgCtx->fileSize) : -1;
+        seed.dstFormat = dstFormat;
+        seed.outPath = outPath;
+
+        {
+            std::lock_guard<std::mutex> lock(job.mutex);
+            job.result = seed;
+        }
+        imgCtx->fmtTransResult = seed;
+
+        job.src = src;
+        job.dstFormat = dstFormat;
+        job.outPath = outPath;
+        job.cancel.store(false);
+        job.completed.store(false);
+        job.progress.store(5);
+        job.running.store(true);
+        job.thread = std::thread(FmtTransThreadProc, imgCtx);
+    }
+
+    bool PollFmtTrans(ImageContext* imgCtx)
+    {
+        if (!imgCtx)
+            return false;
+
+        FmtTransJob& job = imgCtx->fmtTrans;
+        if (!job.completed.exchange(false))
+            return false;
+
+        if (job.thread.joinable())
+            job.thread.join();
+
+        {
+            std::lock_guard<std::mutex> lock(job.mutex);
+            imgCtx->fmtTransResult = job.result;
+        }
+        return true;
+    }
+
+    void CancelFmtTrans(ImageContext* imgCtx)
+    {
+        if (imgCtx)
+            imgCtx->fmtTrans.cancel.store(true);
+    }
+
+    void DestroyFmtTrans(ImageContext* imgCtx)
+    {
+        if (!imgCtx)
+            return;
+
+        FmtTransJob& job = imgCtx->fmtTrans;
+        job.cancel.store(true);
+        if (job.thread.joinable())
+            job.thread.join();
+        job.src = Image::Mat();
+        job.running.store(false);
+        job.completed.store(false);
     }
 
     // ========================================================================

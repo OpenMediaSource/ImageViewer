@@ -2,6 +2,7 @@
 #define IMAGEVIEW_APP_IMAGE_LOADER_H
 
 #include <atomic>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -26,6 +27,42 @@ namespace Application
         int channels;
         int errorCode;
         std::string errorMessage;
+    };
+
+    // Result of a background "Image Trans" job. Written by the worker under
+    // the job mutex and copied to ImageContext::fmtTransResult on the main
+    // thread by PollFmtTrans().
+    struct FmtTransResult {
+        bool valid = false;
+        bool success = false;
+        bool cancelled = false;
+        std::string error;
+        std::string srcPath;
+        std::string outPath;
+        int srcFormat = 0;
+        int srcWidth = 0;
+        int srcHeight = 0;
+        int dstFormat = 0;
+        int outWidth = 0;
+        int outHeight = 0;
+        long long srcBytes = -1;
+        long long outBytes = -1;
+        double elapsedMs = 0.0;
+    };
+
+    // Background conversion state. Only the UI thread spawns/joins the
+    // thread; the worker only touches this block plus the Mat snapshot.
+    struct FmtTransJob {
+        std::thread thread;
+        std::atomic<bool> running{ false };
+        std::atomic<bool> cancel{ false };
+        std::atomic<bool> completed{ false };
+        std::atomic<int> progress{ 0 };
+        std::mutex mutex;
+        FmtTransResult result;
+        Image::Mat src;
+        int dstFormat = 0;
+        std::string outPath;
     };
 
     struct ImageContext
@@ -76,7 +113,12 @@ namespace Application
         int curOutIdx = 0;
         int lastOutIdx = 0;
         std::string outDir = ".";
-        std::string outFile = ".\\output.bin";
+        std::string outFile;
+        std::string outFileName;
+        bool outFileNameAuto = true;
+        int lastFmtTransFormat = -1;
+        FmtTransJob fmtTrans;
+        FmtTransResult fmtTransResult;
         std::vector<int> supportedFormats;
     };
 
@@ -94,6 +136,19 @@ namespace Application
 
     bool WriteImageFile(const std::string& path, Image::Mat& mat,
         int dstFormat, int& errorCode, std::string& errorMessage);
+
+    // ------------------------------------------------------------------------
+    // Per-image "Image Trans" background job. StartFmtTrans snapshots the
+    // source Mat and output path, then converts/writes on a worker thread.
+    // PollFmtTrans must be called on the UI thread every frame: it joins the
+    // finished worker and copies the result into ImageContext::fmtTransResult.
+    // DestroyFmtTrans cancels and joins before the context is deleted.
+    // ------------------------------------------------------------------------
+    void StartFmtTrans(ImageContext* imgCtx, Image::Mat src,
+        int dstFormat, const std::string& outPath);
+    bool PollFmtTrans(ImageContext* imgCtx);
+    void CancelFmtTrans(ImageContext* imgCtx);
+    void DestroyFmtTrans(ImageContext* imgCtx);
 
     // ------------------------------------------------------------------------
     // Background-thread image loader — NO OpenGL calls, NO imgCtx mutation.
