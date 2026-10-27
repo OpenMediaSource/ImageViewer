@@ -89,6 +89,8 @@ namespace Application
         // running.  PollAsyncLoads drops the stale result instead of
         // overwriting the user's values.
         bool cancelLoad = false;
+        // Manual width/height/format passed the raw image size check.
+        bool manualSettingsValid = true;
         //image info value
         Image::Mat oriImage;//image original data read from file
         Image::Mat image;
@@ -155,6 +157,10 @@ namespace Application
     AsyncLoadResult LoadImageDataAsync(
         std::string path, int width, int height,
         int format, bool allowProbeFallback, unsigned long fileSize);
+
+    // Validate manually entered width/height/format against the file size.
+    // Normal file formats are not size-checked.
+    bool ValidateManualImageSize(const ImageContext* imgCtx);
 
     // Entry point: dispatch async load if needed. Returns true if image is
     // already loaded and ready to display.

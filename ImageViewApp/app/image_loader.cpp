@@ -292,6 +292,22 @@ namespace Application
         return result;
     }
 
+    bool ValidateManualImageSize(const ImageContext* imgCtx)
+    {
+        if (Format::IsNormalFormat(imgCtx->format))
+            return true;
+        if (imgCtx->width <= 0 || imgCtx->height <= 0)
+            return false;
+
+        const unsigned int expected = Format::CalculateImageSize(
+            static_cast<unsigned int>(imgCtx->width),
+            static_cast<unsigned int>(imgCtx->height), imgCtx->format);
+        if (expected == 0)
+            return false;
+        return imgCtx->fileSize == 0 ||
+            static_cast<unsigned long>(expected) == imgCtx->fileSize;
+    }
+
     // ========================================================================
     // Entry point: dispatch async load if needed. Returns true if image is
     // already loaded and ready to display.
@@ -310,7 +326,7 @@ namespace Application
             return false;
         }
 
-        if (imgCtx->needsManualSettings)
+        if (imgCtx->needsManualSettings || !imgCtx->manualSettingsValid)
             return false;
 
         // A raw format needs explicit dimensions.  This is the state right

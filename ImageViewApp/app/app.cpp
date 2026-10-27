@@ -1064,6 +1064,7 @@ namespace Application
 
     static void ApplyManualImageSettings(ImageContext* imgCtx)
     {
+        imgCtx->manualSettingsValid = ValidateManualImageSize(imgCtx);
         imgCtx->needsManualSettings = false;
         imgCtx->hasImageProbed = false;
         imgCtx->hasImageLoaded = false;
