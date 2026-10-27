@@ -424,6 +424,59 @@ namespace Application
     // ========================================================================
     // Unified image file open entry (shared by dialog / drag-drop / recent files)
     // ========================================================================
+    static std::vector<ImageContext*> g_manualSettingsPrompts;
+
+    static void QueueManualSettingsPrompt(ImageContext* imgCtx)
+    {
+        if (std::find(g_manualSettingsPrompts.begin(),
+            g_manualSettingsPrompts.end(), imgCtx) == g_manualSettingsPrompts.end())
+        {
+            g_manualSettingsPrompts.push_back(imgCtx);
+        }
+    }
+
+    static void RemoveManualSettingsPrompt(ImageContext* imgCtx)
+    {
+        g_manualSettingsPrompts.erase(
+            std::remove(g_manualSettingsPrompts.begin(),
+                g_manualSettingsPrompts.end(), imgCtx),
+            g_manualSettingsPrompts.end());
+    }
+
+    // Must be called while an image window is current: OpenPopup/BeginPopupModal
+    // use the current window's ID stack.
+    static void RenderManualSettingsPrompt()
+    {
+        while (!g_manualSettingsPrompts.empty() &&
+            !g_manualSettingsPrompts.front()->imgWindowOpen)
+        {
+            g_manualSettingsPrompts.erase(g_manualSettingsPrompts.begin());
+        }
+        if (g_manualSettingsPrompts.empty())
+            return;
+
+        ImageContext* imgCtx = g_manualSettingsPrompts.front();
+        const char* popupId = "Image settings required##manualImageSettings";
+        if (!ImGui::IsPopupOpen(popupId))
+            ImGui::OpenPopup(popupId);
+
+        if (ImGui::BeginPopupModal(popupId, NULL,
+            ImGuiWindowFlags_AlwaysAutoResize))
+        {
+            ImGui::TextWrapped("%s",
+                _T("The image format could not be detected. Set the width, height and format in the image window's menu bar, then the image will load automatically."));
+            ImGui::Spacing();
+            ImGui::TextDisabled("%s", imgCtx->path.c_str());
+            ImGui::Spacing();
+            if (ImGui::Button(_T("OK"), ImVec2(120.0f, 0.0f)))
+            {
+                ImGui::CloseCurrentPopup();
+                g_manualSettingsPrompts.erase(g_manualSettingsPrompts.begin());
+            }
+            ImGui::EndPopup();
+        }
+    }
+
     static void OpenImageFile(AppContext* appCtx, const std::string& filePath)
     {
         // Check if the same file is already open (avoid duplicate windows)
@@ -473,6 +526,18 @@ namespace Application
         int ret = Image::ImProbe(filePath, imgCtx->width, imgCtx->height,
             imgCtx->channels, imgCtx->format, imgCtx->fileSize);
         imgCtx->hasImageProbed = (ret == 0);
+        if (!imgCtx->hasImageProbed)
+        {
+            // Do not guess dimensions.  The window opens with a default raw
+            // format, but LoadImageData stays idle until the user supplies
+            // width and height in the menu bar.
+            imgCtx->width = 0;
+            imgCtx->height = 0;
+            imgCtx->channels = 4;
+            imgCtx->format = Format::IMAGE_FORMAT_NV12;
+            imgCtx->needsManualSettings = true;
+            QueueManualSettingsPrompt(imgCtx);
+        }
         appCtx->imageBits.set(slot);
         appCtx->imageContext[slot] = imgCtx;
         LOGI("open image: %s (slot %d, probed=%d)",
@@ -997,6 +1062,17 @@ namespace Application
         return "";
     }
 
+    static void ApplyManualImageSettings(ImageContext* imgCtx)
+    {
+        imgCtx->needsManualSettings = false;
+        imgCtx->hasImageProbed = false;
+        imgCtx->hasImageLoaded = false;
+        imgCtx->image = Image::Mat(0, 0, 0);
+        imgCtx->oriImage = Image::Mat();
+        if (imgCtx->isLoading)
+            imgCtx->cancelLoad = true;
+    }
+
     static void RenderImageSettingMenu(ImageContext* imgCtx)
     {
         IMGUI_APP_MARKER("Image/Settings");
@@ -1096,12 +1172,15 @@ namespace Application
         {
             for (int n = 0; n < items.size(); n++)
             {
-                const bool is_selected = (imgCtx->curSelectedIdx == n);
+                const bool is_selected = (items[n] == imgCtx->format);
                 std::string str = Format::MapFormatToString(items[n])
                     + FormatCapabilitySuffix(items[n]);
-                // const bool is_selected = (str.compare(comboPreviewValue) == 0);
                 if (ImGui::Selectable(str.c_str(), is_selected))
+                {
+                    imgCtx->format = items[n];
                     imgCtx->curSelectedIdx = n;
+                    imgSizeChanged = true;
+                }
 
                 // Set the initial focus when opening the combo (scrolling + keyboard navigation focus)
                 if (is_selected)
@@ -1109,12 +1188,6 @@ namespace Application
                     ImGui::SetItemDefaultFocus();
                 }
             }
-            if (imgCtx->lastSelectedIdx != imgCtx->curSelectedIdx)
-            {
-                imgSizeChanged = true;
-                imgCtx->format = items[imgCtx->curSelectedIdx];
-            }
-            imgCtx->lastSelectedIdx = imgCtx->curSelectedIdx;
             ImGui::EndCombo();
         }
         else
@@ -1127,9 +1200,7 @@ namespace Application
         }
         if (imgSizeChanged)
         {
-            imgCtx->hasImageLoaded = false;
-            imgCtx->image = Image::Mat(0, 0, 0);
-            imgCtx->hasImageProbed = false;
+            ApplyManualImageSettings(imgCtx);
         }
     }
 
@@ -1925,6 +1996,12 @@ namespace Application
         {
             IMGUI_APP_MARKER("Image");
 
+            if (!g_manualSettingsPrompts.empty() &&
+                g_manualSettingsPrompts.front() == imgCtx)
+            {
+                RenderManualSettingsPrompt();
+            }
+
             // Capture the real window geometry before any menu popup is
             // opened. Inside a popup GetWindowPos/GetWindowSize would return
             // the popup's geometry, which is tiny and would corrupt the
@@ -2270,6 +2347,7 @@ namespace Application
                         GLTexture::Delete(imgCtx->demoTextureId);
                         appContext.imageContext[i] = NULL;
                         appContext.imageBits.set(i, false);
+                        RemoveManualSettingsPrompt(imgCtx);
                         delete imgCtx;
                     }
                 }
@@ -2315,6 +2393,7 @@ namespace Application
                 GLTexture::Delete(imgCtx->demoTextureId);
                 appContext.imageContext[i] = NULL;
                 appContext.imageBits.set(i, false);
+                RemoveManualSettingsPrompt(imgCtx);
                 delete imgCtx;
             }
         }

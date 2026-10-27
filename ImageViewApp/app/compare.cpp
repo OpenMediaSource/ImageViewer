@@ -11,10 +11,11 @@
 //   | PSNR: xx.xx dB (MSE x.x)   A:WxH  B:WxH                   |
 //   +-----------------------------------------------------------+
 //
-// Each tab owns an independent A/B pair. Both panes show the image's
-// original-format bytes in a read-only hex editor; no image preview or GL
-// texture is used. PSNR is still computed from the normalized 8-bit RGBA
-// buffers decoded on the worker thread.
+// Each tab owns an independent A/B pair. Both panes show the file's raw bytes
+// in a read-only hex editor, so unknown/raw files can always be compared.
+// No image preview or GL texture is used. When both files can be probed and
+// decoded, PSNR is computed from the normalized 8-bit RGBA buffers on the
+// worker thread; decode failure does not hide the hex view.
 //
 // Heavy work runs off the UI thread. The UI thread only pumps jobs, applies
 // finished results and draws the hex editors.
@@ -37,6 +38,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <thread>
@@ -52,15 +54,13 @@ namespace Application
     {
         std::string path;
         bool reuse = false;                 // reuse the pane's cached result
-        bool loaded = false;                // file decoded successfully
-        std::string error;                  // failure description
-        int fmt = Format::IMAGE_FORMAT_NONE;
+        bool fileLoaded = false;            // raw bytes read successfully
+        std::string error;                  // file read failure description
 
-        Image::Mat ori;                     // original-format data (hex view)
-        Image::Mat rgba;                    // normalized 8-bit RGBA (PSNR)
+        std::vector<unsigned char> bytes;   // raw file bytes (hex view)
+        Image::Mat rgba;                    // decoded RGBA (PSNR, optional)
         int width = 0;
         int height = 0;
-        size_t binarySize = 0;              // bytes shown in the hex editor
     };
 
     struct CompareJob
@@ -83,13 +83,12 @@ namespace Application
     struct ComparePane
     {
         std::string path;                   // selected file ("" = none)
-        std::string error;                  // last load failure ("" = ok)
-        int fmt = Format::IMAGE_FORMAT_NONE;
-        Image::Mat ori;                     // original-format data (hex view)
-        Image::Mat rgba;                    // normalized 8-bit RGBA (PSNR)
+        std::string error;                  // file read failure ("" = ok)
+        bool fileLoaded = false;            // raw bytes available
+        std::vector<unsigned char> bytes;   // raw file bytes (hex view)
+        Image::Mat rgba;                    // decoded RGBA (PSNR, optional)
         int width = 0;
         int height = 0;
-        size_t binarySize = 0;
         std::vector<char> pathBuf{ '\0' };  // read-only path field storage
 
         MemoryEditor mem;                   // independent read-only hex editor
@@ -202,24 +201,41 @@ namespace Application
         return dst;
     }
 
-    // Byte size of a pane's original-format buffer (for the hex view).
-    static size_t BinarySize(const Image::Mat& ori, int fmt)
+    // Read the complete file exactly as stored on disk.  The hex view must
+    // not depend on image probing/decoding, so unknown or headerless files can
+    // always be compared byte-for-byte.
+    static bool ReadFileBytes(const std::string& path,
+        std::vector<unsigned char>& bytes, std::string& error)
     {
-        if (ori.Empty())
-            return 0;
+        bytes.clear();
+        error.clear();
 
-        int actualFmt = ori.Format();
-        if (actualFmt == Format::IMAGE_FORMAT_NONE)
-            actualFmt = fmt;
-
-        if (actualFmt != Format::IMAGE_FORMAT_NONE)
+        std::ifstream file(path.c_str(), std::ios::binary | std::ios::ate);
+        if (!file)
         {
-            unsigned int sz = Format::CalculateImageSize(
-                (unsigned)ori.Cols(), (unsigned)ori.Rows(), actualFmt);
-            if (sz != 0)
-                return (size_t)sz;
+            error = _T("Failed to open file");
+            return false;
         }
-        return (size_t)ori.Step() * (size_t)ori.Rows();
+
+        const std::streamoff size = file.tellg();
+        if (size < 0)
+        {
+            error = _T("Failed to read file size");
+            return false;
+        }
+
+        file.seekg(0, std::ios::beg);
+        if (size > 0)
+        {
+            bytes.resize(static_cast<size_t>(size));
+            if (!file.read(reinterpret_cast<char*>(bytes.data()), size))
+            {
+                bytes.clear();
+                error = _T("Failed to read file");
+                return false;
+            }
+        }
+        return true;
     }
 
     static CompareTab* FindTab(CompareContext* cmp, uint64_t id)
@@ -251,13 +267,12 @@ namespace Application
 
     static void ClearPaneResult(ComparePane& p)
     {
-        p.ori = Image::Mat();
+        p.fileLoaded = false;
+        p.bytes.clear();
         p.rgba = Image::Mat();
-        p.fmt = Format::IMAGE_FORMAT_NONE;
         p.error.clear();
         p.width = 0;
         p.height = 0;
-        p.binarySize = 0;
     }
 
     static void ClearTabResult(CompareTab& tab)
@@ -272,7 +287,7 @@ namespace Application
     static bool HasPaneResult(const ComparePane& p)
     {
         return !p.path.empty() &&
-            (!p.ori.Empty() || !p.rgba.Empty() || !p.error.empty());
+            (p.fileLoaded || !p.rgba.Empty() || !p.error.empty());
     }
 
     // Stop the running worker. When wait is false the thread is parked in the
@@ -328,27 +343,28 @@ namespace Application
         if (p.reuse || p.path.empty() || cancel.load())
             return;
 
-        Image::Mat display;
-        Image::Mat ori;
-        int fmt = Format::IMAGE_FORMAT_NONE;
-        std::string error;
-
-        if (!LoadImageFileForCompare(p.path, &display, &ori, &fmt, &error))
+        // Hex view: raw bytes are independent of image probing.  A file that
+        // fails to decode can still be compared byte-for-byte.
+        std::string readError;
+        if (!ReadFileBytes(p.path, p.bytes, readError))
         {
-            p.loaded = false;
-            p.error = error.empty() ? std::string(_T("Load failed")) : error;
-            p.fmt = fmt;
-            p.ori = ori;
-            p.binarySize = BinarySize(p.ori, p.fmt);
+            p.fileLoaded = false;
+            p.error = readError.empty() ? std::string(_T("Load failed"))
+                : readError;
             return;
         }
+        p.fileLoaded = true;
 
-        p.loaded = true;
-        p.fmt = fmt;
-        p.ori = ori.IsContinuous() ? ori : ori.Clone();
-        p.binarySize = BinarySize(p.ori, p.fmt);
+        if (cancel.load())
+            return;
+
+        // PSNR is optional: only when the file probes/decodes successfully.
+        Image::Mat display;
+        std::string loadError;
+        if (!LoadImageFileForCompare(p.path, &display, NULL, NULL, &loadError))
+            return;
+
         p.rgba = ToRgbaMat(display);
-
         if (!p.rgba.Empty())
         {
             p.width = p.rgba.Cols();
@@ -370,26 +386,22 @@ namespace Application
         if (HasPaneResult(tab.a))
         {
             job->a.reuse = true;
-            job->a.loaded = tab.a.error.empty();
+            job->a.fileLoaded = tab.a.fileLoaded;
             job->a.error = tab.a.error;
-            job->a.fmt = tab.a.fmt;
-            job->a.ori = tab.a.ori;
+            job->a.bytes = tab.a.bytes;
             job->a.rgba = tab.a.rgba;
             job->a.width = tab.a.width;
             job->a.height = tab.a.height;
-            job->a.binarySize = tab.a.binarySize;
         }
         if (HasPaneResult(tab.b))
         {
             job->b.reuse = true;
-            job->b.loaded = tab.b.error.empty();
+            job->b.fileLoaded = tab.b.fileLoaded;
             job->b.error = tab.b.error;
-            job->b.fmt = tab.b.fmt;
-            job->b.ori = tab.b.ori;
+            job->b.bytes = tab.b.bytes;
             job->b.rgba = tab.b.rgba;
             job->b.width = tab.b.width;
             job->b.height = tab.b.height;
-            job->b.binarySize = tab.b.binarySize;
         }
 
         tab.job = job;
@@ -432,15 +444,14 @@ namespace Application
         tab.dirty = false;
     }
 
-    static void ApplyPane(ComparePane& pane, const PaneJob& job)
+    static void ApplyPane(ComparePane& pane, PaneJob& job)
     {
-        pane.ori = job.ori;
+        pane.fileLoaded = job.fileLoaded;
+        pane.bytes = std::move(job.bytes);
         pane.rgba = job.rgba;
-        pane.fmt = job.fmt;
         pane.width = job.width;
         pane.height = job.height;
-        pane.binarySize = job.binarySize;
-        pane.error = job.loaded ? std::string() : job.error;
+        pane.error = job.error;
     }
 
     static void ReapJob(CompareContext* cmp, CompareTab& tab)
@@ -457,7 +468,7 @@ namespace Application
             ApplyPane(tab.a, job->a);
             ApplyPane(tab.b, job->b);
 
-            tab.valid = job->a.loaded && job->b.loaded;
+            tab.valid = job->a.fileLoaded && job->b.fileLoaded;
             tab.sizeMatch = job->sizeMatch;
             tab.psnrValid = job->psnrValid;
             tab.psnr = job->psnr;
@@ -544,7 +555,7 @@ namespace Application
 
     static bool PaneHasHex(const ComparePane& p)
     {
-        return p.error.empty() && !p.ori.Empty() && p.binarySize > 0;
+        return p.fileLoaded && !p.bytes.empty();
     }
 
     static bool RectContains(const ImVec2& min, const ImVec2& max,
@@ -570,7 +581,7 @@ namespace Application
         }
         else if (PaneHasHex(pane))
         {
-            pane.mem.DrawContents(pane.ori.Data(), pane.binarySize);
+            pane.mem.DrawContents(pane.bytes.data(), pane.bytes.size());
         }
         else
         {
@@ -608,7 +619,7 @@ namespace Application
         }
         if (tab.a.rgba.Empty() || tab.b.rgba.Empty())
         {
-            ImGui::TextUnformatted(_T("PSNR: N/A (image not loaded)"));
+            ImGui::TextUnformatted(_T("PSNR: N/A (image could not be decoded; hex comparison is still available)"));
         }
         else if (!tab.sizeMatch)
         {

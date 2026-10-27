@@ -218,7 +218,7 @@ namespace Application
         int width;
         int height;
         int format;
-        bool hasProbed;
+        bool allowProbeFallback;
         unsigned long fileSize;
     };
 
@@ -227,7 +227,7 @@ namespace Application
     {
         p->imgCtx->loadResult = LoadImageDataAsync(
             p->path, p->width, p->height,
-            p->format, p->hasProbed, p->fileSize);
+            p->format, p->allowProbeFallback, p->fileSize);
 
         AsyncDoneSignal(p->imgCtx->loadComplete);
         delete p;
@@ -238,7 +238,7 @@ namespace Application
     // ========================================================================
     AsyncLoadResult LoadImageDataAsync(
         std::string path, int width, int height,
-        int format, bool /*hasProbed*/, unsigned long fileSize)
+        int format, bool allowProbeFallback, unsigned long fileSize)
     {
         AsyncLoadResult result;
         result.success = false;
@@ -253,7 +253,7 @@ namespace Application
         int errorCode = IMAGE_ERROR_OK;
         std::string errorMessage;
         Image::Mat src = ReadSourceImage(path, format, width, height,
-            expectSize, errorCode, errorMessage);
+            expectSize, errorCode, errorMessage, allowProbeFallback);
         if (src.Empty())
         {
             result.errorCode = errorCode;
@@ -310,10 +310,22 @@ namespace Application
             return false;
         }
 
+        if (imgCtx->needsManualSettings)
+            return false;
+
+        // A raw format needs explicit dimensions.  This is the state right
+        // after a failed probe: the window exists but waits for the user.
+        if (!Format::IsNormalFormat(imgCtx->format) &&
+            (imgCtx->width <= 0 || imgCtx->height <= 0))
+        {
+            return false;
+        }
+
         // Kick off async load if not already running
         if (!imgCtx->isLoading)
         {
             imgCtx->isLoading = true;
+            imgCtx->cancelLoad = false;
             AsyncDoneReset(imgCtx->loadComplete);
 
             // Build parameter block (freed by thread proc)
@@ -323,7 +335,9 @@ namespace Application
             params->width = imgCtx->width;
             params->height = imgCtx->height;
             params->format = imgCtx->format;
-            params->hasProbed = imgCtx->hasImageProbed;
+            // The viewer must use the exact probed/manual values.  A silent
+            // re-probe would override the dimensions the user just typed.
+            params->allowProbeFallback = false;
             params->fileSize = imgCtx->fileSize;
 
             imgCtx->loadThread = std::thread(LoadThreadProc, params);
@@ -358,6 +372,16 @@ namespace Application
 
             auto result = imgCtx->loadResult;
             imgCtx->isLoading = false;
+
+            // A manual width/height/format edit superseded this job while it
+            // was still running.  Drop the stale result and let the next
+            // frame start a fresh load with the new values.
+            if (imgCtx->cancelLoad)
+            {
+                imgCtx->cancelLoad = false;
+                imgCtx->loadResult = AsyncLoadResult();
+                continue;
+            }
 
             if (result.success)
             {
@@ -401,7 +425,7 @@ namespace Application
             (Image::ImProbe(path, width, height, channels, format, fileSize) == 0);
 
         AsyncLoadResult result = LoadImageDataAsync(path, width, height,
-            probed ? format : Format::IMAGE_FORMAT_NONE, probed, fileSize);
+            probed ? format : Format::IMAGE_FORMAT_NONE, false, fileSize);
 
         if (!result.success)
         {

@@ -28,7 +28,8 @@ namespace Application
     // ------------------------------------------------------------------------
     Image::Mat ReadSourceImage(const std::string& path,
         int inFormat, int width, int height, unsigned long expectedFileSize,
-        int& errorCode, std::string& errorMessage);
+        int& errorCode, std::string& errorMessage,
+        bool allowProbeFallback = true);
 
     Image::Mat ConvertImageMat(Image::Mat& src, int dstFormat,
         int& errorCode, std::string& errorMessage);

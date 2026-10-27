@@ -164,6 +164,78 @@ TEST(ImageCore, MatYuvAllocUpperBound)
     EXPECT_EQ(std::memcmp(c416.Data(), m416.Data(), need416), 0);
 }
 
+// ---------- External raw/YUV buffers (non-dense formats) ----------
+
+TEST(ImageCore, MatExternalNv12CopiesExactSize)
+{
+    const int w = 6, h = 4;
+    const unsigned actual = CalculateImageSize(w, h, IMAGE_FORMAT_NV12);
+    ASSERT_EQ(actual, 36u);
+
+    std::vector<unsigned char> buf(actual);
+    fillPattern(buf, 9);
+
+    Mat m(w, h, IMAGE_FORMAT_NV12, buf.data());
+    EXPECT_EQ(m.Format(), static_cast<int>(IMAGE_FORMAT_NV12));
+    EXPECT_EQ(m.Rows(), h);
+    EXPECT_EQ(m.Cols(), w);
+    EXPECT_EQ(m.Channels(), 2);
+    EXPECT_NE(m.Data(), buf.data());
+    EXPECT_EQ(std::memcmp(m.Data(), buf.data(), actual), 0);
+
+    // The source must be copied: mutating it cannot change the Mat.
+    buf[0] ^= 0xFF;
+    EXPECT_NE(m.Data()[0], buf[0]);
+
+    Mat c = m.Clone();
+    EXPECT_EQ(c.Format(), static_cast<int>(IMAGE_FORMAT_NV12));
+    EXPECT_NE(c.Data(), m.Data());
+    EXPECT_EQ(std::memcmp(c.Data(), m.Data(), actual), 0);
+}
+
+TEST(ImageCore, MatExternalI420CopiesExactSize)
+{
+    const int w = 6, h = 4;
+    const unsigned actual = CalculateImageSize(w, h, IMAGE_FORMAT_I420);
+    ASSERT_EQ(actual, 36u);
+
+    std::vector<unsigned char> buf(actual);
+    fillPattern(buf, 17);
+
+    Mat m(w, h, IMAGE_FORMAT_I420, buf.data());
+    EXPECT_EQ(m.Format(), static_cast<int>(IMAGE_FORMAT_I420));
+    EXPECT_NE(m.Data(), buf.data());
+    EXPECT_EQ(std::memcmp(m.Data(), buf.data(), actual), 0);
+
+    Mat c = m.Clone();
+    EXPECT_NE(c.Data(), m.Data());
+    EXPECT_EQ(std::memcmp(c.Data(), m.Data(), actual), 0);
+}
+
+TEST(ImageCore, MatExternalY16CopiesExactSize)
+{
+    const int w = 5, h = 3;
+    const unsigned actual = CalculateImageSize(w, h, IMAGE_FORMAT_Y16);
+    ASSERT_EQ(actual, 30u);     // 5*3*2 bytes
+
+    std::vector<unsigned char> buf(actual);
+    fillPattern(buf, 23);
+
+    Mat m(w, h, IMAGE_FORMAT_Y16, buf.data());
+    EXPECT_EQ(m.Format(), static_cast<int>(IMAGE_FORMAT_Y16));
+    EXPECT_EQ(m.Depth(), CV_16S);
+    const unsigned char* mBytes = reinterpret_cast<const unsigned char*>(
+        m.GetEigenMatrix<int16_t>().data());
+    EXPECT_NE(mBytes, buf.data());
+    EXPECT_EQ(std::memcmp(mBytes, buf.data(), actual), 0);
+
+    Mat c = m.Clone();
+    const unsigned char* cBytes = reinterpret_cast<const unsigned char*>(
+        c.GetEigenMatrix<int16_t>().data());
+    EXPECT_NE(cBytes, mBytes);
+    EXPECT_EQ(std::memcmp(cBytes, mBytes, actual), 0);
+}
+
 // ---------- PPM P4 / P6 round trips ----------
 
 TEST(ImageCore, PpmP4RoundTrip)
@@ -239,6 +311,38 @@ TEST(ImageCore, ImReadOwnsBuffer)
     EXPECT_EQ(std::memcmp(a.Data(), src.data(), src.size()), 0);
     EXPECT_NE(a.Data(), b.Data());
     remove("test_imread.ppm");
+}
+
+TEST(ImageCore, ImReadRawNv12NoOverread)
+{
+    const int w = 6, h = 4;
+    const unsigned actual = CalculateImageSize(w, h, IMAGE_FORMAT_NV12);
+    ASSERT_EQ(actual, 36u);
+
+    std::vector<unsigned char> src(actual);
+    fillPattern(src, 11);
+
+    {
+        std::ofstream out("test_nv12_exact.yuv", std::ios::binary);
+        ASSERT_TRUE(out.good());
+        out.write(reinterpret_cast<const char*>(src.data()),
+            static_cast<std::streamsize>(src.size()));
+    }
+
+    Mat m = ImRead("test_nv12_exact.yuv", w, h, IMAGE_FORMAT_NV12);
+    ASSERT_FALSE(m.Empty());
+    EXPECT_EQ(m.Rows(), h);
+    EXPECT_EQ(m.Cols(), w);
+    EXPECT_EQ(m.Channels(), 2);
+    EXPECT_EQ(m.Format(), static_cast<int>(IMAGE_FORMAT_NV12));
+    EXPECT_EQ(std::memcmp(m.Data(), src.data(), src.size()), 0);
+
+    Mat c = m.Clone();
+    EXPECT_FALSE(c.Empty());
+    EXPECT_NE(c.Data(), m.Data());
+    EXPECT_EQ(std::memcmp(c.Data(), m.Data(), src.size()), 0);
+
+    remove("test_nv12_exact.yuv");
 }
 
 // ---------- Gray + alpha decode must expand to RGBA (no over-read) ----------

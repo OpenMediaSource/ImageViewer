@@ -29,7 +29,7 @@ namespace Application
 
     Image::Mat ReadSourceImage(const std::string& path,
         int inFormat, int width, int height, unsigned long expectedFileSize,
-        int& errorCode, std::string& errorMessage)
+        int& errorCode, std::string& errorMessage, bool allowProbeFallback)
     {
         // Serializes the library's function-static decode buffers (XbmRead,
         // QoiRead, raw ImRead) across the open worker threads and the batch
@@ -57,7 +57,7 @@ namespace Application
             img = Image::ImRead(path, width, height, inFormat);
         }
 
-        if (img.Empty())
+        if (img.Empty() && allowProbeFallback)
         {
             // Probe fallback — only raw pixel formats have a fixed raw size;
             // re-reading file formats (PNG/JPEG/XBM/HDR/SVG, ...) through the

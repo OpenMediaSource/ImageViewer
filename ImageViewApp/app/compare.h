@@ -3,11 +3,12 @@
 
 // Image Compare window — tabbed hex comparison.
 //
-// Each tab owns two panes (left = A, right = B). A pane loads its own image
-// file via a file picker (or drag-and-drop) and shows the original-format
-// bytes in a read-only hex editor; no image preview is rendered. Tabs can be
-// added and closed independently. The bottom line reports the PSNR between
-// the two decoded RGBA buffers.
+// Each tab owns two panes (left = A, right = B). A pane loads its own file
+// via a file picker (or drag-and-drop) and shows the raw file bytes in a
+// read-only hex editor; no image preview is rendered. Tabs can be added and
+// closed independently. When the file can also be probed and decoded, the
+// bottom line reports the PSNR between the two decoded RGBA buffers;
+// otherwise the hex view still works and PSNR shows N/A.
 //
 // Only existing ImageViewLib interfaces are used (CalcPSNR, Mat access);
 // file/std handling lives in the app layer.

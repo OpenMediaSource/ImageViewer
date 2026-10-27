@@ -89,6 +89,7 @@ namespace Image
             virtual int Cols() const = 0;                 // Number of cols (original, without channels)
             virtual int Channels() const = 0;
             virtual size_t ElemSize() const = 0;          // Bytes per pixel = channels * DepthSize
+            virtual size_t ByteSize() const = 0;          // Total bytes held by the matrix storage
         };
 
         // Templated implementation holding an Eigen matrix (row-major)
@@ -156,6 +157,10 @@ namespace Image
             int Cols() const override { return cols_; }
             int Channels() const override { return channels_; }
             size_t ElemSize() const override { return sizeof(T) * channels_; }
+            size_t ByteSize() const override
+            {
+                return static_cast<size_t>(data.size()) * sizeof(T);
+            }
         };
 
         // ----- Member variables -----
@@ -184,6 +189,23 @@ namespace Image
             return static_cast<int>((cap + pix - 1) / pix);
         }
 
+        // Exact byte count of a raw/YUV pixel buffer. Returns 0 for file
+        // formats, IMAGE_FORMAT_NONE and unsupported dimensions.
+        static size_t FormatByteSize(int cols, int rows, int format) {
+            if (cols <= 0 || rows <= 0 ||
+                format == IMAGE_FORMAT_NONE || Format::IsNormalFormat(format))
+                return 0;
+            return Format::CalculateImageSize(
+                static_cast<unsigned>(cols), static_cast<unsigned>(rows), format);
+        }
+
+        static size_t MatrixByteSize(int cols, int rows, int channels, int depth) {
+            if (cols <= 0 || rows <= 0 || channels <= 0)
+                return 0;
+            return static_cast<size_t>(cols) * static_cast<size_t>(rows) *
+                static_cast<size_t>(channels) * DepthSize(depth);
+        }
+
     public:
         // ----- Constructors -----
         // Default: empty matrix
@@ -210,24 +232,70 @@ namespace Image
             step_ = static_cast<int>(cols * channels * DepthSize(depth));
         }
 
-        // Constructor using external data pointer (no copy, no ownership)
+        // Constructor using external data pointer.
+        //
+        // Dense formats (actual pixel bytes == rows*cols*channels*elem)
+        // wrap the caller's buffer without copying.  Non-dense formats
+        // (NV12/I420/Y16/BAYER/... where CalculateImageSize() differs from
+        // the interleaved matrix size) copy only the exact format byte count
+        // into owned storage.  Wrapping those directly makes Eigen map a
+        // larger matrix than the source buffer and reads past its end.
         Mat(int cols, int rows,int format, void* external_data)
             : offsetRow_(0), offsetCol_(0), rows_(rows), cols_(cols),depth_(static_cast<int>(FormatDepth(format))),
              channels_(static_cast<int>(FormatChannels(format))),format_(format) {
             if (!external_data)
                 throw std::runtime_error("Null external data pointer");
-            if (depth_ == CV_8U)
-                dataPtr_ = std::make_shared<DataImpl<uint8_t>>(rows_, cols_, channels_, static_cast<uint8_t*>(external_data));
-            else if (depth_ == CV_16S)
-                dataPtr_ = std::make_shared<DataImpl<int16_t>>(rows_, cols_, channels_, static_cast<int16_t*>(external_data));
-            else if (depth_ == CV_32S)
-                dataPtr_ = std::make_shared<DataImpl<int32_t>>(rows_, cols_, channels_, static_cast<int32_t*>(external_data));
-            else if (depth_ == CV_32F)
-                dataPtr_ = std::make_shared<DataImpl<float>>(rows_, cols_, channels_, static_cast<float*>(external_data));
-            else if (depth_ == CV_64F)
-                dataPtr_ = std::make_shared<DataImpl<double>>(rows_, cols_, channels_, static_cast<double*>(external_data));
+
+            const size_t actualBytes = FormatByteSize(cols_, rows_, format_);
+            const size_t matrixBytes = MatrixByteSize(cols_, rows_, channels_, depth_);
+            const bool needsOwnedCopy =
+                actualBytes != 0 && actualBytes != matrixBytes;
+
+            if (!needsOwnedCopy)
+            {
+                if (depth_ == CV_8U)
+                    dataPtr_ = std::make_shared<DataImpl<uint8_t>>(cols_, rows_, channels_, static_cast<uint8_t*>(external_data));
+                else if (depth_ == CV_16S)
+                    dataPtr_ = std::make_shared<DataImpl<int16_t>>(cols_, rows_, channels_, static_cast<int16_t*>(external_data));
+                else if (depth_ == CV_32S)
+                    dataPtr_ = std::make_shared<DataImpl<int32_t>>(cols_, rows_, channels_, static_cast<int32_t*>(external_data));
+                else if (depth_ == CV_32F)
+                    dataPtr_ = std::make_shared<DataImpl<float>>(cols_, rows_, channels_, static_cast<float*>(external_data));
+                else if (depth_ == CV_64F)
+                    dataPtr_ = std::make_shared<DataImpl<double>>(cols_, rows_, channels_, static_cast<double*>(external_data));
+                else
+                    throw std::runtime_error("Unsupported depth");
+            }
             else
-                throw std::runtime_error("Unsupported depth");
+            {
+                const size_t elemSize = DepthSize(depth_);
+                const size_t pixels = static_cast<size_t>(cols_) * static_cast<size_t>(rows_);
+                int allocChannels = channels_;
+                if (elemSize != 0 && pixels != 0 && actualBytes > matrixBytes)
+                {
+                    const size_t neededChannels =
+                        (actualBytes + pixels * elemSize - 1) / (pixels * elemSize);
+                    if (neededChannels > static_cast<size_t>(allocChannels))
+                        allocChannels = static_cast<int>(neededChannels);
+                }
+
+                if (depth_ == CV_8U)
+                    dataPtr_ = std::make_shared<DataImpl<uint8_t>>(cols_, rows_, allocChannels);
+                else if (depth_ == CV_16S)
+                    dataPtr_ = std::make_shared<DataImpl<int16_t>>(cols_, rows_, allocChannels);
+                else if (depth_ == CV_32S)
+                    dataPtr_ = std::make_shared<DataImpl<int32_t>>(cols_, rows_, allocChannels);
+                else if (depth_ == CV_32F)
+                    dataPtr_ = std::make_shared<DataImpl<float>>(cols_, rows_, allocChannels);
+                else if (depth_ == CV_64F)
+                    dataPtr_ = std::make_shared<DataImpl<double>>(cols_, rows_, allocChannels);
+                else
+                    throw std::runtime_error("Unsupported depth");
+
+                if (dataPtr_->ByteSize() < actualBytes)
+                    throw std::runtime_error("External image buffer is too small");
+                std::memcpy(dataPtr_->Ptr(), external_data, actualBytes);
+            }
             step_ = static_cast<int>(cols * channels_ * DepthSize(depth_));
         }
         // Construct an owning Mat from a format tag.
@@ -357,6 +425,30 @@ namespace Image
                 std::memcpy(result.dataPtr_->Ptr(), dataPtr_->Ptr(), actual);
                 return result;
             }
+
+            // Non-YUV formats whose real pixel buffer is smaller than the
+            // interleaved matrix size (Y16, BAYER16, RGB565, ...): copy the
+            // exact format byte count instead of rows*step bytes.  The row
+            // loop below would otherwise read past the source allocation.
+            const size_t actualBytes = FormatByteSize(cols_, rows_, format_);
+            const size_t matrixBytes = MatrixByteSize(cols_, rows_, channels_, depth_);
+            if (actualBytes != 0 && actualBytes != matrixBytes)
+            {
+                if (offsetRow_ != 0 || offsetCol_ != 0)
+                {
+                    assert(false && "Mat::clone: non-dense clone requires a continuous source");
+                    return Mat();
+                }
+                Mat result(cols_, rows_, static_cast<ImgFormat>(format_));
+                if (result.Empty() || result.dataPtr_->ByteSize() < actualBytes)
+                {
+                    assert(false && "Mat::clone: unable to allocate non-dense copy");
+                    return Mat();
+                }
+                std::memcpy(result.dataPtr_->Ptr(), dataPtr_->Ptr(), actualBytes);
+                return result;
+            }
+
             Mat result(cols_, rows_, channels_, depth_);
             result.format_ = format_;
             size_t rowBytes = cols_ * channels_ * DepthSize(depth_);

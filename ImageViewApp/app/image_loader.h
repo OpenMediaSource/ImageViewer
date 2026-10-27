@@ -74,7 +74,7 @@ namespace Application
         int height = 240;
         int channels = 4;
         int format = Format::IMAGE_FORMAT_RGBA;
-        unsigned long fileSize;
+        unsigned long fileSize = 0;
         ImGuiImage::State zoomState;
         GLuint textureId = 0;
         GLuint demoTextureId = 0;
@@ -82,6 +82,13 @@ namespace Application
         bool hasImageLoaded = false;
         bool hasImageChecked = false;
         bool hasImageProbed = false;
+        // ImProbe failed: wait for the user to enter width/height/format in
+        // the image window menu bar before starting a load.
+        bool needsManualSettings = false;
+        // Set by the UI when width/height/format changed while a load was
+        // running.  PollAsyncLoads drops the stale result instead of
+        // overwriting the user's values.
+        bool cancelLoad = false;
         //image info value
         Image::Mat oriImage;//image original data read from file
         Image::Mat image;
@@ -121,6 +128,12 @@ namespace Application
         FmtTransJob fmtTrans;
         FmtTransResult fmtTransResult;
         std::vector<int> supportedFormats;
+
+        ~ImageContext()
+        {
+            if (loadThread.joinable())
+                loadThread.join();
+        }
     };
 
     // ------------------------------------------------------------------------
@@ -141,7 +154,7 @@ namespace Application
     // ------------------------------------------------------------------------
     AsyncLoadResult LoadImageDataAsync(
         std::string path, int width, int height,
-        int format, bool hasProbed, unsigned long fileSize);
+        int format, bool allowProbeFallback, unsigned long fileSize);
 
     // Entry point: dispatch async load if needed. Returns true if image is
     // already loaded and ready to display.
