@@ -29,6 +29,14 @@ static void fillPattern(std::vector<unsigned char>& buf, int seed)
         buf[i] = static_cast<unsigned char>((i * 7 + seed) & 0xFF);
 }
 
+static std::string sourceImagePath(const char* name)
+{
+    std::string file = __FILE__;
+    size_t slash = file.find_last_of("/\\");
+    std::string dir = (slash == std::string::npos) ? "." : file.substr(0, slash);
+    return dir + "/../../../resource/testImage/" + name;
+}
+
 // ---------- Mat::Clone() ----------
 
 TEST(ImageCore, MatCloneInterleaved8U)
@@ -493,6 +501,41 @@ TEST(ImageCore, HdrProbeAndRead)
     EXPECT_GT(sum, 0);
     EXPECT_LT(sum, static_cast<long long>(w * h * 3) * 255);
     remove("test.hdr");
+}
+
+// ---------- TIFF-based RAW probe ----------
+
+TEST(ImageCore, ImProbeNefDetectsRaw)
+{
+    int pw = 0, ph = 0, pch = 0, pfmt = 0;
+    unsigned long psz = 0;
+    EXPECT_EQ(ImProbe(sourceImagePath("test_lotus.NEF"),
+        pw, ph, pch, pfmt, psz), 0);
+    EXPECT_EQ(pfmt, static_cast<int>(IMAGE_FORMAT_RAW));
+}
+
+TEST(ImageCore, ImProbeTiffStaysTiff)
+{
+    int pw = 0, ph = 0, pch = 0, pfmt = 0;
+    unsigned long psz = 0;
+    EXPECT_EQ(ImProbe(sourceImagePath("test_lake.tiff"),
+        pw, ph, pch, pfmt, psz), 0);
+    EXPECT_EQ(pfmt, static_cast<int>(IMAGE_FORMAT_TIFF));
+}
+
+TEST(ImageCore, ImReadNefDecodes)
+{
+    if (!IsFormatReadable(IMAGE_FORMAT_RAW))
+    {
+        RecordProperty("skipped", true);
+        return;
+    }
+
+    Mat m = ImRead(sourceImagePath("test_lotus.NEF"));
+    ASSERT_FALSE(m.Empty());
+    EXPECT_GT(m.Cols(), 0);
+    EXPECT_GT(m.Rows(), 0);
+    EXPECT_EQ(m.Channels(), 3);
 }
 
 // ---------- SVG probe + read (nanosvg rasterization) ----------

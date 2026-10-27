@@ -33,6 +33,7 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <cctype>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -1714,6 +1715,30 @@ namespace imageinfo {
     }
 
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    inline Format GuessFormatFromFileExtension(const std::string& filename) {
+        size_t lastSlash = filename.find_last_of("/\\");
+        size_t lastDot = filename.find_last_of('.');
+        if (lastDot == std::string::npos ||
+            (lastSlash != std::string::npos && lastDot < lastSlash)) {
+            return kFormatUnknown;
+        }
+        std::string ext = filename.substr(lastDot + 1);
+        std::transform(ext.begin(), ext.end(), ext.begin(),
+            [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+
+        if (ext == "tif" || ext == "tiff") {
+            return kFormatTiff;
+        }
+        if (ext == "raw" || ext == "arw" || ext == "cr2" || ext == "cr3" ||
+            ext == "dng" || ext == "nef" || ext == "orf" || ext == "rw2" ||
+            ext == "srw" || ext == "pef" || ext == "raf" || ext == "crw") {
+            return kFormatRaw;
+        }
+        return kFormatUnknown;
+    }
+
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     // -----------------------------------------------------------------------------
     // Main heuristic guessing function.
     // Tries common formats and checks if the data size matches a known resolution.
@@ -1725,8 +1750,12 @@ namespace imageinfo {
     // TIFF-based RAW (CR2, NEF, DNG, ARW, ORF, etc.) — same header as TIFF.
     // Distinguish from plain TIFF by checking IFD0 for camera-specific tags:
     // Make (271), Model (272), or MakerNote (0x927C).
-    if (buffer.Cmp(0, 4, "II\x1a\x00") || buffer.Cmp(0, 4, "MM\x00\x2a")) {
-        bool swapEndian = (buffer[0] == 0x4D);
+    const bool littleEndian = buffer.Cmp(0, 2, "II");
+    const bool bigEndian = buffer.Cmp(0, 2, "MM");
+    if (littleEndian || bigEndian) {
+        bool swapEndian = bigEndian;
+        if (buffer.ReadInt<uint16_t>(2, swapEndian) != 0x2A)
+            return false;
         auto offset = buffer.ReadInt<uint32_t>(4, swapEndian);
         if (uint64_t(length) >= uint64_t(offset) + 2) {
             buffer = ri.ReadBuffer(offset, 2);

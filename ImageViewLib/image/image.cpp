@@ -648,7 +648,8 @@ namespace Image
     int ImProbe(std::string path, int& width, int& height,int& channels, int& format, unsigned long& size)
     {
         int ret = -1;
-        auto info = imageinfo::Parse<imageinfo::FilePathReader>(path);
+        auto info = imageinfo::Parse<imageinfo::FilePathReader>(path,
+            imageinfo::GuessFormatFromFileExtension(path));
         width = info.GetSize().width;
         height = info.GetSize().height;
         channels = info.Channels();

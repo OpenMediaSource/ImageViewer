@@ -30,7 +30,8 @@ namespace ImageIO
     bool ImageReader::Load(const std::string& filename)
     {
         fileName_ = filename;
-        auto info = imageinfo::Parse<imageinfo::FilePathReader>(filename);
+        auto info = imageinfo::Parse<imageinfo::FilePathReader>(filename,
+            imageinfo::GuessFormatFromFileExtension(filename));
         format_ = info.GetFormat();
         if (format_ != imageinfo::kFormatUnknown) {
             width_  = info.GetSize().width;
