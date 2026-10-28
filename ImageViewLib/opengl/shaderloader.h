@@ -11,6 +11,9 @@ public:
     // Destructor: deletes the shader program
     ~ShaderLoader();
 
+    ShaderLoader(const ShaderLoader&) = delete;
+    ShaderLoader& operator=(const ShaderLoader&) = delete;
+
     // Activate the shader program
     void Use() const;
 
@@ -28,9 +31,9 @@ public:
     void SetMat4(const std::string& name, const float* value) const;
 
 private:
-    unsigned int programID_;
-    bool linked_;
-    mutable std::unordered_map<std::string, unsigned int> uniformLocationCache_;
+    unsigned int programID_ = 0;
+    bool linked_ = false;
+    mutable std::unordered_map<std::string, int> uniformLocationCache_;
 
     // Shared initialization: compile and link vertex + fragment shader source
     void Init(const std::string& vertexCode, const std::string& fragmentCode);
@@ -39,7 +42,7 @@ private:
     unsigned int CompileShader(unsigned int type, const std::string& source) const;
 
     // Helper to get the location of a uniform (cached)
-    unsigned int GetUniformLocation(const std::string& name) const;
+    int GetUniformLocation(const std::string& name) const;
 };
 
 #endif // SHADER_LOADER_H

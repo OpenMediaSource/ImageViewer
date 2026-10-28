@@ -88,7 +88,6 @@ def format_string_literal(content: str, indent: str) -> list:
         chunks = ['']
     return [f'{indent}"{escape_c_string(chunk)}"' for chunk in chunks]
 
-
 def generate_header_content(file_entries: list) -> str:
     """
     Generate the complete header file content as a string.
@@ -98,7 +97,7 @@ def generate_header_content(file_entries: list) -> str:
                       tuples.
 
     Returns:
-        A string containing the header guard, comments, and all const char* definitions.
+        A string containing the header guard, declarations, and lookup table type.
     """
     header_lines = [
         "#ifndef GENERATED_STRINGS_H",
@@ -106,29 +105,17 @@ def generate_header_content(file_entries: list) -> str:
         "",
         "/**",
         " * @file shaders_string.h",
-        " * @brief Automatically generated header containing shader sources as C strings.",
+        " * @brief Automatically generated declarations for shader sources.",
         " * @note Do not edit manually. Regenerate with the Python script.",
         " */",
-        "",
-        "#ifdef __cplusplus",
-        "extern \"C\" {",
-        "#endif",
         ""
     ]
 
     for relative_path, var_name, raw_content in file_entries:
-        # Create a static const char* variable (static to avoid multiple definition errors)
-        header_lines.append(f"static const char* {var_name} =")
-        header_lines.extend(format_string_literal(raw_content, "    "))
-        header_lines[-1] += ";"
-        header_lines.append("")  # empty line between variables
+        header_lines.append(f"extern const char {var_name}[];")
 
     header_lines.extend([
-        "#ifdef __cplusplus",
-        "}",
-        "#endif",
         "",
-        "#ifdef __cplusplus",
         "struct ShaderStringEntry",
         "{",
         "    const char* path;",
@@ -136,30 +123,59 @@ def generate_header_content(file_entries: list) -> str:
         "    const char* source;",
         "};",
         "",
-        "static const ShaderStringEntry shader_string_entries[] = {",
-    ])
-    for relative_path, var_name, _ in file_entries:
-        file_name = relative_path.rsplit('/', 1)[-1]
-        header_lines.append(
-            f'    {{ "{escape_c_string(relative_path)}", '
-            f'"{escape_c_string(file_name)}", {var_name} }},'
-        )
-    header_lines.extend([
-        "};",
-        "#endif",
+        "extern const ShaderStringEntry shader_string_entries[];",
+        "extern const unsigned int shader_string_entries_count;",
         "",
         "#endif /* GENERATED_STRINGS_H */"
     ])
 
     return "\n".join(header_lines)
 
-def process_folder(input_folder: str, output_header: str) -> None:
+
+def generate_source_content(file_entries: list) -> str:
     """
-    Walk through the input folder, read all files, and generate a header file.
+    Generate the single translation unit that owns all shader source strings.
+    """
+    source_lines = [
+        '#include "shaders_string.h"',
+        ""
+    ]
+
+    for relative_path, var_name, raw_content in file_entries:
+        source_lines.append(f"const char {var_name}[] =")
+        source_lines.extend(format_string_literal(raw_content, "    "))
+        source_lines[-1] += ";"
+        source_lines.append("")
+
+    source_lines.extend([
+        "const ShaderStringEntry shader_string_entries[] = {",
+    ])
+    for relative_path, var_name, _ in file_entries:
+        file_name = relative_path.rsplit('/', 1)[-1]
+        source_lines.append(
+            f'    {{ "{escape_c_string(relative_path)}", '
+            f'"{escape_c_string(file_name)}", {var_name} }},'
+        )
+    source_lines.extend([
+        "};",
+        "",
+        "const unsigned int shader_string_entries_count =",
+        "    sizeof(shader_string_entries) / sizeof(shader_string_entries[0]);",
+        ""
+    ])
+
+    return "\n".join(source_lines)
+
+
+def process_folder(input_folder: str, output_header: str, output_source: str) -> None:
+    """
+    Walk through the input folder, read all files, and generate a header and
+    a single source file containing the string definitions.
 
     Args:
         input_folder: Path to the folder containing source files.
         output_header: Path where the generated header will be written.
+        output_source: Path where the generated source will be written.
     """
     if not os.path.isdir(input_folder):
         print(f"Error: '{input_folder}' is not a valid directory.", file=sys.stderr)
@@ -226,17 +242,20 @@ def process_folder(input_folder: str, output_header: str) -> None:
     if not file_entries:
         print("No valid shader files found. Header file will be empty (still created).")
 
-    # Generate the header content
+    # Generate the header and source content
     file_entries.sort(key=lambda entry: entry[0])
     header_code = generate_header_content(file_entries)
+    source_code = generate_source_content(file_entries)
 
-    # Write the header file
     try:
         with open(output_header, 'w', encoding='utf-8') as f:
             f.write(header_code)
         print(f"\nHeader file successfully written to: {os.path.abspath(output_header)}")
+        with open(output_source, 'w', encoding='utf-8') as f:
+            f.write(source_code)
+        print(f"Source file successfully written to: {os.path.abspath(output_source)}")
     except Exception as e:
-        print(f"Error writing to '{output_header}': {e}", file=sys.stderr)
+        print(f"Error writing generated shader strings: {e}", file=sys.stderr)
         sys.exit(1)
 
 def main():
@@ -245,20 +264,20 @@ def main():
     Usage: python script.py <input_folder> [output_header]
     """
     if len(sys.argv) < 2:
-        print("Usage: python script.py <input_folder> [output_header]", file=sys.stderr)
-        print("Example: python script.py ./my_files ./shaders_string.h", file=sys.stderr)
+        print("Usage: python script.py <input_folder> [output_header] [output_source]",
+              file=sys.stderr)
+        print("Example: python script.py ./my_files ./shaders_string.h "
+              "./shaders_string.cpp", file=sys.stderr)
         sys.exit(1)
 
     input_folder = sys.argv[1]
-    if len(sys.argv) >= 3:
-        output_header = sys.argv[2]
-    else:
-        # Default output file name
-        output_header = "shaders_string.h"
+    output_header = sys.argv[2] if len(sys.argv) >= 3 else "shaders_string.h"
+    output_source = sys.argv[3] if len(sys.argv) >= 4 else "shaders_string.cpp"
 
     print(f"Input folder: {os.path.abspath(input_folder)}")
     print(f"Output header: {os.path.abspath(output_header)}")
-    process_folder(input_folder, output_header)
+    print(f"Output source: {os.path.abspath(output_source)}")
+    process_folder(input_folder, output_header, output_source)
     print("Done.")
 
 if __name__ == "__main__":

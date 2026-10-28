@@ -9,6 +9,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -161,6 +163,7 @@ struct Renderer
         for (size_t i = 0; i < samplers.size(); ++i) {
             const GLenum unit = static_cast<GLenum>(GL_TEXTURE0 + i);
             glActiveTexture(unit);
+            glBindSampler(static_cast<GLuint>(i), 0);
             glBindTexture(GL_TEXTURE_2D, samplers[i].texture);
             program.SetInt(samplers[i].uniform, static_cast<int>(i));
             GlLog("[Anime4K]   sampler[%zu] %s=texture:%u unit=%zu\n",
@@ -183,39 +186,91 @@ struct Renderer
 
 struct GlStateGuard
 {
-    GLint fbo = 0;
+    GLint drawFbo = 0;
+    GLint readFbo = 0;
     GLint program = 0;
     GLint vao = 0;
+    GLint arrayBuffer = 0;
+    GLint unpackPbo = 0;
+    GLint packPbo = 0;
     GLint activeTexture = GL_TEXTURE0;
-    GLint texture0 = 0;
+    std::vector<GLint> textures;
+    std::vector<GLint> samplers;
     GLint viewport[4] = { 0, 0, 0, 0 };
     GLint readBuffer = GL_BACK;
     GLint unpackAlignment = 4;
     GLint packAlignment = 4;
+    GLint unpackRowLength = 0;
+    GLint unpackSkipRows = 0;
+    GLint unpackSkipPixels = 0;
+    GLint unpackImageHeight = 0;
+    GLint unpackSkipImages = 0;
+    GLint packRowLength = 0;
+    GLint packSkipRows = 0;
+    GLint packSkipPixels = 0;
+    GLint packImageHeight = 0;
+    GLint packSkipImages = 0;
+    GLboolean colorMask[4] = { GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE };
+    GLint polygonMode[2] = { GL_FILL, GL_FILL };
     GLboolean srgb = GL_FALSE;
     GLboolean blend = GL_FALSE;
     GLboolean depth = GL_FALSE;
     GLboolean scissor = GL_FALSE;
     GLboolean cull = GL_FALSE;
+    GLboolean stencil = GL_FALSE;
+    GLboolean rasterizerDiscard = GL_FALSE;
+    GLboolean colorLogic = GL_FALSE;
+    GLboolean dither = GL_FALSE;
 
-    GlStateGuard()
+    explicit GlStateGuard(GLint unitCount)
     {
-        glGetIntegerv(GL_FRAMEBUFFER_BINDING, &fbo);
+        if (unitCount < 1) {
+            unitCount = 1;
+        }
+
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFbo);
+        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &readFbo);
         glGetIntegerv(GL_CURRENT_PROGRAM, &program);
         glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
+        glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &arrayBuffer);
+        glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpackPbo);
+        glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &packPbo);
         glGetIntegerv(GL_ACTIVE_TEXTURE, &activeTexture);
         glGetIntegerv(GL_VIEWPORT, viewport);
         glGetIntegerv(GL_READ_BUFFER, &readBuffer);
         glGetIntegerv(GL_UNPACK_ALIGNMENT, &unpackAlignment);
         glGetIntegerv(GL_PACK_ALIGNMENT, &packAlignment);
-        glActiveTexture(GL_TEXTURE0);
-        glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture0);
+        glGetIntegerv(GL_UNPACK_ROW_LENGTH, &unpackRowLength);
+        glGetIntegerv(GL_UNPACK_SKIP_ROWS, &unpackSkipRows);
+        glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &unpackSkipPixels);
+        glGetIntegerv(GL_UNPACK_IMAGE_HEIGHT, &unpackImageHeight);
+        glGetIntegerv(GL_UNPACK_SKIP_IMAGES, &unpackSkipImages);
+        glGetIntegerv(GL_PACK_ROW_LENGTH, &packRowLength);
+        glGetIntegerv(GL_PACK_SKIP_ROWS, &packSkipRows);
+        glGetIntegerv(GL_PACK_SKIP_PIXELS, &packSkipPixels);
+        glGetIntegerv(GL_PACK_IMAGE_HEIGHT, &packImageHeight);
+        glGetIntegerv(GL_PACK_SKIP_IMAGES, &packSkipImages);
+        glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);
+        glGetIntegerv(GL_POLYGON_MODE, polygonMode);
+
+        textures.resize(static_cast<size_t>(unitCount));
+        samplers.resize(static_cast<size_t>(unitCount));
+        for (GLint unit = 0; unit < unitCount; ++unit) {
+            glActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + unit));
+            glGetIntegerv(GL_TEXTURE_BINDING_2D, &textures[static_cast<size_t>(unit)]);
+            glGetIntegerv(GL_SAMPLER_BINDING, &samplers[static_cast<size_t>(unit)]);
+        }
         glActiveTexture(static_cast<GLenum>(activeTexture));
+
         srgb = glIsEnabled(GL_FRAMEBUFFER_SRGB);
         blend = glIsEnabled(GL_BLEND);
         depth = glIsEnabled(GL_DEPTH_TEST);
         scissor = glIsEnabled(GL_SCISSOR_TEST);
         cull = glIsEnabled(GL_CULL_FACE);
+        stencil = glIsEnabled(GL_STENCIL_TEST);
+        rasterizerDiscard = glIsEnabled(GL_RASTERIZER_DISCARD);
+        colorLogic = glIsEnabled(GL_COLOR_LOGIC_OP);
+        dither = glIsEnabled(GL_DITHER);
     }
 
     GlStateGuard(const GlStateGuard&) = delete;
@@ -223,22 +278,49 @@ struct GlStateGuard
 
     ~GlStateGuard()
     {
-        glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(fbo));
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, static_cast<GLuint>(drawFbo));
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, static_cast<GLuint>(readFbo));
         glReadBuffer(static_cast<GLenum>(readBuffer));
+        glBindBuffer(GL_ARRAY_BUFFER, static_cast<GLuint>(arrayBuffer));
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, static_cast<GLuint>(unpackPbo));
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, static_cast<GLuint>(packPbo));
+
         glPixelStorei(GL_UNPACK_ALIGNMENT, unpackAlignment);
         glPixelStorei(GL_PACK_ALIGNMENT, packAlignment);
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, unpackRowLength);
+        glPixelStorei(GL_UNPACK_SKIP_ROWS, unpackSkipRows);
+        glPixelStorei(GL_UNPACK_SKIP_PIXELS, unpackSkipPixels);
+        glPixelStorei(GL_UNPACK_IMAGE_HEIGHT, unpackImageHeight);
+        glPixelStorei(GL_UNPACK_SKIP_IMAGES, unpackSkipImages);
+        glPixelStorei(GL_PACK_ROW_LENGTH, packRowLength);
+        glPixelStorei(GL_PACK_SKIP_ROWS, packSkipRows);
+        glPixelStorei(GL_PACK_SKIP_PIXELS, packSkipPixels);
+        glPixelStorei(GL_PACK_IMAGE_HEIGHT, packImageHeight);
+        glPixelStorei(GL_PACK_SKIP_IMAGES, packSkipImages);
+
         glUseProgram(static_cast<GLuint>(program));
         glBindVertexArray(static_cast<GLuint>(vao));
         glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(texture0));
+        for (size_t unit = 0; unit < textures.size(); ++unit) {
+            glActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + unit));
+            glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(textures[unit]));
+            glBindSampler(static_cast<GLuint>(unit), static_cast<GLuint>(samplers[unit]));
+        }
         glActiveTexture(static_cast<GLenum>(activeTexture));
+
+        glColorMask(colorMask[0], colorMask[1], colorMask[2], colorMask[3]);
+        glPolygonMode(GL_FRONT, static_cast<GLenum>(polygonMode[0]));
+        glPolygonMode(GL_BACK, static_cast<GLenum>(polygonMode[1]));
 
         if (srgb) glEnable(GL_FRAMEBUFFER_SRGB); else glDisable(GL_FRAMEBUFFER_SRGB);
         if (blend) glEnable(GL_BLEND); else glDisable(GL_BLEND);
         if (depth) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
         if (scissor) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
         if (cull) glEnable(GL_CULL_FACE); else glDisable(GL_CULL_FACE);
+        if (stencil) glEnable(GL_STENCIL_TEST); else glDisable(GL_STENCIL_TEST);
+        if (rasterizerDiscard) glEnable(GL_RASTERIZER_DISCARD); else glDisable(GL_RASTERIZER_DISCARD);
+        if (colorLogic) glEnable(GL_COLOR_LOGIC_OP); else glDisable(GL_COLOR_LOGIC_OP);
+        if (dither) glEnable(GL_DITHER); else glDisable(GL_DITHER);
     }
 };
 
@@ -344,7 +426,7 @@ void EnableAnime4KDebugLog()
     std::call_once(once, []() {
         const char* value = std::getenv("IMAGEVIEW_GL_DEBUG");
         if (value == nullptr) {
-            GlSetDebugEnabled(true);
+            GlSetDebugEnabled(false);
             return;
         }
         const std::string flag = Lower(Trim(value));
@@ -480,7 +562,8 @@ bool GetPresetFiles(Preset preset, std::vector<std::string>& files)
 
 const ShaderStringEntry* FindShaderEntry(const std::string& name)
 {
-    for (const ShaderStringEntry& entry : shader_string_entries) {
+    for (unsigned int i = 0; i < shader_string_entries_count; ++i) {
+        const ShaderStringEntry& entry = shader_string_entries[i];
         if (name == entry.name) {
             return &entry;
         }
@@ -513,8 +596,11 @@ std::shared_ptr<const Anime4K::ShaderFile> LoadShader(const std::string& name,
         GlLog("[Anime4K] parse failed: %s: %s\n", name.c_str(), error.c_str());
         return nullptr;
     }
-    GlLog("[Anime4K] parse ok: %s passes=%zu\n",
-          name.c_str(), parsed.passes.size());
+    GlLog("[Anime4K] parse ok: %s passes=%zu warnings=%zu\n",
+          name.c_str(), parsed.passes.size(), parsed.warnings.size());
+    for (const std::string& warning : parsed.warnings) {
+        GlLog("[Anime4K] shader warning: %s\n", warning.c_str());
+    }
 
     auto result = std::make_shared<const Anime4K::ShaderFile>(std::move(parsed));
     std::lock_guard<std::mutex> lock(g_shaderCacheMutex);
@@ -591,6 +677,20 @@ struct CompiledProgram
     std::vector<std::string> samplers;
 };
 
+std::string ProgramCacheKey(const Anime4K::Pass& pass,
+                            const std::string& source)
+{
+    uint64_t hash = 14695981039346656037ull;
+    for (unsigned char ch : source) {
+        hash ^= ch;
+        hash *= 1099511628211ull;
+    }
+    char buffer[32] = { 0 };
+    std::snprintf(buffer, sizeof(buffer), "%016llx",
+                  static_cast<unsigned long long>(hash));
+    return "pass:" + pass.hook + ":" + buffer;
+}
+
 bool GetPassProgram(const Anime4K::Pass& pass, CompiledProgram& result,
                     std::string& error)
 {
@@ -600,22 +700,24 @@ bool GetPassProgram(const Anime4K::Pass& pass, CompiledProgram& result,
         return false;
     }
 
-    const std::string key = pass.name + "#" + std::to_string(pass.index);
+    const std::string key = ProgramCacheKey(pass, source);
     std::lock_guard<std::mutex> lock(g_programMutex);
     auto it = g_programs.find(key);
     if (it != g_programs.end()) {
-        GlLog("[Anime4K] program cache hit: %s\n", key.c_str());
+        GlLog("[Anime4K] program cache hit: %s (%s)\n",
+              key.c_str(), pass.name.c_str());
         result.program = it->second.get();
         result.samplers = samplers;
         return true;
     }
 
-    GlLog("[Anime4K] compile program: %s samplers=%zu\n",
-          key.c_str(), samplers.size());
+    GlLog("[Anime4K] compile program: %s (%s) samplers=%zu\n",
+          key.c_str(), pass.name.c_str(), samplers.size());
     auto program = std::make_unique<ShaderLoader>(default_content, source);
     if (!program->IsValid()) {
-        error = "failed to compile Anime4K shader " + key;
-        GlLog("[Anime4K] compile failed: %s\n", key.c_str());
+        error = "failed to compile Anime4K shader " + pass.name;
+        GlLog("[Anime4K] compile failed: %s (%s)\n",
+              key.c_str(), pass.name.c_str());
         return false;
     }
 
@@ -765,7 +867,8 @@ int EvaluateSize(const std::vector<std::string>& tokens,
     if (!Anime4K::EvalRpn(tokens, lookup, result, error)) {
         return 0;
     }
-    if (result < 1.0 || result > static_cast<double>(std::numeric_limits<int>::max())) {
+    if (!std::isfinite(result) || result < 1.0 ||
+        result > static_cast<double>(std::numeric_limits<int>::max())) {
         error = "invalid Anime4K target size";
         return 0;
     }
@@ -797,6 +900,10 @@ bool EvaluateWhen(const std::vector<std::string>& tokens,
     if (!Anime4K::EvalRpn(tokens, lookup, result, error)) {
         return false;
     }
+    if (!std::isfinite(result)) {
+        error = "invalid Anime4K WHEN result";
+        return false;
+    }
     enabled = result != 0.0;
     return true;
 }
@@ -805,10 +912,16 @@ void AddSizeUses(const std::vector<std::string>& tokens,
                  std::unordered_map<std::string, int>& lastUse, int index)
 {
     for (const std::string& token : tokens) {
-        size_t dot = token.rfind('.');
-        if (dot != std::string::npos && dot > 0) {
-            lastUse[token.substr(0, dot)] = index;
+        const size_t dot = token.rfind('.');
+        if (dot == std::string::npos || dot == 0 ||
+            dot + 2 != token.size()) {
+            continue;
         }
+        const char component = token[dot + 1];
+        if (component != 'w' && component != 'h') {
+            continue;
+        }
+        lastUse[token.substr(0, dot)] = index;
     }
 }
 
@@ -904,15 +1017,32 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
     }
 
     LogGlErrors("RunAnime4K::before-state");
-    GlStateGuard state;
-    GlLog("[Anime4K] saved GL state and disabled sRGB/blend/depth/scissor/cull\n");
+    GlStateGuard state(maxTextureUnits);
+    GlLog("[Anime4K] saved GL state and reset render/upload state\n");
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+    glPixelStorei(GL_UNPACK_IMAGE_HEIGHT, 0);
+    glPixelStorei(GL_UNPACK_SKIP_IMAGES, 0);
+    glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_PACK_SKIP_ROWS, 0);
+    glPixelStorei(GL_PACK_SKIP_PIXELS, 0);
+    glPixelStorei(GL_PACK_IMAGE_HEIGHT, 0);
+    glPixelStorei(GL_PACK_SKIP_IMAGES, 0);
     glDisable(GL_FRAMEBUFFER_SRGB);
     glDisable(GL_BLEND);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_CULL_FACE);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glDisable(GL_STENCIL_TEST);
+    glDisable(GL_RASTERIZER_DISCARD);
+    glDisable(GL_COLOR_LOGIC_OP);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     LogGlErrors("RunAnime4K::set-state");
 
     Renderer renderer;
@@ -940,14 +1070,7 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
     GlLog("[Anime4K] source texture id=%u MAIN/NATIVE=%dx%d OUTPUT=%dx%d\n",
           source->id, srcW, srcH, dstW, dstH);
 
-    bool hasPrekernel = false;
-    for (const Anime4K::Pass& pass : passes) {
-        if (pass.hook == "PREKERNEL") {
-            hasPrekernel = true;
-            break;
-        }
-    }
-    const std::string finalName = hasPrekernel ? "PREKERNEL" : "MAIN";
+    std::string finalName = "MAIN";
     bool prekernelInitialized = false;
 
     for (size_t exec = 0; exec < passOrder.size(); ++exec) {
@@ -1041,13 +1164,16 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
             return -1;
         }
 
+        CompiledProgram compiled;
+        if (!GetPassProgram(pass, compiled, error)) {
+            SetLastError(error);
+            GlLog("Anime4K: %s\n", error.c_str());
+            return -1;
+        }
+
         std::vector<SamplerBinding> samplers;
-        std::unordered_set<std::string> seen;
-        for (const std::string& raw : pass.binds) {
-            const std::string name = ResolveName(raw, hook);
-            if (!seen.insert(name).second) {
-                continue;
-            }
+        samplers.reserve(compiled.samplers.size());
+        for (const std::string& name : compiled.samplers) {
             auto texture = textures.find(name);
             if (texture == textures.end()) {
                 error = "Anime4K bound texture missing: " + name;
@@ -1059,13 +1185,6 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
         }
         if (samplers.size() > static_cast<size_t>(maxTextureUnits)) {
             error = "Anime4K pass uses too many texture units";
-            SetLastError(error);
-            GlLog("Anime4K: %s\n", error.c_str());
-            return -1;
-        }
-
-        CompiledProgram compiled;
-        if (!GetPassProgram(pass, compiled, error)) {
             SetLastError(error);
             GlLog("Anime4K: %s\n", error.c_str());
             return -1;
@@ -1093,6 +1212,9 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
 
         textures[targetName] = target;
         sizes[targetName] = { targetW, targetH };
+        if (pass.hook == "PREKERNEL") {
+            finalName = targetName;
+        }
 
         for (auto it = textures.begin(); it != textures.end();) {
             const std::string& name = it->first;

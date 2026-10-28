@@ -2,6 +2,7 @@
 
 #include <cctype>
 #include <cerrno>
+#include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
@@ -43,8 +44,48 @@ std::vector<std::string> SplitTokens(const std::string& value)
     return tokens;
 }
 
+bool IsDescDirective(const std::string& trimmed)
+{
+    if (trimmed.compare(0, 3, "//!") != 0) {
+        return false;
+    }
+    const std::string directive = Trim(trimmed.substr(3));
+    const size_t split = directive.find_first_of(" \t");
+    return Upper(directive.substr(0, split)) == "DESC";
+}
+
+bool LineHasCode(const std::string& line, bool& inBlockComment)
+{
+    size_t i = 0;
+    while (i < line.size()) {
+        if (inBlockComment) {
+            const size_t end = line.find("*/", i);
+            if (end == std::string::npos) {
+                return false;
+            }
+            inBlockComment = false;
+            i = end + 2;
+            continue;
+        }
+        if (line.compare(i, 2, "//") == 0) {
+            break;
+        }
+        if (line.compare(i, 2, "/*") == 0) {
+            inBlockComment = true;
+            i += 2;
+            continue;
+        }
+        if (!std::isspace(static_cast<unsigned char>(line[i]))) {
+            return true;
+        }
+        ++i;
+    }
+    return false;
+}
+
 bool ParsePass(const std::vector<std::string>& block, const std::string& name,
-               int index, Pass& pass, std::string& error)
+               int index, Pass& pass, std::string& error,
+               std::vector<std::string>& warnings)
 {
     pass = Pass();
     pass.name = name;
@@ -52,6 +93,7 @@ bool ParsePass(const std::vector<std::string>& block, const std::string& name,
 
     std::ostringstream code;
     bool hasCode = false;
+    bool inBlockComment = false;
 
     for (const std::string& rawLine : block) {
         std::string line = rawLine;
@@ -104,11 +146,13 @@ bool ParsePass(const std::vector<std::string>& block, const std::string& name,
                     return false;
                 }
                 pass.components = static_cast<int>(components);
+            } else {
+                warnings.push_back("unknown directive '" + key + "' in " + name);
             }
             continue;
         }
 
-        if (!line.empty()) {
+        if (LineHasCode(line, inBlockComment)) {
             hasCode = true;
         }
         code << line << '\n';
@@ -136,10 +180,20 @@ bool ParseShaderText(const std::string& text, const std::string& name,
     out.name = name;
     error.clear();
 
+    std::string source = text;
+    if (source.size() >= 3 &&
+        static_cast<unsigned char>(source[0]) == 0xEF &&
+        static_cast<unsigned char>(source[1]) == 0xBB &&
+        static_cast<unsigned char>(source[2]) == 0xBF) {
+        source.erase(0, 3);
+    }
+
     std::vector<std::string> block;
-    std::istringstream stream(text);
+    std::istringstream stream(source);
     std::string line;
     bool havePass = false;
+    bool preambleInBlockComment = false;
+    bool preambleWarned = false;
 
     auto flush = [&]() -> bool {
         if (block.empty()) {
@@ -147,7 +201,7 @@ bool ParseShaderText(const std::string& text, const std::string& name,
         }
         Pass pass;
         if (!ParsePass(block, name, static_cast<int>(out.passes.size()),
-                       pass, error)) {
+                       pass, error, out.warnings)) {
             return false;
         }
         out.passes.push_back(pass);
@@ -160,7 +214,13 @@ bool ParseShaderText(const std::string& text, const std::string& name,
             line.pop_back();
         }
         std::string trimmed = Trim(line);
-        if (trimmed.compare(0, 7, "//!DESC") == 0) {
+        const bool isDesc = IsDescDirective(trimmed);
+        if (!havePass && !preambleWarned && !isDesc &&
+            LineHasCode(line, preambleInBlockComment)) {
+            out.warnings.push_back("code before first //!DESC in " + name);
+            preambleWarned = true;
+        }
+        if (isDesc) {
             if (havePass && !flush()) {
                 return false;
             }
@@ -211,6 +271,15 @@ bool EvalRpn(const std::vector<std::string>& tokens, const SizeLookup& lookup,
         return true;
     };
 
+    auto push = [&](double value) -> bool {
+        if (!std::isfinite(value)) {
+            error = "RPN value is not finite";
+            return false;
+        }
+        stack.push_back(value);
+        return true;
+    };
+
     for (const std::string& token : tokens) {
         if (token == "+" || token == "-" || token == "*" || token == "/" ||
             token == ">" || token == "<" || token == ">=" || token == "<=" ||
@@ -221,29 +290,29 @@ bool EvalRpn(const std::vector<std::string>& tokens, const SizeLookup& lookup,
                 return false;
             }
             if (token == "+") {
-                stack.push_back(a + b);
+                if (!push(a + b)) return false;
             } else if (token == "-") {
-                stack.push_back(a - b);
+                if (!push(a - b)) return false;
             } else if (token == "*") {
-                stack.push_back(a * b);
+                if (!push(a * b)) return false;
             } else if (token == "/") {
                 if (b == 0.0) {
                     error = "RPN division by zero";
                     return false;
                 }
-                stack.push_back(a / b);
+                if (!push(a / b)) return false;
             } else if (token == ">") {
-                stack.push_back(a > b ? 1.0 : 0.0);
+                if (!push(a > b ? 1.0 : 0.0)) return false;
             } else if (token == "<") {
-                stack.push_back(a < b ? 1.0 : 0.0);
+                if (!push(a < b ? 1.0 : 0.0)) return false;
             } else if (token == ">=") {
-                stack.push_back(a >= b ? 1.0 : 0.0);
+                if (!push(a >= b ? 1.0 : 0.0)) return false;
             } else if (token == "<=") {
-                stack.push_back(a <= b ? 1.0 : 0.0);
+                if (!push(a <= b ? 1.0 : 0.0)) return false;
             } else if (token == "==") {
-                stack.push_back(a == b ? 1.0 : 0.0);
+                if (!push(a == b ? 1.0 : 0.0)) return false;
             } else if (token == "!=") {
-                stack.push_back(a != b ? 1.0 : 0.0);
+                if (!push(a != b ? 1.0 : 0.0)) return false;
             }
             continue;
         }
@@ -252,7 +321,7 @@ bool EvalRpn(const std::vector<std::string>& tokens, const SizeLookup& lookup,
         errno = 0;
         double number = std::strtod(token.c_str(), &end);
         if (errno == 0 && end != token.c_str() && *end == '\0') {
-            stack.push_back(number);
+            if (!push(number)) return false;
             continue;
         }
 
@@ -272,9 +341,9 @@ bool EvalRpn(const std::vector<std::string>& tokens, const SizeLookup& lookup,
         }
 
         if (component == "w") {
-            stack.push_back(static_cast<double>(width));
+            if (!push(static_cast<double>(width))) return false;
         } else if (component == "h") {
-            stack.push_back(static_cast<double>(height));
+            if (!push(static_cast<double>(height))) return false;
         } else {
             error = "invalid RPN component '" + component + "'";
             return false;
@@ -283,6 +352,10 @@ bool EvalRpn(const std::vector<std::string>& tokens, const SizeLookup& lookup,
 
     if (stack.size() != 1) {
         error = "RPN expression did not produce one value";
+        return false;
+    }
+    if (!std::isfinite(stack.back())) {
+        error = "RPN value is not finite";
         return false;
     }
     result = stack.back();

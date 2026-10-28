@@ -39,15 +39,19 @@ else()
     set(SHADER_PYTHON python3)
 endif()
 
+set(SHADER_STRING_HEADER ${CMAKE_CURRENT_SOURCE_DIR}/shaders_string.h)
+set(SHADER_STRING_SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/shaders_string.cpp)
+
 add_custom_command(
-    OUTPUT ${CMAKE_CURRENT_SOURCE_DIR}/shaders_string.h
+    OUTPUT ${SHADER_STRING_HEADER} ${SHADER_STRING_SOURCE}
     COMMAND ${SHADER_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/procshaders.py
         ${CMAKE_CURRENT_SOURCE_DIR}/shaders
-        ${CMAKE_CURRENT_SOURCE_DIR}/shaders_string.h
+        ${SHADER_STRING_HEADER}
+        ${SHADER_STRING_SOURCE}
     DEPENDS
         ${CMAKE_CURRENT_SOURCE_DIR}/procshaders.py
         ${SHADER_SOURCES}
-    COMMENT "Generating shaders_string.h from shader sources"
+    COMMENT "Generating shader string table"
 )
 
 # --- ImageGL library ---
@@ -55,8 +59,9 @@ file(GLOB OPENGL_SRC CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/*.h
 )
+list(REMOVE_ITEM OPENGL_SRC ${SHADER_STRING_SOURCE})
 
-add_library(ImageGL STATIC ${OPENGL_SRC})
+add_library(ImageGL STATIC ${OPENGL_SRC} ${SHADER_STRING_SOURCE})
 target_include_directories(ImageGL PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../image

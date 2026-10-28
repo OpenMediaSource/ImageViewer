@@ -6,6 +6,8 @@
 #include "imageformat.h"
 #include "imagedefines.h"
 
+#include <glad/glad.h>
+
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -144,6 +146,46 @@ TEST(Anime4K, ParseIgnoresPreambleAndUnknownDirectives)
     EXPECT_EQ(pass.code.find("PREAMBLE_CODE"), std::string::npos);
     EXPECT_EQ(pass.code.find("UNKNOWN"), std::string::npos);
     EXPECT_NE(pass.code.find("HOOKED_tex"), std::string::npos);
+
+    ASSERT_EQ(file.warnings.size(), 2u);
+    EXPECT_NE(file.warnings[0].find("code before first //!DESC"),
+              std::string::npos);
+    EXPECT_NE(file.warnings[1].find("unknown directive 'UNKNOWN'"),
+              std::string::npos);
+}
+
+TEST(Anime4K, ParseHandlesUtf8Bom)
+{
+    const std::string text =
+        "\xEF\xBB\xBF//!DESC first\n"
+        "//!HOOK MAIN\n"
+        "vec4 hook() { return vec4(1.0); }\n";
+
+    Anime4K::ShaderFile file;
+    std::string error;
+    ASSERT_TRUE(Anime4K::ParseShaderText(text, "bom.glsl", file, error))
+        << error;
+    ASSERT_EQ(file.passes.size(), 1u);
+    EXPECT_TRUE(file.warnings.empty());
+    EXPECT_EQ(file.passes[0].hook, "MAIN");
+}
+
+TEST(Anime4K, ParseTreatsDescriptionAsUnknownDirective)
+{
+    const std::string text =
+        "//!DESC first\n"
+        "//!DESCRIPTION not a pass separator\n"
+        "//!HOOK MAIN\n"
+        "vec4 hook() { return vec4(1.0); }\n";
+
+    Anime4K::ShaderFile file;
+    std::string error;
+    ASSERT_TRUE(Anime4K::ParseShaderText(text, "desc.glsl", file, error))
+        << error;
+    ASSERT_EQ(file.passes.size(), 1u);
+    ASSERT_EQ(file.warnings.size(), 1u);
+    EXPECT_NE(file.warnings[0].find("unknown directive 'DESCRIPTION'"),
+              std::string::npos);
 }
 
 TEST(Anime4K, ParseHandlesCrLf)
@@ -307,6 +349,28 @@ TEST(Anime4K, RpnRejectsMalformedTokensAndStackStates)
     EXPECT_FALSE(Anime4K::EvalRpn(
         std::vector<std::string>{}, lookup, value, error));
     EXPECT_NE(error.find("did not produce one value"), std::string::npos);
+}
+
+TEST(Anime4K, RpnRejectsNonFiniteValues)
+{
+    std::unordered_map<std::string, std::pair<int, int>> sizes = {
+        { "MAIN", { 640, 360 } }
+    };
+    const Anime4K::SizeLookup lookup = MakeLookup(sizes);
+    double value = 0.0;
+    std::string error;
+
+    EXPECT_FALSE(Anime4K::EvalRpn({ "nan" }, lookup, value, error));
+    EXPECT_NE(error.find("not finite"), std::string::npos);
+
+    error.clear();
+    EXPECT_FALSE(Anime4K::EvalRpn({ "inf" }, lookup, value, error));
+    EXPECT_NE(error.find("not finite"), std::string::npos);
+
+    error.clear();
+    EXPECT_FALSE(Anime4K::EvalRpn(
+        { "1e308", "1e308", "*" }, lookup, value, error));
+    EXPECT_NE(error.find("not finite"), std::string::npos);
 }
 
 TEST(Anime4K, ShaderAssetsAreAvailable)
@@ -548,6 +612,112 @@ TEST(Anime4K, GpuPresetsWhenRequested)
     setenv("IMAGEVIEW_ANIME4K_PRESET", "off", 1);
 #endif
     GlAnime4KResetConfig();
+}
+
+TEST(Anime4K, GpuStateIsRestored)
+{
+    const char* runGpu = std::getenv("IMAGEVIEW_RUN_GPU_TESTS");
+    if (runGpu == nullptr || std::string(runGpu) != "1") {
+        return;
+    }
+
+    ScopedAnime4KPreset preset("fast-a");
+    if (GlInitHeadless() != 0) {
+        std::fprintf(stderr, "headless OpenGL unavailable\n");
+        return;
+    }
+    if (!GlHeadlessSupportsGL33()) {
+        GlShutdownHeadless();
+        std::fprintf(stderr, "OpenGL 3.3 unavailable\n");
+        return;
+    }
+    if (!GlMakeHeadlessCurrent()) {
+        GlShutdownHeadless();
+        std::fprintf(stderr, "headless context unavailable\n");
+        return;
+    }
+
+    GLuint texture = 0;
+    GLuint sampler = 0;
+    GLuint buffer = 0;
+    GLuint drawFbo = 0;
+    GLuint readFbo = 0;
+    glGenTextures(1, &texture);
+    glGenSamplers(1, &sampler);
+    glGenBuffers(1, &buffer);
+    glGenFramebuffers(1, &drawFbo);
+    glGenFramebuffers(1, &readFbo);
+
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, drawFbo);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, readFbo);
+    glActiveTexture(GL_TEXTURE3);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glBindSampler(3, sampler);
+    glBindBuffer(GL_ARRAY_BUFFER, buffer);
+    glBufferData(GL_ARRAY_BUFFER, 16, nullptr, GL_STATIC_DRAW);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 7);
+    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+    glEnable(GL_STENCIL_TEST);
+    glEnable(GL_RASTERIZER_DISCARD);
+
+    const int srcW = 8;
+    const int srcH = 8;
+    std::vector<unsigned char> src(
+        static_cast<size_t>(srcW) * srcH * 4, 0);
+    for (size_t i = 0; i < src.size(); ++i) {
+        src[i] = static_cast<unsigned char>((i * 13 + 7) & 0xFF);
+    }
+    std::vector<unsigned char> dst(
+        static_cast<size_t>(srcW * 2) * (srcH * 2) * 4, 0);
+
+    EXPECT_EQ(GlAnime4KScale(src.data(), srcW, srcH,
+                             dst.data(), srcW * 2, srcH * 2),
+              0) << GlAnime4KLastError();
+
+    GLint value = 0;
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &value);
+    EXPECT_EQ(value, static_cast<GLint>(GL_TEXTURE3));
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &value);
+    EXPECT_EQ(value, static_cast<GLint>(texture));
+    glGetIntegerv(GL_SAMPLER_BINDING, &value);
+    EXPECT_EQ(value, static_cast<GLint>(sampler));
+    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &value);
+    EXPECT_EQ(value, static_cast<GLint>(buffer));
+    glGetIntegerv(GL_UNPACK_ROW_LENGTH, &value);
+    EXPECT_EQ(value, 7);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &value);
+    EXPECT_EQ(value, static_cast<GLint>(drawFbo));
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &value);
+    EXPECT_EQ(value, static_cast<GLint>(readFbo));
+
+    GLboolean colorMask[4] = { GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE };
+    glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);
+    EXPECT_EQ(colorMask[0], GL_FALSE);
+    EXPECT_EQ(colorMask[1], GL_FALSE);
+    EXPECT_EQ(colorMask[2], GL_FALSE);
+    EXPECT_EQ(colorMask[3], GL_FALSE);
+    EXPECT_EQ(glIsEnabled(GL_STENCIL_TEST), GL_TRUE);
+    EXPECT_EQ(glIsEnabled(GL_RASTERIZER_DISCARD), GL_TRUE);
+
+    glBindSampler(3, 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    glDisable(GL_STENCIL_TEST);
+    glDisable(GL_RASTERIZER_DISCARD);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+
+    glDeleteFramebuffers(1, &readFbo);
+    glDeleteFramebuffers(1, &drawFbo);
+    glDeleteBuffers(1, &buffer);
+    glDeleteSamplers(1, &sampler);
+    glDeleteTextures(1, &texture);
+
+    GlMakeHeadlessNotCurrent();
+    GlShutdownHeadless();
 }
 
 TEST(Anime4K, ImScaleFallsBackToCpuWhenDisabled)

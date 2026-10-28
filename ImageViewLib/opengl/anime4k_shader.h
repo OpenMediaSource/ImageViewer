@@ -26,6 +26,7 @@ struct ShaderFile
 {
     std::string name;
     std::vector<Pass> passes;
+    std::vector<std::string> warnings;
 };
 
 using SizeLookup = std::function<bool(const std::string& name, int& w, int& h)>;
