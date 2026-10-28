@@ -13,7 +13,7 @@
 #include "imageformat.h"
 #include "inireader.h"
 #include "glheadless.h"
-#include "formatconv.h"
+#include "glformattrans.h"
 
 using namespace std;
 
@@ -157,31 +157,33 @@ int main(int argc, char** argv)
         // GPU path: convert source → RGBA, scale RGBA, convert back
         if (GlInitHeadless() == 0 && GlMakeHeadlessCurrent())
         {
-            GLFormatConverter gpuConverter;
-            size_t rgbaSrcSize = static_cast<size_t>(ctx->width) * ctx->height * 4;
-            size_t rgbaDstSize = static_cast<size_t>(ctx->dstWidth) * ctx->dstHeight * 4;
-            unsigned char* rgbaSrc = (unsigned char*)malloc(rgbaSrcSize);
-            unsigned char* rgbaDst = (unsigned char*)malloc(rgbaDstSize);
+            {
+                GLFormatConverter gpuConverter;
+                size_t rgbaSrcSize = static_cast<size_t>(ctx->width) * ctx->height * 4;
+                size_t rgbaDstSize = static_cast<size_t>(ctx->dstWidth) * ctx->dstHeight * 4;
+                unsigned char* rgbaSrc = (unsigned char*)malloc(rgbaSrcSize);
+                unsigned char* rgbaDst = (unsigned char*)malloc(rgbaDstSize);
 
-            if (rgbaSrc && rgbaDst &&
-                gpuConverter.Convert(srcImage, format, ctx->width, ctx->height, rgbaSrc))
-            {
-                ret = Image::ImScale(ctx->width, ctx->height, rgbaSrc,
-                    ctx->dstWidth, ctx->dstHeight, Format::IMAGE_FORMAT_RGBA, rgbaDst);
-                if (ret == 0)
+                if (rgbaSrc && rgbaDst &&
+                    gpuConverter.Convert(srcImage, format, ctx->width, ctx->height, rgbaSrc))
                 {
-                    ret = Image::ImConvert(ctx->dstWidth, ctx->dstHeight,
-                        Format::IMAGE_FORMAT_RGBA, rgbaDst, format, dstImage);
+                    ret = Image::ImScale(ctx->width, ctx->height, rgbaSrc,
+                        ctx->dstWidth, ctx->dstHeight, Format::IMAGE_FORMAT_RGBA, rgbaDst);
+                    if (ret == 0)
+                    {
+                        ret = Image::ImConvert(ctx->dstWidth, ctx->dstHeight,
+                            Format::IMAGE_FORMAT_RGBA, rgbaDst, format, dstImage);
+                    }
                 }
+                else
+                {
+                    printf("GPU conversion failed, fallback to CPU\n");
+                    ret = Image::ImScale(ctx->width, ctx->height, srcImage,
+                        ctx->dstWidth, ctx->dstHeight, format, dstImage);
+                }
+                free(rgbaSrc);
+                free(rgbaDst);
             }
-            else
-            {
-                printf("GPU conversion failed, fallback to CPU\n");
-                ret = Image::ImScale(ctx->width, ctx->height, srcImage,
-                    ctx->dstWidth, ctx->dstHeight, format, dstImage);
-            }
-            free(rgbaSrc);
-            free(rgbaDst);
             GlMakeHeadlessNotCurrent();
         }
         else

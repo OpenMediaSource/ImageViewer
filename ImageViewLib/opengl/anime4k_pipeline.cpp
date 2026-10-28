@@ -1,5 +1,5 @@
-﻿#include "glheadless.h"
-#include "glheadless_anime4k.h"
+﻿#include "anime4k_pipeline.h"
+#include "glrender.h"
 #include "anime4k_shader.h"
 #include "shaderloader.h"
 #include "shaders_string.h"
@@ -40,17 +40,11 @@ enum class Preset
 
 struct Texture
 {
+    GlTexture storage;
     GLuint id = 0;
     int width = 0;
     int height = 0;
     int components = 4;
-
-    ~Texture()
-    {
-        if (id != 0) {
-            glDeleteTextures(1, &id);
-        }
-    }
 };
 
 struct SamplerBinding
@@ -65,71 +59,22 @@ const char* GlString(GLenum name);
 
 struct Renderer
 {
-    GLuint fbo = 0;
-    GLuint vao = 0;
-    GLuint vbo = 0;
-    GLuint ebo = 0;
+    GlFramebuffer fbo;
+    GlFullscreenQuad quad;
 
     Renderer() = default;
     Renderer(const Renderer&) = delete;
     Renderer& operator=(const Renderer&) = delete;
 
-    ~Renderer()
-    {
-        if (ebo != 0) {
-            glDeleteBuffers(1, &ebo);
-        }
-        if (vbo != 0) {
-            glDeleteBuffers(1, &vbo);
-        }
-        if (vao != 0) {
-            glDeleteVertexArrays(1, &vao);
-        }
-        if (fbo != 0) {
-            glDeleteFramebuffers(1, &fbo);
-        }
-    }
-
     bool Init(std::string& error)
     {
         GlLog("[Anime4K] Renderer::Init begin\n");
-        const float vertices[] = {
-            -1.0f, -1.0f, 0.0f, 0.0f,
-             1.0f, -1.0f, 1.0f, 0.0f,
-             1.0f,  1.0f, 1.0f, 1.0f,
-            -1.0f,  1.0f, 0.0f, 1.0f
-        };
-        const unsigned int indices[] = { 0, 1, 2, 0, 2, 3 };
-
-        glGenVertexArrays(1, &vao);
-        glGenBuffers(1, &vbo);
-        glGenBuffers(1, &ebo);
-        glGenFramebuffers(1, &fbo);
-        GlLog("[Anime4K] Renderer::Init objects fbo=%u vao=%u vbo=%u ebo=%u\n",
-              fbo, vao, vbo, ebo);
-
-        if (vao == 0 || vbo == 0 || ebo == 0 || fbo == 0) {
-            error = "failed to create Anime4K GL objects";
+        if (!fbo.Create(&error) || !quad.Create(&error)) {
             LogGlErrors("Renderer::Init::objects");
             return false;
         }
-
-        glBindVertexArray(vao);
-        glBindBuffer(GL_ARRAY_BUFFER, vbo);
-        glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
-        glEnableVertexAttribArray(0);
-        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE,
-                              4 * static_cast<GLsizei>(sizeof(float)),
-                              reinterpret_cast<const void*>(0));
-        glEnableVertexAttribArray(1);
-        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE,
-                              4 * static_cast<GLsizei>(sizeof(float)),
-                              reinterpret_cast<const void*>(2 * sizeof(float)));
-        glBindVertexArray(0);
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+        GlLog("[Anime4K] Renderer::Init objects fbo=%u vao=%u\n",
+              fbo.id(), quad.vao());
 
         if (LogGlErrors("Renderer::Init")) {
             error = "failed to initialize Anime4K GL objects";
@@ -144,15 +89,7 @@ struct Renderer
     {
         GlLog("[Anime4K] Renderer::Draw target=%u size=%dx%d samplers=%zu\n",
               target, width, height, samplers.size());
-        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-                               GL_TEXTURE_2D, target, 0);
-        GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
-        if (status != GL_FRAMEBUFFER_COMPLETE) {
-            std::ostringstream stream;
-            stream << "incomplete Anime4K framebuffer: 0x"
-                   << std::hex << status;
-            error = stream.str();
+        if (!fbo.Attach(target, &error)) {
             GlLog("[Anime4K] %s\n", error.c_str());
             LogGlErrors("Renderer::Draw::framebuffer");
             return false;
@@ -170,9 +107,7 @@ struct Renderer
                   i, samplers[i].uniform.c_str(), samplers[i].texture, i);
         }
 
-        glBindVertexArray(vao);
-        glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
-        glBindVertexArray(0);
+        quad.Draw();
         glUseProgram(0);
 
         if (LogGlErrors("Renderer::Draw")) {
@@ -181,146 +116,6 @@ struct Renderer
         }
         GlLog("[Anime4K] Renderer::Draw ok target=%u\n", target);
         return true;
-    }
-};
-
-struct GlStateGuard
-{
-    GLint drawFbo = 0;
-    GLint readFbo = 0;
-    GLint program = 0;
-    GLint vao = 0;
-    GLint arrayBuffer = 0;
-    GLint unpackPbo = 0;
-    GLint packPbo = 0;
-    GLint activeTexture = GL_TEXTURE0;
-    std::vector<GLint> textures;
-    std::vector<GLint> samplers;
-    GLint viewport[4] = { 0, 0, 0, 0 };
-    GLint readBuffer = GL_BACK;
-    GLint unpackAlignment = 4;
-    GLint packAlignment = 4;
-    GLint unpackRowLength = 0;
-    GLint unpackSkipRows = 0;
-    GLint unpackSkipPixels = 0;
-    GLint unpackImageHeight = 0;
-    GLint unpackSkipImages = 0;
-    GLint packRowLength = 0;
-    GLint packSkipRows = 0;
-    GLint packSkipPixels = 0;
-    GLint packImageHeight = 0;
-    GLint packSkipImages = 0;
-    GLboolean colorMask[4] = { GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE };
-    GLint polygonMode[2] = { GL_FILL, GL_FILL };
-    GLboolean srgb = GL_FALSE;
-    GLboolean blend = GL_FALSE;
-    GLboolean depth = GL_FALSE;
-    GLboolean scissor = GL_FALSE;
-    GLboolean cull = GL_FALSE;
-    GLboolean stencil = GL_FALSE;
-    GLboolean rasterizerDiscard = GL_FALSE;
-    GLboolean colorLogic = GL_FALSE;
-    GLboolean dither = GL_FALSE;
-
-    explicit GlStateGuard(GLint unitCount)
-    {
-        if (unitCount < 1) {
-            unitCount = 1;
-        }
-
-        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFbo);
-        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &readFbo);
-        glGetIntegerv(GL_CURRENT_PROGRAM, &program);
-        glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
-        glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &arrayBuffer);
-        glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpackPbo);
-        glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &packPbo);
-        glGetIntegerv(GL_ACTIVE_TEXTURE, &activeTexture);
-        glGetIntegerv(GL_VIEWPORT, viewport);
-        glGetIntegerv(GL_READ_BUFFER, &readBuffer);
-        glGetIntegerv(GL_UNPACK_ALIGNMENT, &unpackAlignment);
-        glGetIntegerv(GL_PACK_ALIGNMENT, &packAlignment);
-        glGetIntegerv(GL_UNPACK_ROW_LENGTH, &unpackRowLength);
-        glGetIntegerv(GL_UNPACK_SKIP_ROWS, &unpackSkipRows);
-        glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &unpackSkipPixels);
-        glGetIntegerv(GL_UNPACK_IMAGE_HEIGHT, &unpackImageHeight);
-        glGetIntegerv(GL_UNPACK_SKIP_IMAGES, &unpackSkipImages);
-        glGetIntegerv(GL_PACK_ROW_LENGTH, &packRowLength);
-        glGetIntegerv(GL_PACK_SKIP_ROWS, &packSkipRows);
-        glGetIntegerv(GL_PACK_SKIP_PIXELS, &packSkipPixels);
-        glGetIntegerv(GL_PACK_IMAGE_HEIGHT, &packImageHeight);
-        glGetIntegerv(GL_PACK_SKIP_IMAGES, &packSkipImages);
-        glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);
-        glGetIntegerv(GL_POLYGON_MODE, polygonMode);
-
-        textures.resize(static_cast<size_t>(unitCount));
-        samplers.resize(static_cast<size_t>(unitCount));
-        for (GLint unit = 0; unit < unitCount; ++unit) {
-            glActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + unit));
-            glGetIntegerv(GL_TEXTURE_BINDING_2D, &textures[static_cast<size_t>(unit)]);
-            glGetIntegerv(GL_SAMPLER_BINDING, &samplers[static_cast<size_t>(unit)]);
-        }
-        glActiveTexture(static_cast<GLenum>(activeTexture));
-
-        srgb = glIsEnabled(GL_FRAMEBUFFER_SRGB);
-        blend = glIsEnabled(GL_BLEND);
-        depth = glIsEnabled(GL_DEPTH_TEST);
-        scissor = glIsEnabled(GL_SCISSOR_TEST);
-        cull = glIsEnabled(GL_CULL_FACE);
-        stencil = glIsEnabled(GL_STENCIL_TEST);
-        rasterizerDiscard = glIsEnabled(GL_RASTERIZER_DISCARD);
-        colorLogic = glIsEnabled(GL_COLOR_LOGIC_OP);
-        dither = glIsEnabled(GL_DITHER);
-    }
-
-    GlStateGuard(const GlStateGuard&) = delete;
-    GlStateGuard& operator=(const GlStateGuard&) = delete;
-
-    ~GlStateGuard()
-    {
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, static_cast<GLuint>(drawFbo));
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, static_cast<GLuint>(readFbo));
-        glReadBuffer(static_cast<GLenum>(readBuffer));
-        glBindBuffer(GL_ARRAY_BUFFER, static_cast<GLuint>(arrayBuffer));
-        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, static_cast<GLuint>(unpackPbo));
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, static_cast<GLuint>(packPbo));
-
-        glPixelStorei(GL_UNPACK_ALIGNMENT, unpackAlignment);
-        glPixelStorei(GL_PACK_ALIGNMENT, packAlignment);
-        glPixelStorei(GL_UNPACK_ROW_LENGTH, unpackRowLength);
-        glPixelStorei(GL_UNPACK_SKIP_ROWS, unpackSkipRows);
-        glPixelStorei(GL_UNPACK_SKIP_PIXELS, unpackSkipPixels);
-        glPixelStorei(GL_UNPACK_IMAGE_HEIGHT, unpackImageHeight);
-        glPixelStorei(GL_UNPACK_SKIP_IMAGES, unpackSkipImages);
-        glPixelStorei(GL_PACK_ROW_LENGTH, packRowLength);
-        glPixelStorei(GL_PACK_SKIP_ROWS, packSkipRows);
-        glPixelStorei(GL_PACK_SKIP_PIXELS, packSkipPixels);
-        glPixelStorei(GL_PACK_IMAGE_HEIGHT, packImageHeight);
-        glPixelStorei(GL_PACK_SKIP_IMAGES, packSkipImages);
-
-        glUseProgram(static_cast<GLuint>(program));
-        glBindVertexArray(static_cast<GLuint>(vao));
-        glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
-        for (size_t unit = 0; unit < textures.size(); ++unit) {
-            glActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + unit));
-            glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(textures[unit]));
-            glBindSampler(static_cast<GLuint>(unit), static_cast<GLuint>(samplers[unit]));
-        }
-        glActiveTexture(static_cast<GLenum>(activeTexture));
-
-        glColorMask(colorMask[0], colorMask[1], colorMask[2], colorMask[3]);
-        glPolygonMode(GL_FRONT, static_cast<GLenum>(polygonMode[0]));
-        glPolygonMode(GL_BACK, static_cast<GLenum>(polygonMode[1]));
-
-        if (srgb) glEnable(GL_FRAMEBUFFER_SRGB); else glDisable(GL_FRAMEBUFFER_SRGB);
-        if (blend) glEnable(GL_BLEND); else glDisable(GL_BLEND);
-        if (depth) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
-        if (scissor) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
-        if (cull) glEnable(GL_CULL_FACE); else glDisable(GL_CULL_FACE);
-        if (stencil) glEnable(GL_STENCIL_TEST); else glDisable(GL_STENCIL_TEST);
-        if (rasterizerDiscard) glEnable(GL_RASTERIZER_DISCARD); else glDisable(GL_RASTERIZER_DISCARD);
-        if (colorLogic) glEnable(GL_COLOR_LOGIC_OP); else glDisable(GL_COLOR_LOGIC_OP);
-        if (dither) glEnable(GL_DITHER); else glDisable(GL_DITHER);
     }
 };
 
@@ -351,7 +146,7 @@ const char* const kRequiredShaders[] = {
     "Anime4K_AutoDownscalePre_x4.glsl"
 };
 
-void SetLastError(const std::string& error)
+void StoreLastError(const std::string& error)
 {
     g_lastError = error;
 }
@@ -790,34 +585,18 @@ std::shared_ptr<Texture> CreateTexture(int width, int height, int components,
     texture->height = height;
     texture->components = components;
 
-    glGenTextures(1, &texture->id);
+    if (!texture->storage.Create(width, height,
+                                 static_cast<GLint>(internalFormat),
+                                 format, type, data, false, &error)) {
+        GlLog("[Anime4K] CreateTexture failed: %s\n", error.c_str());
+        LogGlErrors("CreateTexture");
+        return nullptr;
+    }
+    texture->id = texture->storage.id();
     GlLog("[Anime4K] CreateTexture %dx%d components=%d internal=0x%04X "
           "data=%p id=%u\n",
           width, height, components, static_cast<unsigned>(internalFormat),
           data, texture->id);
-    if (texture->id == 0) {
-        error = "failed to create Anime4K texture";
-        GlLog("[Anime4K] CreateTexture failed: %s\n", error.c_str());
-        LogGlErrors("CreateTexture::glGenTextures");
-        return nullptr;
-    }
-
-    glBindTexture(GL_TEXTURE_2D, texture->id);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
-    glTexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(internalFormat),
-                 width, height, 0, format, type, data);
-
-    if (LogGlErrors("CreateTexture::glTexImage2D")) {
-        error = "failed to allocate Anime4K texture";
-        GlLog("[Anime4K] CreateTexture allocation failed: %dx%d components=%d\n",
-              width, height, components);
-        return nullptr;
-    }
     return texture;
 }
 
@@ -934,7 +713,7 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
     std::vector<std::string> files;
     if (!GetPresetFiles(preset, files)) {
         error = "invalid Anime4K preset";
-        SetLastError(error);
+        StoreLastError(error);
         GlLog("Anime4K: %s\n", error.c_str());
         return -1;
     }
@@ -946,7 +725,7 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
         GlLog("[Anime4K] loading preset shader: %s\n", file.c_str());
         auto shader = LoadShader(file, error);
         if (!shader) {
-            SetLastError(error);
+            StoreLastError(error);
             GlLog("Anime4K: %s\n", error.c_str());
             return -1;
         }
@@ -956,7 +735,7 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
     }
     if (passes.empty()) {
         error = "Anime4K preset has no passes";
-        SetLastError(error);
+        StoreLastError(error);
         GlLog("Anime4K: %s\n", error.c_str());
         return -1;
     }
@@ -1003,7 +782,7 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
     if (maxTextureSize <= 0 || maxViewport[0] <= 0 || maxViewport[1] <= 0 ||
         maxTextureUnits <= 0) {
         error = "Anime4K GL limits unavailable";
-        SetLastError(error);
+        StoreLastError(error);
         GlLog("Anime4K: %s\n", error.c_str());
         return -1;
     }
@@ -1011,7 +790,7 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
         dstW > maxTextureSize || dstH > maxTextureSize ||
         dstW > maxViewport[0] || dstH > maxViewport[1]) {
         error = "Anime4K image exceeds GL texture/viewport limits";
-        SetLastError(error);
+        StoreLastError(error);
         GlLog("Anime4K: %s\n", error.c_str());
         return -1;
     }
@@ -1047,7 +826,7 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
 
     Renderer renderer;
     if (!renderer.Init(error)) {
-        SetLastError(error);
+        StoreLastError(error);
         GlLog("Anime4K: %s\n", error.c_str());
         return -1;
     }
@@ -1055,7 +834,7 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
     std::shared_ptr<Texture> source = CreateTexture(
         srcW, srcH, 4, GL_RGBA8, src, error);
     if (!source) {
-        SetLastError(error);
+        StoreLastError(error);
         GlLog("Anime4K: %s\n", error.c_str());
         return -1;
     }
@@ -1082,7 +861,7 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
             auto mainSize = sizes.find("MAIN");
             if (mainTexture == textures.end() || mainSize == sizes.end()) {
                 error = "Anime4K MAIN texture missing before PREKERNEL";
-                SetLastError(error);
+                StoreLastError(error);
                 GlLog("Anime4K: %s\n", error.c_str());
                 return -1;
             }
@@ -1091,7 +870,7 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
                                            GL_RGBA16F, nullptr, error);
             if (!prekernel ||
                 !CopyTexture(renderer, mainTexture->second, prekernel, error)) {
-                SetLastError(error);
+                StoreLastError(error);
                 GlLog("Anime4K: %s\n", error.c_str());
                 return -1;
             }
@@ -1104,7 +883,7 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
 
         bool enabled = true;
         if (!EvaluateWhen(pass.when, sizes, enabled, error)) {
-            SetLastError(error);
+            StoreLastError(error);
             GlLog("Anime4K: %s\n", error.c_str());
             return -1;
         }
@@ -1122,7 +901,7 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
         auto hookSize = sizes.find(hook);
         if (hookSize == sizes.end()) {
             error = "Anime4K hook texture missing: " + hook;
-            SetLastError(error);
+            StoreLastError(error);
             GlLog("Anime4K: %s\n", error.c_str());
             return -1;
         }
@@ -1131,14 +910,14 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
         int targetH = hookSize->second.second;
         if (!pass.width.empty()) {
             if (!EvaluateSize(pass.width, sizes, targetW, error)) {
-                SetLastError(error);
+                StoreLastError(error);
                 GlLog("Anime4K: %s\n", error.c_str());
                 return -1;
             }
         }
         if (!pass.height.empty()) {
             if (!EvaluateSize(pass.height, sizes, targetH, error)) {
-                SetLastError(error);
+                StoreLastError(error);
                 GlLog("Anime4K: %s\n", error.c_str());
                 return -1;
             }
@@ -1147,7 +926,7 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
             targetW > maxTextureSize || targetH > maxTextureSize ||
             targetW > maxViewport[0] || targetH > maxViewport[1]) {
             error = "Anime4K target exceeds GL limits";
-            SetLastError(error);
+            StoreLastError(error);
             GlLog("Anime4K: %s\n", error.c_str());
             return -1;
         }
@@ -1159,14 +938,14 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
                                            : ResolveName(pass.save, hook);
         if (targetName.empty()) {
             error = "Anime4K target name is empty";
-            SetLastError(error);
+            StoreLastError(error);
             GlLog("Anime4K: %s\n", error.c_str());
             return -1;
         }
 
         CompiledProgram compiled;
         if (!GetPassProgram(pass, compiled, error)) {
-            SetLastError(error);
+            StoreLastError(error);
             GlLog("Anime4K: %s\n", error.c_str());
             return -1;
         }
@@ -1177,7 +956,7 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
             auto texture = textures.find(name);
             if (texture == textures.end()) {
                 error = "Anime4K bound texture missing: " + name;
-                SetLastError(error);
+                StoreLastError(error);
                 GlLog("Anime4K: %s\n", error.c_str());
                 return -1;
             }
@@ -1185,7 +964,7 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
         }
         if (samplers.size() > static_cast<size_t>(maxTextureUnits)) {
             error = "Anime4K pass uses too many texture units";
-            SetLastError(error);
+            StoreLastError(error);
             GlLog("Anime4K: %s\n", error.c_str());
             return -1;
         }
@@ -1194,7 +973,7 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
                                     InternalFormatFor(pass.components),
                                     nullptr, error);
         if (!target) {
-            SetLastError(error);
+            StoreLastError(error);
             GlLog("Anime4K: %s\n", error.c_str());
             return -1;
         }
@@ -1205,7 +984,7 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
                                   static_cast<float>(targetH));
         if (!renderer.Draw(*compiled.program, target->id, targetW, targetH,
                            samplers, error)) {
-            SetLastError(error);
+            StoreLastError(error);
             GlLog("Anime4K: %s\n", error.c_str());
             return -1;
         }
@@ -1239,14 +1018,14 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
     auto finalTexture = textures.find(finalName);
     if (finalTexture == textures.end()) {
         error = "Anime4K produced no " + finalName + " texture";
-        SetLastError(error);
+        StoreLastError(error);
         GlLog("Anime4K: %s\n", error.c_str());
         return -1;
     }
     if (finalTexture->second->width != dstW ||
         finalTexture->second->height != dstH) {
         error = "Anime4K final texture size does not match target";
-        SetLastError(error);
+        StoreLastError(error);
         GlLog("Anime4K: %s\n", error.c_str());
         return -1;
     }
@@ -1269,14 +1048,14 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
 
     ShaderLoader* finalProgram = nullptr;
     if (!GetSpecialProgram("__anime4k_final", finalFragment, finalProgram, error)) {
-        SetLastError(error);
+        StoreLastError(error);
         GlLog("Anime4K: %s\n", error.c_str());
         return -1;
     }
 
     auto output = CreateTexture(dstW, dstH, 4, GL_RGBA8, nullptr, error);
     if (!output) {
-        SetLastError(error);
+        StoreLastError(error);
         GlLog("Anime4K: %s\n", error.c_str());
         return -1;
     }
@@ -1287,21 +1066,21 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
     };
     if (!renderer.Draw(*finalProgram, output->id, dstW, dstH,
                        finalSamplers, error)) {
-        SetLastError(error);
+        StoreLastError(error);
         GlLog("Anime4K: %s\n", error.c_str());
         return -1;
     }
 
     GlLog("[Anime4K] readback begin output id=%u %dx%d dst=%p\n",
           output->id, dstW, dstH, static_cast<void*>(dst));
-    glBindFramebuffer(GL_FRAMEBUFFER, renderer.fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, renderer.fbo.id());
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
                            GL_TEXTURE_2D, output->id, 0);
     glReadBuffer(GL_COLOR_ATTACHMENT0);
     glReadPixels(0, 0, dstW, dstH, GL_RGBA, GL_UNSIGNED_BYTE, dst);
     if (LogGlErrors("RunAnime4K::glReadPixels")) {
         error = "Anime4K readback failed";
-        SetLastError(error);
+        StoreLastError(error);
         GlLog("Anime4K: %s\n", error.c_str());
         return -1;
     }
@@ -1315,7 +1094,9 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
 
 } // namespace
 
-void GlAnime4KConfigureFromEnv()
+namespace Anime4KPipeline {
+
+void ConfigureFromEnv()
 {
     EnableAnime4KDebugLog();
     std::lock_guard<std::mutex> lock(g_configMutex);
@@ -1352,7 +1133,7 @@ void GlAnime4KConfigureFromEnv()
     GlLog("Anime4K: preset %s selected\n", lower.c_str());
 }
 
-void GlAnime4KResetConfig()
+void ResetConfig()
 {
     std::lock_guard<std::mutex> lock(g_configMutex);
     g_configLoaded = false;
@@ -1360,18 +1141,18 @@ void GlAnime4KResetConfig()
     g_lastError.clear();
 }
 
-void GlAnime4KShutdown()
+void Shutdown()
 {
     std::lock_guard<std::mutex> lock(g_programMutex);
     GlLog("[Anime4K] shutdown programs=%zu\n", g_programs.size());
     g_programs.clear();
 }
 
-bool GlAnime4KIsAvailable()
+bool IsAvailable()
 {
     for (const char* required : kRequiredShaders) {
         if (FindShaderEntry(required) == nullptr) {
-            SetLastError(std::string("missing Anime4K shader: ") + required);
+            StoreLastError(std::string("missing Anime4K shader: ") + required);
             GlLog("[Anime4K] unavailable: %s\n", g_lastError.c_str());
             return false;
         }
@@ -1381,21 +1162,26 @@ bool GlAnime4KIsAvailable()
     return true;
 }
 
-const char* GlAnime4KLastError()
+const char* LastError()
 {
     return g_lastError.c_str();
 }
 
-int GlAnime4KScale(const unsigned char* srcRgba, int srcW, int srcH,
-                   unsigned char* dstRgba, int dstW, int dstH)
+void SetLastError(const std::string& error)
+{
+    StoreLastError(error);
+}
+
+int Scale(const unsigned char* srcRgba, int srcW, int srcH,
+          unsigned char* dstRgba, int dstW, int dstH)
 {
     EnableAnime4KDebugLog();
-    GlLog("[Anime4K] GlAnime4KScale src=%p %dx%d dst=%p %dx%d\n",
+    GlLog("[Anime4K] Scale src=%p %dx%d dst=%p %dx%d\n",
           static_cast<const void*>(srcRgba), srcW, srcH,
           static_cast<void*>(dstRgba), dstW, dstH);
-    if (srcRgba == nullptr || dstRgba == nullptr || srcW <= 0 || srcH <= 0 ||
-        dstW <= 0 || dstH <= 0) {
-        SetLastError("invalid Anime4K image arguments");
+    if (srcRgba == nullptr || dstRgba == nullptr ||
+        srcW <= 0 || srcH <= 0 || dstW <= 0 || dstH <= 0) {
+        StoreLastError("invalid Anime4K image arguments");
         GlLog("[Anime4K] invalid arguments\n");
         return -1;
     }
@@ -1407,66 +1193,34 @@ int GlAnime4KScale(const unsigned char* srcRgba, int srcW, int srcH,
     const bool exact2x = dstW == width2 && dstH == height2;
     const bool exact4x = dstW == width4 && dstH == height4;
     if (!exact2x && !exact4x) {
-        SetLastError("Anime4K requires an exact 2x or 4x target");
+        StoreLastError("Anime4K requires an exact 2x or 4x target");
         GlLog("[Anime4K] unsupported scale factor: %dx%d -> %dx%d\n",
               srcW, srcH, dstW, dstH);
         return -1;
     }
 
-    GlAnime4KConfigureFromEnv();
+    ConfigureFromEnv();
     Preset preset = Preset::Off;
     {
         std::lock_guard<std::mutex> lock(g_configMutex);
         preset = g_preset;
     }
     if (preset == Preset::Off) {
-        SetLastError("Anime4K is disabled (IMAGEVIEW_ANIME4K_PRESET=off)");
+        StoreLastError("Anime4K is disabled (IMAGEVIEW_ANIME4K_PRESET=off)");
         GlLog("[Anime4K] disabled, skipping scale\n");
         return -1;
     }
     GlLog("[Anime4K] selected preset=%s\n", PresetName(preset));
 
-    if (!GlAnime4KIsAvailable()) {
+    if (!IsAvailable()) {
         return -1;
     }
 
-    if (!GlHeadlessSupportsGL33()) {
-        GlLog("[Anime4K] GL 3.3 not available, initializing headless context\n");
-        if (!GlHasHeadlessContext() && GlInitHeadless() != 0) {
-            SetLastError("failed to initialize headless OpenGL context");
-            GlLog("[Anime4K] headless context initialization failed\n");
-            return -1;
-        }
-        if (!GlHeadlessSupportsGL33()) {
-            SetLastError("Anime4K requires OpenGL 3.3");
-            GlLog("[Anime4K] headless context does not support GL 3.3\n");
-            return -1;
-        }
-    }
-
-    bool acquired = false;
-    if (!GlIsHeadlessCurrent()) {
-        if (!GlHasHeadlessContext() && GlInitHeadless() != 0) {
-            SetLastError("failed to initialize headless OpenGL context");
-            GlLog("[Anime4K] headless context initialization failed\n");
-            return -1;
-        }
-        if (!GlMakeHeadlessCurrent()) {
-            SetLastError("failed to acquire headless OpenGL context");
-            GlLog("[Anime4K] failed to make headless context current\n");
-            return -1;
-        }
-        acquired = true;
-    }
-    GlLog("[Anime4K] headless context ready acquired=%d\n", acquired ? 1 : 0);
-
     const int result = RunAnime4K(preset, srcRgba, srcW, srcH,
                                   dstRgba, dstW, dstH);
-    if (acquired) {
-        GlMakeHeadlessNotCurrent();
-        GlLog("[Anime4K] headless context released\n");
-    }
-    GlLog("[Anime4K] GlAnime4KScale result=%d error='%s'\n",
+    GlLog("[Anime4K] Scale result=%d error='%s'\n",
           result, result == 0 ? "" : g_lastError.c_str());
     return result;
 }
+
+} // namespace Anime4KPipeline

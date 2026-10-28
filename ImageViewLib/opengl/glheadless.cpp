@@ -1,5 +1,4 @@
 #include "glheadless.h"
-#include "glheadless_anime4k.h"
 #include "gl_debug.h"
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
@@ -16,6 +15,7 @@ static thread_local int g_contextHoldDepth = 0;
 static thread_local GLFWwindow* g_previousContext = nullptr;
 static int g_glMajor = 0;
 static int g_glMinor = 0;
+static GlContextShutdownHook g_contextShutdownHook = nullptr;
 
 static void glfw_error_callback(int error, const char* description) {
     GlLog("GLFW Error %d: %s\n", error, description);
@@ -79,7 +79,6 @@ int GlInitHeadless() {
     // Release the headless context so worker threads can acquire it.
     glfwMakeContextCurrent(previous);
     g_initialized = true;
-    GlAnime4KConfigureFromEnv();
     return 0;
 }
 
@@ -103,15 +102,16 @@ void GlShutdownHeadless() {
     if (g_window) {
         GLFWwindow* previous = glfwGetCurrentContext();
         glfwMakeContextCurrent(g_window);
-        GlAnime4KShutdown();
+        if (g_contextShutdownHook != nullptr) {
+            g_contextShutdownHook();
+        }
         glfwMakeContextCurrent(previous == g_window ? nullptr : previous);
         glfwDestroyWindow(g_window);
         g_window = nullptr;
     }
-    // NOTE: Do NOT call glfwTerminate() here — it is process-wide and would
+    // NOTE: Do NOT call glfwTerminate() here �?it is process-wide and would
     // destroy any other GLFW windows (e.g. the Linux app's main window).
     // Process exit handles GLFW cleanup.
-    GlAnime4KResetConfig();
     g_initialized = false;
     g_glMajor = 0;
     g_glMinor = 0;
@@ -177,4 +177,15 @@ GlHeadlessScope::~GlHeadlessScope()
 {
     if (valid_)
         GlMakeHeadlessNotCurrent();
+}
+
+bool GlRegisterContextShutdownHook(GlContextShutdownHook hook)
+{
+    std::lock_guard<std::mutex> lock(g_contextMutex);
+    if (hook != nullptr && g_contextShutdownHook != nullptr &&
+        g_contextShutdownHook != hook) {
+        return false;
+    }
+    g_contextShutdownHook = hook;
+    return true;
 }

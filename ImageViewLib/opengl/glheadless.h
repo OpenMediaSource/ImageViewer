@@ -71,25 +71,15 @@ private:
 };
 
 /**
- * @brief Check whether Anime4K shader assets are available.
- */
-bool GlAnime4KIsAvailable();
-
-/**
- * @brief Last Anime4K error for the calling thread.
- */
-const char* GlAnime4KLastError();
-
-/**
- * @brief Run the Anime4K preset selected by IMAGEVIEW_ANIME4K_PRESET.
+ * @brief Register a callback invoked while the headless context is current.
  *
- * The preset is selected inside the glheadless implementation (see
- * GlInitHeadless). This function is synchronous and uses the current headless
- * context when one is already current on the calling thread.
+ * The callback runs immediately before the context is destroyed so GPU
+ * resources owned by optional backends can be released safely. Only one
+ * callback is supported; registering a different callback fails.
  *
- * @return 0 on success, non-zero on failure/disabled.
+ * @return true if the callback was registered (or cleared with nullptr).
  */
-int GlAnime4KScale(const unsigned char* srcRgba, int srcW, int srcH,
-                   unsigned char* dstRgba, int dstW, int dstH);
+using GlContextShutdownHook = void (*)();
+bool GlRegisterContextShutdownHook(GlContextShutdownHook hook);
 
 #endif // GLHEADLESS_H

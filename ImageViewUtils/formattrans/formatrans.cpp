@@ -12,7 +12,7 @@
 #include "imageformat.h"
 #include "inireader.h"
 #include "glheadless.h"
-#include "formatconv.h"
+#include "glformattrans.h"
 
 using namespace std;
 
@@ -204,26 +204,28 @@ int main(int argc, char** argv)
         // GPU-accelerated path: convert source → RGBA on GPU, then to destination
         if (GlInitHeadless() == 0 && GlMakeHeadlessCurrent())
         {
-            GLFormatConverter gpuConverter;
-            unsigned char* rgbaBuf = (unsigned char*)malloc(static_cast<size_t>(width) * height * 4);
-            if (rgbaBuf && gpuConverter.Convert(srcImage, sformat, width, height, rgbaBuf))
             {
-                if (dformat == Format::IMAGE_FORMAT_RGBA)
+                GLFormatConverter gpuConverter;
+                unsigned char* rgbaBuf = (unsigned char*)malloc(static_cast<size_t>(width) * height * 4);
+                if (rgbaBuf && gpuConverter.Convert(srcImage, sformat, width, height, rgbaBuf))
                 {
-                    memcpy(dstImage, rgbaBuf, static_cast<size_t>(width) * height * 4);
+                    if (dformat == Format::IMAGE_FORMAT_RGBA)
+                    {
+                        memcpy(dstImage, rgbaBuf, static_cast<size_t>(width) * height * 4);
+                    }
+                    else
+                    {
+                        Image::ImConvert(width, height, Format::IMAGE_FORMAT_RGBA,
+                                           rgbaBuf, dformat, dstImage);
+                    }
                 }
                 else
                 {
-                    Image::ImConvert(width, height, Format::IMAGE_FORMAT_RGBA,
-                                       rgbaBuf, dformat, dstImage);
+                    printf("GPU conversion failed, fallback to CPU\n");
+                    Image::ImConvert(width, height, sformat, srcImage, dformat, dstImage);
                 }
+                free(rgbaBuf);
             }
-            else
-            {
-                printf("GPU conversion failed, fallback to CPU\n");
-                Image::ImConvert(width, height, sformat, srcImage, dformat, dstImage);
-            }
-            free(rgbaBuf);
             GlMakeHeadlessNotCurrent();
         }
         else

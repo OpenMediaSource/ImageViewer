@@ -14,8 +14,9 @@
 #include "log.h"
 
 // GPU-accelerated format conversion (requires OpenGL context)
-#include "formatconv.h"
+#include "glformattrans.h"
 #include "glheadless.h"
+#include "glscale.h"
 #include <thread>
 
 // Portable existence-check primitive (access/F_OK are POSIX; MSVC exposes
@@ -515,8 +516,10 @@ namespace Image
             // Offload GPU work to a dedicated thread (avoids blocking caller)
             std::thread gpuThread([&]() {
                 if (GlInitHeadless() == 0 && GlMakeHeadlessCurrent()) {
-                    GLFormatConverter gpuConverter;
-                    gpuOk = gpuConverter.Convert(src, srcFormat, width, height, dst);
+                    {
+                        GLFormatConverter gpuConverter;
+                        gpuOk = gpuConverter.Convert(src, srcFormat, width, height, dst);
+                    }
                     GlMakeHeadlessNotCurrent();
                 }
             });
@@ -595,7 +598,7 @@ namespace Image
     int ImScale(int srcW, int srcH, unsigned char* src, int dstW, int dstH, int format, unsigned char* dst)
     {
         if (format == IMAGE_FORMAT_RGBA &&
-            GlAnime4KScale(src, srcW, srcH, dst, dstW, dstH) == 0)
+            GlScaleRgba(src, srcW, srcH, dst, dstW, dstH) == 0)
         {
             return IMAGE_ERROR_OK;
         }

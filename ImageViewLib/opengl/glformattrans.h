@@ -1,6 +1,8 @@
 #ifndef FORMAT_CONV_H
 #define FORMAT_CONV_H
 
+#include "glrender.h"
+
 #include <vector>
 
 /**
@@ -37,19 +39,13 @@ private:
 
     void DeleteTextures();
     bool GenerateFBO(int width, int height);
-    void GenerateQuad();
+    bool GenerateQuad();
 
-    // GL objects
-    unsigned int vao_ = 0;
-    unsigned int vbo_ = 0;
-    unsigned int ebo_ = 0;
-    unsigned int fbo_ = 0;
-    unsigned int fboTexture_ = 0;
-    int fboWidth_ = 0;
-    int fboHeight_ = 0;
+    GlFramebuffer fbo_;
+    GlFullscreenQuad quad_;
 
-    // Input textures_
-    std::vector<unsigned int> textures_;
+    // Input textures
+    std::vector<GlTexture> textures_;
 };
 
 #endif // FORMAT_CONV_H

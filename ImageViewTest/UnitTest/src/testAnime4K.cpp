@@ -1,7 +1,8 @@
 #include "test.h"
 #include "anime4k_shader.h"
+#include "glformattrans.h"
 #include "glheadless.h"
-#include "glheadless_anime4k.h"
+#include "glscale.h"
 #include "image.h"
 #include "imageformat.h"
 #include "imagedefines.h"
@@ -753,4 +754,194 @@ TEST(Anime4K, ImScaleFallsBackToCpuWhenDisabled)
         }
     }
     EXPECT_TRUE(nonzero);
+}
+
+TEST(FormatConverter, ConvertsBgr24ToRgba)
+{
+    const char* runGpu = std::getenv("IMAGEVIEW_RUN_GPU_TESTS");
+    if (runGpu == nullptr || std::string(runGpu) != "1") {
+        return;
+    }
+
+    if (GlInitHeadless() != 0) {
+        std::fprintf(stderr, "headless OpenGL unavailable\n");
+        return;
+    }
+    if (!GlHeadlessSupportsGL33()) {
+        GlShutdownHeadless();
+        std::fprintf(stderr, "OpenGL 3.3 unavailable\n");
+        return;
+    }
+    if (!GlMakeHeadlessCurrent()) {
+        GlShutdownHeadless();
+        std::fprintf(stderr, "headless context unavailable\n");
+        return;
+    }
+
+    {
+        GLFormatConverter converter;
+        unsigned char src[3] = { 10, 20, 30 };
+        unsigned char dst[4] = { 0, 0, 0, 0 };
+
+        EXPECT_TRUE(converter.Convert(src, IMAGE_FORMAT_BGR24, 1, 1, dst));
+        EXPECT_EQ(dst[0], 30);
+        EXPECT_EQ(dst[1], 20);
+        EXPECT_EQ(dst[2], 10);
+        EXPECT_EQ(dst[3], 255);
+    }
+
+    GlMakeHeadlessNotCurrent();
+    GlShutdownHeadless();
+}
+
+TEST(FormatConverter, PreservesGpuState)
+{
+    const char* runGpu = std::getenv("IMAGEVIEW_RUN_GPU_TESTS");
+    if (runGpu == nullptr || std::string(runGpu) != "1") {
+        return;
+    }
+
+    if (GlInitHeadless() != 0) {
+        std::fprintf(stderr, "headless OpenGL unavailable\n");
+        return;
+    }
+    if (!GlHeadlessSupportsGL33()) {
+        GlShutdownHeadless();
+        std::fprintf(stderr, "OpenGL 3.3 unavailable\n");
+        return;
+    }
+    if (!GlMakeHeadlessCurrent()) {
+        GlShutdownHeadless();
+        std::fprintf(stderr, "headless context unavailable\n");
+        return;
+    }
+
+    GLuint texture = 0;
+    GLuint sampler = 0;
+    GLuint buffer = 0;
+    GLuint drawFbo = 0;
+    GLuint readFbo = 0;
+    glGenTextures(1, &texture);
+    glGenSamplers(1, &sampler);
+    glGenBuffers(1, &buffer);
+    glGenFramebuffers(1, &drawFbo);
+    glGenFramebuffers(1, &readFbo);
+
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, drawFbo);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, readFbo);
+    glActiveTexture(GL_TEXTURE3);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glBindSampler(3, sampler);
+    glBindBuffer(GL_ARRAY_BUFFER, buffer);
+    glBufferData(GL_ARRAY_BUFFER, 16, nullptr, GL_STATIC_DRAW);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 7);
+    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+    glEnable(GL_STENCIL_TEST);
+    glEnable(GL_RASTERIZER_DISCARD);
+
+    {
+        GLFormatConverter converter;
+        unsigned char src[3] = { 1, 2, 3 };
+        unsigned char dst[4] = { 0, 0, 0, 0 };
+
+        EXPECT_TRUE(converter.Convert(src, IMAGE_FORMAT_BGR24, 1, 1, dst));
+    }
+
+    GLint value = 0;
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &value);
+    EXPECT_EQ(value, static_cast<GLint>(GL_TEXTURE3));
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &value);
+    EXPECT_EQ(value, static_cast<GLint>(texture));
+    glGetIntegerv(GL_SAMPLER_BINDING, &value);
+    EXPECT_EQ(value, static_cast<GLint>(sampler));
+    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &value);
+    EXPECT_EQ(value, static_cast<GLint>(buffer));
+    glGetIntegerv(GL_UNPACK_ROW_LENGTH, &value);
+    EXPECT_EQ(value, 7);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &value);
+    EXPECT_EQ(value, static_cast<GLint>(drawFbo));
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &value);
+    EXPECT_EQ(value, static_cast<GLint>(readFbo));
+
+    GLboolean colorMask[4] = { GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE };
+    glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);
+    EXPECT_EQ(colorMask[0], GL_FALSE);
+    EXPECT_EQ(colorMask[1], GL_FALSE);
+    EXPECT_EQ(colorMask[2], GL_FALSE);
+    EXPECT_EQ(colorMask[3], GL_FALSE);
+    EXPECT_EQ(glIsEnabled(GL_STENCIL_TEST), GL_TRUE);
+    EXPECT_EQ(glIsEnabled(GL_RASTERIZER_DISCARD), GL_TRUE);
+
+    glBindSampler(3, 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    glDisable(GL_STENCIL_TEST);
+    glDisable(GL_RASTERIZER_DISCARD);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+
+    glDeleteFramebuffers(1, &readFbo);
+    glDeleteFramebuffers(1, &drawFbo);
+    glDeleteBuffers(1, &buffer);
+    glDeleteSamplers(1, &sampler);
+    glDeleteTextures(1, &texture);
+
+    GlMakeHeadlessNotCurrent();
+    GlShutdownHeadless();
+}
+
+TEST(FormatConverter, ConversionThenScale)
+{
+    const char* runGpu = std::getenv("IMAGEVIEW_RUN_GPU_TESTS");
+    if (runGpu == nullptr || std::string(runGpu) != "1") {
+        return;
+    }
+
+    ScopedAnime4KPreset preset("fast-a");
+    if (GlInitHeadless() != 0) {
+        std::fprintf(stderr, "headless OpenGL unavailable\n");
+        return;
+    }
+    if (!GlHeadlessSupportsGL33()) {
+        GlShutdownHeadless();
+        std::fprintf(stderr, "OpenGL 3.3 unavailable\n");
+        return;
+    }
+    if (!GlMakeHeadlessCurrent()) {
+        GlShutdownHeadless();
+        std::fprintf(stderr, "headless context unavailable\n");
+        return;
+    }
+
+    const int srcW = 8;
+    const int srcH = 8;
+    std::vector<unsigned char> bgr(
+        static_cast<size_t>(srcW) * srcH * 3, 0);
+    for (size_t i = 0; i < bgr.size(); ++i) {
+        bgr[i] = static_cast<unsigned char>((i * 11 + 5) & 0xFF);
+    }
+    std::vector<unsigned char> rgba(
+        static_cast<size_t>(srcW) * srcH * 4, 0);
+    std::vector<unsigned char> scaled(
+        static_cast<size_t>(srcW * 2) * (srcH * 2) * 4, 0);
+
+    {
+        GLFormatConverter converter;
+        EXPECT_TRUE(converter.Convert(bgr.data(), IMAGE_FORMAT_BGR24,
+                                      srcW, srcH, rgba.data()));
+    }
+
+    EXPECT_EQ(GlScaleRgba(rgba.data(), srcW, srcH,
+                          scaled.data(), srcW * 2, srcH * 2),
+              0) << GlScaleLastError();
+    EXPECT_TRUE(ContainsNonZero(scaled));
+    for (size_t i = 3; i < scaled.size(); i += 4) {
+        EXPECT_EQ(scaled[i], 255);
+    }
+
+    GlMakeHeadlessNotCurrent();
+    GlShutdownHeadless();
 }

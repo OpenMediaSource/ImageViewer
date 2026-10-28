@@ -239,7 +239,7 @@ ImageViewer/
 │   │   ├── shaders/                # GLSL 着色器源文件
 │   │   ├── shaders_string.h        # 内嵌 GLSL 源码（自动生成）
 │   │   ├── procshaders.py          # 着色器代码生成脚本
-│   │   ├── formatconv.h / .cpp     # GPU 格式转换器
+│   │   ├── glformattrans.h / .cpp     # GPU 格式转换器
 │   │   ├── glheadless.h / .cpp     # 无头 OpenGL 上下文
 │   │   ├── imagepro.h / .cpp       # GPU 图像特效（CRT/模糊/卡通等 20+ 种）
 │   │   ├── shaderloader.h / .cpp   # 着色器加载器
