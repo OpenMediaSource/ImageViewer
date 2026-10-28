@@ -2,6 +2,8 @@
 #include "anime4k_shader.h"
 #include "glformattrans.h"
 #include "glheadless.h"
+#include "gldenoise.h"
+#include "glpostprocess.h"
 #include "glscale.h"
 #include "image.h"
 #include "imageformat.h"
@@ -33,39 +35,82 @@ Anime4K::SizeLookup MakeLookup(
     };
 }
 
-class ScopedAnime4KPreset
+class ScopedScaleConfig
 {
 public:
-    explicit ScopedAnime4KPreset(const char* preset)
+    ScopedScaleConfig()
     {
-        const char* previous = std::getenv("IMAGEVIEW_ANIME4K_PRESET");
-        if (previous != nullptr) {
-            previous_ = previous;
+        GlScaleConfig previous{};
+        previous.struct_size = sizeof(GlScaleConfig);
+        if (GlScaleGetConfig(&previous) == 0) {
+            enabled_ = previous.enabled;
+            backend_ = previous.backend;
+            approximate_ = previous.allow_approximate;
+            maxTextureMb_ = previous.max_texture_mb;
+            debugLog_ = previous.debug_log;
+            preset_ = previous.preset == nullptr ? "" : previous.preset;
+            chain_ = previous.chain == nullptr ? "" : previous.chain;
         }
-        Apply(preset);
     }
 
-    ~ScopedAnime4KPreset()
+    explicit ScopedScaleConfig(const char* preset) : ScopedScaleConfig()
     {
-        Apply(previous_.empty() ? "off" : previous_.c_str());
+        ConfigurePreset(preset);
     }
 
-    ScopedAnime4KPreset(const ScopedAnime4KPreset&) = delete;
-    ScopedAnime4KPreset& operator=(const ScopedAnime4KPreset&) = delete;
+    ~ScopedScaleConfig()
+    {
+        GlScaleConfig restore{};
+        restore.struct_size = sizeof(GlScaleConfig);
+        restore.enabled = enabled_;
+        restore.preset = preset_.c_str();
+        restore.chain = chain_.c_str();
+        restore.backend = backend_;
+        restore.allow_approximate = approximate_;
+        restore.max_texture_mb = maxTextureMb_;
+        restore.debug_log = debugLog_;
+        GlScaleConfigure(&restore);
+    }
+
+    ScopedScaleConfig(const ScopedScaleConfig&) = delete;
+    ScopedScaleConfig& operator=(const ScopedScaleConfig&) = delete;
+
+    static bool ConfigurePreset(const char* preset)
+    {
+        GlScaleConfig config{};
+        config.struct_size = sizeof(GlScaleConfig);
+        config.enabled = 1;
+        config.preset = preset;
+        config.backend = GL_GPU_BACKEND_ANIME4K;
+        return GlScaleConfigure(&config) == 0;
+    }
+
+    static bool ConfigureChain(const char* chain)
+    {
+        GlScaleConfig config{};
+        config.struct_size = sizeof(GlScaleConfig);
+        config.enabled = 1;
+        config.preset = "off";
+        config.chain = chain;
+        config.backend = GL_GPU_BACKEND_ANIME4K;
+        return GlScaleConfigure(&config) == 0;
+    }
 
 private:
-    static void Apply(const char* preset)
-    {
-#ifdef _WIN32
-        _putenv_s("IMAGEVIEW_ANIME4K_PRESET", preset);
-#else
-        setenv("IMAGEVIEW_ANIME4K_PRESET", preset, 1);
-#endif
-        GlAnime4KResetConfig();
-    }
-
-    std::string previous_;
+    int enabled_ = 0;
+    GlGpuBackend backend_ = GL_GPU_BACKEND_AUTO;
+    int approximate_ = 0;
+    int maxTextureMb_ = 0;
+    int debugLog_ = 0;
+    std::string preset_ = "off";
+    std::string chain_;
 };
+
+bool GpuTestsEnabled()
+{
+    const char* runGpu = std::getenv("IMAGEVIEW_RUN_GPU_TESTS");
+    return runGpu != nullptr && std::string(runGpu) == "1";
+}
 
 bool ContainsNonZero(const std::vector<unsigned char>& values)
 {
@@ -376,7 +421,7 @@ TEST(Anime4K, RpnRejectsNonFiniteValues)
 
 TEST(Anime4K, ShaderAssetsAreAvailable)
 {
-    EXPECT_TRUE(GlAnime4KIsAvailable()) << GlAnime4KLastError();
+    EXPECT_TRUE(GlScaleIsAvailable()) << GlScaleLastError();
 }
 
 TEST(Anime4K, ScaleRejectsInvalidArguments)
@@ -388,27 +433,29 @@ TEST(Anime4K, ScaleRejectsInvalidArguments)
     std::vector<unsigned char> dst(
         static_cast<size_t>(srcW * 4) * (srcH * 4) * 4, 0);
 
-    EXPECT_EQ(GlAnime4KScale(nullptr, srcW, srcH,
+    EXPECT_EQ(GlScale(nullptr, srcW, srcH,
                              dst.data(), srcW * 4, srcH * 4),
               -1);
-    EXPECT_NE(std::string(GlAnime4KLastError()).find("invalid"),
+    EXPECT_NE(std::string(GlScaleLastError()).find("invalid"),
               std::string::npos);
 
-    EXPECT_EQ(GlAnime4KScale(src.data(), 0, srcH,
+    EXPECT_EQ(GlScale(src.data(), 0, srcH,
                              dst.data(), srcW * 4, srcH * 4),
               -1);
-    EXPECT_NE(std::string(GlAnime4KLastError()).find("invalid"),
+    EXPECT_NE(std::string(GlScaleLastError()).find("invalid"),
               std::string::npos);
 
-    EXPECT_EQ(GlAnime4KScale(src.data(), srcW, srcH,
+    EXPECT_EQ(GlScale(src.data(), srcW, srcH,
                              nullptr, srcW * 4, srcH * 4),
               -1);
-    EXPECT_NE(std::string(GlAnime4KLastError()).find("invalid"),
+    EXPECT_NE(std::string(GlScaleLastError()).find("invalid"),
               std::string::npos);
 }
 
 TEST(Anime4K, ScaleRejectsNonExactScaleFactors)
 {
+    ScopedScaleConfig preset("fast-a");
+
     const int srcW = 3;
     const int srcH = 3;
     std::vector<unsigned char> src(
@@ -416,16 +463,16 @@ TEST(Anime4K, ScaleRejectsNonExactScaleFactors)
     std::vector<unsigned char> dst(
         static_cast<size_t>(srcW * 3) * (srcH * 3) * 4, 0);
 
-    EXPECT_EQ(GlAnime4KScale(src.data(), srcW, srcH,
+    EXPECT_EQ(GlScale(src.data(), srcW, srcH,
                              dst.data(), srcW * 3, srcH * 3),
               -1);
-    EXPECT_NE(std::string(GlAnime4KLastError()).find("exact 2x or 4x"),
+    EXPECT_NE(std::string(GlScaleLastError()).find("exact 2x or 4x"),
               std::string::npos);
 
-    EXPECT_EQ(GlAnime4KScale(src.data(), srcW, srcH,
+    EXPECT_EQ(GlScale(src.data(), srcW, srcH,
                              dst.data(), srcW * 2, srcH * 3),
               -1);
-    EXPECT_NE(std::string(GlAnime4KLastError()).find("exact 2x or 4x"),
+    EXPECT_NE(std::string(GlScaleLastError()).find("exact 2x or 4x"),
               std::string::npos);
 }
 
@@ -439,27 +486,117 @@ TEST(Anime4K, ScaleRejectsDisabledAndUnknownPresets)
         static_cast<size_t>(srcW * 2) * (srcH * 2) * 4, 0);
 
     {
-        ScopedAnime4KPreset preset("off");
-        EXPECT_EQ(GlAnime4KScale(src.data(), srcW, srcH,
+        ScopedScaleConfig preset("off");
+        EXPECT_EQ(GlScale(src.data(), srcW, srcH,
                                  dst.data(), srcW * 2, srcH * 2),
                   -1);
-        EXPECT_NE(std::string(GlAnime4KLastError()).find("disabled"),
+        EXPECT_NE(std::string(GlScaleLastError()).find("disabled"),
                   std::string::npos);
     }
 
     {
-        ScopedAnime4KPreset preset("not-a-preset");
-        EXPECT_EQ(GlAnime4KScale(src.data(), srcW, srcH,
+        GlScaleResetConfig();
+        GlScaleConfig config{};
+        config.struct_size = sizeof(GlScaleConfig);
+        config.enabled = 1;
+        config.preset = "not-a-preset";
+        EXPECT_EQ(GlScaleConfigure(&config), -1);
+        EXPECT_NE(std::string(GlScaleLastError()).find("unknown preset"),
+                  std::string::npos);
+        EXPECT_EQ(GlScale(src.data(), srcW, srcH,
                                  dst.data(), srcW * 2, srcH * 2),
                   -1);
-        EXPECT_NE(std::string(GlAnime4KLastError()).find("disabled"),
+        EXPECT_NE(std::string(GlScaleLastError()).find("disabled"),
                   std::string::npos);
     }
 }
 
+TEST(Anime4K, ConfigureRejectsInvalidConfig)
+{
+    GlScaleResetConfig();
+    EXPECT_EQ(GlScaleConfigure(nullptr), -1);
+    EXPECT_NE(std::string(GlScaleLastError()).find("invalid"),
+              std::string::npos);
+
+    GlScaleConfig config{};
+    config.struct_size = 1;
+    EXPECT_EQ(GlScaleConfigure(&config), -1);
+    EXPECT_NE(std::string(GlScaleLastError()).find("struct size"),
+              std::string::npos);
+
+    config.struct_size = sizeof(GlScaleConfig);
+    config.backend = static_cast<GlGpuBackend>(99);
+    EXPECT_EQ(GlScaleConfigure(&config), -1);
+    EXPECT_NE(std::string(GlScaleLastError()).find("backend"),
+              std::string::npos);
+
+    config.backend = GL_GPU_BACKEND_AUTO;
+    config.max_texture_mb = -1;
+    EXPECT_EQ(GlScaleConfigure(&config), -1);
+    EXPECT_NE(std::string(GlScaleLastError()).find("max_texture_mb"),
+              std::string::npos);
+}
+
+TEST(Anime4K, ConfigureRejectsUnknownShader)
+{
+    GlScaleResetConfig();
+    GlScaleConfig config{};
+    config.struct_size = sizeof(GlScaleConfig);
+    config.enabled = 1;
+    config.preset = "off";
+    config.chain = "Anime4K_Definitely_Not_A_Shader";
+    EXPECT_EQ(GlScaleConfigure(&config), -1);
+    EXPECT_NE(std::string(GlScaleLastError()).find("unknown shader"),
+              std::string::npos);
+}
+
+TEST(Anime4K, ConfigureAcceptsChainAndRoundTrips)
+{
+    GlScaleResetConfig();
+    GlScaleConfig config{};
+    config.struct_size = sizeof(GlScaleConfig);
+    config.enabled = 1;
+    config.preset = "off";
+    config.chain = "Anime4K_Clamp_Highlights, Anime4K_Restore_CNN_M";
+    config.backend = GL_GPU_BACKEND_ANIME4K;
+    config.allow_approximate = 1;
+    config.max_texture_mb = 64;
+    ASSERT_EQ(GlScaleConfigure(&config), 0) << GlScaleLastError();
+
+    GlScaleConfig out{};
+    out.struct_size = sizeof(GlScaleConfig);
+    ASSERT_EQ(GlScaleGetConfig(&out), 0);
+    EXPECT_EQ(out.enabled, 1);
+    EXPECT_STREQ(out.preset, "off");
+    EXPECT_STREQ(out.chain,
+                 "Anime4K_Clamp_Highlights.glsl,"
+                 "Anime4K_Restore_CNN_M.glsl");
+    EXPECT_EQ(out.backend, GL_GPU_BACKEND_ANIME4K);
+    EXPECT_EQ(out.allow_approximate, 1);
+    EXPECT_EQ(out.max_texture_mb, 64);
+    GlScaleResetConfig();
+}
+
+TEST(Anime4K, CpuBackendDisablesGpuScale)
+{
+    ScopedScaleConfig guard;
+    GlScaleConfig config{};
+    config.struct_size = sizeof(GlScaleConfig);
+    config.enabled = 1;
+    config.preset = "fast-a";
+    config.backend = GL_GPU_BACKEND_CPU;
+    ASSERT_EQ(GlScaleConfigure(&config), 0) << GlScaleLastError();
+
+    std::vector<unsigned char> src(2 * 2 * 4, 0);
+    std::vector<unsigned char> dst(4 * 4 * 4, 0);
+    EXPECT_EQ(GlScale(src.data(), 2, 2, dst.data(), 4, 4), -1);
+    EXPECT_NE(std::string(GlScaleLastError()).find("disabled"),
+              std::string::npos);
+}
+
 TEST(Anime4K, ImScaleUsesCpuForNonRgbaAndNonExactScale)
 {
-    ScopedAnime4KPreset preset("fast-a");
+    ScopedScaleConfig preset("fast-a");
 
     {
         const int srcW = 4;
@@ -507,12 +644,7 @@ TEST(Anime4K, GpuPresetsWhenRequested)
         return;
     }
 
-#ifdef _WIN32
-    _putenv_s("IMAGEVIEW_ANIME4K_PRESET", "off");
-#else
-    setenv("IMAGEVIEW_ANIME4K_PRESET", "off", 1);
-#endif
-    GlAnime4KResetConfig();
+    GlScaleResetConfig();
     if (GlInitHeadless() != 0) {
         std::fprintf(stderr, "headless OpenGL unavailable\n");
         return;
@@ -538,21 +670,16 @@ TEST(Anime4K, GpuPresetsWhenRequested)
         for (int factor : {2, 4}) {
             SCOPED_TRACE(preset);
             SCOPED_TRACE(factor);
-#ifdef _WIN32
-            _putenv_s("IMAGEVIEW_ANIME4K_PRESET", preset);
-#else
-            setenv("IMAGEVIEW_ANIME4K_PRESET", preset, 1);
-#endif
-            GlAnime4KResetConfig();
+            ScopedScaleConfig scoped(preset);
 
             const int dstW = srcW * factor;
             const int dstH = srcH * factor;
             std::vector<unsigned char> dst(
                 static_cast<size_t>(dstW) * dstH * 4, 0);
-            EXPECT_EQ(GlAnime4KScale(src.data(), srcW, srcH,
+            EXPECT_EQ(GlScale(src.data(), srcW, srcH,
                                      dst.data(), dstW, dstH),
-                      0) << GlAnime4KLastError();
-            EXPECT_STREQ(GlAnime4KLastError(), "");
+                      0) << GlScaleLastError();
+            EXPECT_STREQ(GlScaleLastError(), "");
 
             bool nonzero = false;
             for (unsigned char value : dst) {
@@ -565,20 +692,55 @@ TEST(Anime4K, GpuPresetsWhenRequested)
         }
     }
 
-    std::vector<unsigned char> invalidDst(
-        static_cast<size_t>(srcW * 3) * (srcH * 3) * 4, 0);
-    EXPECT_EQ(GlAnime4KScale(src.data(), srcW, srcH,
-                             invalidDst.data(), srcW * 3, srcH * 3),
-              -1);
-    EXPECT_NE(std::string(GlAnime4KLastError()).find("exact 2x or 4x"),
-              std::string::npos);
+    {
+        ScopedScaleConfig guard;
+        GlScaleConfig custom{};
+        custom.struct_size = sizeof(GlScaleConfig);
+        custom.enabled = 1;
+        custom.preset = "off";
+        custom.chain =
+            "Anime4K_Clamp_Highlights,Anime4K_Upscale_CNN_x2_M";
+        custom.backend = GL_GPU_BACKEND_ANIME4K;
+        ASSERT_EQ(GlScaleConfigure(&custom), 0) << GlScaleLastError();
 
-#ifdef _WIN32
-    _putenv_s("IMAGEVIEW_ANIME4K_PRESET", "fast-a");
-#else
-    setenv("IMAGEVIEW_ANIME4K_PRESET", "fast-a", 1);
-#endif
-    GlAnime4KResetConfig();
+        std::vector<unsigned char> chainDst(
+            static_cast<size_t>(srcW * 2) * (srcH * 2) * 4, 0);
+        EXPECT_EQ(GlScale(src.data(), srcW, srcH,
+                                 chainDst.data(), srcW * 2, srcH * 2),
+                  0) << GlScaleLastError();
+        EXPECT_TRUE(ContainsNonZero(chainDst));
+    }
+
+    {
+        ScopedScaleConfig guard("fast-a");
+        std::vector<unsigned char> invalidDst(
+            static_cast<size_t>(srcW * 3) * (srcH * 3) * 4, 0);
+        EXPECT_EQ(GlScale(src.data(), srcW, srcH,
+                                 invalidDst.data(), srcW * 3, srcH * 3),
+                  -1);
+        EXPECT_NE(std::string(GlScaleLastError()).find("exact 2x or 4x"),
+                  std::string::npos);
+    }
+
+    {
+        ScopedScaleConfig guard;
+        GlScaleConfig approximate{};
+        approximate.struct_size = sizeof(GlScaleConfig);
+        approximate.enabled = 1;
+        approximate.preset = "fast-a";
+        approximate.backend = GL_GPU_BACKEND_ANIME4K;
+        approximate.allow_approximate = 1;
+        ASSERT_EQ(GlScaleConfigure(&approximate), 0)
+            << GlScaleLastError();
+        std::vector<unsigned char> approximateDst(
+            static_cast<size_t>(srcW * 3) * (srcH * 3) * 4, 0);
+        EXPECT_EQ(GlScale(src.data(), srcW, srcH,
+                                 approximateDst.data(), srcW * 3, srcH * 3),
+                  0) << GlScaleLastError();
+        EXPECT_TRUE(ContainsNonZero(approximateDst));
+    }
+
+    ScopedScaleConfig fastA("fast-a");
     std::vector<unsigned char> scaled(
         static_cast<size_t>(srcW * 2) * (srcH * 2) * 4, 0);
     EXPECT_EQ(Image::ImScale(srcW, srcH, src.data(), srcW * 2, srcH * 2,
@@ -599,20 +761,15 @@ TEST(Anime4K, GpuPresetsWhenRequested)
     }
     std::vector<unsigned char> opaqueDst(
         static_cast<size_t>(srcW * 2) * (srcH * 2) * 4, 0);
-    EXPECT_EQ(GlAnime4KScale(opaqueSrc.data(), srcW, srcH,
+    EXPECT_EQ(GlScale(opaqueSrc.data(), srcW, srcH,
                              opaqueDst.data(), srcW * 2, srcH * 2),
-              0) << GlAnime4KLastError();
+              0) << GlScaleLastError();
     for (size_t i = 3; i < opaqueDst.size(); i += 4) {
         EXPECT_EQ(opaqueDst[i], 255);
     }
 
     GlShutdownHeadless();
-#ifdef _WIN32
-    _putenv_s("IMAGEVIEW_ANIME4K_PRESET", "off");
-#else
-    setenv("IMAGEVIEW_ANIME4K_PRESET", "off", 1);
-#endif
-    GlAnime4KResetConfig();
+    GlScaleResetConfig();
 }
 
 TEST(Anime4K, GpuStateIsRestored)
@@ -622,7 +779,7 @@ TEST(Anime4K, GpuStateIsRestored)
         return;
     }
 
-    ScopedAnime4KPreset preset("fast-a");
+    ScopedScaleConfig preset("fast-a");
     if (GlInitHeadless() != 0) {
         std::fprintf(stderr, "headless OpenGL unavailable\n");
         return;
@@ -671,9 +828,9 @@ TEST(Anime4K, GpuStateIsRestored)
     std::vector<unsigned char> dst(
         static_cast<size_t>(srcW * 2) * (srcH * 2) * 4, 0);
 
-    EXPECT_EQ(GlAnime4KScale(src.data(), srcW, srcH,
+    EXPECT_EQ(GlScale(src.data(), srcW, srcH,
                              dst.data(), srcW * 2, srcH * 2),
-              0) << GlAnime4KLastError();
+              0) << GlScaleLastError();
 
     GLint value = 0;
     glGetIntegerv(GL_ACTIVE_TEXTURE, &value);
@@ -723,12 +880,7 @@ TEST(Anime4K, GpuStateIsRestored)
 
 TEST(Anime4K, ImScaleFallsBackToCpuWhenDisabled)
 {
-#ifdef _WIN32
-    _putenv_s("IMAGEVIEW_ANIME4K_PRESET", "off");
-#else
-    setenv("IMAGEVIEW_ANIME4K_PRESET", "off", 1);
-#endif
-    GlAnime4KResetConfig();
+    GlScaleResetConfig();
 
     const int srcW = 4;
     const int srcH = 4;
@@ -779,11 +931,11 @@ TEST(FormatConverter, ConvertsBgr24ToRgba)
     }
 
     {
-        GLFormatConverter converter;
         unsigned char src[3] = { 10, 20, 30 };
         unsigned char dst[4] = { 0, 0, 0, 0 };
 
-        EXPECT_TRUE(converter.Convert(src, IMAGE_FORMAT_BGR24, 1, 1, dst));
+        EXPECT_EQ(GlFormatConvert(src, IMAGE_FORMAT_BGR24, 1, 1, dst), 0)
+            << GlFormatLastError();
         EXPECT_EQ(dst[0], 30);
         EXPECT_EQ(dst[1], 20);
         EXPECT_EQ(dst[2], 10);
@@ -840,11 +992,11 @@ TEST(FormatConverter, PreservesGpuState)
     glEnable(GL_RASTERIZER_DISCARD);
 
     {
-        GLFormatConverter converter;
         unsigned char src[3] = { 1, 2, 3 };
         unsigned char dst[4] = { 0, 0, 0, 0 };
 
-        EXPECT_TRUE(converter.Convert(src, IMAGE_FORMAT_BGR24, 1, 1, dst));
+        EXPECT_EQ(GlFormatConvert(src, IMAGE_FORMAT_BGR24, 1, 1, dst), 0)
+            << GlFormatLastError();
     }
 
     GLint value = 0;
@@ -900,7 +1052,7 @@ TEST(FormatConverter, ConversionThenScale)
         return;
     }
 
-    ScopedAnime4KPreset preset("fast-a");
+    ScopedScaleConfig preset("fast-a");
     if (GlInitHeadless() != 0) {
         std::fprintf(stderr, "headless OpenGL unavailable\n");
         return;
@@ -929,12 +1081,12 @@ TEST(FormatConverter, ConversionThenScale)
         static_cast<size_t>(srcW * 2) * (srcH * 2) * 4, 0);
 
     {
-        GLFormatConverter converter;
-        EXPECT_TRUE(converter.Convert(bgr.data(), IMAGE_FORMAT_BGR24,
-                                      srcW, srcH, rgba.data()));
+        EXPECT_EQ(GlFormatConvert(bgr.data(), IMAGE_FORMAT_BGR24,
+                                  srcW, srcH, rgba.data()),
+                  0) << GlFormatLastError();
     }
 
-    EXPECT_EQ(GlScaleRgba(rgba.data(), srcW, srcH,
+    EXPECT_EQ(GlScale(rgba.data(), srcW, srcH,
                           scaled.data(), srcW * 2, srcH * 2),
               0) << GlScaleLastError();
     EXPECT_TRUE(ContainsNonZero(scaled));
@@ -944,4 +1096,251 @@ TEST(FormatConverter, ConversionThenScale)
 
     GlMakeHeadlessNotCurrent();
     GlShutdownHeadless();
+}
+
+TEST(Denoise, ConfigureRejectsInvalidConfig)
+{
+    GlDenoiseResetConfig();
+
+    GlDenoiseConfig config{};
+    config.struct_size = sizeof(GlDenoiseConfig);
+    EXPECT_EQ(GlDenoiseConfigure(nullptr), -1);
+
+    config.struct_size = 4;
+    EXPECT_EQ(GlDenoiseConfigure(&config), -1);
+    EXPECT_NE(std::string(GlDenoiseLastError()).find("struct size"),
+              std::string::npos);
+    config.struct_size = sizeof(GlDenoiseConfig);
+
+    config.enabled = 1;
+    config.mode = GL_DENOISE_OFF;
+    EXPECT_EQ(GlDenoiseConfigure(&config), -1);
+    EXPECT_NE(std::string(GlDenoiseLastError()).find("without"),
+              std::string::npos);
+
+    config.mode = static_cast<GlDenoiseMode>(99);
+    EXPECT_EQ(GlDenoiseConfigure(&config), -1);
+    EXPECT_NE(std::string(GlDenoiseLastError()).find("mode"),
+              std::string::npos);
+
+    config.mode = GL_DENOISE_BILATERAL_MEDIAN;
+    config.backend = static_cast<GlGpuBackend>(99);
+    EXPECT_EQ(GlDenoiseConfigure(&config), -1);
+    EXPECT_NE(std::string(GlDenoiseLastError()).find("backend"),
+              std::string::npos);
+
+    config.backend = GL_GPU_BACKEND_ANIME4K;
+    config.max_texture_mb = -1;
+    EXPECT_EQ(GlDenoiseConfigure(&config), -1);
+    EXPECT_NE(std::string(GlDenoiseLastError()).find("max_texture_mb"),
+              std::string::npos);
+
+    config.max_texture_mb = 0;
+    config.chain = "NoSuchDenoiseShader";
+    EXPECT_EQ(GlDenoiseConfigure(&config), -1);
+    EXPECT_NE(std::string(GlDenoiseLastError()).find("unknown shader"),
+              std::string::npos);
+
+    config.chain = "Anime4K_Denoise_Bilateral_Median";
+    ASSERT_EQ(GlDenoiseConfigure(&config), 0) << GlDenoiseLastError();
+
+    GlDenoiseConfig out{};
+    out.struct_size = sizeof(GlDenoiseConfig);
+    ASSERT_EQ(GlDenoiseGetConfig(&out), 0) << GlDenoiseLastError();
+    EXPECT_EQ(out.enabled, 1);
+    EXPECT_EQ(out.mode, GL_DENOISE_BILATERAL_MEDIAN);
+    EXPECT_STREQ(out.chain, "Anime4K_Denoise_Bilateral_Median.glsl");
+
+    GlDenoiseResetConfig();
+    GlDenoiseConfig reset{};
+    reset.struct_size = sizeof(GlDenoiseConfig);
+    ASSERT_EQ(GlDenoiseGetConfig(&reset), 0);
+    EXPECT_EQ(reset.enabled, 0);
+    EXPECT_EQ(reset.mode, GL_DENOISE_OFF);
+    EXPECT_STREQ(reset.chain, "");
+}
+
+TEST(VideoPost, ConfigureRejectsInvalidConfig)
+{
+    GlVideoPostProcessResetConfig();
+
+    GlVideoPostConfig config{};
+    config.struct_size = sizeof(GlVideoPostConfig);
+    EXPECT_EQ(GlVideoPostProcessConfigure(nullptr), -1);
+
+    config.struct_size = 4;
+    EXPECT_EQ(GlVideoPostProcessConfigure(&config), -1);
+    EXPECT_NE(std::string(GlVideoPostProcessLastError()).find("struct size"),
+              std::string::npos);
+    config.struct_size = sizeof(GlVideoPostConfig);
+
+    config.enabled = 1;
+    EXPECT_EQ(GlVideoPostProcessConfigure(&config), -1);
+    EXPECT_NE(std::string(GlVideoPostProcessLastError()).find("without"),
+              std::string::npos);
+
+    config.denoise = GL_DENOISE_BILATERAL_MEDIAN;
+    config.sharpen = static_cast<GlSharpenMode>(99);
+    EXPECT_EQ(GlVideoPostProcessConfigure(&config), -1);
+    EXPECT_NE(std::string(GlVideoPostProcessLastError()).find("sharpen"),
+              std::string::npos);
+
+    config.sharpen = GL_SHARPEN_DEBLUR_DOG;
+    config.chain = "NoSuchPostShader";
+    EXPECT_EQ(GlVideoPostProcessConfigure(&config), -1);
+    EXPECT_NE(std::string(GlVideoPostProcessLastError()).find("unknown shader"),
+              std::string::npos);
+
+    config.chain = "Anime4K_Deblur_Original";
+    ASSERT_EQ(GlVideoPostProcessConfigure(&config), 0)
+        << GlVideoPostProcessLastError();
+
+    GlVideoPostConfig out{};
+    out.struct_size = sizeof(GlVideoPostConfig);
+    ASSERT_EQ(GlVideoPostProcessGetConfig(&out), 0)
+        << GlVideoPostProcessLastError();
+    EXPECT_EQ(out.enabled, 1);
+    EXPECT_EQ(out.denoise, GL_DENOISE_BILATERAL_MEDIAN);
+    EXPECT_EQ(out.sharpen, GL_SHARPEN_DEBLUR_DOG);
+    EXPECT_STREQ(out.chain, "Anime4K_Deblur_Original.glsl");
+
+    GlVideoPostProcessResetConfig();
+}
+
+TEST(Denoise, GpuDenoiseWhenRequested)
+{
+    if (!GpuTestsEnabled()) {
+        return;
+    }
+
+    const int width = 16;
+    const int height = 16;
+    std::vector<unsigned char> src(
+        static_cast<size_t>(width) * height * 4, 0);
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            const size_t offset =
+                (static_cast<size_t>(y) * width + x) * 4;
+            const unsigned char value =
+                static_cast<unsigned char>(((x + y) & 1) ? 220 : 40);
+            src[offset + 0] = value;
+            src[offset + 1] = value;
+            src[offset + 2] = value;
+            src[offset + 3] = 255;
+        }
+    }
+    std::vector<unsigned char> dst(src.size(), 0);
+
+    GlDenoiseConfig config{};
+    config.struct_size = sizeof(GlDenoiseConfig);
+    config.enabled = 1;
+    config.mode = GL_DENOISE_BILATERAL_MEDIAN;
+    config.backend = GL_GPU_BACKEND_ANIME4K;
+    ASSERT_EQ(GlDenoiseConfigure(&config), 0) << GlDenoiseLastError();
+
+    ASSERT_EQ(GlDenoise(src.data(), width, height, dst.data()), 0)
+        << GlDenoiseLastError();
+    EXPECT_TRUE(ContainsNonZero(dst));
+    EXPECT_NE(src, dst);
+    for (size_t i = 3; i < dst.size(); i += 4) {
+        EXPECT_EQ(dst[i], 255);
+    }
+
+    GlDenoiseResetConfig();
+}
+
+TEST(Denoise, GpuCustomUpscaleChainRejectsSizeChange)
+{
+    if (!GpuTestsEnabled()) {
+        return;
+    }
+
+    const int width = 8;
+    const int height = 8;
+    std::vector<unsigned char> src(
+        static_cast<size_t>(width) * height * 4, 127);
+    std::vector<unsigned char> dst(src.size(), 0);
+
+    GlDenoiseConfig config{};
+    config.struct_size = sizeof(GlDenoiseConfig);
+    config.enabled = 1;
+    config.chain = "Anime4K_3DGraphics_Upscale_x2_US";
+    config.backend = GL_GPU_BACKEND_ANIME4K;
+    ASSERT_EQ(GlDenoiseConfigure(&config), 0) << GlDenoiseLastError();
+
+    EXPECT_EQ(GlDenoise(src.data(), width, height, dst.data()), -1);
+    EXPECT_NE(std::string(GlDenoiseLastError()).find("size"),
+              std::string::npos);
+
+    GlDenoiseResetConfig();
+}
+
+TEST(VideoPost, GpuPostProcessWhenRequested)
+{
+    if (!GpuTestsEnabled()) {
+        return;
+    }
+
+    const int width = 12;
+    const int height = 10;
+    std::vector<unsigned char> src(
+        static_cast<size_t>(width) * height * 4, 0);
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            const size_t offset =
+                (static_cast<size_t>(y) * width + x) * 4;
+            src[offset + 0] = static_cast<unsigned char>(x * 16);
+            src[offset + 1] = static_cast<unsigned char>(y * 20);
+            src[offset + 2] = static_cast<unsigned char>((x + y) * 10);
+            src[offset + 3] = 255;
+        }
+    }
+    std::vector<unsigned char> dst(src.size(), 0);
+
+    GlVideoPostConfig config{};
+    config.struct_size = sizeof(GlVideoPostConfig);
+    config.enabled = 1;
+    config.denoise = GL_DENOISE_BILATERAL_MEAN;
+    config.sharpen = GL_SHARPEN_DEBLUR_ORIGINAL;
+    config.backend = GL_GPU_BACKEND_ANIME4K;
+    ASSERT_EQ(GlVideoPostProcessConfigure(&config), 0)
+        << GlVideoPostProcessLastError();
+
+    ASSERT_EQ(GlVideoPostProcess(src.data(), width, height, dst.data()), 0)
+        << GlVideoPostProcessLastError();
+    EXPECT_TRUE(ContainsNonZero(dst));
+    for (size_t i = 3; i < dst.size(); i += 4) {
+        EXPECT_EQ(dst[i], 255);
+    }
+
+    GlVideoPostProcessResetConfig();
+}
+
+TEST(VideoPost, GpuCustomChainWhenRequested)
+{
+    if (!GpuTestsEnabled()) {
+        return;
+    }
+
+    const int width = 8;
+    const int height = 8;
+    std::vector<unsigned char> src(
+        static_cast<size_t>(width) * height * 4, 0);
+    for (size_t i = 0; i < src.size(); ++i) {
+        src[i] = static_cast<unsigned char>((i * 7 + 3) & 0xFF);
+    }
+    std::vector<unsigned char> dst(src.size(), 0);
+
+    GlVideoPostConfig config{};
+    config.struct_size = sizeof(GlVideoPostConfig);
+    config.enabled = 1;
+    config.chain = "Anime4K_Clamp_Highlights";
+    config.backend = GL_GPU_BACKEND_ANIME4K;
+    ASSERT_EQ(GlVideoPostProcessConfigure(&config), 0)
+        << GlVideoPostProcessLastError();
+
+    EXPECT_EQ(GlVideoPostProcess(src.data(), width, height, dst.data()), 0)
+        << GlVideoPostProcessLastError();
+
+    GlVideoPostProcessResetConfig();
 }

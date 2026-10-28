@@ -1,4 +1,4 @@
-﻿#include "anime4k_pipeline.h"
+#include "anime4k_pipeline.h"
 #include "glrender.h"
 #include "anime4k_shader.h"
 #include "shaderloader.h"
@@ -8,12 +8,9 @@
 #include <glad/glad.h>
 
 #include <algorithm>
-#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
-#include <cstring>
 #include <limits>
 #include <map>
 #include <memory>
@@ -45,6 +42,7 @@ struct Texture
     int width = 0;
     int height = 0;
     int components = 4;
+    size_t bytes = 0;
 };
 
 struct SamplerBinding
@@ -120,14 +118,14 @@ struct Renderer
 };
 
 std::mutex g_configMutex;
-bool g_configLoaded = false;
-Preset g_preset = Preset::Off;
+Anime4KPipeline::Config g_config;
 
 std::mutex g_shaderCacheMutex;
 std::unordered_map<std::string, std::shared_ptr<const Anime4K::ShaderFile>> g_shaderCache;
 
 std::mutex g_programMutex;
 std::unordered_map<std::string, std::unique_ptr<ShaderLoader>> g_programs;
+uint64_t g_programVersion = 0;
 
 thread_local std::string g_lastError;
 
@@ -190,44 +188,6 @@ const char* GlString(GLenum name)
 {
     const GLubyte* value = glGetString(name);
     return value == nullptr ? "(null)" : reinterpret_cast<const char*>(value);
-}
-
-std::string Trim(const std::string& value)
-{
-    size_t begin = 0;
-    while (begin < value.size() &&
-           std::isspace(static_cast<unsigned char>(value[begin]))) {
-        ++begin;
-    }
-    size_t end = value.size();
-    while (end > begin &&
-           std::isspace(static_cast<unsigned char>(value[end - 1]))) {
-        --end;
-    }
-    return value.substr(begin, end - begin);
-}
-
-std::string Lower(std::string value)
-{
-    for (char& ch : value) {
-        ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-    }
-    return value;
-}
-
-void EnableAnime4KDebugLog()
-{
-    static std::once_flag once;
-    std::call_once(once, []() {
-        const char* value = std::getenv("IMAGEVIEW_GL_DEBUG");
-        if (value == nullptr) {
-            GlSetDebugEnabled(false);
-            return;
-        }
-        const std::string flag = Lower(Trim(value));
-        GlSetDebugEnabled(!(flag.empty() || flag == "0" ||
-                            flag == "false" || flag == "off"));
-    });
 }
 
 bool ParsePreset(const std::string& value, Preset& preset)
@@ -560,6 +520,17 @@ GLenum InternalFormatFor(int components)
     return GL_RGBA16F;
 }
 
+size_t TextureBytes(int width, int height, int components,
+                    GLenum internalFormat)
+{
+    size_t bytesPerPixel = static_cast<size_t>(components) * 2;
+    if (internalFormat == GL_RGBA8) {
+        bytesPerPixel = 4;
+    }
+    return static_cast<size_t>(width) * static_cast<size_t>(height) *
+           bytesPerPixel;
+}
+
 std::shared_ptr<Texture> CreateTexture(int width, int height, int components,
                                        GLenum internalFormat, const void* data,
                                        std::string& error)
@@ -584,6 +555,7 @@ std::shared_ptr<Texture> CreateTexture(int width, int height, int components,
     texture->width = width;
     texture->height = height;
     texture->components = components;
+    texture->bytes = TextureBytes(width, height, components, internalFormat);
 
     if (!texture->storage.Create(width, height,
                                  static_cast<GLint>(internalFormat),
@@ -704,21 +676,29 @@ void AddSizeUses(const std::vector<std::string>& tokens,
     }
 }
 
-int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
-               unsigned char* dst, int dstW, int dstH)
+int RunAnime4K(const Anime4KPipeline::Config& config, const unsigned char* src,
+               int srcW, int srcH, unsigned char* dst, int dstW, int dstH)
 {
-    GlLog("[Anime4K] RunAnime4K enter preset=%s src=%dx%d dst=%dx%d\n",
-          PresetName(preset), srcW, srcH, dstW, dstH);
+    GlLog("[Anime4K] RunAnime4K enter source=%s src=%dx%d dst=%dx%d\n",
+          config.chain.empty() ? config.preset.c_str() : "chain",
+          srcW, srcH, dstW, dstH);
     std::string error;
     std::vector<std::string> files;
-    if (!GetPresetFiles(preset, files)) {
-        error = "invalid Anime4K preset";
-        StoreLastError(error);
-        GlLog("Anime4K: %s\n", error.c_str());
-        return -1;
+    if (!config.chain.empty()) {
+        files = config.chain;
+        GlLog("[Anime4K] custom chain uses %zu shader files\n", files.size());
+    } else {
+        Preset preset = Preset::Off;
+        if (!ParsePreset(config.preset, preset) ||
+            !GetPresetFiles(preset, files)) {
+            error = "invalid Anime4K preset";
+            StoreLastError(error);
+            GlLog("Anime4K: %s\n", error.c_str());
+            return -1;
+        }
+        GlLog("[Anime4K] preset %s uses %zu shader files\n",
+              PresetName(preset), files.size());
     }
-    GlLog("[Anime4K] preset %s uses %zu shader files\n",
-          PresetName(preset), files.size());
 
     std::vector<Anime4K::Pass> passes;
     for (const std::string& file : files) {
@@ -849,6 +829,35 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
     GlLog("[Anime4K] source texture id=%u MAIN/NATIVE=%dx%d OUTPUT=%dx%d\n",
           source->id, srcW, srcH, dstW, dstH);
 
+    const size_t budgetBytes = config.maxTextureMb > 0
+        ? static_cast<size_t>(config.maxTextureMb) * 1024u * 1024u
+        : 0;
+    auto exceedsBudget = [&](size_t extraBytes) {
+        if (budgetBytes == 0) {
+            return false;
+        }
+        std::unordered_set<const Texture*> seen;
+        size_t total = extraBytes;
+        for (const auto& entry : textures) {
+            if (seen.insert(entry.second.get()).second) {
+                total += entry.second->bytes;
+            }
+        }
+        if (total <= budgetBytes) {
+            return false;
+        }
+        GlLog("[Anime4K] texture budget exceeded: need=%lld limit=%lld\n",
+              static_cast<long long>(total),
+              static_cast<long long>(budgetBytes));
+        return true;
+    };
+    if (exceedsBudget(0)) {
+        error = "Anime4K texture budget exceeded";
+        StoreLastError(error);
+        GlLog("Anime4K: %s\n", error.c_str());
+        return -1;
+    }
+
     std::string finalName = "MAIN";
     bool prekernelInitialized = false;
 
@@ -861,6 +870,14 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
             auto mainSize = sizes.find("MAIN");
             if (mainTexture == textures.end() || mainSize == sizes.end()) {
                 error = "Anime4K MAIN texture missing before PREKERNEL";
+                StoreLastError(error);
+                GlLog("Anime4K: %s\n", error.c_str());
+                return -1;
+            }
+            if (exceedsBudget(TextureBytes(mainSize->second.first,
+                                           mainSize->second.second, 4,
+                                           GL_RGBA16F))) {
+                error = "Anime4K texture budget exceeded";
                 StoreLastError(error);
                 GlLog("Anime4K: %s\n", error.c_str());
                 return -1;
@@ -969,9 +986,16 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
             return -1;
         }
 
+        const GLenum targetFormat = InternalFormatFor(pass.components);
+        if (exceedsBudget(TextureBytes(targetW, targetH, pass.components,
+                                       targetFormat))) {
+            error = "Anime4K texture budget exceeded";
+            StoreLastError(error);
+            GlLog("Anime4K: %s\n", error.c_str());
+            return -1;
+        }
         auto target = CreateTexture(targetW, targetH, pass.components,
-                                    InternalFormatFor(pass.components),
-                                    nullptr, error);
+                                    targetFormat, nullptr, error);
         if (!target) {
             StoreLastError(error);
             GlLog("Anime4K: %s\n", error.c_str());
@@ -1053,6 +1077,12 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
         return -1;
     }
 
+    if (exceedsBudget(TextureBytes(dstW, dstH, 4, GL_RGBA8))) {
+        error = "Anime4K texture budget exceeded";
+        StoreLastError(error);
+        GlLog("Anime4K: %s\n", error.c_str());
+        return -1;
+    }
     auto output = CreateTexture(dstW, dstH, 4, GL_RGBA8, nullptr, error);
     if (!output) {
         StoreLastError(error);
@@ -1096,49 +1126,29 @@ int RunAnime4K(Preset preset, const unsigned char* src, int srcW, int srcH,
 
 namespace Anime4KPipeline {
 
-void ConfigureFromEnv()
+void SetConfig(const Config& config)
 {
-    EnableAnime4KDebugLog();
     std::lock_guard<std::mutex> lock(g_configMutex);
-    if (g_configLoaded) {
-        return;
-    }
-    g_configLoaded = true;
+    g_config = config;
+    ++g_config.version;
+    g_lastError.clear();
+    GlLog("[Anime4K] config enabled=%d preset='%s' chain=%zu backend=%d "
+          "approx=%d maxTexMb=%d version=%llu\n",
+          g_config.enabled ? 1 : 0, g_config.preset.c_str(),
+          g_config.chain.size(), static_cast<int>(g_config.backend),
+          g_config.allowApproximate ? 1 : 0, g_config.maxTextureMb,
+          static_cast<unsigned long long>(g_config.version));
+}
 
-    const char* value = std::getenv("IMAGEVIEW_ANIME4K_PRESET");
-    if (value == nullptr || value[0] == '\0') {
-        g_preset = Preset::Off;
-        GlLog("[Anime4K] IMAGEVIEW_ANIME4K_PRESET not set, disabled\n");
-        return;
-    }
-
-    const std::string trimmed = Trim(value);
-    const std::string lower = Lower(trimmed);
-    if (lower.empty() || lower == "off") {
-        g_preset = Preset::Off;
-        GlLog("[Anime4K] preset disabled by IMAGEVIEW_ANIME4K_PRESET='%s'\n",
-              trimmed.c_str());
-        return;
-    }
-
-    Preset preset = Preset::Off;
-    if (!ParsePreset(lower, preset)) {
-        g_preset = Preset::Off;
-        GlLog("Anime4K: unknown IMAGEVIEW_ANIME4K_PRESET '%s', disabled\n",
-              trimmed.c_str());
-        return;
-    }
-
-    g_preset = preset;
-    GlLog("Anime4K: preset %s selected\n", lower.c_str());
+Config GetConfig()
+{
+    std::lock_guard<std::mutex> lock(g_configMutex);
+    return g_config;
 }
 
 void ResetConfig()
 {
-    std::lock_guard<std::mutex> lock(g_configMutex);
-    g_configLoaded = false;
-    g_preset = Preset::Off;
-    g_lastError.clear();
+    SetConfig(Config{});
 }
 
 void Shutdown()
@@ -1146,6 +1156,29 @@ void Shutdown()
     std::lock_guard<std::mutex> lock(g_programMutex);
     GlLog("[Anime4K] shutdown programs=%zu\n", g_programs.size());
     g_programs.clear();
+    g_programVersion = 0;
+}
+
+bool IsKnownPreset(const std::string& name)
+{
+    if (name.empty() || name == "off") {
+        return true;
+    }
+    Preset preset = Preset::Off;
+    return ParsePreset(name, preset);
+}
+
+bool HasShader(const std::string& name)
+{
+    if (name.empty()) {
+        return false;
+    }
+    std::string file = name;
+    if (file.size() < 5 ||
+        file.compare(file.size() - 5, 5, ".glsl") != 0) {
+        file += ".glsl";
+    }
+    return FindShaderEntry(file) != nullptr;
 }
 
 bool IsAvailable()
@@ -1172,10 +1205,44 @@ void SetLastError(const std::string& error)
     StoreLastError(error);
 }
 
+int Filter(const std::vector<std::string>& chain,
+           const unsigned char* srcRgba, int width, int height,
+           unsigned char* dstRgba, int maxTextureMb)
+{
+    if (srcRgba == nullptr || dstRgba == nullptr ||
+        width <= 0 || height <= 0) {
+        StoreLastError("invalid Anime4K filter arguments");
+        GlLog("[Anime4K] invalid filter arguments\n");
+        return -1;
+    }
+    if (chain.empty()) {
+        StoreLastError("Anime4K filter chain is empty");
+        GlLog("[Anime4K] empty filter chain\n");
+        return -1;
+    }
+    if (maxTextureMb < 0) {
+        StoreLastError("invalid Anime4K filter texture budget");
+        GlLog("[Anime4K] invalid filter texture budget\n");
+        return -1;
+    }
+
+    Config config;
+    config.enabled = true;
+    config.preset = "off";
+    config.chain = chain;
+    config.backend = Backend::Anime4K;
+    config.maxTextureMb = maxTextureMb;
+
+    const int result = RunAnime4K(config, srcRgba, width, height,
+                                  dstRgba, width, height);
+    GlLog("[Anime4K] Filter result=%d error='%s'\n",
+          result, result == 0 ? "" : g_lastError.c_str());
+    return result;
+}
+
 int Scale(const unsigned char* srcRgba, int srcW, int srcH,
           unsigned char* dstRgba, int dstW, int dstH)
 {
-    EnableAnime4KDebugLog();
     GlLog("[Anime4K] Scale src=%p %dx%d dst=%p %dx%d\n",
           static_cast<const void*>(srcRgba), srcW, srcH,
           static_cast<void*>(dstRgba), dstW, dstH);
@@ -1183,6 +1250,13 @@ int Scale(const unsigned char* srcRgba, int srcW, int srcH,
         srcW <= 0 || srcH <= 0 || dstW <= 0 || dstH <= 0) {
         StoreLastError("invalid Anime4K image arguments");
         GlLog("[Anime4K] invalid arguments\n");
+        return -1;
+    }
+
+    const Config config = GetConfig();
+    if (!config.enabled || config.backend == Backend::Cpu) {
+        StoreLastError("Anime4K is disabled");
+        GlLog("[Anime4K] disabled, skipping scale\n");
         return -1;
     }
 
@@ -1199,24 +1273,29 @@ int Scale(const unsigned char* srcRgba, int srcW, int srcH,
         return -1;
     }
 
-    ConfigureFromEnv();
-    Preset preset = Preset::Off;
     {
-        std::lock_guard<std::mutex> lock(g_configMutex);
-        preset = g_preset;
+        std::lock_guard<std::mutex> lock(g_programMutex);
+        if (g_programVersion != config.version) {
+            GlLog("[Anime4K] config version %llu -> %llu, clearing programs\n",
+                  static_cast<unsigned long long>(g_programVersion),
+                  static_cast<unsigned long long>(config.version));
+            g_programs.clear();
+            g_programVersion = config.version;
+        }
     }
-    if (preset == Preset::Off) {
-        StoreLastError("Anime4K is disabled (IMAGEVIEW_ANIME4K_PRESET=off)");
-        GlLog("[Anime4K] disabled, skipping scale\n");
-        return -1;
+
+    if (!config.chain.empty()) {
+        GlLog("[Anime4K] selected custom chain (%zu shaders)\n",
+              config.chain.size());
+    } else {
+        GlLog("[Anime4K] selected preset=%s\n", config.preset.c_str());
     }
-    GlLog("[Anime4K] selected preset=%s\n", PresetName(preset));
 
     if (!IsAvailable()) {
         return -1;
     }
 
-    const int result = RunAnime4K(preset, srcRgba, srcW, srcH,
+    const int result = RunAnime4K(config, srcRgba, srcW, srcH,
                                   dstRgba, dstW, dstH);
     GlLog("[Anime4K] Scale result=%d error='%s'\n",
           result, result == 0 ? "" : g_lastError.c_str());

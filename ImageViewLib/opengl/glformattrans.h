@@ -1,51 +1,34 @@
-#ifndef FORMAT_CONV_H
-#define FORMAT_CONV_H
+#ifndef GLFORMATTRANS_H
+#define GLFORMATTRANS_H
 
-#include "glrender.h"
-
-#include <vector>
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
- * @brief GPU-accelerated pixel format converter using OpenGL fragment shaders.
- *
- * Accepts raw pixel data in any supported ImgFormat, uploads it as one or more
- * OpenGL textures_, renders a full-screen quad with the appropriate conversion
- * fragment shader, and reads back RGBA result pixels.
- *
- * Uses GLAD for OpenGL function loading and GLFW for headless context.
+ * @brief Last GPU format conversion error.
  */
-class GLFormatConverter {
-public:
-    GLFormatConverter();
-    ~GLFormatConverter();
+const char* GlFormatLastError(void);
 
-    /**
-     * @brief Perform GPU format conversion.
-     * @param data      Raw pixel data pointer.
-     * @param format    ImgFormat enum value.
-     * @param width     Image width in pixels.
-     * @param height    Image height in pixels.
-     * @param out_rgba  Output buffer (must be width*height*4 bytes).
-     * @return true on success.
-     */
-    bool Convert(unsigned char* data, int format, int width, int height, unsigned char* out_rgba);
+/**
+ * @brief Convert raw pixels in any supported ImgFormat to RGBA8 on the GPU.
+ *
+ * The implementation acquires the headless OpenGL context when necessary and
+ * restores the previous context on return. @p format uses the numeric values
+ * from Format::ImgFormat (imageformat.h).
+ *
+ * @param src     Raw source pixels.
+ * @param format  Source pixel format.
+ * @param width   Image width in pixels.
+ * @param height  Image height in pixels.
+ * @param dst     Output buffer (width * height * 4 bytes).
+ * @return 0 on success, -1 on failure.
+ */
+int GlFormatConvert(const unsigned char* src, int format,
+                    int width, int height, unsigned char* dst);
 
-private:
-    // Texture upload helpers
-    unsigned int UploadTexture8(const void* data, int w, int h, int channels);
-    unsigned int UploadTexture16(const void* data, int w, int h, int channels);
-    unsigned int UploadTextureUI8(const void* data, int w, int h, int channels);
-    unsigned int UploadTextureUI16(const void* data, int w, int h, int channels);
+#ifdef __cplusplus
+}
+#endif
 
-    void DeleteTextures();
-    bool GenerateFBO(int width, int height);
-    bool GenerateQuad();
-
-    GlFramebuffer fbo_;
-    GlFullscreenQuad quad_;
-
-    // Input textures
-    std::vector<GlTexture> textures_;
-};
-
-#endif // FORMAT_CONV_H
+#endif // GLFORMATTRANS_H

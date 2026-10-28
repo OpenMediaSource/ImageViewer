@@ -1,5 +1,6 @@
 #include "glformattrans.h"
 #include "glheadless.h"
+#include "glrender.h"
 #include "shaderloader.h"
 #include "shaders_string.h"
 #include <glad/glad.h>
@@ -21,6 +22,33 @@ static void dbg_check_gl_error(const char* where) {
 }
 
 using namespace Format;
+
+namespace {
+
+// ============================================================================
+// Internal GPU converter. The public surface is GlFormatConvert() below.
+// ============================================================================
+class GLFormatConverter {
+public:
+    bool Convert(const unsigned char* data, int format, int width, int height,
+                 unsigned char* outRgba);
+    const std::string& LastError() const { return lastError_; }
+
+private:
+    unsigned int UploadTexture8(const void* data, int w, int h, int channels);
+    unsigned int UploadTexture16(const void* data, int w, int h, int channels);
+    unsigned int UploadTextureUI8(const void* data, int w, int h, int channels);
+    unsigned int UploadTextureUI16(const void* data, int w, int h, int channels);
+
+    void DeleteTextures();
+    bool GenerateFBO(int width, int height);
+    bool GenerateQuad();
+
+    GlFramebuffer fbo_;
+    GlFullscreenQuad quad_;
+    std::vector<GlTexture> textures_;
+    std::string lastError_;
+};
 
 // ============================================================================
 // Plane descriptor for multi-texture formats
@@ -135,12 +163,8 @@ static PlaneDesc getPlaneDesc(int format, int w, int h) {
 }
 
 // ============================================================================
-// Construction / destruction
+// Resource helpers
 // ============================================================================
-
-GLFormatConverter::GLFormatConverter() = default;
-
-GLFormatConverter::~GLFormatConverter() = default;
 
 void GLFormatConverter::DeleteTextures() {
     textures_.clear();
@@ -335,11 +359,18 @@ static const char* selectShaderName(int format) {
 // Main convert entry point
 // ============================================================================
 
-bool GLFormatConverter::Convert(unsigned char* data, int format, int width, int height, unsigned char* out_rgba) {
-    if (!data || !out_rgba || width <= 0 || height <= 0) return false;
+bool GLFormatConverter::Convert(const unsigned char* data, int format,
+                                int width, int height,
+                                unsigned char* outRgba) {
+    lastError_.clear();
+    if (!data || !outRgba || width <= 0 || height <= 0) {
+        lastError_ = "invalid format conversion arguments";
+        return false;
+    }
 
     GlHeadlessScope context;
     if (!context.IsValid()) {
+        lastError_ = "failed to initialize headless OpenGL context";
         GlLog("GLFormatConverter: no headless GL context\n");
         return false;
     }
@@ -463,6 +494,7 @@ bool GLFormatConverter::Convert(unsigned char* data, int format, int width, int 
             UploadTexture16(data, width, height, 1);
             break;
         default:
+            lastError_ = "unsupported source format";
             GlLog("GLFormatConverter: unsupported format %d \n", format);
             return false;
         }
@@ -471,17 +503,24 @@ bool GLFormatConverter::Convert(unsigned char* data, int format, int width, int 
     // Select shader
     const char* fragShader = selectShaderName(format);
     if (!fragShader) {
+        lastError_ = "no conversion shader for source format";
         GlLog("GLFormatConverter: no shader for format %d \n", format);
         return false;
     }
 
     // Ensure FBO
-    if (!GenerateFBO(width, height)) return false;
+    if (!GenerateFBO(width, height)) {
+        lastError_ = "failed to create GPU framebuffer";
+        return false;
+    }
     
     ShaderLoader shader(default_content, fragShader);
 
     // Draw
-    if (!GenerateQuad()) return false;
+    if (!GenerateQuad()) {
+        lastError_ = "failed to create fullscreen quad";
+        return false;
+    }
     // Render to FBO
     fbo_.Bind();
     dbg_check_gl_error("after BindFramebuffer(FBO)");
@@ -558,10 +597,48 @@ bool GLFormatConverter::Convert(unsigned char* data, int format, int width, int 
 
     // Read back FBO result. Force tightly-packed rows so non-multiple-of-4 widths work.
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, out_rgba);
+    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, outRgba);
     dbg_check_gl_error("after glReadPixels()");
 
     // Free input plane textures so repeated calls don't accumulate GPU memory.
     DeleteTextures();
     return true;
+}
+
+} // namespace
+
+namespace {
+
+thread_local std::string g_formatLastError;
+
+} // namespace
+
+extern "C" const char* GlFormatLastError(void)
+{
+    return g_formatLastError.c_str();
+}
+
+extern "C" int GlFormatConvert(const unsigned char* src, int format,
+                               int width, int height, unsigned char* dst)
+{
+    if (src == nullptr || dst == nullptr || width <= 0 || height <= 0) {
+        g_formatLastError = "invalid format conversion arguments";
+        return -1;
+    }
+
+    GLFormatConverter converter;
+    if (!converter.Convert(src, format, width, height, dst)) {
+        g_formatLastError = converter.LastError();
+        if (g_formatLastError.empty()) {
+            char message[128];
+            std::snprintf(message, sizeof(message),
+                          "format conversion failed (format=%d, %dx%d)",
+                          format, width, height);
+            g_formatLastError = message;
+        }
+        return -1;
+    }
+
+    g_formatLastError.clear();
+    return 0;
 }

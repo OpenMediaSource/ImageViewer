@@ -5,7 +5,7 @@
  * @brief Initialize a headless OpenGL context and load function pointers.
  *
  * Creates a hidden window + OpenGL context suitable for offscreen rendering
- * (GPU format conversion via GLFormatConverter). The context is released
+ * (GPU format conversion via GlFormatConvert). The context is released
  * after init so it can be acquired by any thread via GlMakeHeadlessCurrent().
  * A context that was current on the calling thread before init is restored.
  *

@@ -15,9 +15,7 @@
 
 // GPU-accelerated format conversion (requires OpenGL context)
 #include "glformattrans.h"
-#include "glheadless.h"
 #include "glscale.h"
-#include <thread>
 
 // Portable existence-check primitive (access/F_OK are POSIX; MSVC exposes
 // _access in <io.h> and does not define F_OK).
@@ -505,30 +503,10 @@ namespace Image
         if (dstFormat == IMAGE_FORMAT_RGBA &&
             static_cast<long long>(width) * height > k1080pThreshold)
         {
-        bool gpuOk = false;
-        if (GlIsHeadlessCurrent()) {
-            // The caller already owns the headless context (e.g. scale --hw).
-            // Re-acquiring it from a worker thread would deadlock.
-            GLFormatConverter gpuConverter;
-            gpuOk = gpuConverter.Convert(src, srcFormat, width, height, dst);
-        }
-        else {
-            // Offload GPU work to a dedicated thread (avoids blocking caller)
-            std::thread gpuThread([&]() {
-                if (GlInitHeadless() == 0 && GlMakeHeadlessCurrent()) {
-                    {
-                        GLFormatConverter gpuConverter;
-                        gpuOk = gpuConverter.Convert(src, srcFormat, width, height, dst);
-                    }
-                    GlMakeHeadlessNotCurrent();
-                }
-            });
-            gpuThread.join();
-        }
-        if (gpuOk) {
+            if (GlFormatConvert(src, srcFormat, width, height, dst) == 0) {
                 return IMAGE_ERROR_OK;
             }
-            // GPU failed 鈥?fall through to CPU
+            // GPU failed - fall through to CPU
         }
 #endif
         if (IsYUVFormat(srcFormat) && IsRGBFormat(dstFormat))
@@ -598,7 +576,7 @@ namespace Image
     int ImScale(int srcW, int srcH, unsigned char* src, int dstW, int dstH, int format, unsigned char* dst)
     {
         if (format == IMAGE_FORMAT_RGBA &&
-            GlScaleRgba(src, srcW, srcH, dst, dstW, dstH) == 0)
+            GlScale(src, srcW, srcH, dst, dstW, dstH) == 0)
         {
             return IMAGE_ERROR_OK;
         }
