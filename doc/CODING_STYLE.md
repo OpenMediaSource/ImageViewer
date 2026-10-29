@@ -56,7 +56,7 @@ void Mat::CopyTo(Mat& dst) const;
 ```
 
 - 缩写词保持全大写：`GetPixValueByFormat`、`RGBToYUV`、`CalcPSNR`、`GetFileMD5`、`GlInitHeadless`。
-- `Im*` 前缀保留为图像高层 API 家族名（`ImRead` / `ImWrite` / `ImConvert` …）。
+- `Im*` 前缀保留为图像高层 API 家族名（`ImRead` / `ImWrite` / `ImConvertFormat` …）。
 
 ## 5. 变量 — camelCase
 

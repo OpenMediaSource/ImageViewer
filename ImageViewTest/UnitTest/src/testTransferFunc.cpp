@@ -151,7 +151,7 @@ public:
         unsigned int dstSize = Format::CalculateImageSize(width, height, dstFormat);
         EXPECT_GT(dstSize, 0);
         unsigned char* dstImage = (unsigned char*)malloc(dstSize);
-        EXPECT_EQ(0, Image::ImConvert(width, height, srcFormat, srcImage, dstFormat, dstImage));
+        EXPECT_EQ(0, Image::ImConvertFormat(width, height, srcFormat, srcImage, dstFormat, dstImage));
         EXPECT_EQ(0, Image::ImWrite(output, width, height, dstFormat, dstImage));
 
         free(srcImage);

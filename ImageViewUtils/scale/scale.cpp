@@ -189,7 +189,7 @@ int main(int argc, char** argv)
                         ctx->dstWidth, ctx->dstHeight, Format::IMAGE_FORMAT_RGBA, rgbaDst);
                     if (ret == 0)
                     {
-                        ret = Image::ImConvert(ctx->dstWidth, ctx->dstHeight,
+                        ret = Image::ImConvertFormat(ctx->dstWidth, ctx->dstHeight,
                             Format::IMAGE_FORMAT_RGBA, rgbaDst, format, dstImage);
                     }
                 }

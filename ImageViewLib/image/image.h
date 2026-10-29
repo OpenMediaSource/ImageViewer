@@ -637,7 +637,7 @@ namespace Image
      * @param flags  CV_TRANS_RGB_TO_XYZ or CV_TRANS_XYZ_TO_RGB.
      * @return 0 on success, non-zero on failure.
      */
-    int ImConvert(Mat src, Mat dst, MatCsTransFlags flags);
+    int ImConvertColorSpace(Mat src, Mat dst, MatCsTransFlags flags);
 
     // ========================================================================
     // Low-level I/O — raw buffers (for YUV, RAW, and other non-RGB formats)
@@ -692,8 +692,8 @@ namespace Image
      * @param dst        Destination pixel buffer (pre-allocated).
      * @return IMAGE_ERROR_OK (0) on success, negative error code on failure.
      */
-    int ImConvert(int width, int height, int srcFormat, unsigned char* src,
-                  int dstFormat, unsigned char* dst);
+    int ImConvertFormat(int width, int height, int srcFormat, unsigned char* src,
+                        int dstFormat, unsigned char* dst);
 
     /**
      * @brief Scale (resize) an image between two raw buffers.

@@ -443,7 +443,7 @@ namespace Image
         Mat img;
         return img;
     }
-    int ImConvert(Mat src, Mat dst, MatCsTransFlags flags)
+    int ImConvertColorSpace(Mat src, Mat dst, MatCsTransFlags flags)
     {
         switch (flags)
         {
@@ -496,7 +496,7 @@ namespace Image
         }
         return 0;
     }
-    int ImConvert(int width, int height, int srcFormat, unsigned char* src, int dstFormat, unsigned char* dst)
+    int ImConvertFormat(int width, int height, int srcFormat, unsigned char* src, int dstFormat, unsigned char* dst)
     {
         ScopedTimer total("convert.total");
 #if 1

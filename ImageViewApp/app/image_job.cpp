@@ -110,7 +110,7 @@ namespace Application
         // value (e.g. 67 for RGBA) and format_ to NONE.
         Image::Mat dst(src.Cols(), src.Rows(),
             static_cast<Format::ImgFormat>(convertFormat));
-        int ret = Image::ImConvert(src.Cols(), src.Rows(), src.Format(),
+        int ret = Image::ImConvertFormat(src.Cols(), src.Rows(), src.Format(),
             src.Data(), convertFormat, dst.Data());
         if (ret != 0)
         {

@@ -233,14 +233,14 @@ int main(int argc, char** argv)
                     }
                     else
                     {
-                        Image::ImConvert(width, height, Format::IMAGE_FORMAT_RGBA,
+                        Image::ImConvertFormat(width, height, Format::IMAGE_FORMAT_RGBA,
                                            rgbaBuf, dformat, dstImage);
                     }
                 }
                 else
                 {
                     printf("GPU conversion failed, fallback to CPU\n");
-                    Image::ImConvert(width, height, sformat, srcImage, dformat, dstImage);
+                    Image::ImConvertFormat(width, height, sformat, srcImage, dformat, dstImage);
                 }
                 free(rgbaBuf);
             }
@@ -249,13 +249,13 @@ int main(int argc, char** argv)
         else
         {
             printf("GPU init failed, fallback to CPU\n");
-            Image::ImConvert(width, height, sformat, srcImage, dformat, dstImage);
+            Image::ImConvertFormat(width, height, sformat, srcImage, dformat, dstImage);
         }
         GlShutdownHeadless();
     }
     else
     {
-        Image::ImConvert(width, height, sformat, srcImage, dformat, dstImage);
+        Image::ImConvertFormat(width, height, sformat, srcImage, dformat, dstImage);
     }
     Image::ImWrite(ctx->dstFile.c_str(), width, height, dformat, dstImage);
 

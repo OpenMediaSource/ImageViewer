@@ -261,8 +261,8 @@ namespace Application
             return result;
         }
 
-        // 8-bit grayscale has no ImConvert source branch, so converting to
-        // RGBA here would fail. Keep it 1-channel and let the GL upload
+        // 8-bit grayscale has no ImConvertFormat source branch, so converting
+        // to RGBA here would fail. Keep it 1-channel and let the GL upload
         // (GLTexture::UploadImage) expand gray -> RGBA on the render thread.
         Image::Mat display;
         if (Format::IsGRAYFormat(src.Format()) && src.Channels() == 1)
@@ -272,7 +272,7 @@ namespace Application
         else
         {
             // Convert to RGBA on this worker thread through the same shared
-            // core the batch converter uses; GPU is handled inside ImConvert.
+            // core the batch converter uses; GPU is handled inside ImConvertFormat.
             display = ConvertImageMat(src, Format::IMAGE_FORMAT_RGBA,
                 errorCode, errorMessage);
             if (display.Empty())
