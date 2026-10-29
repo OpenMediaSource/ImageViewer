@@ -1,6 +1,8 @@
 #include "anime4k_pipeline.h"
 #include "glrender.h"
 #include "anime4k_shader.h"
+#include "gputimer.h"
+#include "perfstat.h"
 #include "shaderloader.h"
 #include "shaders_string.h"
 #include "gl_debug.h"
@@ -695,6 +697,8 @@ int RunAnime4K(const Anime4KPipeline::Config& config, const unsigned char* src,
     GlLog("[Anime4K] RunAnime4K enter source=%s src=%dx%d dst=%dx%d\n",
           config.chain.empty() ? config.preset.c_str() : "chain",
           srcW, srcH, dstW, dstH);
+    ScopedTimer perfTotal("anime4k.total");
+    GlGpuTimer perfRender, perfRead;
     std::string error;
     std::vector<std::string> files;
     if (!config.chain.empty()) {
@@ -749,6 +753,7 @@ int RunAnime4K(const Anime4KPipeline::Config& config, const unsigned char* src,
     GlLog("[Anime4K] execution order passes=%zu\n", passOrder.size());
 
     std::unordered_map<std::string, int> lastUse;
+    perfRender.Begin();
     for (size_t exec = 0; exec < passOrder.size(); ++exec) {
         const Anime4K::Pass& pass = passes[passOrder[exec]];
         for (const std::string& raw : pass.binds) {
@@ -1113,9 +1118,11 @@ int RunAnime4K(const Anime4KPipeline::Config& config, const unsigned char* src,
         GlLog("Anime4K: %s\n", error.c_str());
         return -1;
     }
+    perfRender.End();
 
     GlLog("[Anime4K] readback begin output id=%u %dx%d dst=%p\n",
           output->id, dstW, dstH, static_cast<void*>(dst));
+    perfRead.Begin();
     glBindFramebuffer(GL_FRAMEBUFFER, renderer.fbo.id());
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
                            GL_TEXTURE_2D, output->id, 0);
@@ -1129,6 +1136,9 @@ int RunAnime4K(const Anime4KPipeline::Config& config, const unsigned char* src,
     }
     GlLog("[Anime4K] readback ok bytes=%lld\n",
           static_cast<long long>(dstW) * dstH * 4);
+    perfRead.End();
+    ReportGpuTimer("anime4k.render", perfRender);
+    ReportGpuTimer("anime4k.readback", perfRead);
 
     g_lastError.clear();
     GlLog("[Anime4K] RunAnime4K done\n");
@@ -1246,6 +1256,7 @@ int Filter(const std::vector<std::string>& chain,
         GlLog("[Anime4K] invalid filter texture budget\n");
         return -1;
     }
+    ScopedTimer perfFilter("post.filter");
 
     Config config;
     config.enabled = true;
@@ -1278,6 +1289,7 @@ int Process(const std::string& shader,
         GlLog("[Process] invalid texture budget\n");
         return -1;
     }
+    ScopedTimer perfProcess("post.process");
 
     const std::string file = NormalizeProcessShaderName(shader);
     const ShaderStringEntry* entry = FindShaderEntry(file);
@@ -1458,6 +1470,7 @@ int Scale(const unsigned char* srcRgba, int srcW, int srcH,
     if (!IsAvailable()) {
         return -1;
     }
+    ScopedTimer perfScale("scale.anime4k");
 
     const int result = RunAnime4K(config, srcRgba, srcW, srcH,
                                   dstRgba, dstW, dstH);

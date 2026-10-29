@@ -1,6 +1,8 @@
 #include "glformattrans.h"
 #include "glheadless.h"
 #include "glrender.h"
+#include "gputimer.h"
+#include "perfstat.h"
 #include "shaderloader.h"
 #include "shaders_string.h"
 #include <glad/glad.h>
@@ -388,6 +390,10 @@ bool GLFormatConverter::Convert(const unsigned char* data, int format,
     }
     GlStateGuard state(4);
 
+    // Perf instrumentation: sequential GPU segments (only one TIME_ELAPSED
+    // query may be active at a time).
+    GlGpuTimer perfUpload, perfRender, perfRead;
+
     // === DEBUG: check source data ===
     {
         GlLog("=== GLFormatConverter::Convert() entry ===\n");
@@ -435,6 +441,7 @@ bool GLFormatConverter::Convert(const unsigned char* data, int format,
     // Determine if this is a multi-texture format
     PlaneDesc pd = getPlaneDesc(format, width, height);
 
+    perfUpload.Begin();
     if (pd.count > 0) {
         // --- Multi-texture path ---
         for (int i = 0; i < pd.count; i++) {
@@ -529,6 +536,7 @@ bool GLFormatConverter::Convert(const unsigned char* data, int format,
             return false;
         }
     }
+    perfUpload.End();
 
     // Select shader
     const char* fragShader = selectShaderName(format);
@@ -538,6 +546,7 @@ bool GLFormatConverter::Convert(const unsigned char* data, int format,
         return false;
     }
 
+    perfRender.Begin();
     // Ensure FBO
     if (!GenerateFBO(width, height)) {
         lastError_ = "failed to create GPU framebuffer";
@@ -630,11 +639,19 @@ bool GLFormatConverter::Convert(const unsigned char* data, int format,
     shader.SetVec2("res", (float)width, (float)height);
 
     quad_.Draw();
+    perfRender.End();
 
     // Read back FBO result. Force tightly-packed rows so non-multiple-of-4 widths work.
+    perfRead.Begin();
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, outRgba);
     dbg_check_gl_error("after glReadPixels()");
+    perfRead.End();
+
+    // glReadPixels is synchronous: all segment queries are resolvable now.
+    ReportGpuTimer("gl.upload", perfUpload);
+    ReportGpuTimer("gl.render", perfRender);
+    ReportGpuTimer("gl.readback", perfRead);
 
     // Free input plane textures so repeated calls don't accumulate GPU memory.
     DeleteTextures();

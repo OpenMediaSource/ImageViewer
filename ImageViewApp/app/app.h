@@ -38,6 +38,11 @@ namespace Application
         bool showAppNotice = false;
         bool showAppColorPicker = false;
         bool enableLogToFile = false;
+        // Performance monitoring (perfstat): stats collection toggle,
+        // stats window visibility, Perfetto/Chrome JSON trace recording.
+        bool perfStats = false;
+        bool showPerf = false;
+        bool perfTraceRec = false;
         AppStatus appStatus = STATUS_OK;
         bool showStyleEditor = false;
         bool showAbout = false;

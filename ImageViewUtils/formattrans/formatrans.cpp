@@ -13,6 +13,7 @@
 #include "inireader.h"
 #include "glheadless.h"
 #include "glformattrans.h"
+#include "perfstat.h"
 
 using namespace std;
 
@@ -27,6 +28,8 @@ struct MainContext
     string normalFile;
     string configFile;
     bool hw;
+    bool perf;
+    string perfTrace;
 };
 
 static int PrintHelp(void)
@@ -41,6 +44,8 @@ static int PrintHelp(void)
     printf("   --pic      output normal picture file, e.g. bmp, ppm, jpg\n");
     printf("   --hw       use GPU (OpenGL) for format conversion\n");
     printf("   --cfg      input config file\n");
+    printf("   --perf     print timing statistics when finished\n");
+    printf("   --perf-trace <file> record a Perfetto/Chrome JSON trace\n");
     printf("   --help,-h  show this help\n");
     printf("\n<examples>\n");
     printf("  YUV to RGB  : formattrans -i input.nv12 -s 1920x1080 --if NV12 --of RGBA -o output.rgba\n");
@@ -75,6 +80,8 @@ static MainContext* processCmdline(int argc, char* argv[])
         {"pic",  xrequired_argument, NULL, 3},
         {"hw",   xno_argument,       NULL, 5},
         {"cfg",  xrequired_argument, NULL, 4},
+        {"perf", xno_argument,       NULL, 6},
+        {"perf-trace", xrequired_argument, NULL, 7},
         {NULL, xno_argument, NULL, 0}
     };
     int longIndex;
@@ -103,6 +110,12 @@ static MainContext* processCmdline(int argc, char* argv[])
             break;
         case 5: // --hw
             mainCtx.hw = true;
+            break;
+        case 6: // --perf
+            mainCtx.perf = true;
+            break;
+        case 7: // --perf-trace
+            mainCtx.perfTrace = xoptarg;
             break;
         case 4: // --cfg
         {
@@ -143,7 +156,13 @@ std::string GetExtension(const std::string& filename)
 
 int main(int argc, char** argv)
 {
+    PerfInitFromEnv();
     MainContext* ctx = processCmdline(argc, argv);
+
+    if (ctx->perf)
+        PerfSetEnabled(1);
+    if (!ctx->perfTrace.empty())
+        PerfTraceStart(ctx->perfTrace.c_str());
 
     if (ctx->srcFile.empty() || ctx->dstFile.empty() || ctx->width <= 0 || ctx->height <= 0)
     {
@@ -275,5 +294,9 @@ int main(int argc, char** argv)
         free(srcImage);
     if (dstImage)
         free(dstImage);
+    if (PerfIsEnabled())
+        PerfReport();
+    if (PerfTraceIsActive())
+        PerfTraceStop();
     return 0;
 }

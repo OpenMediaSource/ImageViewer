@@ -3,6 +3,7 @@
 #include "glconfig_internal.h"
 #include "glheadless.h"
 #include "gl_debug.h"
+#include "perfstat.h"
 
 #include <mutex>
 #include <string>
@@ -300,6 +301,7 @@ int GlVideoPostProcess(const unsigned char* src, int width, int height,
         SetError("video post-process is disabled");
         return -1;
     }
+    ScopedTimer perfTotal("post.total");
 
     std::vector<std::string> chain = settings.chain;
     const char* processShader = settings.chain.empty()

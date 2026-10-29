@@ -65,6 +65,7 @@ add_library(ImageGL STATIC ${OPENGL_SRC} ${SHADER_STRING_SOURCE})
 target_include_directories(ImageGL PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../image
+    ${CMAKE_CURRENT_SOURCE_DIR}/../utils
 )
 target_link_libraries(ImageGL PUBLIC glad glfw)
 

@@ -141,6 +141,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "imageformat.h"
 #include "imageutils.h"
 #include "log.h"
+#include "perfstat.h"
 #include "imagedefines.h"
 
 #include "imGuiFileDialog/ImGuiFileDialog.h"
@@ -156,6 +157,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include <fstream>
 #include <algorithm>
 #include <cctype>
+#include <string.h>         // strcmp/strlen (perf window)
 #ifdef _WIN32
 #include <windows.h>
 #include <shellapi.h>
@@ -867,6 +869,64 @@ namespace Application
         }
     }
 
+    static void RenderPerfWindow(bool* openFlag)
+    {
+        if (!ImGui::Begin(_T("Perf Stats"), openFlag))
+        {
+            ImGui::End();
+            return;
+        }
+        ImGui::Text("Stats: %s | Trace: %s%s",
+                    PerfIsEnabled() ? "ON" : "OFF",
+                    PerfTraceIsActive() ? "recording -> perf_trace.json" : "off",
+                    "");
+        ImGui::SameLine();
+        if (ImGui::SmallButton(_T("Reset")))
+            PerfReset();
+
+        const int kMaxSlots = 128;
+        static PerfStatItem items[kMaxSlots];
+        int count = PerfGetStats(items, kMaxSlots);
+        std::sort(items, items + count, [](const PerfStatItem& a, const PerfStatItem& b) {
+            return strcmp(a.name, b.name) < 0;
+        });
+
+        if (ImGui::BeginTable("perfTable", 6,
+                              ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
+                              ImGuiTableFlags_ScrollY,
+                              ImVec2(0, 0)))
+        {
+            ImGui::TableSetupScrollFreeze(0, 1);
+            ImGui::TableSetupColumn(_T("Slot"), ImGuiTableColumnFlags_WidthStretch);
+            ImGui::TableSetupColumn(_T("Count"), ImGuiTableColumnFlags_WidthFixed, 50.0f);
+            ImGui::TableSetupColumn(_T("Last ms"), ImGuiTableColumnFlags_WidthFixed, 70.0f);
+            ImGui::TableSetupColumn(_T("Avg ms"), ImGuiTableColumnFlags_WidthFixed, 70.0f);
+            ImGui::TableSetupColumn(_T("Min ms"), ImGuiTableColumnFlags_WidthFixed, 70.0f);
+            ImGui::TableSetupColumn(_T("Max ms"), ImGuiTableColumnFlags_WidthFixed, 70.0f);
+            ImGui::TableHeadersRow();
+            for (int i = 0; i < count; ++i)
+            {
+                const PerfStat& s = items[i].stat;
+                const double avg = s.count ? s.totalMs / (double)s.count : 0.0;
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0); ImGui::TextUnformatted(items[i].name);
+                ImGui::TableSetColumnIndex(1); ImGui::Text("%llu", (unsigned long long)s.count);
+                ImGui::TableSetColumnIndex(2); ImGui::Text("%.3f", s.lastMs);
+                ImGui::TableSetColumnIndex(3); ImGui::Text("%.3f", avg);
+                ImGui::TableSetColumnIndex(4); ImGui::Text("%.3f", s.minMs);
+                ImGui::TableSetColumnIndex(5); ImGui::Text("%.3f", s.maxMs);
+            }
+            if (count == 0)
+            {
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::TextDisabled(_T("no samples yet - enable Perf Stats and operate"));
+            }
+            ImGui::EndTable();
+        }
+        ImGui::End();
+    }
+
     static void RenderWindowMenuBar(AppContext* appCtx)
     {
         if (ImGui::BeginMainMenuBar())
@@ -1005,6 +1065,21 @@ namespace Application
                 if (ImGui::BeginMenu(_T("DebugLog")))
                 {
                     ImGui::MenuItem(_T("Show FPS"), "", &appCtx->showFps);
+                    if (ImGui::MenuItem(_T("Perf Stats"), "", &appCtx->perfStats))
+                        PerfSetEnabled(appCtx->perfStats ? 1 : 0);
+                    ImGui::MenuItem(_T("Perf Stats Window"), "", &appCtx->showPerf);
+                    if (ImGui::MenuItem(_T("Record Perf Trace"), "", &appCtx->perfTraceRec))
+                    {
+                        if (appCtx->perfTraceRec)
+                        {
+                            if (PerfTraceStart("perf_trace.json") != 0)
+                                appCtx->perfTraceRec = false;
+                        }
+                        else
+                        {
+                            PerfTraceStop();
+                        }
+                    }
 #ifndef NDEBUG
                     if (ImGui::MenuItem(_T("Log to File"), "", &appCtx->enableLogToFile)) {
                         SetLogOutputMode(appCtx->enableLogToFile ? LOG_OUTPUT_FILE : LOG_OUTPUT_NONE);
@@ -1022,14 +1097,41 @@ namespace Application
                 ImGui::EndMenu();
             }
 
-            if (appCtx->showFps)
+            // Right-aligned status text: FPS + compact perf summary
             {
-                ImGuiIO& io = ImGui::GetIO();
-                char fpsText[64] = {};
-                sprintf(fpsText, "FPS: %.1f (%.3f ms)", io.Framerate, 1000.0f / io.Framerate);
-                float fpsTextWidth = ImGui::CalcTextSize(fpsText).x;
-                ImGui::SameLine(ImGui::GetWindowWidth() - fpsTextWidth - ImGui::GetStyle().ItemSpacing.x);
-                ImGui::TextUnformatted(fpsText);
+                char rightText[256] = {};
+                if (appCtx->showFps)
+                {
+                    ImGuiIO& io = ImGui::GetIO();
+                    snprintf(rightText, sizeof(rightText), "FPS: %.1f (%.3f ms)",
+                             io.Framerate, 1000.0f / io.Framerate);
+                }
+                if (appCtx->perfStats)
+                {
+                    PerfStatItem items[64];
+                    int n = PerfGetStats(items, 64);
+                    char perfPart[128] = {};
+                    for (int i = 0; i < n; ++i)
+                    {
+                        if (strcmp(items[i].name, "convert.total") == 0 ||
+                            strcmp(items[i].name, "scale.total") == 0)
+                        {
+                            snprintf(perfPart, sizeof(perfPart), " | %s %.2f ms",
+                                     items[i].name, items[i].stat.lastMs);
+                            break;
+                        }
+                    }
+                    if (perfPart[0] == 0)
+                        snprintf(perfPart, sizeof(perfPart), " | perf ON (%d slots)", n);
+                    size_t len = strlen(rightText);
+                    snprintf(rightText + len, sizeof(rightText) - len, "%s", perfPart);
+                }
+                if (rightText[0])
+                {
+                    float textWidth = ImGui::CalcTextSize(rightText).x;
+                    ImGui::SameLine(ImGui::GetWindowWidth() - textWidth - ImGui::GetStyle().ItemSpacing.x);
+                    ImGui::TextUnformatted(rightText);
+                }
             }
 
             ImGui::EndMainMenuBar();
@@ -2210,6 +2312,12 @@ namespace Application
         // Initialize translation system (detect system language)
         i18n::Init();
 
+        // Perf monitoring: honor PERF_STAT / PERF_TRACE env vars, then sync
+        // menu toggles with the resulting state.
+        PerfInitFromEnv();
+        appContext.perfStats = PerfIsEnabled() != 0;
+        appContext.perfTraceRec = PerfTraceIsActive() != 0;
+
         ImGuiIO* io = &ImGui::GetIO();
         // We must load a font before loading notify, because we cannot merge font-awesome with default font
         // FontDataOwnedByAtlas = false is required (also in ImGui::MergeIconsWithLatestFont())
@@ -2303,6 +2411,7 @@ namespace Application
 
         RenderWindowMenuBar(&appContext);
         if (appContext.showAbout) { RenderAboutWindow(&appContext.showAbout); }
+        if (appContext.showPerf) { RenderPerfWindow(&appContext.showPerf); }
         if (appContext.showAppColorPicker) { RenderColorPicker(&appContext.showAppColorPicker); }
 
         if (appContext.currentMode == MODE_BATCH_FMTTRANS)
