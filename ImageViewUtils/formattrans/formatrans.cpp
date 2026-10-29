@@ -205,9 +205,8 @@ int main(int argc, char** argv)
         if (GlInitHeadless() == 0 && GlMakeHeadlessCurrent())
         {
             {
-                GLFormatConverter gpuConverter;
                 unsigned char* rgbaBuf = (unsigned char*)malloc(static_cast<size_t>(width) * height * 4);
-                if (rgbaBuf && gpuConverter.Convert(srcImage, sformat, width, height, rgbaBuf))
+                if (rgbaBuf && GlFormatConvert(srcImage, sformat, width, height, rgbaBuf) == 0)
                 {
                     if (dformat == Format::IMAGE_FORMAT_RGBA)
                     {

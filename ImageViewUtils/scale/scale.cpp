@@ -158,14 +158,13 @@ int main(int argc, char** argv)
         if (GlInitHeadless() == 0 && GlMakeHeadlessCurrent())
         {
             {
-                GLFormatConverter gpuConverter;
                 size_t rgbaSrcSize = static_cast<size_t>(ctx->width) * ctx->height * 4;
                 size_t rgbaDstSize = static_cast<size_t>(ctx->dstWidth) * ctx->dstHeight * 4;
                 unsigned char* rgbaSrc = (unsigned char*)malloc(rgbaSrcSize);
                 unsigned char* rgbaDst = (unsigned char*)malloc(rgbaDstSize);
 
                 if (rgbaSrc && rgbaDst &&
-                    gpuConverter.Convert(srcImage, format, ctx->width, ctx->height, rgbaSrc))
+                    GlFormatConvert(srcImage, format, ctx->width, ctx->height, rgbaSrc) == 0)
                 {
                     ret = Image::ImScale(ctx->width, ctx->height, rgbaSrc,
                         ctx->dstWidth, ctx->dstHeight, Format::IMAGE_FORMAT_RGBA, rgbaDst);

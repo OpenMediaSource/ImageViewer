@@ -504,11 +504,13 @@ namespace Image
             static_cast<long long>(width) * height > k1080pThreshold)
         {
             if (GlFormatConvert(src, srcFormat, width, height, dst) == 0) {
+                LOGI("using gpu to convert format tranfer ops");
                 return IMAGE_ERROR_OK;
             }
             // GPU failed - fall through to CPU
         }
 #endif
+        LOGI("using cpu to convert format tranfer ops");
         if (IsYUVFormat(srcFormat) && IsRGBFormat(dstFormat))
         {
             if (YUVToRGB(src, srcFormat, dst, dstFormat, width, height))
