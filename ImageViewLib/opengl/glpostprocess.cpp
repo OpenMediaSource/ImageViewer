@@ -19,12 +19,43 @@ constexpr const char* kSharpenOriginal =
     "Anime4K_Deblur_Original.glsl";
 constexpr const char* kSharpenDog =
     "Anime4K_Deblur_DoG.glsl";
+constexpr const char* kProcessShaders[] = {
+    nullptr,
+    "process/default-code.frag",
+    "process/crt-screen.frag",
+    "process/gaussian-blur.frag",
+    "process/bloom.frag",
+    "process/grayscale.frag",
+    "process/box-blur.frag",
+    "process/convolution.frag",
+    "process/noise-remover.frag",
+    "process/rgba.frag",
+    "process/cartoon.frag",
+    "process/emboss-white.frag",
+    "process/bump.frag",
+    "process/motion-blur.frag",
+    "process/radial-blur.frag",
+    "process/vignette.frag",
+    "process/sepia.frag",
+    "process/inversion.frag",
+    "process/fish-eye.frag",
+    "process/barrel.frag",
+    "process/anti-fish-eye.frag",
+    "process/outlines_white.frag",
+    "process/comic.frag",
+    "process/simple_cartoon.frag",
+    "process/monochrome-palette.frag",
+    "process/cga-palette.frag",
+    "process/ega-palette.frag",
+    "process/vga-palette.frag"
+};
 
 struct Settings
 {
     bool enabled = false;
     GlDenoiseMode denoise = GL_DENOISE_OFF;
     GlSharpenMode sharpen = GL_SHARPEN_OFF;
+    GlProcessMode process = GL_PROCESS_OFF;
     std::vector<std::string> chain;
     GlGpuBackend backend = GL_GPU_BACKEND_AUTO;
     int maxTextureMb = 0;
@@ -61,6 +92,14 @@ bool IsKnownSharpenMode(GlSharpenMode mode)
            mode == GL_SHARPEN_DEBLUR_DOG;
 }
 
+bool IsKnownProcessMode(GlProcessMode mode)
+{
+    const int value = static_cast<int>(mode);
+    return value >= 0 &&
+           value < static_cast<int>(sizeof(kProcessShaders) /
+                                    sizeof(kProcessShaders[0]));
+}
+
 const char* DenoiseShader(GlDenoiseMode mode)
 {
     switch (mode) {
@@ -89,11 +128,20 @@ const char* SharpenShader(GlSharpenMode mode)
     return nullptr;
 }
 
+const char* ProcessShader(GlProcessMode mode)
+{
+    if (!IsKnownProcessMode(mode)) {
+        return nullptr;
+    }
+    return kProcessShaders[static_cast<int>(mode)];
+}
+
 bool HasStage(const Settings& settings)
 {
     return !settings.chain.empty() ||
            settings.denoise != GL_DENOISE_OFF ||
-           settings.sharpen != GL_SHARPEN_OFF;
+           settings.sharpen != GL_SHARPEN_OFF ||
+           settings.process != GL_PROCESS_OFF;
 }
 
 } // namespace
@@ -129,11 +177,16 @@ int GlVideoPostProcessConfigure(const GlVideoPostConfig* config)
         SetError("invalid video post-process sharpen mode");
         return -1;
     }
+    if (!IsKnownProcessMode(config->process)) {
+        SetError("invalid video post-process process shader");
+        return -1;
+    }
 
     Settings next;
     next.enabled = config->enabled != 0;
     next.denoise = config->denoise;
     next.sharpen = config->sharpen;
+    next.process = config->process;
     next.backend = config->backend;
     next.maxTextureMb = config->max_texture_mb;
     next.debugLog = config->debug_log != 0;
@@ -180,6 +233,7 @@ int GlVideoPostProcessGetConfig(GlVideoPostConfig* out)
     out->enabled = settings.enabled ? 1 : 0;
     out->denoise = settings.denoise;
     out->sharpen = settings.sharpen;
+    out->process = settings.process;
     out->chain = chain.c_str();
     out->backend = settings.backend;
     out->max_texture_mb = settings.maxTextureMb;
@@ -211,6 +265,14 @@ bool GlVideoPostProcessIsAvailable(void)
         SetError("missing deblur shader");
         return false;
     }
+    for (size_t i = 1; i < sizeof(kProcessShaders) / sizeof(kProcessShaders[0]);
+         ++i) {
+        if (!Anime4KPipeline::HasProcessShader(kProcessShaders[i])) {
+            SetError(std::string("missing process shader: ") +
+                     kProcessShaders[i]);
+            return false;
+        }
+    }
     g_lastError.clear();
     return true;
 }
@@ -240,6 +302,8 @@ int GlVideoPostProcess(const unsigned char* src, int width, int height,
     }
 
     std::vector<std::string> chain = settings.chain;
+    const char* processShader = settings.chain.empty()
+        ? ProcessShader(settings.process) : nullptr;
     if (chain.empty()) {
         if (const char* shader = DenoiseShader(settings.denoise)) {
             chain.push_back(shader);
@@ -248,7 +312,7 @@ int GlVideoPostProcess(const unsigned char* src, int width, int height,
             chain.push_back(shader);
         }
     }
-    if (chain.empty()) {
+    if (chain.empty() && processShader == nullptr) {
         SetError("video post-process has no shader selected");
         return -1;
     }
@@ -263,12 +327,35 @@ int GlVideoPostProcess(const unsigned char* src, int width, int height,
         return -1;
     }
 
-    const int result = Anime4KPipeline::Filter(
-        chain, src, width, height, dst, settings.maxTextureMb);
-    if (result != 0) {
-        CopyPipelineError();
-        return result;
+    std::vector<unsigned char> intermediate;
+    unsigned char* chainDst = dst;
+    if (!chain.empty() && processShader != nullptr) {
+        intermediate.resize(static_cast<size_t>(width) *
+                            static_cast<size_t>(height) * 4);
+        chainDst = intermediate.data();
     }
+
+    if (!chain.empty()) {
+        const int result = Anime4KPipeline::Filter(
+            chain, src, width, height, chainDst, settings.maxTextureMb);
+        if (result != 0) {
+            CopyPipelineError();
+            return result;
+        }
+    }
+
+    if (processShader != nullptr) {
+        const unsigned char* processSrc =
+            chain.empty() ? src : chainDst;
+        const int result = Anime4KPipeline::Process(
+            processShader, processSrc, width, height, dst,
+            settings.maxTextureMb);
+        if (result != 0) {
+            CopyPipelineError();
+            return result;
+        }
+    }
+
     g_lastError.clear();
     return 0;
 }

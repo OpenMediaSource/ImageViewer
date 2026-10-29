@@ -319,11 +319,24 @@ const ShaderStringEntry* FindShaderEntry(const std::string& name)
 {
     for (unsigned int i = 0; i < shader_string_entries_count; ++i) {
         const ShaderStringEntry& entry = shader_string_entries[i];
-        if (name == entry.name) {
+        if (name == entry.name || name == entry.path) {
             return &entry;
         }
     }
     return nullptr;
+}
+
+std::string NormalizeProcessShaderName(const std::string& name)
+{
+    std::string file = name;
+    if (file.compare(0, 8, "process/") != 0) {
+        file.insert(0, "process/");
+    }
+    if (file.size() < 5 ||
+        file.compare(file.size() - 5, 5, ".frag") != 0) {
+        file += ".frag";
+    }
+    return file;
 }
 
 std::shared_ptr<const Anime4K::ShaderFile> LoadShader(const std::string& name,
@@ -1181,6 +1194,14 @@ bool HasShader(const std::string& name)
     return FindShaderEntry(file) != nullptr;
 }
 
+bool HasProcessShader(const std::string& name)
+{
+    if (name.empty()) {
+        return false;
+    }
+    return FindShaderEntry(NormalizeProcessShaderName(name)) != nullptr;
+}
+
 bool IsAvailable()
 {
     for (const char* required : kRequiredShaders) {
@@ -1238,6 +1259,149 @@ int Filter(const std::vector<std::string>& chain,
     GlLog("[Anime4K] Filter result=%d error='%s'\n",
           result, result == 0 ? "" : g_lastError.c_str());
     return result;
+}
+
+int Process(const std::string& shader,
+            const unsigned char* srcRgba, int width, int height,
+            unsigned char* dstRgba, int maxTextureMb)
+{
+    GlLog("[Process] src=%p %dx%d shader='%s'\n",
+          static_cast<const void*>(srcRgba), width, height, shader.c_str());
+    if (srcRgba == nullptr || dstRgba == nullptr ||
+        width <= 0 || height <= 0) {
+        StoreLastError("invalid process shader arguments");
+        GlLog("[Process] invalid arguments\n");
+        return -1;
+    }
+    if (maxTextureMb < 0) {
+        StoreLastError("invalid process shader texture budget");
+        GlLog("[Process] invalid texture budget\n");
+        return -1;
+    }
+
+    const std::string file = NormalizeProcessShaderName(shader);
+    const ShaderStringEntry* entry = FindShaderEntry(file);
+    if (entry == nullptr || entry->source == nullptr) {
+        StoreLastError("missing process shader: " + file);
+        GlLog("[Process] missing shader: %s\n", file.c_str());
+        return -1;
+    }
+
+    GLint maxTextureSize = 0;
+    GLint maxViewport[2] = { 0, 0 };
+    GLint maxTextureUnits = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTextureSize);
+    glGetIntegerv(GL_MAX_VIEWPORT_DIMS, maxViewport);
+    glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &maxTextureUnits);
+    LogGlErrors("Process::glGetIntegerv");
+    if (maxTextureSize <= 0 || maxViewport[0] <= 0 || maxViewport[1] <= 0 ||
+        maxTextureUnits <= 0) {
+        StoreLastError("process GL limits unavailable");
+        GlLog("[Process] GL limits unavailable\n");
+        return -1;
+    }
+    if (width > maxTextureSize || height > maxTextureSize ||
+        width > maxViewport[0] || height > maxViewport[1]) {
+        StoreLastError("process image exceeds GL texture/viewport limits");
+        GlLog("[Process] image exceeds GL limits\n");
+        return -1;
+    }
+
+    const size_t textureBytes =
+        static_cast<size_t>(width) * static_cast<size_t>(height) * 4;
+    if (maxTextureMb > 0) {
+        const size_t budgetBytes =
+            static_cast<size_t>(maxTextureMb) * 1024u * 1024u;
+        if (textureBytes * 2 > budgetBytes) {
+            StoreLastError("process shader texture budget exceeded");
+            GlLog("[Process] texture budget exceeded\n");
+            return -1;
+        }
+    }
+
+    GlStateGuard state(maxTextureUnits);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+    glPixelStorei(GL_UNPACK_IMAGE_HEIGHT, 0);
+    glPixelStorei(GL_UNPACK_SKIP_IMAGES, 0);
+    glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_PACK_SKIP_ROWS, 0);
+    glPixelStorei(GL_PACK_SKIP_PIXELS, 0);
+    glPixelStorei(GL_PACK_IMAGE_HEIGHT, 0);
+    glPixelStorei(GL_PACK_SKIP_IMAGES, 0);
+    glDisable(GL_FRAMEBUFFER_SRGB);
+    glDisable(GL_BLEND);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_STENCIL_TEST);
+    glDisable(GL_RASTERIZER_DISCARD);
+    glDisable(GL_COLOR_LOGIC_OP);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+    LogGlErrors("Process::set-state");
+
+    Renderer renderer;
+    std::string error;
+    if (!renderer.Init(error)) {
+        StoreLastError(error);
+        GlLog("[Process] %s\n", error.c_str());
+        return -1;
+    }
+
+    auto source = CreateTexture(width, height, 4, GL_RGBA8, srcRgba, error);
+    if (!source) {
+        StoreLastError(error);
+        GlLog("[Process] %s\n", error.c_str());
+        return -1;
+    }
+    auto target = CreateTexture(width, height, 4, GL_RGBA8, nullptr, error);
+    if (!target) {
+        StoreLastError(error);
+        GlLog("[Process] %s\n", error.c_str());
+        return -1;
+    }
+
+    ShaderLoader* program = nullptr;
+    if (!GetSpecialProgram("process:" + file, entry->source,
+                           program, error)) {
+        StoreLastError(error);
+        GlLog("[Process] %s\n", error.c_str());
+        return -1;
+    }
+
+    program->Use();
+    program->SetVec2("res", static_cast<float>(width),
+                     static_cast<float>(height));
+    const std::vector<SamplerBinding> samplers = {
+        { "display", source->id }
+    };
+    if (!renderer.Draw(*program, target->id, width, height,
+                       samplers, error)) {
+        StoreLastError(error);
+        GlLog("[Process] %s\n", error.c_str());
+        return -1;
+    }
+
+    glBindFramebuffer(GL_FRAMEBUFFER, renderer.fbo.id());
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, target->id, 0);
+    glReadBuffer(GL_COLOR_ATTACHMENT0);
+    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, dstRgba);
+    if (LogGlErrors("Process::glReadPixels")) {
+        StoreLastError("process shader readback failed");
+        GlLog("[Process] readback failed\n");
+        return -1;
+    }
+
+    g_lastError.clear();
+    GlLog("[Process] done shader='%s'\n", file.c_str());
+    return 0;
 }
 
 int Scale(const unsigned char* srcRgba, int srcW, int srcH,

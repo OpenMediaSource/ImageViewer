@@ -35,6 +35,7 @@ void Shutdown();
 bool IsAvailable();
 bool IsKnownPreset(const std::string& name);
 bool HasShader(const std::string& name);
+bool HasProcessShader(const std::string& name);
 
 const char* LastError();
 void SetLastError(const std::string& error);
@@ -48,6 +49,12 @@ int Scale(const unsigned char* srcRgba, int srcW, int srcH,
 int Filter(const std::vector<std::string>& chain,
            const unsigned char* srcRgba, int width, int height,
            unsigned char* dstRgba, int maxTextureMb);
+
+// Runs a single-pass process shader (process/*.frag) at the same size.
+// Assumes a current OpenGL 3.3+ context.
+int Process(const std::string& shader,
+            const unsigned char* srcRgba, int width, int height,
+            unsigned char* dstRgba, int maxTextureMb);
 
 } // namespace Anime4KPipeline
 

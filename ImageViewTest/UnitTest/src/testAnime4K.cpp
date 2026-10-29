@@ -1160,6 +1160,12 @@ TEST(Denoise, ConfigureRejectsInvalidConfig)
     EXPECT_STREQ(reset.chain, "");
 }
 
+TEST(VideoPost, ProcessShadersAvailable)
+{
+    EXPECT_TRUE(GlVideoPostProcessIsAvailable())
+        << GlVideoPostProcessLastError();
+}
+
 TEST(VideoPost, ConfigureRejectsInvalidConfig)
 {
     GlVideoPostProcessResetConfig();
@@ -1186,6 +1192,12 @@ TEST(VideoPost, ConfigureRejectsInvalidConfig)
               std::string::npos);
 
     config.sharpen = GL_SHARPEN_DEBLUR_DOG;
+    config.process = static_cast<GlProcessMode>(99);
+    EXPECT_EQ(GlVideoPostProcessConfigure(&config), -1);
+    EXPECT_NE(std::string(GlVideoPostProcessLastError()).find("process"),
+              std::string::npos);
+
+    config.process = GL_PROCESS_GRAYSCALE;
     config.chain = "NoSuchPostShader";
     EXPECT_EQ(GlVideoPostProcessConfigure(&config), -1);
     EXPECT_NE(std::string(GlVideoPostProcessLastError()).find("unknown shader"),
@@ -1202,6 +1214,7 @@ TEST(VideoPost, ConfigureRejectsInvalidConfig)
     EXPECT_EQ(out.enabled, 1);
     EXPECT_EQ(out.denoise, GL_DENOISE_BILATERAL_MEDIAN);
     EXPECT_EQ(out.sharpen, GL_SHARPEN_DEBLUR_DOG);
+    EXPECT_EQ(out.process, GL_PROCESS_GRAYSCALE);
     EXPECT_STREQ(out.chain, "Anime4K_Deblur_Original.glsl");
 
     GlVideoPostProcessResetConfig();
@@ -1302,6 +1315,7 @@ TEST(VideoPost, GpuPostProcessWhenRequested)
     config.enabled = 1;
     config.denoise = GL_DENOISE_BILATERAL_MEAN;
     config.sharpen = GL_SHARPEN_DEBLUR_ORIGINAL;
+    config.process = GL_PROCESS_GRAYSCALE;
     config.backend = GL_GPU_BACKEND_ANIME4K;
     ASSERT_EQ(GlVideoPostProcessConfigure(&config), 0)
         << GlVideoPostProcessLastError();
@@ -1309,9 +1323,92 @@ TEST(VideoPost, GpuPostProcessWhenRequested)
     ASSERT_EQ(GlVideoPostProcess(src.data(), width, height, dst.data()), 0)
         << GlVideoPostProcessLastError();
     EXPECT_TRUE(ContainsNonZero(dst));
-    for (size_t i = 3; i < dst.size(); i += 4) {
-        EXPECT_EQ(dst[i], 255);
+    for (size_t i = 0; i < dst.size(); i += 4) {
+        EXPECT_LE(std::abs(static_cast<int>(dst[i + 0]) -
+                           static_cast<int>(dst[i + 1])), 2);
+        EXPECT_LE(std::abs(static_cast<int>(dst[i + 1]) -
+                           static_cast<int>(dst[i + 2])), 2);
+        EXPECT_EQ(dst[i + 3], 255);
     }
+
+    GlVideoPostProcessResetConfig();
+}
+
+TEST(VideoPost, GpuProcessStageWhenRequested)
+{
+    if (!GpuTestsEnabled()) {
+        return;
+    }
+
+    const int width = 8;
+    const int height = 8;
+    std::vector<unsigned char> src(
+        static_cast<size_t>(width) * height * 4, 255);
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            const size_t offset =
+                (static_cast<size_t>(y) * width + x) * 4;
+            src[offset + 0] = static_cast<unsigned char>(x * 30);
+            src[offset + 1] = static_cast<unsigned char>(y * 30);
+            src[offset + 2] = static_cast<unsigned char>((x + y) * 15);
+            src[offset + 3] = 255;
+        }
+    }
+    std::vector<unsigned char> dst(src.size(), 0);
+
+    GlVideoPostConfig config{};
+    config.struct_size = sizeof(GlVideoPostConfig);
+    config.enabled = 1;
+    config.process = GL_PROCESS_GRAYSCALE;
+    config.backend = GL_GPU_BACKEND_ANIME4K;
+    ASSERT_EQ(GlVideoPostProcessConfigure(&config), 0)
+        << GlVideoPostProcessLastError();
+
+    ASSERT_EQ(GlVideoPostProcess(src.data(), width, height, dst.data()), 0)
+        << GlVideoPostProcessLastError();
+    EXPECT_NE(src, dst);
+    for (size_t i = 0; i < dst.size(); i += 4) {
+        EXPECT_LE(std::abs(static_cast<int>(dst[i + 0]) -
+                           static_cast<int>(dst[i + 1])), 2);
+        EXPECT_LE(std::abs(static_cast<int>(dst[i + 1]) -
+                           static_cast<int>(dst[i + 2])), 2);
+    }
+
+    GlVideoPostProcessResetConfig();
+}
+
+TEST(VideoPost, GpuLegacyProcessShaderWhenRequested)
+{
+    if (!GpuTestsEnabled()) {
+        return;
+    }
+
+    const int width = 8;
+    const int height = 8;
+    std::vector<unsigned char> src(
+        static_cast<size_t>(width) * height * 4, 0);
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            const size_t offset =
+                (static_cast<size_t>(y) * width + x) * 4;
+            src[offset + 0] = static_cast<unsigned char>(60 + x * 20);
+            src[offset + 1] = static_cast<unsigned char>(80 + y * 20);
+            src[offset + 2] = static_cast<unsigned char>(100 + (x + y) * 8);
+            src[offset + 3] = 255;
+        }
+    }
+    std::vector<unsigned char> dst(src.size(), 0);
+
+    GlVideoPostConfig config{};
+    config.struct_size = sizeof(GlVideoPostConfig);
+    config.enabled = 1;
+    config.process = GL_PROCESS_CARTOON;
+    config.backend = GL_GPU_BACKEND_ANIME4K;
+    ASSERT_EQ(GlVideoPostProcessConfigure(&config), 0)
+        << GlVideoPostProcessLastError();
+
+    EXPECT_EQ(GlVideoPostProcess(src.data(), width, height, dst.data()), 0)
+        << GlVideoPostProcessLastError();
 
     GlVideoPostProcessResetConfig();
 }
