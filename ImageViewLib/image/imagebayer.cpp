@@ -1664,19 +1664,19 @@ int SetRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short b = value.z;
 		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (r << 2) | (r >> 6);
+			short_src[pos.y * width + pos.x] = (r << 2) | (r >> 6);
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (g << 2) | (g >> 6);
+			short_src[pos.y * width + pos.x] = (g << 2) | (g >> 6);
 		}
 		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (g << 2) | (g >> 6);
+			short_src[pos.y * width + pos.x] = (g << 2) | (g >> 6);
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (b << 2) | (b >> 6);
+			short_src[pos.y * width + pos.x] = (b << 2) | (b >> 6);
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER10_GRBG)
@@ -1687,19 +1687,19 @@ int SetRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short b = value.z;
 		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (g << 2) | (g >> 6);
+			short_src[pos.y * width + pos.x] = (g << 2) | (g >> 6);
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (r << 2) | (r >> 6);
+			short_src[pos.y * width + pos.x] = (r << 2) | (r >> 6);
 		}
 		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (b << 2) | (b >> 6);
+			short_src[pos.y * width + pos.x] = (b << 2) | (b >> 6);
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (b << 2) | (b >> 6);
+			short_src[pos.y * width + pos.x] = (b << 2) | (b >> 6);
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER10_BGGR)
@@ -1710,19 +1710,19 @@ int SetRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short b = value.z;
 		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (b << 2) | (b >> 6);
+			short_src[pos.y * width + pos.x] = (b << 2) | (b >> 6);
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (g << 2) | (g >> 6);
+			short_src[pos.y * width + pos.x] = (g << 2) | (g >> 6);
 		}
 		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (g << 2) | (g >> 6);
+			short_src[pos.y * width + pos.x] = (g << 2) | (g >> 6);
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (r << 2) | (r >> 6);
+			short_src[pos.y * width + pos.x] = (r << 2) | (r >> 6);
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER10_GBRG)
@@ -1733,19 +1733,19 @@ int SetRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short b = value.z;
 		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (g << 2) | (g >> 6);
+			short_src[pos.y * width + pos.x] = (g << 2) | (g >> 6);
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (b << 2) | (b >> 6);
+			short_src[pos.y * width + pos.x] = (b << 2) | (b >> 6);
 		}
 		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (r << 2) | (r >> 6);
+			short_src[pos.y * width + pos.x] = (r << 2) | (r >> 6);
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (g << 2) | (g >> 6);
+			short_src[pos.y * width + pos.x] = (g << 2) | (g >> 6);
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER12_RGGB)
@@ -1756,19 +1756,19 @@ int SetRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short b = value.z;
 		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (r << 4) | (r >> 4);
+			short_src[pos.y * width + pos.x] = (r << 4) | (r >> 4);
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (g << 4) | (g >> 4);
+			short_src[pos.y * width + pos.x] = (g << 4) | (g >> 4);
 		}
 		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (g << 4) | (g >> 4);
+			short_src[pos.y * width + pos.x] = (g << 4) | (g >> 4);
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (b << 4) | (b >> 4);
+			short_src[pos.y * width + pos.x] = (b << 4) | (b >> 4);
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER12_GRBG)
@@ -1779,19 +1779,19 @@ int SetRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short b = value.z;
 		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (g << 4) | (g >> 4);
+			short_src[pos.y * width + pos.x] = (g << 4) | (g >> 4);
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (r << 4) | (r >> 4);
+			short_src[pos.y * width + pos.x] = (r << 4) | (r >> 4);
 		}
 		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (b << 4) | (b >> 4);
+			short_src[pos.y * width + pos.x] = (b << 4) | (b >> 4);
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (g << 4) | (g >> 4);
+			short_src[pos.y * width + pos.x] = (g << 4) | (g >> 4);
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER12_BGGR)
@@ -1802,19 +1802,19 @@ int SetRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short b = value.z;
 		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (b << 4) | (b >> 4);
+			short_src[pos.y * width + pos.x] = (b << 4) | (b >> 4);
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (g << 4) | (g >> 4);
+			short_src[pos.y * width + pos.x] = (g << 4) | (g >> 4);
 		}
 		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (g << 4) | (g >> 4);
+			short_src[pos.y * width + pos.x] = (g << 4) | (g >> 4);
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (r << 4) | (r >> 4);
+			short_src[pos.y * width + pos.x] = (r << 4) | (r >> 4);
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER12_GBRG)
@@ -1825,19 +1825,19 @@ int SetRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short b = value.z;
 		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (g << 4) | (g >> 4);
+			short_src[pos.y * width + pos.x] = (g << 4) | (g >> 4);
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (b << 4) | (b >> 4);
+			short_src[pos.y * width + pos.x] = (b << 4) | (b >> 4);
 		}
 		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (r << 4) | (r >> 4);
+			short_src[pos.y * width + pos.x] = (r << 4) | (r >> 4);
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (g << 4) | (g >> 4);
+			short_src[pos.y * width + pos.x] = (g << 4) | (g >> 4);
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER16_RGGB)
@@ -1848,19 +1848,19 @@ int SetRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short b = value.z;
 		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (r << 8) | r;
+			short_src[pos.y * width + pos.x] = (r << 8) | r;
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (g << 8) | g;
+			short_src[pos.y * width + pos.x] = (g << 8) | g;
 		}
 		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (g << 8) | g;
+			short_src[pos.y * width + pos.x] = (g << 8) | g;
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (b << 8) | b;
+			short_src[pos.y * width + pos.x] = (b << 8) | b;
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER16_GRBG)
@@ -1871,19 +1871,19 @@ int SetRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short b = value.z;
 		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (g << 8) | g;
+			short_src[pos.y * width + pos.x] = (g << 8) | g;
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (r << 8) | r;
+			short_src[pos.y * width + pos.x] = (r << 8) | r;
 		}
 		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (b << 8) | b;
+			short_src[pos.y * width + pos.x] = (b << 8) | b;
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (g << 8) | g;
+			short_src[pos.y * width + pos.x] = (g << 8) | g;
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER16_BGGR)
@@ -1894,19 +1894,19 @@ int SetRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short b = value.z;
 		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (b << 8) | b;
+			short_src[pos.y * width + pos.x] = (b << 8) | b;
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (g << 8) | g;
+			short_src[pos.y * width + pos.x] = (g << 8) | g;
 		}
 		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (g << 8) | g;
+			short_src[pos.y * width + pos.x] = (g << 8) | g;
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (r << 8) | r;
+			short_src[pos.y * width + pos.x] = (r << 8) | r;
 		}
 	}
 	else if (raw_format == IMAGE_FORMAT_BAYER16_GBRG)
@@ -1917,19 +1917,19 @@ int SetRAWValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		unsigned short b = value.z;
 		if (pos.x % 2 == 0 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (g << 8) | g;
+			short_src[pos.y * width + pos.x] = (g << 8) | g;
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 0)
 		{
-			*(src + pos.y * width + pos.x) = (b << 8) | b;
+			short_src[pos.y * width + pos.x] = (b << 8) | b;
 		}
 		else if (pos.x % 2 == 0 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (r << 8) | r;
+			short_src[pos.y * width + pos.x] = (r << 8) | r;
 		}
 		else if (pos.x % 2 == 1 && pos.y % 2 == 1)
 		{
-			*(src + pos.y * width + pos.x) = (g << 8) | g;
+			short_src[pos.y * width + pos.x] = (g << 8) | g;
 		}
 	}
 	else

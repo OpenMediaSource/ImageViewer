@@ -349,6 +349,18 @@ static const char* selectShaderName(int format) {
     case IMAGE_FORMAT_BAYER8_GRBG: return conv_bayer8_grbg_to_rgba_content;
     case IMAGE_FORMAT_BAYER8_BGGR: return conv_bayer8_bggr_to_rgba_content;
     case IMAGE_FORMAT_BAYER8_GBRG: return conv_bayer8_gbrg_to_rgba_content;
+    case IMAGE_FORMAT_BAYER10_RGGB: return conv_bayer10_rggb_to_rgba_content;
+    case IMAGE_FORMAT_BAYER10_GRBG: return conv_bayer10_grbg_to_rgba_content;
+    case IMAGE_FORMAT_BAYER10_BGGR: return conv_bayer10_bggr_to_rgba_content;
+    case IMAGE_FORMAT_BAYER10_GBRG: return conv_bayer10_gbrg_to_rgba_content;
+    case IMAGE_FORMAT_BAYER12_RGGB: return conv_bayer12_rggb_to_rgba_content;
+    case IMAGE_FORMAT_BAYER12_GRBG: return conv_bayer12_grbg_to_rgba_content;
+    case IMAGE_FORMAT_BAYER12_BGGR: return conv_bayer12_bggr_to_rgba_content;
+    case IMAGE_FORMAT_BAYER12_GBRG: return conv_bayer12_gbrg_to_rgba_content;
+    case IMAGE_FORMAT_BAYER16_RGGB: return conv_bayer16_rggb_to_rgba_content;
+    case IMAGE_FORMAT_BAYER16_GRBG: return conv_bayer16_grbg_to_rgba_content;
+    case IMAGE_FORMAT_BAYER16_BGGR: return conv_bayer16_bggr_to_rgba_content;
+    case IMAGE_FORMAT_BAYER16_GBRG: return conv_bayer16_gbrg_to_rgba_content;
 
     default:
         return NULL;
@@ -428,11 +440,13 @@ bool GLFormatConverter::Convert(const unsigned char* data, int format,
         for (int i = 0; i < pd.count; i++) {
             auto& p = pd.planes[i];
             const void* planeData = data + p.offset;
-            if (p.bpp == 1) {
-                UploadTexture8(planeData, p.width, p.height, p.channels);
-            }
-            else {
-                UploadTexture16(planeData, p.width, p.height, p.channels);
+            const unsigned int textureId =
+                (p.bpp == 1)
+                    ? UploadTexture8(planeData, p.width, p.height, p.channels)
+                    : UploadTexture16(planeData, p.width, p.height, p.channels);
+            if (textureId == 0) {
+                lastError_ = "failed to upload source plane";
+                return false;
             }
         }
     }
@@ -490,12 +504,28 @@ bool GLFormatConverter::Convert(const unsigned char* data, int format,
         case IMAGE_FORMAT_BAYER8_GBRG:
             UploadTexture8(data, width, height, 1);
             break;
+        case IMAGE_FORMAT_BAYER10_RGGB:
+        case IMAGE_FORMAT_BAYER10_GRBG:
+        case IMAGE_FORMAT_BAYER10_BGGR:
+        case IMAGE_FORMAT_BAYER10_GBRG:
+        case IMAGE_FORMAT_BAYER12_RGGB:
+        case IMAGE_FORMAT_BAYER12_GRBG:
+        case IMAGE_FORMAT_BAYER12_BGGR:
+        case IMAGE_FORMAT_BAYER12_GBRG:
+        case IMAGE_FORMAT_BAYER16_RGGB:
+        case IMAGE_FORMAT_BAYER16_GRBG:
+        case IMAGE_FORMAT_BAYER16_BGGR:
+        case IMAGE_FORMAT_BAYER16_GBRG:
         case IMAGE_FORMAT_Y16:
             UploadTexture16(data, width, height, 1);
             break;
         default:
             lastError_ = "unsupported source format";
             GlLog("GLFormatConverter: unsupported format %d \n", format);
+            return false;
+        }
+        if (textures_.empty()) {
+            lastError_ = "failed to upload source texture";
             return false;
         }
     }
@@ -515,6 +545,12 @@ bool GLFormatConverter::Convert(const unsigned char* data, int format,
     }
     
     ShaderLoader shader(default_content, fragShader);
+    if (!shader.IsValid()) {
+        lastError_ = "failed to compile format conversion shader";
+        GlLog("GLFormatConverter: shader compile/link failed for format %d\n",
+              format);
+        return false;
+    }
 
     // Draw
     if (!GenerateQuad()) {

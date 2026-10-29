@@ -110,8 +110,15 @@ GlStateGuard::~GlStateGuard()
     glActiveTexture(static_cast<GLenum>(activeTexture_));
 
     glColorMask(colorMask_[0], colorMask_[1], colorMask_[2], colorMask_[3]);
-    glPolygonMode(GL_FRONT, static_cast<GLenum>(polygonMode_[0]));
-    glPolygonMode(GL_BACK, static_cast<GLenum>(polygonMode_[1]));
+    // Core profile only accepts GL_FRONT_AND_BACK; passing GL_FRONT/GL_BACK
+    // raises GL_INVALID_ENUM and leaves it pending for the next GL call.
+    if (polygonMode_[0] == polygonMode_[1]) {
+        glPolygonMode(GL_FRONT_AND_BACK,
+                      static_cast<GLenum>(polygonMode_[0]));
+    } else {
+        glPolygonMode(GL_FRONT, static_cast<GLenum>(polygonMode_[0]));
+        glPolygonMode(GL_BACK, static_cast<GLenum>(polygonMode_[1]));
+    }
 
     if (srgb_) glEnable(GL_FRAMEBUFFER_SRGB); else glDisable(GL_FRAMEBUFFER_SRGB);
     if (blend_) glEnable(GL_BLEND); else glDisable(GL_BLEND);
@@ -162,6 +169,10 @@ bool GlTexture::Create(int width, int height, GLint internalFormat,
         SetError(error, "invalid texture dimensions");
         return false;
     }
+
+    // A pending error from an earlier GL call would otherwise be attributed to
+    // this upload and make a perfectly valid texture look like a failure.
+    while (glGetError() != GL_NO_ERROR) {}
 
     glGenTextures(1, &id_);
     if (id_ == 0) {

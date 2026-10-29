@@ -19,6 +19,9 @@
 
 using namespace Format;
 
+extern int BayerBilinear(const unsigned char* bayer, unsigned char* rgb,
+                         int sx, int sy, int tile);
+
 namespace {
 
 Anime4K::SizeLookup MakeLookup(
@@ -940,6 +943,235 @@ TEST(FormatConverter, ConvertsBgr24ToRgba)
         EXPECT_EQ(dst[1], 20);
         EXPECT_EQ(dst[2], 10);
         EXPECT_EQ(dst[3], 255);
+    }
+
+    GlMakeHeadlessNotCurrent();
+    GlShutdownHeadless();
+}
+
+TEST(FormatConverter, Bayer8MatchesCpuBilinearInterior)
+{
+    const char* runGpu = std::getenv("IMAGEVIEW_RUN_GPU_TESTS");
+    if (runGpu == nullptr || std::string(runGpu) != "1") {
+        return;
+    }
+
+    if (GlInitHeadless() != 0) {
+        std::fprintf(stderr, "headless OpenGL unavailable\n");
+        return;
+    }
+    if (!GlHeadlessSupportsGL33()) {
+        GlShutdownHeadless();
+        std::fprintf(stderr, "OpenGL 3.3 unavailable\n");
+        return;
+    }
+    if (!GlMakeHeadlessCurrent()) {
+        GlShutdownHeadless();
+        std::fprintf(stderr, "headless context unavailable\n");
+        return;
+    }
+    const int formats[4] = {
+        IMAGE_FORMAT_BAYER8_RGGB,
+        IMAGE_FORMAT_BAYER8_GRBG,
+        IMAGE_FORMAT_BAYER8_BGGR,
+        IMAGE_FORMAT_BAYER8_GBRG
+    };
+    const int width = 9;
+    const int height = 9;
+
+    for (int format : formats) {
+        std::vector<unsigned char> src(
+            static_cast<size_t>(width) * height, 0);
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < width; ++x) {
+                src[static_cast<size_t>(y) * width + x] =
+                    static_cast<unsigned char>(
+                        (x * 37 + y * 53 + x * y * 11 + 13) & 0xFF);
+            }
+        }
+
+        std::vector<unsigned char> cpu(
+            static_cast<size_t>(width) * height * 3, 0);
+        std::vector<unsigned char> gpu(
+            static_cast<size_t>(width) * height * 4, 0);
+
+        BayerBilinear(src.data(), cpu.data(), width, height, format);
+
+        ASSERT_EQ(GlFormatConvert(src.data(), format, width, height,
+                                  gpu.data()),
+                  0) << GlFormatLastError() << " format=" << format;
+
+        for (int y = 1; y < height - 1; ++y) {
+            for (int x = 1; x < width - 1; ++x) {
+                const size_t pixel = static_cast<size_t>(y) * width + x;
+                for (int c = 0; c < 3; ++c) {
+                    EXPECT_NEAR(gpu[pixel * 4 + c], cpu[pixel * 3 + c], 2)
+                        << "format=" << format
+                        << " x=" << x << " y=" << y << " c=" << c;
+                }
+                EXPECT_EQ(gpu[pixel * 4 + 3], 255);
+            }
+        }
+    }
+
+    GlMakeHeadlessNotCurrent();
+    GlShutdownHeadless();
+}
+
+TEST(FormatConverter, BayerHighBitDepthMatchesBayer8)
+{
+    const char* runGpu = std::getenv("IMAGEVIEW_RUN_GPU_TESTS");
+    if (runGpu == nullptr || std::string(runGpu) != "1") {
+        return;
+    }
+
+    if (GlInitHeadless() != 0) {
+        std::fprintf(stderr, "headless OpenGL unavailable\n");
+        return;
+    }
+    if (!GlHeadlessSupportsGL33()) {
+        GlShutdownHeadless();
+        std::fprintf(stderr, "OpenGL 3.3 unavailable\n");
+        return;
+    }
+    if (!GlMakeHeadlessCurrent()) {
+        GlShutdownHeadless();
+        std::fprintf(stderr, "headless context unavailable\n");
+        return;
+    }
+
+    const int bayer8[4] = {
+        IMAGE_FORMAT_BAYER8_RGGB,
+        IMAGE_FORMAT_BAYER8_GRBG,
+        IMAGE_FORMAT_BAYER8_BGGR,
+        IMAGE_FORMAT_BAYER8_GBRG
+    };
+    const int bayer10[4] = {
+        IMAGE_FORMAT_BAYER10_RGGB,
+        IMAGE_FORMAT_BAYER10_GRBG,
+        IMAGE_FORMAT_BAYER10_BGGR,
+        IMAGE_FORMAT_BAYER10_GBRG
+    };
+    const int bayer12[4] = {
+        IMAGE_FORMAT_BAYER12_RGGB,
+        IMAGE_FORMAT_BAYER12_GRBG,
+        IMAGE_FORMAT_BAYER12_BGGR,
+        IMAGE_FORMAT_BAYER12_GBRG
+    };
+    const int bayer16[4] = {
+        IMAGE_FORMAT_BAYER16_RGGB,
+        IMAGE_FORMAT_BAYER16_GRBG,
+        IMAGE_FORMAT_BAYER16_BGGR,
+        IMAGE_FORMAT_BAYER16_GBRG
+    };
+    const int* highBitFormats[3] = { bayer10, bayer12, bayer16 };
+    const int highBitMax[3] = { 1023, 4095, 65535 };
+    const int highBitDepth[3] = { 10, 12, 16 };
+    const int width = 7;
+    const int height = 7;
+
+    for (int pattern = 0; pattern < 4; ++pattern) {
+        std::vector<unsigned char> src8(
+            static_cast<size_t>(width) * height, 0);
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < width; ++x) {
+                src8[static_cast<size_t>(y) * width + x] =
+                    static_cast<unsigned char>(
+                        (x * 29 + y * 47 + x * y * 7 + 31) & 0xFF);
+            }
+        }
+
+        std::vector<unsigned char> reference(
+            static_cast<size_t>(width) * height * 4, 0);
+        ASSERT_EQ(GlFormatConvert(src8.data(), bayer8[pattern],
+                                  width, height, reference.data()),
+                  0) << GlFormatLastError();
+
+        for (int depthIndex = 0; depthIndex < 3; ++depthIndex) {
+            const int maxValue = highBitMax[depthIndex];
+            std::vector<unsigned short> src16(
+                static_cast<size_t>(width) * height, 0);
+            for (size_t i = 0; i < src16.size(); ++i) {
+                const unsigned int scaled =
+                    static_cast<unsigned int>(src8[i]) * maxValue;
+                src16[i] = static_cast<unsigned short>(
+                    (scaled + 127) / 255);
+            }
+
+            std::vector<unsigned char> gpu(
+                static_cast<size_t>(width) * height * 4, 0);
+            ASSERT_EQ(GlFormatConvert(
+                          reinterpret_cast<const unsigned char*>(
+                              src16.data()),
+                          highBitFormats[depthIndex][pattern],
+                          width, height, gpu.data()),
+                      0) << GlFormatLastError()
+                        << " depth=" << highBitDepth[depthIndex]
+                        << " pattern=" << pattern;
+
+            for (size_t i = 0; i < gpu.size(); ++i) {
+                EXPECT_NEAR(gpu[i], reference[i], 1)
+                    << "depth=" << highBitDepth[depthIndex]
+                    << " pattern=" << pattern << " index=" << i;
+            }
+        }
+    }
+
+    GlMakeHeadlessNotCurrent();
+    GlShutdownHeadless();
+}
+
+TEST(FormatConverter, BayerEdgePixelsUseClampedNeighbors)
+{
+    const char* runGpu = std::getenv("IMAGEVIEW_RUN_GPU_TESTS");
+    if (runGpu == nullptr || std::string(runGpu) != "1") {
+        return;
+    }
+
+    if (GlInitHeadless() != 0) {
+        std::fprintf(stderr, "headless OpenGL unavailable\n");
+        return;
+    }
+    if (!GlHeadlessSupportsGL33()) {
+        GlShutdownHeadless();
+        std::fprintf(stderr, "OpenGL 3.3 unavailable\n");
+        return;
+    }
+    if (!GlMakeHeadlessCurrent()) {
+        GlShutdownHeadless();
+        std::fprintf(stderr, "headless context unavailable\n");
+        return;
+    }
+
+    const int formats[4] = {
+        IMAGE_FORMAT_BAYER8_RGGB,
+        IMAGE_FORMAT_BAYER8_GRBG,
+        IMAGE_FORMAT_BAYER8_BGGR,
+        IMAGE_FORMAT_BAYER8_GBRG
+    };
+    const int width = 5;
+    const int height = 5;
+    const unsigned char level = 200;
+
+    for (int format : formats) {
+        std::vector<unsigned char> src(
+            static_cast<size_t>(width) * height, level);
+        std::vector<unsigned char> gpu(
+            static_cast<size_t>(width) * height * 4, 0);
+
+        ASSERT_EQ(GlFormatConvert(src.data(), format, width, height,
+                                  gpu.data()),
+                  0) << GlFormatLastError() << " format=" << format;
+
+        for (size_t pixel = 0; pixel < src.size(); ++pixel) {
+            EXPECT_EQ(gpu[pixel * 4 + 0], level)
+                << "format=" << format << " pixel=" << pixel;
+            EXPECT_EQ(gpu[pixel * 4 + 1], level)
+                << "format=" << format << " pixel=" << pixel;
+            EXPECT_EQ(gpu[pixel * 4 + 2], level)
+                << "format=" << format << " pixel=" << pixel;
+            EXPECT_EQ(gpu[pixel * 4 + 3], 255);
+        }
     }
 
     GlMakeHeadlessNotCurrent();

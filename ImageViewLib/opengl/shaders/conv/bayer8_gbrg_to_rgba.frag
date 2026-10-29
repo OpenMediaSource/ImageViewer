@@ -1,60 +1,50 @@
 #version 330 core
 uniform sampler2D display;
-uniform vec2 res;
-in vec2 uv;
 layout(location=0) out vec4 frag_col;
+
+// Bayer pattern: GBRG
+// G B G B ...
+// R G R G ...
+const bool RED_ROW_EVEN = false;
+const bool RED_COL_EVEN = true;
+const float SCALE = 1.0;
+
+float rawAt(ivec2 c) {
+    ivec2 hi = textureSize(display, 0) - ivec2(1);
+    return texelFetch(display, clamp(c, ivec2(0), hi), 0).r * SCALE;
+}
+
 void main() {
-    ivec2 coord = ivec2(gl_FragCoord.xy);
-    // GBRG Bayer pattern:
-    // G B G B ...
-    // R G R G ...
-    bool even_row = (coord.y % 2) == 0;
-    bool even_col = (coord.x % 2) == 0;
-    float center = texelFetch(display, coord, 0).r;
-    float r, g, b;
-    if (even_row && even_col) {
-        // Green pixel (top-left)
-        g = center;
-        float b1 = texelFetch(display, coord + ivec2(1, 0), 0).r;
-        float b2 = texelFetch(display, coord + ivec2(0, 1), 0).r;
-        b = (b1 + b2) * 0.5;
-        float r1 = texelFetch(display, coord + ivec2(1, 1), 0).r;
-        r = r1;
-    } else if (even_row && !even_col) {
-        // Blue pixel
-        b = center;
-        float g1 = texelFetch(display, coord + ivec2(-1, 0), 0).r;
-        float g2 = texelFetch(display, coord + ivec2(1, 0), 0).r;
-        float g3 = texelFetch(display, coord + ivec2(0, -1), 0).r;
-        float g4 = texelFetch(display, coord + ivec2(0, 1), 0).r;
-        g = (g1 + g2 + g3 + g4) * 0.25;
-        float r1 = texelFetch(display, coord + ivec2(-1, -1), 0).r;
-        float r2 = texelFetch(display, coord + ivec2(1, -1), 0).r;
-        float r3 = texelFetch(display, coord + ivec2(-1, 1), 0).r;
-        float r4 = texelFetch(display, coord + ivec2(1, 1), 0).r;
-        r = (r1 + r2 + r3 + r4) * 0.25;
-    } else if (!even_row && even_col) {
-        // Red pixel
-        r = center;
-        float g1 = texelFetch(display, coord + ivec2(-1, 0), 0).r;
-        float g2 = texelFetch(display, coord + ivec2(1, 0), 0).r;
-        float g3 = texelFetch(display, coord + ivec2(0, -1), 0).r;
-        float g4 = texelFetch(display, coord + ivec2(0, 1), 0).r;
-        g = (g1 + g2 + g3 + g4) * 0.25;
-        float b1 = texelFetch(display, coord + ivec2(-1, -1), 0).r;
-        float b2 = texelFetch(display, coord + ivec2(1, -1), 0).r;
-        float b3 = texelFetch(display, coord + ivec2(-1, 1), 0).r;
-        float b4 = texelFetch(display, coord + ivec2(1, 1), 0).r;
-        b = (b1 + b2 + b3 + b4) * 0.25;
+    ivec2 p = ivec2(gl_FragCoord.xy);
+    bool even_row = (p.y % 2) == 0;
+    bool even_col = (p.x % 2) == 0;
+    bool is_red = (even_row == RED_ROW_EVEN) && (even_col == RED_COL_EVEN);
+    bool is_blue = (even_row != RED_ROW_EVEN) && (even_col != RED_COL_EVEN);
+
+    float center = rawAt(p);
+    vec3 rgb;
+    if (is_red) {
+        float g = (rawAt(p + ivec2(-1, 0)) + rawAt(p + ivec2(1, 0)) +
+                   rawAt(p + ivec2(0, -1)) + rawAt(p + ivec2(0, 1))) * 0.25;
+        float b = (rawAt(p + ivec2(-1, -1)) + rawAt(p + ivec2(1, -1)) +
+                   rawAt(p + ivec2(-1, 1)) + rawAt(p + ivec2(1, 1))) * 0.25;
+        rgb = vec3(center, g, b);
+    } else if (is_blue) {
+        float g = (rawAt(p + ivec2(-1, 0)) + rawAt(p + ivec2(1, 0)) +
+                   rawAt(p + ivec2(0, -1)) + rawAt(p + ivec2(0, 1))) * 0.25;
+        float r = (rawAt(p + ivec2(-1, -1)) + rawAt(p + ivec2(1, -1)) +
+                   rawAt(p + ivec2(-1, 1)) + rawAt(p + ivec2(1, 1))) * 0.25;
+        rgb = vec3(r, g, center);
     } else {
-        // Green pixel (bottom-right)
-        g = center;
-        float r1 = texelFetch(display, coord + ivec2(-1, 0), 0).r;
-        float r2 = texelFetch(display, coord + ivec2(0, -1), 0).r;
-        r = (r1 + r2) * 0.5;
-        float b1 = texelFetch(display, coord + ivec2(1, 0), 0).r;
-        float b2 = texelFetch(display, coord + ivec2(0, 1), 0).r;
-        b = (b1 + b2) * 0.5;
+        float r, b;
+        if (even_row == RED_ROW_EVEN) {
+            r = (rawAt(p + ivec2(-1, 0)) + rawAt(p + ivec2(1, 0))) * 0.5;
+            b = (rawAt(p + ivec2(0, -1)) + rawAt(p + ivec2(0, 1))) * 0.5;
+        } else {
+            r = (rawAt(p + ivec2(0, -1)) + rawAt(p + ivec2(0, 1))) * 0.5;
+            b = (rawAt(p + ivec2(-1, 0)) + rawAt(p + ivec2(1, 0))) * 0.5;
+        }
+        rgb = vec3(r, center, b);
     }
-    frag_col = vec4(r, g, b, 1.0);
+    frag_col = vec4(rgb, 1.0);
 }

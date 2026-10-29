@@ -4,6 +4,8 @@
 #include "imageutils.h"
 #include "log.h"
 #include <assert.h>
+#include <cstdint>
+#include <vector>
 using namespace Format;
 using namespace Pixel;
 
@@ -252,6 +254,55 @@ extern int BayerBilinear(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int
 extern int BayerNearest(const uint8_t* bayer, uint8_t* rgb888, int width, int height, int tile);
 extern int BayerEdgeSense(const uint8_t* bayer, uint8_t* rgb, int sx, int sy, int tile);
 
+static int BayerBitDepth(int format)
+{
+	switch (format)
+	{
+	case IMAGE_FORMAT_BAYER10_RGGB:
+	case IMAGE_FORMAT_BAYER10_GRBG:
+	case IMAGE_FORMAT_BAYER10_BGGR:
+	case IMAGE_FORMAT_BAYER10_GBRG:
+		return 10;
+	case IMAGE_FORMAT_BAYER12_RGGB:
+	case IMAGE_FORMAT_BAYER12_GRBG:
+	case IMAGE_FORMAT_BAYER12_BGGR:
+	case IMAGE_FORMAT_BAYER12_GBRG:
+		return 12;
+	case IMAGE_FORMAT_BAYER16_RGGB:
+	case IMAGE_FORMAT_BAYER16_GRBG:
+	case IMAGE_FORMAT_BAYER16_BGGR:
+	case IMAGE_FORMAT_BAYER16_GBRG:
+		return 16;
+	default:
+		return 8;
+	}
+}
+
+static int BayerPattern8Format(int format)
+{
+	switch (format)
+	{
+	case IMAGE_FORMAT_BAYER10_RGGB:
+	case IMAGE_FORMAT_BAYER12_RGGB:
+	case IMAGE_FORMAT_BAYER16_RGGB:
+		return IMAGE_FORMAT_BAYER8_RGGB;
+	case IMAGE_FORMAT_BAYER10_GRBG:
+	case IMAGE_FORMAT_BAYER12_GRBG:
+	case IMAGE_FORMAT_BAYER16_GRBG:
+		return IMAGE_FORMAT_BAYER8_GRBG;
+	case IMAGE_FORMAT_BAYER10_BGGR:
+	case IMAGE_FORMAT_BAYER12_BGGR:
+	case IMAGE_FORMAT_BAYER16_BGGR:
+		return IMAGE_FORMAT_BAYER8_BGGR;
+	case IMAGE_FORMAT_BAYER10_GBRG:
+	case IMAGE_FORMAT_BAYER12_GBRG:
+	case IMAGE_FORMAT_BAYER16_GBRG:
+		return IMAGE_FORMAT_BAYER8_GBRG;
+	default:
+		return format;
+	}
+}
+
 DEFINE_TRANSTR_ALGORITHM(RAW, RGB)
 int RawToRGB(unsigned char* src, int src_format, unsigned char* dst, int dst_format, unsigned int width, unsigned int height)
 {
@@ -266,20 +317,39 @@ int RawToRGB(unsigned char* src, int src_format, unsigned char* dst, int dst_for
 		{
 			rgb24 = (uint8_t*)calloc(1, width * height * 3);
 		}
+
+		const uint8_t* bayer = src;
+		int bayer_format = src_format;
+		const int depth = BayerBitDepth(src_format);
+		std::vector<uint8_t> downsampled;
+		if (depth > 8)
+		{
+			const size_t count = static_cast<size_t>(width) * height;
+			downsampled.resize(count);
+			const uint16_t* src16 = reinterpret_cast<const uint16_t*>(src);
+			const int shift = depth - 8;
+			for (size_t i = 0; i < count; ++i)
+			{
+				downsampled[i] = static_cast<uint8_t>(src16[i] >> shift);
+			}
+			bayer = downsampled.data();
+			bayer_format = BayerPattern8Format(src_format);
+		}
+
 		switch (GET_TRANSTR_ALGORITHM(RAW, RGB))
 		{
 		case TRANSFER_ALGORITHM_DEFAULT:
 		case TRANSFER_ALGORITHM_RAW2RGB_BILINEAR:
-			BayerBilinear(src, rgb24, width, height, src_format);
+			BayerBilinear(bayer, rgb24, width, height, bayer_format);
 			break;
 		case TRANSFER_ALGORITHM_RAW2RGB_NEAREST:
-			BayerNearest(src, rgb24, width, height, src_format);
+			BayerNearest(bayer, rgb24, width, height, bayer_format);
 			break;
 		case TRANSFER_ALGORITHM_RAW2RGB_HQLINEAR:
-			BayerHQLinear(src, rgb24, width, height, src_format);
+			BayerHQLinear(bayer, rgb24, width, height, bayer_format);
 			break;
 		case TRANSFER_ALGORITHM_RAW2RGB_EDGE_SENSE:
-			BayerEdgeSense(src, rgb24, width, height, src_format);
+			BayerEdgeSense(bayer, rgb24, width, height, bayer_format);
 			break;
 		default:
 			LOGE("not supporter algorithm value %d in raw to rgb", GET_TRANSTR_ALGORITHM(RAW, RGB));
