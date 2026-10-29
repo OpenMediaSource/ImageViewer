@@ -1037,6 +1037,12 @@ namespace Application
                 }
                 ImGui::EndMenu();
             }
+            if (ImGui::BeginMenu(_T("View")))
+            {
+                IMGUI_APP_MARKER("Menu/View");
+                ImGui::MenuItem(_T("Perf Stats Window"), "", &appCtx->showPerf);
+                ImGui::EndMenu();
+            }
             if (ImGui::BeginMenu(_T("Mode")))
             {
                 IMGUI_APP_MARKER("Menu/Mode");
@@ -1067,7 +1073,6 @@ namespace Application
                     ImGui::MenuItem(_T("Show FPS"), "", &appCtx->showFps);
                     if (ImGui::MenuItem(_T("Perf Stats"), "", &appCtx->perfStats))
                         PerfSetEnabled(appCtx->perfStats ? 1 : 0);
-                    ImGui::MenuItem(_T("Perf Stats Window"), "", &appCtx->showPerf);
                     if (ImGui::MenuItem(_T("Record Perf Trace"), "", &appCtx->perfTraceRec))
                     {
                         if (appCtx->perfTraceRec)

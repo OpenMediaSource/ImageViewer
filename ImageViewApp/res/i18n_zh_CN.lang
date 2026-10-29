@@ -22,6 +22,7 @@ Tools=工具
 DebugLog=调试日志
 Show Log=显示日志
 Show FPS=显示帧率
+Perf Stats Window=性能统计窗口
 ColorPicker=取色器
 Help=帮助
 About ImageViewer=关于 ImageViewer
