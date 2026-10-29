@@ -12,8 +12,8 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 
 - [项目架构](#项目架构)
 - [界面预览](#界面预览)
-- [功能特性](#功能特性)
-- [支持的图像格式](#支持的图像格式)
+- [文档导航](#文档导航)
+- [图像格式支持](#图像格式支持)
 - [目录结构](#目录结构)
 - [第三方依赖](#第三方依赖)
 - [编译指南](#编译指南)
@@ -39,38 +39,15 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 
 ### ImageViewApp — GUI 图像查看器
 
-基于 **Dear ImGui** + **OpenGL**（GLAD + GLFW）的跨平台桌面图像查看器，提供：
+基于 **Dear ImGui** + **OpenGL**（GLAD + GLFW）的跨平台桌面图像查看器，提供查看、对比、批量格式转换、批量缩放四种模式，支持多窗口、异步加载、缩放/平移、像素探针、十六进制查看和中英文界面。
 
-- 图像文件打开与预览（支持缩放、平移）
-- **拖放打开**（从资源管理器拖放图片/文件夹到窗口直接打开）
-- **最近文件列表**（File 菜单显示最近 10 个文件，跨会话持久化）
-- **多窗口级联**（打开多个图像时窗口自动偏移，避免重叠）
-- **窗口最大化**（F11 / Ctrl+F 切换无边栏全屏模式）
-- 多种图像格式探测与读取
-- **异步图像加载**（后台线程 I/O + 主线程纹理上传，大图不卡 UI）
-- **GIF 动画支持**（多帧读取、帧延迟信息）
-- **多页 TIFF 支持**（读取全部页面）
-- 实时格式转换与导出
-- 像素级内存编辑器（Hex 视图）
-- 色域转换（sRGB ↔ XYZ）
-- 可调节的字体大小与 UI 主题
-- **多语言支持**（中文/英文，启动时自动检测系统语言，支持运行时切换）
-- 图像探针（Shift+点击查看像素值）
-- **跨平台支持**（Windows / Linux，x64 与 ARM64）
-
+完整菜单、操作流程、快捷键和常见问题见 [ImageViewer 用户使用说明书](doc/imageviewer-app-manual.md)。
 
 ### ImageViewLib — 图像处理核心库
 
-静态库，封装了完整的图像 I/O 与处理能力：
+静态库，封装图像 I/O、`Mat` 容器、格式体系、格式转换、缩放/旋转/降噪、GPU 加速、日志与性能统计。
 
-| 模块 | 路径 | 功能 |
-|------|------|------|
-| **图像 I/O** | `io/` | PNG / JPEG / BMP / GIF / TIFF / PPM / PGM / PBM / XBM / XPM / WebP / HEIF(可选) / AVIF(可选) / RAW(可选) 等格式的读写 |
-| **图像核心** | `image/` | Mat 类（类 OpenCV API）、格式定义、**统一错误码体系** |
-| **格式转换** | `process/` | RGB ↔ YUV ↔ RAW ↔ GRAY 全格式互转 |
-| **图像处理** | `process/` | 缩放、旋转、去噪、色彩空间转换 |
-| **OpenGL GPU 加速** | `opengl/` | GLAD2 函数加载 + GLFW 上下文、着色器驱动格式转换（GLFormatConverter）、GPU 图像特效（GLImageProcess）、无头渲染（glheadless） |
-| **工具函数** | `utils/` | 日志系统、文件工具、trace 调试 |
+公开 API、头文件清单、错误码和调用示例见 [ImageViewLib 公开 API 使用说明](doc/imageviewlib-api.md)；各格式的位宽与平面布局见 [ImageViewLib 格式说明](ImageViewLib/README.md)。
 
 ### ImageViewUtils — 命令行工具
 
@@ -102,59 +79,23 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 
 ---
 
-## 支持的图像格式
+## 文档导航
 
-### 标准图像格式（可读写）
-
-| 格式 | 扩展名 | 读 | 写 | 说明 |
-|------|--------|----|-----|------|
-| PNG | `.png` | ✅ | ✅ | |
-| JPEG | `.jpg` `.jpeg` | ✅ | ✅ | |
-| BMP | `.bmp` | ✅ | ✅ | |
-| GIF | `.gif` | ✅ (多帧) | ✅ | |
-| TIFF | `.tiff` `.tif` | ✅ (多页) | ✅ | |
-| PPM | `.ppm` | ✅ | ✅ | |
-| PGM | `.pgm` | ✅ | ✅ | |
-| PBM | `.pbm` | ✅ | ✅ | |
-| XBM | `.xbm` | ✅ | ✅ | |
-| XPM | `.xpm` | ✅ | ✅ | |
-| WebP | `.webp` | ✅ | ✅ | 需 libwebp |
-| HEIF | `.heif` `.heic` | ✅ | ✅ | 需 libheif（可选） |
-| AVIF | `.avif` | ✅ | ✅ | 需 libheif（可选） |
-| QOI | `.qoi` | ✅ | — | 原生解码 |
-| ICO / CUR | `.ico` `.cur` | ✅ | — | 原生；PNG 条目 + DIB（1/4/8/24/32bpp） |
-| ICNS | `.icns` | ✅ | — | 原生；仅 PNG 条目 |
-| DDS | `.dds` | ✅ 子集 | — | 未压缩 RGB(A)/L8 + DXT1/3/5 |
-| KTX | `.ktx` | ✅ 子集 | — | KTX 1.1 未压缩（RGB/RGBA/BGRA/L/LA） |
-| Camera RAW | `.cr2` `.nef` `.arw` `.dng` 等 | ✅ | — | 需 LibRaw（可选） |
-
-> JPEG 2000（`.jp2` `.j2k` `.jph` `.jpx`）可被探测，但当前不支持解码；DDS 的 DX10 / BC6H / BC7、KTX 压缩纹理与 KTX2 亦未支持。
-
-格式的读/写能力由 `NsFormat::isFormatReadable()` / `isFormatWritable()` 查询（可选库缺失时对应格式能力为 0）。GUI 中转换/批处理的**输出下拉仅列出可写格式**，输入与格式选择器**仅列出可读格式**，格式名后附带 `(RW)`（读写）/`(R)`（只读）/`(W)`（只写）标记。可用 `queryReadableFormats()` / `queryWritableFormats()` 获取对应格式列表。
-
-### RGB 格式系列
-
-`RGBA` `BGRA` `ARGB` `ABGR` `RGBX` `BGRX` `XRGB` `XBGR` `RGB24` `BGR24` `RGBP` `BGRP` `RGB565` `BGR565` `ARGB64` `ABGR64` `AR30` `AB30` `ARGB4` `XRGB4` `A1RGB5` `X1RGB5`
-
-### YUV 格式系列
-
-| 系列 | 格式 |
+| 文档 | 内容 |
 |------|------|
-| **YUV 4:4:4** | `YUV` `AYUV` `444P` `YV24` `YV32` `Y410` `Y416` |
-| **YUV 4:2:2** | `YUY2` `VYUY` `YVYU` `P208` `422H` `Y210` `Y216` `YV16` `NV16` `NV61` `P010` `P016` |
-| **YUV 4:2:0** | `NV12` `NV21` `YV12` `I420` `I010` |
-| **YUV 4:4:0** | `422V` |
-| **YUV 4:1:1** | `NV11` `411P` `411R` |
+| [ImageViewer 用户使用说明书](doc/imageviewer-app-manual.md) | GUI 四种模式、菜单、查看/对比/批量处理、快捷键、FAQ |
+| [ImageViewLib 公开 API 使用说明](doc/imageviewlib-api.md) | `Mat`、格式体系、读写、转换、处理、GPU、日志与性能统计 |
+| [ImageViewLib 格式说明](ImageViewLib/README.md) | 各格式的位宽、有效位深与平面布局 |
+| [隐私策略](doc/privacy-policy.md) | 离线运行与个人信息说明 |
+| [代码风格](doc/CODING_STYLE.md) | 命名、注释与代码约定 |
 
-### BAYER 格式系列
+---
 
-`BAYER8` / `BAYER10` / `BAYER12` / `BAYER16` 各支持 4 种 Bayer 排列：
+## 图像格式支持
 
-`RGGB` `GRBG` `BGGR` `GBRG`
+支持 PNG、JPEG、BMP、GIF、TIFF、WebP、PPM/PGM/PBM、XBM/XPM、QOI、ICO/CUR、ICNS、DDS、KTX、HEIF/AVIF（可选）、Camera RAW（可选）等文件格式，以及 RGB、YUV、GRAY、BAYER 系列原始像素格式。实际可读/可写能力取决于编译时启用的第三方库。
 
-### 灰度格式
-
-`Y8` `Y16` `Y800`
+格式枚举、读写能力查询、转换接口和完整格式说明请参见 [ImageViewLib 公开 API 使用说明](doc/imageviewlib-api.md)；GUI 中的格式选择、原始像素手动设置和批量处理请参见 [ImageViewer 用户使用说明书](doc/imageviewer-app-manual.md)。
 
 ---
 
@@ -483,20 +424,8 @@ build_rel-arm64/dist/ImageViewer-linux-arm64-portable.tar.gz
 
 ### ImageViewApp (GUI)
 
-启动后通过菜单操作：
-
-- **拖放文件/文件夹**: 从资源管理器拖放图片或文件夹到窗口直接打开
-- **File → Open** (`Ctrl+O`): 打开图像文件，自动探测格式
-- **File → Recent Files**: 最近打开的 10 个文件（灰显已删除的文件，Tooltip 显示完整路径）
-- **File → Clear Recent Files**: 清空最近文件列表
-- **F11 / Ctrl+F**: 切换图像窗口最大化（无边栏全屏）
-- **图像窗口选项卡**:
-  - **View**: 图像显示区域（缩放/平移/Shift+Click 像素探针）
-  - **Info**: 图像信息（分辨率、格式、文件大小）
-  - **Hex**: 像素级十六进制编辑器
-  - **Convert**: 格式转换与导出
-- **Settings → FontSize**: 调整 UI 字体大小
-- **Settings → Language**: 切换界面语言（中文/英文），启动时自动检测系统语言
+菜单说明、查看/对比/批量转换/批量缩放、快捷键和常见问题请参见
+[ImageViewer 用户使用说明书](doc/imageviewer-app-manual.md)。
 
 ### formattrans — 格式转换
 
@@ -569,8 +498,8 @@ rotate -i input.rgb -s 1920x1080 --if RGB24 --angle 90 -o output.rgb --hw
 ### 代码风格
 
 - C++17 标准
-- 命名空间: `NsImage` (图像核心) / `NsFormat` (格式) / `NsUtils` (工具)
 - 遵循周边代码的命名与注释风格
+- 详细约定见 [doc/CODING_STYLE.md](doc/CODING_STYLE.md)
 
 ---
 
