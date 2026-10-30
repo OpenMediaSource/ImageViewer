@@ -3,8 +3,7 @@
 > 适用程序：ImageViewApp（ImageViewer 图形界面）
 > 适用版本：1.0.0（master 分支当前实现）
 > 文档性质：面向最终用户的操作说明，内容以源码实际行为为准。
-> 截图说明：本文以文字说明为主，仅对主要功能保留截图占位。配图时按给出的文件名
-> 将截图放入 `doc/resource/res/`，再把占位块替换为对应的 Markdown 图片引用。
+> 截图说明：本文以文字说明为主，仅对主要功能配图；截图文件位于仓库 `resource/res/` 目录。
 
 ## 目录
 
@@ -105,9 +104,7 @@ cmake --build build --target ImageViewApp --parallel 8
 4. **状态信息**：开启 FPS 显示后，菜单栏右侧显示帧率和帧耗时；开启性能统计后还会显示
    简短的性能摘要。
 
-> **【截图占位】** 主菜单与工作区布局（建议文件名：`resource/res/main-window.jpg`）
->
-> 此处留白，待补充截图。
+![主界面与工作区布局](../resource/res/main-window.JPG)
 
 ### 3.1 主菜单说明
 
@@ -215,9 +212,7 @@ cmake --build build --target ImageViewApp --parallel 8
 - 当前实现中，`F11` / `Ctrl+F` 会对所有已打开的图像窗口同时生效，而不是只作用于
   最后点击的窗口。
 
-> **【截图占位】** 图像窗口与窗口菜单（建议文件名：`resource/res/image-window.jpg`）
->
-> 此处留白，待补充截图。
+![图像窗口与窗口菜单](../resource/res/image-window.JPG)
 
 ### 4.4 缩放、平移、取色与控制面板
 
@@ -280,9 +275,7 @@ cmake --build build --target ImageViewApp --parallel 8
 - 转换完成后再修改格式、路径或源图尺寸，结果区会提示
   `Settings changed since last conversion`，表示当前结果已过期。
 
-> **【截图占位】** 格式转换窗口（建议文件名：`resource/res/format-trans.jpg`）
->
-> 此处留白，待补充截图。
+![格式转换窗口](../resource/res/image-fmttrans.JPG)
 
 ---
 
@@ -335,9 +328,7 @@ cmake --build build --target ImageViewApp --parallel 8
   - 两张图尺寸不同；
   - 像素位深不受支持。
 
-> **【截图占位】** 对比模式与 PSNR/MSE 结果（建议文件名：`resource/res/image-compare.jpg`）
->
-> 此处留白，待补充截图。
+![对比模式与 PSNR/MSE 结果](../resource/res/image-compare.JPG)
 
 ---
 
@@ -412,9 +403,7 @@ cmake --build build --target ImageViewApp --parallel 8
 表格支持滚动、列宽调整、列顺序调整和隐藏列。批量转换的失败原因不会显示在表格中；
 如需逐条排查，可先单独打开源文件，用图像窗口的 `Operation > Format Trans` 转换一次。
 
-> **【截图占位】** 批量格式转换面板与结果（建议文件名：`resource/res/atch-fmttrans.jpg`）
->
-> 此处留白，待补充截图。
+![批量格式转换面板与结果](../resource/res/image-batch-fmttrans.JPG)
 
 ---
 
@@ -491,9 +480,7 @@ cmake --build build --target ImageViewApp --parallel 8
 
 进度条下方显示 `当前/总数 Success: n Failed: n`。
 
-> **【截图占位】** 批量缩放面板与结果（建议文件名：`resource/res/batch-scale.jpg`）
->
-> 此处留白，待补充截图。
+![批量缩放面板与结果](../resource/res/image-batch-scale.JPG)
 
 ---
 
@@ -539,9 +526,7 @@ cmake --build build --target ImageViewApp --parallel 8
 Anime4K 需要 OpenGL 3.3 及以上环境；不可用时面板会提示
 `Anime4K is not available`，此时仅小于 1080p 的源图仍可用双三次回退处理。
 
-> **【截图占位】** 超分面板（建议文件名：`resource/res/image-superres.jpg`）
->
-> 此处留白，待补充截图。
+![超分面板](../resource/res/image-superres.JPG)
 
 ---
 
@@ -798,3 +783,17 @@ Operation
 | `app_debug.log` | 当前工作目录 | 仅 Debug 构建且开启 Log to File 时生成 |
 | `perf_trace.json` | 当前工作目录 | 开启 Record Perf Trace 后生成 |
 | `imgui.ini` | 当前工作目录 | ImGui 窗口布局缓存（由 ImGui 自动维护） |
+
+## 附录 C. 截图清单
+
+本文档仅保留主要功能截图，图片文件位于仓库 `resource/res/` 目录：
+
+| 文件名 | 内容 | 所在章节 |
+|--------|------|----------|
+| `main-window.JPG` | 主界面与工作区布局 | 3. 界面总览 |
+| `image-window.JPG` | 图像窗口与窗口菜单 | 4.3 图像窗口 |
+| `image-fmttrans.JPG` | 单张图像格式转换 | 4.6 单张图像格式转换 |
+| `image-compare.JPG` | 对比模式与 PSNR/MSE 结果 | 5.4 十六进制视图与 PSNR/MSE |
+| `image-batch-fmttrans.JPG` | 批量格式转换面板与结果 | 6. 批量格式转换 |
+| `image-batch-scale.JPG` | 批量缩放面板与结果 | 7. 批量缩放 |
+| `image-superres.JPG` | 超分面板 | 8. 超分模式 |
