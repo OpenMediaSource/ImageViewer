@@ -17,7 +17,6 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 - [目录结构](#目录结构)
 - [第三方依赖](#第三方依赖)
 - [编译指南](#编译指南)
-- [绿色包打包](#绿色包打包)
 - [使用说明](#使用说明)
 - [参与贡献](#参与贡献)
 - [许可证](#许可证)
@@ -83,6 +82,7 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 
 | 文档 | 内容 |
 |------|------|
+| [编译指南](doc/build-guide.md) | 构建系统概览、各平台编译、可选功能、单元测试与绿色包打包 |
 | [ImageViewer 用户使用说明书](doc/imageviewer-app-manual.md) | GUI 四种模式、菜单、查看/对比/批量处理、快捷键、FAQ |
 | [ImageViewLib 公开 API 使用说明](doc/imageviewlib-api.md) | `Mat`、格式体系、读写、转换、处理、GPU、日志与性能统计 |
 | [ImageViewLib 格式说明](ImageViewLib/README.md) | 各格式的位宽、有效位深与平面布局 |
@@ -251,172 +251,14 @@ ImageViewer/
 
 ## 编译指南
 
-### 前置要求
-
-- **CMake** ≥ 3.16
-- **C++17** 编译器
-  - Windows: MSVC 2022,MinGW-Posix版本(GCC ≥ 8)或 MinGW-w64 (GCC ≥ 8)
-  - Linux: GCC ≥ 8 或 Clang ≥ 10
-- **OpenGL** 开发库 (Linux 需安装 `libgl1-mesa-dev`)
-
-### 子模块同步(可选)
-
-```bash
-cd ImageViewer
-git submodule update --init --recursive
-```
-
-### Windows
-
-#### MinGW-w64
-
-```bash
-mkdir -p build && cd build
-cmake .. -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
-mingw32-make -j8
-```
-
-或使用单行命令：
+基于 CMake 构建，支持 Windows（MSVC / MinGW）与 Linux（x64 / aarch64 交叉编译）。以 MinGW 为例：
 
 ```bash
 cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 8
 ```
 
-#### Visual Studio 2022
-
-```bash
-cmake -S . -B build -G "Visual Studio 17 2022"
-cmake --build build --parallel 8 --config Release
-```
-
-##### Windows on ARM64
-
-使用 VS 2022 的 ARM64 平台生成（与 x64 构建目录相互独立，避免缓存冲突）：
-
-```bash
-cmake -S . -B build-arm64 -G "Visual Studio 17 2022" -A ARM64
-cmake --build build-arm64 --parallel 8 --config Release
-```
-
-> 说明：libwebp 在 ARM64 上自动使用 NEON 路径（SSE/AVX 源码被排除）；便携包名为
-> `ImageViewer-win-arm64-portable`。运行验证需在 ARM64 设备（或 Windows on ARM 模拟器）上进行。
-
-### Linux
-
-#### 预安装
-```bash
-apt install libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev
-```
-
-```bash
-cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel 8
-```
-
-#### Linux aarch64（x64 主机交叉编译）
-
-在 x64 主机(Ubuntu 22.04 示例)上交叉编译 Linux aarch64 版本。产物命名自动带 `linux-arm64`。
-
-1. 安装交叉工具链与 arm64 版依赖（需先启用 multiarch，否则 `:arm64` 包无法安装）：
-
-```bash
-sudo dpkg --add-architecture arm64
-# 在 /etc/apt/sources.list 为 amd64 源加 [arch=amd64,i386]，并新增 arm64 源：
-#   deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports jammy main universe
-sudo apt update
-sudo apt install gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
-  libx11-dev:arm64 libxrandr-dev:arm64 libxinerama-dev:arm64 \
-  libxcursor-dev:arm64 libxi-dev:arm64 libgl1-mesa-dev:arm64
-```
-
-2. 构建（与 x64 构建目录相互独立，避免缓存冲突）：
-
-```bash
-cmake -S . -B build-arm64 -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release \
-      -DCMAKE_TOOLCHAIN_FILE=cmake/aarch64-linux-gnu.cmake
-cmake --build build-arm64 --parallel 8
-```
-
-### 可选功能
-
-| 功能 | CMake 选项 | 依赖 | 说明 |
-|------|------------|------|------|
-| GIF 支持 | `-DWITH_GIFLIB=OFF` 可关闭 | [giflib](https://gitee.com/OpenMedia/giflib) (已作为 submodule 集成) | GIF87a/89a 多帧读写，RGBA 输出支持透明色 |
-| WebP 支持 | 自动检测 | [libwebp](https://github.com/webmproject/libwebp) | WebP 编解码（stb_image 已提供解码回退） |
-| HEIF/AVIF 支持 | `-DWITH_LIBHEIF=ON` | [libheif](https://gitee.com/OpenMedia/libheif) (已作为 submodule 集成) | 需 GCC ≥ 10 / C++20 |
-| Camera RAW 支持 | 自动检测 | [LibRaw](https://github.com/LibRaw/LibRaw) (已作为 submodule 集成) | 支持 .cr2 .nef .arw .dng 等格式 |
-
-```bash
-# 启用 HEIF/AVIF 支持
-cmake -S . -B build -G "MinGW Makefiles" -DWITH_LIBHEIF=ON
-cmake --build build --parallel 8
-```
-
-### 构建产物
-
-| 目标 | 输出 |
-|------|------|
-| `ImageViewApp` | `ImageViewApp.exe` (Windows GUI) |
-| `ImageView` | `libImageView.a` (静态库) |
-| `formattrans` | `formattrans(.exe)` (格式转换工具) |
-| `scale` | `scale(.exe)` (图像缩放工具) |
-| `rotate` | `rotate(.exe)` (图像旋转工具) |
-| `ImageViewTest` | 单元测试可执行文件 |
-
-### 单元测试
-
-测试用例的资源路径相对于 `ImageViewTest/UnitTest/src`，请从该目录运行：
-
-```bash
-cmake --build build --config Release --target ImageViewTest
-cd ImageViewTest/UnitTest/src
-../../../build/ImageViewTest/UnitTest/Release/ImageViewTest.exe   # Windows (MSVC)
-```
-
-> MinGW 生成的可执行文件位于 `build/ImageViewTest/UnitTest/`（无 `Release/` 子目录）。
-
----
-
-## 绿色包打包
-
-项目提供 `package_ImageViewApp_portable` 目标，用于生成只包含 `ImageViewApp` 和必要运行时依赖的绿色包。
-
-### Windows
-
-```bash
-cmake -S . -B build_rel -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DWITH_LIBWEBP=ON -DWITH_LIBHEIF=OFF
-cmake --build build_rel --target package_ImageViewApp_portable
-```
-
-输出文件：
-
-```text
-build_rel/dist/ImageViewer-win64-portable.zip
-```
-
-### Linux
-
-```bash
-cmake -S . -B build_rel -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DWITH_LIBWEBP=ON -DWITH_LIBHEIF=OFF -DWITH_LIBRAW=ON
-cmake --build build_rel --target package_ImageViewApp_portable
-```
-
-aarch64 交叉编译打包（工具链文件见 [Linux aarch64](#linux-aarch64x64-主机交叉编译)）：
-
-```bash
-cmake -S . -B build_rel-arm64 -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release \
-      -DWITH_LIBWEBP=ON -DWITH_LIBHEIF=OFF -DWITH_LIBRAW=ON \
-      -DCMAKE_TOOLCHAIN_FILE=cmake/aarch64-linux-gnu.cmake
-cmake --build build_rel-arm64 --target package_ImageViewApp_portable
-```
-
-输出文件（按目标架构自动命名）：
-
-```text
-build_rel/dist/ImageViewer-linux-x64-portable.tar.gz
-build_rel-arm64/dist/ImageViewer-linux-arm64-portable.tar.gz
-```
+前置要求、子模块同步、各平台编译步骤、可选功能（GIF/WebP/HEIF/RAW）、单元测试与绿色包打包等完整内容见 [编译指南](doc/build-guide.md)。
 
 ---
 
