@@ -20,9 +20,6 @@ namespace Application
 
         std::vector<int> supportedFormats;
         std::vector<int> writableFormats;
-        // File-dialog filter string built from the supported formats
-        // (".jpg,.png,..." style), empty fallback means ".*".
-        std::string inputFilter;
 
         // Output format selector: 0 = "same as source", then writableFormats.
         static constexpr int kSameFormatIdx = 0;

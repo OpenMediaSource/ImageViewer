@@ -89,27 +89,6 @@ namespace Application
         SuperResContext* ctx = new SuperResContext();
         ctx->supportedFormats = supportedFormats;
         ctx->writableFormats = writableFormats;
-
-        // ImGuiFileDialog collects comma separated ".<ext>" filters.
-        std::string filter;
-        for (int format : supportedFormats)
-        {
-            for (const std::string& extension :
-                Format::GetExtensionsFromFormat(format))
-            {
-                std::string trimmed = extension;
-                if (!trimmed.empty() && trimmed.front() == '.')
-                    trimmed.erase(trimmed.begin());
-                if (trimmed.empty())
-                    continue;
-                if (!filter.empty())
-                    filter += ',';
-                filter += '.';
-                filter += trimmed;
-            }
-        }
-        if (!filter.empty())
-            ctx->inputFilter = filter;
         return ctx;
     }
 
@@ -180,9 +159,7 @@ namespace Application
                 ? "." : lastSlash.substr(0, slash);
             config.countSelectionMax = 1;
             ImGuiFileDialog::Instance()->OpenDialog(
-                "SuperResImageDlgKey", _T("Choose File"),
-                ctx->inputFilter.empty() ? ".*" : ctx->inputFilter.c_str(),
-                config);
+                "SuperResImageDlgKey", _T("Choose File"), ".*", config);
         }
         if (ImGuiFileDialog::Instance()->Display("SuperResImageDlgKey"))
         {
