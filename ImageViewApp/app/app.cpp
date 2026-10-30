@@ -132,6 +132,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "app.h"
 #include "batch_convert.h"
 #include "batch_scale.h"
+#include "superres.h"
 #include "i18n.h"
 #include "compare.h"
 #include "image_gl.h"
@@ -1063,6 +1064,14 @@ namespace Application
                     appCtx->currentMode = MODE_BATCH_FMTTRANS;
                 if (ImGui::MenuItem(_T("Batch Scale"), "", &isScale))
                     appCtx->currentMode = MODE_BATCH_SCALE;
+                ImGui::EndMenu();
+            }
+            if (ImGui::BeginMenu(_T("Super Resolution")))
+            {
+                IMGUI_APP_MARKER("Menu/SuperRes");
+                bool isSuperRes = (appCtx->currentMode == MODE_SUPER_RES);
+                if (ImGui::MenuItem(_T("Upscale to 4K"), "", &isSuperRes))
+                    appCtx->currentMode = MODE_SUPER_RES;
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu(_T("Tools")))
@@ -2435,6 +2444,17 @@ namespace Application
                     appContext.supportedFormats);
             RenderBatchScaleWindow(appContext.batchScaleContext);
         }
+        else if (appContext.currentMode == MODE_SUPER_RES)
+        {
+            // ---- Super Resolution Mode (Anime4K to 4K) ----
+            if (!appContext.superResContext)
+            {
+                appContext.superResContext = CreateSuperResContext(
+                    appContext.supportedFormats,
+                    appContext.writableFormats);
+            }
+            RenderSuperResWindow(appContext.superResContext);
+        }
         else if(appContext.currentMode == MODE_COMPARE)
         {
             OpenCompareWindow(&appContext);
@@ -2514,6 +2534,7 @@ namespace Application
         }
         DestroyBatchContext(appContext.batchContext);
         DestroyBatchScaleContext(appContext.batchScaleContext);
+        DestroySuperResContext(appContext.superResContext);
     }
 }; //namespace
 #endif

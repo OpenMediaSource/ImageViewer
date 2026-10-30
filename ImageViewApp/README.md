@@ -2,7 +2,7 @@
 
 ## 概述
 
-ImageViewer 是一款基于 OpenGL 和 Dear ImGui 的跨平台图像查看与格式转换工具。支持 50 余种图像格式的查看、像素数据分析和格式互转，提供图像查看、对比分析、批量格式转换、批量缩放四种工作模式。
+ImageViewer 是一款基于 OpenGL 和 Dear ImGui 的跨平台图像查看与格式转换工具。支持 50 余种图像格式的查看、像素数据分析和格式互转，提供图像查看、对比分析、批量格式转换、批量缩放、超分（Anime4K 4K）五种工作模式。
 
 ## 快速开始
 
@@ -45,6 +45,7 @@ ImageViewer 是一款基于 OpenGL 和 Dear ImGui 的跨平台图像查看与格
 | **View** | 显示/隐藏性能统计窗口 |
 | **Mode** | 切换 Viewer Mode（查看模式）和 Compare Mode（对比模式） |
 | **Batch** | 批量格式转换（Batch Format Trans）、批量缩放（Batch Scale） |
+| **Super Resolution** | 切换到超分模式（Upscale to 4K，Anime4K 放大到 4K） |
 | **Tools** | 显示 FPS、性能统计、性能跟踪、日志输出（仅 Debug 构建） |
 | **Help** | 关于 ImageViewer |
 
@@ -149,6 +150,23 @@ ImageViewer 是一款基于 OpenGL 和 Dear ImGui 的跨平台图像查看与格
 3. 点击 **Scan Files** 扫描输入目录中的文件
 4. 确认后点击 **Start Scale** 开始批量缩放
 5. 缩放过程中可点击 **Cancel** 取消
+
+---
+
+## 超分模式（Super Resolution）
+
+通过主菜单 **Super Resolution** > **Upscale to 4K** 切换到超分模式。该模式将单张
+图像通过 Anime4K GPU 流水线放大到 4K，内部走公开接口 `ImageGL::GlScale`，不使用
+CPU 的 `ImScale`。
+
+1. 点击 **Browse** 选择输入图像（仅支持带文件头的常规格式）
+2. 查看源图尺寸与按 4K 边界等比计算的目标尺寸
+3. 选择 Anime4K 预设（hq-a/hq-b/hq-c/fast-a/fast-b/fast-c，默认 hq-a）
+4. 设置输出目录（留空则输出到源图所在目录）和输出格式（默认与源图相同）
+5. 点击 **Start Upscale** 开始，完成后显示输出路径
+
+输出文件名为 `<名称>_4k.<原扩展名>`。目标小于 2 倍时（源图大于 1080p）将自动
+使用 CPU 双三次回退；仅灰度和 YUV/RGB 系列原始格式暂不支持。
 
 ---
 

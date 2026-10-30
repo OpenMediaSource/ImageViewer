@@ -38,7 +38,7 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 
 ### ImageViewApp — GUI 图像查看器
 
-基于 **Dear ImGui** + **OpenGL**（GLAD + GLFW）的跨平台桌面图像查看器，提供查看、对比、批量格式转换、批量缩放四种模式，支持多窗口、异步加载、缩放/平移、像素探针、十六进制查看和中英文界面。
+基于 **Dear ImGui** + **OpenGL**（GLAD + GLFW）的跨平台桌面图像查看器，提供查看、对比、批量格式转换、批量缩放、超分（Anime4K 4K）五种模式，支持多窗口、异步加载、缩放/平移、像素探针、十六进制查看和中英文界面。
 
 完整菜单、操作流程、快捷键和常见问题见 [ImageViewer 用户使用说明书](doc/imageviewer-app-manual.md)。
 
@@ -83,7 +83,7 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 | 文档 | 内容 |
 |------|------|
 | [编译指南](doc/build-guide.md) | 构建系统概览、各平台编译、可选功能、单元测试与绿色包打包 |
-| [ImageViewer 用户使用说明书](doc/imageviewer-app-manual.md) | GUI 四种模式、菜单、查看/对比/批量处理、快捷键、FAQ |
+| [ImageViewer 用户使用说明书](doc/imageviewer-app-manual.md) | GUI 五种模式、菜单、查看/对比/批量/超分、快捷键、FAQ |
 | [ImageViewLib 公开 API 使用说明](doc/imageviewlib-api.md) | `Mat`、格式体系、读写、转换、处理、GPU、日志与性能统计 |
 | [ImageViewLib 格式说明](ImageViewLib/README.md) | 各格式的位宽、有效位深与平面布局 |
 | [隐私策略](doc/privacy-policy.md) | 离线运行与个人信息说明 |
@@ -266,7 +266,7 @@ cmake --build build --parallel 8
 
 ### ImageViewApp (GUI)
 
-菜单说明、查看/对比/批量转换/批量缩放、快捷键和常见问题请参见
+菜单说明、查看/对比/批量转换/批量缩放/超分、快捷键和常见问题请参见
 [ImageViewer 用户使用说明书](doc/imageviewer-app-manual.md)。
 
 ### formattrans — 格式转换

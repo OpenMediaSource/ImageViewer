@@ -13,6 +13,8 @@ namespace Application
     struct ImageContext;
     struct BatchContext;
     struct BatchScaleContext;
+    // Forward declaration — full definition in superres.h
+    struct SuperResContext;
     // Forward declaration — full definition in compare.cpp
     struct CompareContext;
 
@@ -29,7 +31,8 @@ namespace Application
         MODE_VIEWER,
         MODE_COMPARE,
         MODE_BATCH_FMTTRANS,
-        MODE_BATCH_SCALE
+        MODE_BATCH_SCALE,
+        MODE_SUPER_RES
     };
 #define MAX_IMAGE_WINDOW_COUNT 32
     struct AppContext
@@ -62,6 +65,7 @@ namespace Application
 
         BatchContext* batchContext = nullptr;
         BatchScaleContext* batchScaleContext = nullptr;
+        SuperResContext* superResContext = nullptr;
 
         // Image Compare window state (nullptr while closed; see compare.cpp)
         struct CompareContext* compareCtx = nullptr;

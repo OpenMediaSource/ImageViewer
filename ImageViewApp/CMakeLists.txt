@@ -46,6 +46,8 @@ include_directories(${ImageViewLibDir}/process)
 include_directories(${ImageViewLibDir}/io)
 include_directories(${ImageViewLibDir}/common)
 include_directories(${ImageViewLibDir})
+# Public ImageGL headers (glscale.h etc.) for the Super Resolution mode
+include_directories(${ImageViewLibDir}/opengl)
 link_directories(${ImageViewLibDir})
 
 # ---- Inline imgui OBJECT library ----

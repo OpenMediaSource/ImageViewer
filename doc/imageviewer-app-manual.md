@@ -15,9 +15,10 @@
 - [5. 对比模式](#5-对比模式)
 - [6. 批量格式转换](#6-批量格式转换)
 - [7. 批量缩放](#7-批量缩放)
-- [8. 设置、语言、日志与性能](#8-设置语言日志与性能)
-- [9. 快捷键与鼠标操作](#9-快捷键与鼠标操作)
-- [10. 常见问题与注意事项](#10-常见问题与注意事项)
+- [8. 超分模式（Anime4K 4K）](#8-超分模式anime4k-4k)
+- [9. 设置、语言、日志与性能](#9-设置语言日志与性能)
+- [10. 快捷键与鼠标操作](#10-快捷键与鼠标操作)
+- [11. 常见问题与注意事项](#11-常见问题与注意事项)
 - [附录 A. 菜单结构](#附录-a-菜单结构)
 - [附录 B. 运行时生成的文件](#附录-b-运行时生成的文件)
 - [附录 C. 截图清单](#附录-c-截图清单)
@@ -43,9 +44,10 @@ ImageViewer 是一个基于 Dear ImGui + OpenGL 的桌面图像查看与处理�
 | 对比模式（Compare Mode） | `Mode > Compare Mode` | 并排比较两张文件的字节内容和质量指标 |
 | 批量格式转换（Batch Format Trans） | `Batch > Batch Format Trans` | 批量转换目录中的图像格式 |
 | 批量缩放（Batch Scale） | `Batch > Batch Scale` | 批量按目标尺寸缩放图像 |
+| 超分模式（Super Resolution） | `Super Resolution > Upscale to 4K` | 使用 Anime4K 将单张图像放大到 4K |
 
 模式切换不会关闭已经打开的图像窗口；切回查看模式后，原有窗口仍会保留。
-批量转换、批量缩放和对比模式会占用主窗口的整个内容区域，其面板会避开顶部主菜单栏，
+批量转换、批量缩放、对比和超分模式会占用主窗口的整个内容区域，其面板会避开顶部主菜单栏，
 因此在批量和对比模式下主菜单始终可用。查看模式下若图像窗口被最大化，会覆盖整个工作区，
 此时主菜单可能被遮挡，按 `F11` 还原窗口后再操作主菜单。
 
@@ -105,8 +107,8 @@ cmake --build build --target ImageViewApp --parallel 8
 
 主界面由以下部分组成：
 
-1. **主菜单栏**：位于窗口顶部，包含 File、Settings、View、Mode、Batch、Tools、Help；批量和对比模式下固定可见。
-2. **工作区**：查看模式下显示多个图像窗口；对比/批量模式下显示对应面板。
+1. **主菜单栏**：位于窗口顶部，包含 File、Settings、View、Mode、Batch、Super Resolution、Tools、Help；批量、对比和超分模式下固定可见。
+2. **工作区**：查看模式下显示多个图像窗口；对比/批量/超分模式下显示对应面板。
 3. **通知提示（Toast）**：加载失败、转换完成等信息会以浮层提示显示。
 4. **状态信息**：开启 FPS 显示后，菜单栏右侧显示帧率和帧耗时；开启性能统计后还会显示
    简短的性能摘要。
@@ -133,6 +135,7 @@ cmake --build build --target ImageViewApp --parallel 8
 | Mode | Compare Mode | 切换到对比模式 |
 | Batch | Batch Format Trans | 切换到批量格式转换 |
 | Batch | Batch Scale | 切换到批量缩放 |
+| Super Resolution | Upscale to 4K | 切换到超分模式（Anime4K 放大到 4K） |
 | Tools | DebugLog > Show FPS | 在菜单栏右侧显示 FPS 和帧耗时 |
 | Tools | DebugLog > Perf Stats | 开启/关闭性能统计 |
 | Tools | DebugLog > Record Perf Trace | 开始/停止记录性能跟踪，输出 `perf_trace.json` |
@@ -143,7 +146,7 @@ cmake --build build --target ImageViewApp --parallel 8
 
 - 菜单旁显示的 `Ctrl+O`、`Ctrl+S`、`Alt+F4` 目前只是提示文本，程序并没有绑定
   `Ctrl+O` / `Ctrl+S` 快捷键；`Alt+F4` 由操作系统负责关闭窗口。
-- 图像窗口内真正可用的全局快捷键是 `F11` 和 `Ctrl+F`（最大化/还原），详见第 9 节。
+- 图像窗口内真正可用的全局快捷键是 `F11` 和 `Ctrl+F`（最大化/还原），详见第 10 节。
 - `Log to File` 只在 Debug 构建中出现；Release 构建没有该菜单项。
 
 > **【截图占位】** About 对话框（建议文件名：`images/app/04-about.png`）
@@ -546,9 +549,57 @@ cmake --build build --target ImageViewApp --parallel 8
 
 ---
 
-## 8. 设置、语言、日志与性能
+## 8. 超分模式（Anime4K 4K）
 
-### 8.1 界面字号
+通过菜单 `Super Resolution > Upscale to 4K` 进入超分模式。该模式将**单张**图像
+通过 Anime4K GPU 流水线放大并适配到 4K（3840×2160）边界内，走 `ImageGL::GlScale`
+公开接口，不使用 CPU 的 `ImScale` 缩放接口。
+
+### 8.1 面板布局
+
+超分面板占据主窗口整个内容区域，控件从上到下依次为：
+
+1. **Input（输入）**：`Input Image` 文本框 + `Browse` 选择图像文件。
+2. **Source（源信息）**：选择文件后显示探测到的 `源: 宽 x 高 (格式)` 和
+   `目标尺寸: 宽 x 高`（按 4K 边界等比计算）。
+3. **Super Resolution（超分设置）**：`Preset` 下拉选择 Anime4K 预设
+   （`hq-a` / `hq-b` / `hq-c` / `fast-a` / `fast-b` / `fast-c`，默认 `hq-a`）。
+4. **Dst Settings（输出设置）**：`Output Directory`（留空则输出到源图所在目录）、
+   `Output Format`（默认 `Same as source` 与原图相同）、GPU 纹理预算（MB）。
+5. **Dir Operation（操作）**：`Start Upscale` 开始、运行中显示 `Cancel` 和进度。
+6. **Upscale Result（结果）**：成功时显示输出尺寸（标注 Anime4K / 双三次回退）和
+   输出文件路径；失败时显示错误原因。
+
+### 8.2 放大规则
+
+- 目标尺寸按源图宽高比等比适配到 3840×2160 边界内（如 1440×1080 → 2880×2160，
+  1080p 图像正好得到 3840×2160）。
+- Anime4K 流水线支持 2 倍和 4 倍放大：目标小于 2 倍时（源图大于约 1080p），
+  面板会提示 `CPU bicubic fallback`，使用 CPU 双三次插值适配到 4K，结果中标注
+  回退方式。
+- 输出文件名为 `<名称>_4k.<原扩展名>`，输出位置为所选输出目录（留空时与源图相同）。
+- 仅支持带文件头的常规图像格式（JPEG、PNG、TIFF、WebP、BMP 等）；原始像素格式
+  （YUV/RGB）没有文件头，暂不支持，请先在查看模式下手动标注尺寸后再转换。
+
+### 8.3 预设选择
+
+| 预设 | 说明 |
+|------|------|
+| `hq-a` / `hq-b` / `hq-c` | 高质量链，含 Restore CNN 大模型，速度较慢、效果最好 |
+| `fast-a` / `fast-b` / `fast-c` | 快速链，使用中等模型，速度更快 |
+
+Anime4K 需要 OpenGL 3.3 及以上环境；不可用时面板会提示
+`Anime4K is not available`，此时仅小于 1080p 的源图仍可用双三次回退处理。
+
+> **【截图占位】** 超分面板（建议文件名：`images/app/24-superres.png`）
+>
+> 此处留白，待补充截图。
+
+---
+
+## 9. 设置、语言、日志与性能
+
+### 9.1 界面字号
 
 `Settings > FontSize` 提供 10–21 的字号选择。选择后立即按比例调整全局字体和控件尺寸。
 
@@ -561,7 +612,7 @@ cmake --build build --target ImageViewApp --parallel 8
 >
 > 此处留白，待补充截图。
 
-### 8.2 界面语言
+### 9.2 界面语言
 
 `Settings > Language` 可在 `English` 和 `中文` 之间切换：
 
@@ -575,12 +626,12 @@ cmake --build build --target ImageViewApp --parallel 8
 >
 > 此处留白，待补充截图。
 
-### 8.3 背景设置
+### 9.3 背景设置
 
 `Settings > Background` 目前只列出 ImGui 样式颜色项的名称和色块，点击不会修改界面背景。
 这是一个预留菜单，不影响正常使用。
 
-### 8.4 FPS 与性能统计
+### 9.4 FPS 与性能统计
 
 `Tools > DebugLog` 下提供：
 
@@ -594,7 +645,7 @@ cmake --build build --target ImageViewApp --parallel 8
 性能统计窗口可通过 `View > Perf Stats Window` 打开或关闭。窗口内容由当前构建的性能
 统计模块提供，主要用于开发排查。
 
-### 8.5 日志
+### 9.5 日志
 
 - 库内部日志默认被设置为不输出（`LOG_OUTPUT_NONE`）。
 - Debug 构建中勾选 `Tools > DebugLog > Log to File` 后，日志写入当前工作目录的
@@ -610,7 +661,7 @@ cmake --build build --target ImageViewApp --parallel 8
 >
 > 此处留白，待补充截图。
 
-### 8.6 环境变量
+### 9.6 环境变量
 
 启动时会读取以下环境变量，可用于自动化或性能分析：
 
@@ -622,9 +673,9 @@ cmake --build build --target ImageViewApp --parallel 8
 
 ---
 
-## 9. 快捷键与鼠标操作
+## 10. 快捷键与鼠标操作
 
-### 9.1 键盘
+### 10.1 键盘
 
 | 快捷键 | 作用 | 适用范围 |
 |--------|------|----------|
@@ -638,7 +689,7 @@ cmake --build build --target ImageViewApp --parallel 8
 - 图像窗口最大化快捷键没有按焦点区分，会同时切换所有已打开图像窗口。
 - 批量模式和对比模式没有专用的键盘快捷键，请使用界面按钮。
 
-### 9.2 鼠标
+### 10.2 鼠标
 
 | 操作 | 作用 |
 |------|------|
@@ -650,9 +701,9 @@ cmake --build build --target ImageViewApp --parallel 8
 
 ---
 
-## 10. 常见问题与注意事项
+## 11. 常见问题与注意事项
 
-### 10.1 打开图像后只看到空白或提示设置
+### 11.1 打开图像后只看到空白或提示设置
 
 **现象**：窗口打开但没有图像，弹出 `Image settings required`。
 
@@ -661,7 +712,7 @@ cmake --build build --target ImageViewApp --parallel 8
 **处理**：在图像窗口菜单栏右侧填写正确的 `width`、`height`，并选择正确的 `format`。
 设置有效后会自动加载。若提示文件大小不匹配，请核对宽高和像素格式。
 
-### 10.2 中文显示为方框
+### 11.2 中文显示为方框
 
 **原因**：系统缺少可用的中文字体，或 `i18n_zh_CN.lang` 不在查找路径中。
 
@@ -671,13 +722,13 @@ cmake --build build --target ImageViewApp --parallel 8
 2. 把 `ImageViewApp/res/i18n_zh_CN.lang` 复制到 `ImageViewApp.exe` 所在目录。
 3. 重新启动程序。
 
-### 10.3 最近文件列表为空或项目不可点击
+### 11.3 最近文件列表为空或项目不可点击
 
 - 最近文件最多保留 10 个。
 - 已删除或移动的文件会显示但不可点击。
 - `Clear Recent Files` 清空后，退出程序时才会写回 `recentFiles.txt`。
 
-### 10.4 批量转换点击开始后没有反应
+### 11.4 批量转换点击开始后没有反应
 
 **原因**：尚未扫描文件，或扫描结果为空。
 
@@ -687,23 +738,23 @@ cmake --build build --target ImageViewApp --parallel 8
 2. 点击 `Scan Files`，确认结果表出现待处理文件。
 3. 再点击 `Start Convert`。
 
-### 10.5 修改批量设置后结果不对
+### 11.5 修改批量设置后结果不对
 
 批量转换在扫描时生成文件列表和目标路径快照。修改输入目录、输入格式、输出目录或输出格式
 后，必须重新 `Scan Files`。批量缩放会在输入目录、输出目录、输入格式或原始宽高变化后
 强制要求重新扫描。
 
-### 10.6 输出文件被覆盖
+### 11.6 输出文件被覆盖
 
 批量转换和批量缩放都使用固定命名规则，输出目录中同名文件会被直接覆盖，没有确认提示。
 建议为每次任务使用独立输出目录。
 
-### 10.7 批量缩放没有放大图像
+### 11.7 批量缩放没有放大图像
 
 未勾选 `Allow Upscale` 时，程序只缩小不放大。小于目标框的图像会保持原尺寸。
 需要放大时请勾选该选项。
 
-### 10.8 对比模式 PSNR 显示 N/A
+### 11.8 对比模式 PSNR 显示 N/A
 
 可能原因：
 
@@ -713,27 +764,36 @@ cmake --build build --target ImageViewApp --parallel 8
 
 即使 PSNR 不可用，只要文件可读取，十六进制对比仍然可用。
 
-### 10.9 格式转换结果无法直接打开
+### 11.9 格式转换结果无法直接打开
 
 如果输出目标是 YUV/RGB/Bayer 等原始格式，`Open Result` 会被禁用。请回到查看模式，
 手动填写宽高和格式后再打开。
 
-### 10.10 Save / Save As 没有反应
+### 11.10 Save / Save As 没有反应
 
 当前版本的 `File > Save` 和 `File > Save As..` 是占位菜单项，尚未实现保存功能。
 如需保存处理结果，请使用图像窗口的 `Operation > Format Trans` 或批量转换功能。
 
-### 10.11 达到图像窗口数量上限
+### 11.11 达到图像窗口数量上限
 
 最多同时打开 32 个图像窗口。达到上限后请先关闭不需要的窗口，再打开新文件。
 当前版本的错误提示文字可能仍显示为 `Maximum image window count (256) reached.`，
 但实际上限是 32。
 
-### 10.12 日志文件不存在
+### 11.12 日志文件不存在
 
 - Release 构建没有 `Log to File` 菜单，不会写 `app_debug.log`。
 - Debug 构建需要手动勾选 `Tools > DebugLog > Log to File`。
 - 日志写入程序当前工作目录，而不是图像所在目录。
+
+### 11.13 超分模式没有走 Anime4K
+
+超分面板在结果里会标注 `Anime4K` 或 `双三次回退`：
+
+- 源图宽或高超过 1080p（1920×1080）时，4K 目标小于 2 倍，Anime4K 流水线无法
+  处理，会自动改用 CPU 双三次插值适配到 4K，这是预期行为。
+- 面板显示 `Anime4K is not available` 时，说明 OpenGL 3.3 环境或 shader 资源
+  不可用，仅小于 1080p 的源图可继续用双三次回退处理。
 
 ---
 
@@ -767,6 +827,9 @@ Mode
 Batch
 ├── Batch Format Trans
 └── Batch Scale
+
+Super Resolution
+└── Upscale to 4K
 
 Tools
 └── DebugLog
@@ -834,3 +897,4 @@ Operation
 | 21 | `21-language.png` | 语言菜单 |
 | 22 | `22-debuglog-menu.png` | DebugLog 菜单 |
 | 23 | `23-perf-window.png` | 性能统计窗口 |
+| 24 | `24-superres.png` | 超分面板 |

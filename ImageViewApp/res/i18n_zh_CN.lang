@@ -97,6 +97,32 @@ Format=格式
 Browse##batchScaleInput=浏览
 Browse##batchScaleOutput=浏览
 
+# ---- Super Resolution ----
+Super Resolution=超分辨率
+Upscale to 4K=放大到 4K
+Input=输入
+Input Image=输入图像
+Browse##superResInput=浏览
+Browse##superResOutput=浏览
+Choose File=选择文件
+Source: %d x %d (%s)=源: %d x %d (%s)
+Target Size: %d x %d=目标尺寸: %d x %d
+CPU bicubic fallback=双三次回退
+Select an image file=请选择图像文件
+Unsupported source format=不支持的源格式
+Preset=预设
+Anime4K is not available=Anime4K 不可用
+Output Format=输出格式
+Same as source=与源图相同
+Start Upscale=开始超分
+Select an input image first.=请先选择输入图像。
+Upscale Result=超分结果
+Scaled: %d x %d (%s)=放大后: %d x %d (%s)
+Converting to RGBA...=转换为 RGBA 中...
+Upscaling to 4K...=Anime4K 放大中...
+Resizing to 4K...=缩放到 4K 中...
+Writing output...=写出结果中...
+
 About Dear ImGui=关于 Dear ImGui
 Config/Build Information=配置/构建信息
 Copy to clipboard=复制到剪贴板
