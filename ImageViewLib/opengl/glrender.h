@@ -1,4 +1,6 @@
 #ifndef GLRENDER_H
+
+// INTERNAL: library-internal, not part of the public API.
 #define GLRENDER_H
 
 #include <glad/glad.h>

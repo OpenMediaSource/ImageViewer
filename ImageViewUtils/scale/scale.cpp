@@ -145,13 +145,13 @@ static MainContext* processCmdline(int argc, char* argv[])
 
 int main(int argc, char** argv)
 {
-    PerfInitFromEnv();
+    ImageUtils::PerfInitFromEnv();
     MainContext* ctx = processCmdline(argc, argv);
 
     if (ctx->perf)
-        PerfSetEnabled(1);
+        ImageUtils::PerfSetEnabled(1);
     if (!ctx->perfTrace.empty())
-        PerfTraceStart(ctx->perfTrace.c_str());
+        ImageUtils::PerfTraceStart(ctx->perfTrace.c_str());
 
     if (ctx->srcFile.empty() || ctx->dstFile.empty() ||
         ctx->width <= 0 || ctx->height <= 0 ||
@@ -174,7 +174,7 @@ int main(int argc, char** argv)
     if (ctx->hw)
     {
         // GPU path: convert source → RGBA, scale RGBA, convert back
-        if (GlInitHeadless() == 0 && GlMakeHeadlessCurrent())
+        if (ImageGL::GlInitHeadless() == 0 && ImageGL::GlMakeHeadlessCurrent())
         {
             {
                 size_t rgbaSrcSize = static_cast<size_t>(ctx->width) * ctx->height * 4;
@@ -183,7 +183,7 @@ int main(int argc, char** argv)
                 unsigned char* rgbaDst = (unsigned char*)malloc(rgbaDstSize);
 
                 if (rgbaSrc && rgbaDst &&
-                    GlFormatConvert(srcImage, format, ctx->width, ctx->height, rgbaSrc) == 0)
+                    ImageGL::GlFormatConvert(srcImage, format, ctx->width, ctx->height, rgbaSrc) == 0)
                 {
                     ret = Image::ImScale(ctx->width, ctx->height, rgbaSrc,
                         ctx->dstWidth, ctx->dstHeight, Format::IMAGE_FORMAT_RGBA, rgbaDst);
@@ -202,7 +202,7 @@ int main(int argc, char** argv)
                 free(rgbaSrc);
                 free(rgbaDst);
             }
-            GlMakeHeadlessNotCurrent();
+            ImageGL::GlMakeHeadlessNotCurrent();
         }
         else
         {
@@ -210,7 +210,7 @@ int main(int argc, char** argv)
             ret = Image::ImScale(ctx->width, ctx->height, srcImage,
                 ctx->dstWidth, ctx->dstHeight, format, dstImage);
         }
-        GlShutdownHeadless();
+        ImageGL::GlShutdownHeadless();
     }
     else
     {
@@ -235,9 +235,9 @@ int main(int argc, char** argv)
 
     free(srcImage);
     free(dstImage);
-    if (PerfIsEnabled())
-        PerfReport();
-    if (PerfTraceIsActive())
-        PerfTraceStop();
+    if (ImageUtils::PerfIsEnabled())
+        ImageUtils::PerfReport();
+    if (ImageUtils::PerfTraceIsActive())
+        ImageUtils::PerfTraceStop();
     return 0;
 }

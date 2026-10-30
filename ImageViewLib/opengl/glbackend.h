@@ -1,9 +1,8 @@
 #ifndef GLBACKEND_H
 #define GLBACKEND_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif
+namespace ImageGL
+{
 
 /**
  * @brief Backend selection shared by the GPU image stages.
@@ -15,8 +14,6 @@ typedef enum GlGpuBackend
     GL_GPU_BACKEND_CPU = 2      /* never use the GPU pipeline */
 } GlGpuBackend;
 
-#ifdef __cplusplus
-}
-#endif
+} // namespace ImageGL
 
 #endif // GLBACKEND_H

@@ -1,6 +1,9 @@
 #ifndef GLHEADLESS_H
 #define GLHEADLESS_H
 
+namespace ImageGL
+{
+
 /**
  * @brief Initialize a headless OpenGL context and load function pointers.
  *
@@ -81,5 +84,7 @@ private:
  */
 using GlContextShutdownHook = void (*)();
 bool GlRegisterContextShutdownHook(GlContextShutdownHook hook);
+
+} // namespace ImageGL
 
 #endif // GLHEADLESS_H

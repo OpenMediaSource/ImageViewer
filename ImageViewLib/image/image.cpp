@@ -498,22 +498,22 @@ namespace Image
     }
     int ImConvertFormat(int width, int height, int srcFormat, unsigned char* src, int dstFormat, unsigned char* dst)
     {
-        ScopedTimer total("convert.total");
+        ImageUtils::ScopedTimer total("convert.total");
 #if 1
         // GPU-accelerated path: images > 1080p, RGBA output, GL context available
         static constexpr long long k1080pThreshold = 1920LL * 1080;
         if (dstFormat == IMAGE_FORMAT_RGBA &&
             static_cast<long long>(width) * height > k1080pThreshold)
         {
-            ScopedTimer gpu("convert.gpu");
-            if (GlFormatConvert(src, srcFormat, width, height, dst) == 0) {
+            ImageUtils::ScopedTimer gpu("convert.gpu");
+            if (ImageGL::GlFormatConvert(src, srcFormat, width, height, dst) == 0) {
                 LOGI("using gpu to convert format tranfer ops");
                 return IMAGE_ERROR_OK;
             }
             // GPU failed - fall through to CPU
         }
 #endif
-        ScopedTimer cpu("convert.cpu");
+        ImageUtils::ScopedTimer cpu("convert.cpu");
         LOGI("using cpu to convert format tranfer ops");
         if (IsYUVFormat(srcFormat) && IsRGBFormat(dstFormat))
         {
@@ -581,18 +581,18 @@ namespace Image
     }
     int ImScale(int srcW, int srcH, unsigned char* src, int dstW, int dstH, int format, unsigned char* dst)
     {
-        ScopedTimer total("scale.total");
+        ImageUtils::ScopedTimer total("scale.total");
         if (format == IMAGE_FORMAT_RGBA)
         {
-            ScopedTimer gpu("scale.gpu");
-            if (GlScale(src, srcW, srcH, dst, dstW, dstH) == 0)
+            ImageUtils::ScopedTimer gpu("scale.gpu");
+            if (ImageGL::GlScale(src, srcW, srcH, dst, dstW, dstH) == 0)
             {
                 return IMAGE_ERROR_OK;
             }
             // GPU failed - fall through to CPU
         }
 
-        ScopedTimer cpu("scale.cpu");
+        ImageUtils::ScopedTimer cpu("scale.cpu");
         ImageProcess::ImageBufferView srcView{ src, srcW, srcH, format };
         ImageProcess::ImageBufferView dstView{ dst, dstW, dstH, format };
         ImageProcess::ScaleOptions options;
@@ -610,7 +610,7 @@ namespace Image
         options.interpolation = ImageProcess::Interpolation::Bilinear;
         options.borderMode = ImageProcess::BorderMode::Constant;
         options.fillValue = 0;
-        ScopedTimer total("rotate.total");
+        ImageUtils::ScopedTimer total("rotate.total");
         return ImageProcess::RotateImage(srcView, dstView, options);
     }
 

@@ -3,11 +3,8 @@
 
 #include "glbackend.h"
 
-#include <stdbool.h>
-
-#ifdef __cplusplus
-extern "C" {
-#endif
+namespace ImageGL
+{
 
 /**
  * @brief Denoise algorithm exposed by the GPU denoise stage.
@@ -59,8 +56,6 @@ const char* GlDenoiseLastError(void);
 int GlDenoise(const unsigned char* src, int width, int height,
               unsigned char* dst);
 
-#ifdef __cplusplus
-}
-#endif
+} // namespace ImageGL
 
 #endif // GLDENOISE_H

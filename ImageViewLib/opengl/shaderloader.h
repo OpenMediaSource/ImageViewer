@@ -1,4 +1,6 @@
 #ifndef SHADER_LOADER_H
+
+// INTERNAL: library-internal, not part of the public API.
 #define SHADER_LOADER_H
 
 #include <string>

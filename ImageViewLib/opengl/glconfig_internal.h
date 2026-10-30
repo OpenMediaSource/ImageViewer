@@ -7,6 +7,7 @@
 #include <vector>
 
 // Internal helpers shared by the public GPU stage configuration functions.
+// INTERNAL: library-internal, not part of the public API.
 namespace GlConfigInternal {
 
 std::string Trim(const std::string& value);
@@ -15,7 +16,7 @@ std::string NormalizeShaderName(const std::string& name);
 std::vector<std::string> SplitChain(const char* value);
 std::string JoinChain(const std::vector<std::string>& names);
 
-bool IsKnownBackend(GlGpuBackend backend);
+bool IsKnownBackend(ImageGL::GlGpuBackend backend);
 bool ValidateStructSize(int structSize, int expectedSize, std::string& error);
 bool ValidateTextureBudget(int maxTextureMb, std::string& error);
 

@@ -10,6 +10,9 @@
 #include <string>
 #include <vector>
 
+namespace ImageGL
+{
+
 namespace {
 
 std::once_flag g_shutdownHookOnce;
@@ -310,3 +313,5 @@ int GlScale(const unsigned char* src, int srcW, int srcH,
           srcW, srcH, dstW, dstH, iw, ih);
     return 0;
 }
+
+} // namespace ImageGL

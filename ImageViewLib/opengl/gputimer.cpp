@@ -38,9 +38,9 @@ GlGpuTimer::~GlGpuTimer() {
 }
 
 void GlGpuTimer::Begin() {
-    if (active_ || !PerfAnyActive()) return; // zero cost when profiling off
+    if (active_ || !ImageUtils::PerfAnyActive()) return; // zero cost when profiling off
     active_ = true;
-    beginTraceUs_ = PerfTraceNowUs();
+    beginTraceUs_ = ImageUtils::PerfTraceNowUs();
     if (TimerQueriesSupported()) {
         if (query_ == 0) {
             glad_glGenQueries(1, &query_);

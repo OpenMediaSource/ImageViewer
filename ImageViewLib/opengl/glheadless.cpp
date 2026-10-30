@@ -6,6 +6,9 @@
 #include <cstring>
 #include <mutex>
 
+namespace ImageGL
+{
+
 static bool g_initialized = false;
 static GLFWwindow* g_window = nullptr;
 static std::once_flag g_glfwInitFlag;
@@ -189,3 +192,5 @@ bool GlRegisterContextShutdownHook(GlContextShutdownHook hook)
     g_contextShutdownHook = hook;
     return true;
 }
+
+} // namespace ImageGL

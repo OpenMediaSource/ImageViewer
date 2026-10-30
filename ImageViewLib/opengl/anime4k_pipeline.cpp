@@ -697,7 +697,7 @@ int RunAnime4K(const Anime4KPipeline::Config& config, const unsigned char* src,
     GlLog("[Anime4K] RunAnime4K enter source=%s src=%dx%d dst=%dx%d\n",
           config.chain.empty() ? config.preset.c_str() : "chain",
           srcW, srcH, dstW, dstH);
-    ScopedTimer perfTotal("anime4k.total");
+    ImageUtils::ScopedTimer perfTotal("anime4k.total");
     GlGpuTimer perfRender, perfRead;
     std::string error;
     std::vector<std::string> files;
@@ -1256,7 +1256,7 @@ int Filter(const std::vector<std::string>& chain,
         GlLog("[Anime4K] invalid filter texture budget\n");
         return -1;
     }
-    ScopedTimer perfFilter("post.filter");
+    ImageUtils::ScopedTimer perfFilter("post.filter");
 
     Config config;
     config.enabled = true;
@@ -1289,7 +1289,7 @@ int Process(const std::string& shader,
         GlLog("[Process] invalid texture budget\n");
         return -1;
     }
-    ScopedTimer perfProcess("post.process");
+    ImageUtils::ScopedTimer perfProcess("post.process");
 
     const std::string file = NormalizeProcessShaderName(shader);
     const ShaderStringEntry* entry = FindShaderEntry(file);
@@ -1470,7 +1470,7 @@ int Scale(const unsigned char* srcRgba, int srcW, int srcH,
     if (!IsAvailable()) {
         return -1;
     }
-    ScopedTimer perfScale("scale.anime4k");
+    ImageUtils::ScopedTimer perfScale("scale.anime4k");
 
     const int result = RunAnime4K(config, srcRgba, srcW, srcH,
                                   dstRgba, dstW, dstH);

@@ -8,6 +8,9 @@
 #include <string>
 #include <vector>
 
+namespace ImageGL
+{
+
 namespace {
 
 constexpr const char* kMedianShader =
@@ -227,3 +230,5 @@ int GlDenoise(const unsigned char* src, int width, int height,
     g_lastError.clear();
     return 0;
 }
+
+} // namespace ImageGL

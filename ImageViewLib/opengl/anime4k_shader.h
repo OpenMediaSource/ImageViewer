@@ -1,4 +1,6 @@
 #ifndef ANIME4K_SHADER_H
+
+// INTERNAL: library-internal, not part of the public API.
 #define ANIME4K_SHADER_H
 
 #include <functional>

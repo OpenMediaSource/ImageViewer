@@ -1,4 +1,6 @@
 #ifndef IMAGE_PRO_H
+
+// INTERNAL: library-internal, not part of the public API.
 #define IMAGE_PRO_H
 enum GLImageProType
 {

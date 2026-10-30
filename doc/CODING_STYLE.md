@@ -17,6 +17,7 @@ namespace ImageProcess { ... }                   // 图像处理（原 NsProcess
 namespace ImageCal     { ... }                   // 频域计算（原 NsImageCal）
 namespace ImageUtils   { ... }                   // 工具函数（原 NsUtils）
 namespace ImageIO      { class ImageReader; }    // 编解码器（原 NsImageIO）
+namespace ImageGL      { ... }                   // GPU / OpenGL 接口
 namespace Application  { ... }                   // 应用层
 namespace i18n         { ... }                   // 国际化（数字缩写惯例，保留小写）
 ```

@@ -3,9 +3,8 @@
 
 #include <stdint.h>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
+namespace ImageUtils
+{
 
 /**
  * Aggregated timing statistics for one named slot.
@@ -47,11 +46,6 @@ void PerfReset(void);
 /** Log the full statistics table via LOGI. */
 void PerfReport(void);
 
-/* ---------------- Perfetto / Chrome JSON trace output ---------------- */
-
-#ifdef __cplusplus
-} // extern "C"
-
 /**
  * RAII timer: records elapsed wall time of the scope into the named slot
  * (when statistics are enabled) and emits a complete ("X") event into the
@@ -72,8 +66,7 @@ private:
     double startMs_;
 };
 
-extern "C" {
-#endif
+/* ---------------- Perfetto / Chrome JSON trace output ---------------- */
 
 /**
  * Start recording a Chrome Trace Event JSON file (openable in
@@ -118,8 +111,6 @@ void PerfTraceInstant(const char* name);
  */
 int PerfInitFromEnv(void);
 
-#ifdef __cplusplus
-}
-#endif
+} // namespace ImageUtils
 
 #endif // PERFSTAT_H

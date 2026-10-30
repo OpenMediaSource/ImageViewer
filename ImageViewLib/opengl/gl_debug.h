@@ -1,4 +1,6 @@
 #ifndef GL_DEBUG_H
+
+// INTERNAL: library-internal, not part of the public API.
 #define GL_DEBUG_H
 
 #include <atomic>

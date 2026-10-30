@@ -9,6 +9,9 @@
 #include <string>
 #include <vector>
 
+namespace ImageGL
+{
+
 namespace {
 
 constexpr const char* kDenoiseShaders[] = {
@@ -301,7 +304,7 @@ int GlVideoPostProcess(const unsigned char* src, int width, int height,
         SetError("video post-process is disabled");
         return -1;
     }
-    ScopedTimer perfTotal("post.total");
+    ImageUtils::ScopedTimer perfTotal("post.total");
 
     std::vector<std::string> chain = settings.chain;
     const char* processShader = settings.chain.empty()
@@ -361,3 +364,5 @@ int GlVideoPostProcess(const unsigned char* src, int width, int height,
     g_lastError.clear();
     return 0;
 }
+
+} // namespace ImageGL

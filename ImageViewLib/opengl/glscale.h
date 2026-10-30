@@ -3,11 +3,8 @@
 
 #include "glbackend.h"
 
-#include <stdbool.h>
-
-#ifdef __cplusplus
-extern "C" {
-#endif
+namespace ImageGL
+{
 
 /**
  * @brief Configuration for the GPU scaling stage.
@@ -87,8 +84,6 @@ const char* GlScaleLastError(void);
 int GlScale(const unsigned char* src, int srcW, int srcH,
             unsigned char* dst, int dstW, int dstH);
 
-#ifdef __cplusplus
-}
-#endif
+} // namespace ImageGL
 
 #endif // GLSCALE_H

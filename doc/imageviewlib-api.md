@@ -26,12 +26,11 @@
 | `utils/imageeval.h` | `ImageUtils` | 直方图、PSNR |
 | `utils/imageutils.h` | `ImageUtils` | 路径/文件大小/MD5/时间 |
 | `utils/log.h` | 全局 | 日志级别、输出模式、`LOGI` 等宏 |
-| `utils/perfstat.h` | 全局 | 计时统计、Perfetto/Chrome trace |
+| `utils/perfstat.h` | `ImageUtils` | 计时统计、Perfetto/Chrome trace |
 | `io/imageio.h` | `ImageIO` | 底层 `ImageReader` / `ImageWriter` |
-| `opengl/glheadless.h` | 全局 | 无窗口 OpenGL 上下文 |
-| `opengl/glformattrans.h` | 全局 | `GlFormatConvert()` |
-| `opengl/glscale.h`、`gldenoise.h`、`glpostprocess.h` | 全局 | GPU 缩放、降噪、视频后处理 |
-| `opengl/imagepro.h` | 全局 | `GLImageProcess` 单帧滤镜 |
+| `opengl/glheadless.h` | `ImageGL` | 无窗口 OpenGL 上下文 |
+| `opengl/glformattrans.h` | `ImageGL` | `GlFormatConvert()` |
+| `opengl/glscale.h`、`gldenoise.h`、`glpostprocess.h` | `ImageGL` | GPU 缩放、降噪、视频后处理 |
 
 ## 2. 快速开始：读取 → 转 RGBA → 另存
 
@@ -470,11 +469,13 @@ bool ok = writer.Write("out.png", pixels, width, height, 4);
 
 ## 12. GPU / OpenGL 模块
 
-GPU 功能通过**无窗口上下文**实现，调用方不需要创建窗口，函数内部会自动获取/恢复上下文。
+GPU 功能通过**无窗口上下文**实现，调用方不需要创建窗口，函数内部会自动获取/恢复上下文。本模块所有公开接口位于 `namespace ImageGL`。
 
 ### 12.1 无窗口上下文
 
 ```cpp
+namespace ImageGL {
+
 int  GlInitHeadless();                 // 初始化，成功返回 0
 void GlShutdownHeadless();
 bool GlHasHeadlessContext();
@@ -483,6 +484,8 @@ void GlMakeHeadlessNotCurrent();
 bool GlIsHeadlessCurrent();
 bool GlHeadlessSupportsGL33();
 class GlHeadlessScope { bool IsValid() const; };  // RAII 版本
+
+} // namespace ImageGL
 ```
 
 只有在需要自行提交 GL 命令时才需要手动获取上下文；`GlFormatConvert`/`GlScale`/`GlDenoise`/`GlVideoPostProcess` 会自动处理。
@@ -524,8 +527,6 @@ int  GlScale(const unsigned char* src, int srcW, int srcH,
 
 `GlDenoise` 使用 `GlDenoiseConfig`（`mode`：`GL_DENOISE_BILATERAL_MEDIAN/MEAN/MODE`）与 `GlDenoise()`；`GlVideoPostProcess` 使用 `GlVideoPostConfig`（`denoise` + `sharpen` + `process` 组合）与 `GlVideoPostProcess()`。输入输出均为 RGBA8，尺寸不变。
 
-另有面向单帧 RGBA/RGB 数据的 `GLImageProcess`（`opengl/imagepro.h`）：构造后调用 `Render()`，再 `ReadPixel()` 取结果，内置卡通、模糊、色调、鱼眼等 20 余种滤镜。该类**不会自动获取无窗口上下文**，调用前需保证当前线程已有可用的 GL 上下文；`ReadPixel()` 输出为自下而上的 RGBA8 数据，必要时自行垂直翻转。
-
 ## 13. 日志
 
 ```cpp
@@ -542,11 +543,15 @@ void SetLogCallback(void (*cb)(const char*));
 
 日志宏：`LOGV/LOGI/LOGD/LOGW/LOGE/LOGC/LOGP`，以及 `LOG_CHECK_COND_RETURN` 等检查宏。默认级别与输出模式由库初始化设置；`ImageViewApp` 在 `Initialize()` 中把输出模式设为 `LOG_OUTPUT_NONE`，需要通过界面开启"Log to File"才会写文件。
 
-另有一套独立的 OpenGL 调试日志 `GlLog()`（`opengl/gl_debug.h`），受 `GlSetDebugEnabled()` 控制（默认关闭，`IMAGEVIEW_GL_DEBUG` 环境变量或 Anime4K 初始化可开启），输出到 `gl_debug.log`，且不会自动换行。
+另有一套库内部的 OpenGL 调试日志 `GlLog()`（`opengl/gl_debug.h`），**非公开 API**，仅供库内使用。受 `GlSetDebugEnabled()` 控制（默认关闭，`IMAGEVIEW_GL_DEBUG` 环境变量或 Anime4K 初始化可开启），输出到 `gl_debug.log`，且不会自动换行。
 
 ## 14. 性能统计
 
+计时统计接口位于 `namespace ImageUtils`（`utils/perfstat.h`）。
+
 ```cpp
+namespace ImageUtils {
+
 void PerfSetEnabled(int on);        // 默认关闭，零开销
 void PerfRecord(const char* name, double ms);
 const PerfStat* PerfQuery(const char* name);
@@ -562,6 +567,8 @@ void PerfTraceX(const char* name, double ms);
 void PerfTraceBegin(const char* name);
 void PerfTraceEnd();
 int  PerfInitFromEnv();             // PERF_STAT=1、PERF_TRACE=<path>
+
+} // namespace ImageUtils
 ```
 
 ## 15. 使用注意事项

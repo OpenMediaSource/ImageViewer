@@ -8,6 +8,8 @@
 #include <string>
 #include <thread>
 
+using namespace ImageUtils;
+
 // ============================================================================
 // Unit tests for ImageViewLib/utils/perfstat:
 //   - statistics aggregation (count/last/min/max/avg, enable gating)

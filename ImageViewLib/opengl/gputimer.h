@@ -1,4 +1,6 @@
 #ifndef GL_GPU_TIMER_H
+
+// INTERNAL: library-internal, not part of the public API.
 #define GL_GPU_TIMER_H
 
 #include "perfstat.h"
@@ -79,11 +81,11 @@ private:
 inline void ReportGpuTimer(const char* name, const GlGpuTimer& timer) {
     double ms = 0.0;
     if (!timer.GetMsWait(ms)) return;
-    PerfRecord(name, ms);
+    ImageUtils::PerfRecord(name, ms);
     const long long beginUs = timer.BeginTraceUs();
     if (beginUs >= 0) {
         // Place the slice as [begin, begin + gpuDuration].
-        PerfTraceXAt(name, ms, beginUs + static_cast<long long>(ms * 1000.0));
+        ImageUtils::PerfTraceXAt(name, ms, beginUs + static_cast<long long>(ms * 1000.0));
     }
 }
 

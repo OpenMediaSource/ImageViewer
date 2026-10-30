@@ -4,11 +4,8 @@
 #include "glbackend.h"
 #include "gldenoise.h"
 
-#include <stdbool.h>
-
-#ifdef __cplusplus
-extern "C" {
-#endif
+namespace ImageGL
+{
 
 /**
  * @brief Sharpening algorithm exposed by the video post-processing stage.
@@ -99,8 +96,6 @@ const char* GlVideoPostProcessLastError(void);
 int GlVideoPostProcess(const unsigned char* src, int width, int height,
                        unsigned char* dst);
 
-#ifdef __cplusplus
-}
-#endif
+} // namespace ImageGL
 
 #endif // GLPOSTPROCESS_H

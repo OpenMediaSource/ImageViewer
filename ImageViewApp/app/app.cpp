@@ -877,17 +877,17 @@ namespace Application
             return;
         }
         ImGui::Text("Stats: %s | Trace: %s%s",
-                    PerfIsEnabled() ? "ON" : "OFF",
-                    PerfTraceIsActive() ? "recording -> perf_trace.json" : "off",
+                    ImageUtils::PerfIsEnabled() ? "ON" : "OFF",
+                    ImageUtils::PerfTraceIsActive() ? "recording -> perf_trace.json" : "off",
                     "");
         ImGui::SameLine();
         if (ImGui::SmallButton(_T("Reset")))
-            PerfReset();
+            ImageUtils::PerfReset();
 
         const int kMaxSlots = 128;
-        static PerfStatItem items[kMaxSlots];
-        int count = PerfGetStats(items, kMaxSlots);
-        std::sort(items, items + count, [](const PerfStatItem& a, const PerfStatItem& b) {
+        static ImageUtils::PerfStatItem items[kMaxSlots];
+        int count = ImageUtils::PerfGetStats(items, kMaxSlots);
+        std::sort(items, items + count, [](const ImageUtils::PerfStatItem& a, const ImageUtils::PerfStatItem& b) {
             return strcmp(a.name, b.name) < 0;
         });
 
@@ -906,7 +906,7 @@ namespace Application
             ImGui::TableHeadersRow();
             for (int i = 0; i < count; ++i)
             {
-                const PerfStat& s = items[i].stat;
+                const ImageUtils::PerfStat& s = items[i].stat;
                 const double avg = s.count ? s.totalMs / (double)s.count : 0.0;
                 ImGui::TableNextRow();
                 ImGui::TableSetColumnIndex(0); ImGui::TextUnformatted(items[i].name);
@@ -1072,17 +1072,17 @@ namespace Application
                 {
                     ImGui::MenuItem(_T("Show FPS"), "", &appCtx->showFps);
                     if (ImGui::MenuItem(_T("Perf Stats"), "", &appCtx->perfStats))
-                        PerfSetEnabled(appCtx->perfStats ? 1 : 0);
+                        ImageUtils::PerfSetEnabled(appCtx->perfStats ? 1 : 0);
                     if (ImGui::MenuItem(_T("Record Perf Trace"), "", &appCtx->perfTraceRec))
                     {
                         if (appCtx->perfTraceRec)
                         {
-                            if (PerfTraceStart("perf_trace.json") != 0)
+                            if (ImageUtils::PerfTraceStart("perf_trace.json") != 0)
                                 appCtx->perfTraceRec = false;
                         }
                         else
                         {
-                            PerfTraceStop();
+                            ImageUtils::PerfTraceStop();
                         }
                     }
 #ifndef NDEBUG
@@ -1113,8 +1113,8 @@ namespace Application
                 }
                 if (appCtx->perfStats)
                 {
-                    PerfStatItem items[64];
-                    int n = PerfGetStats(items, 64);
+                    ImageUtils::PerfStatItem items[64];
+                    int n = ImageUtils::PerfGetStats(items, 64);
                     char perfPart[128] = {};
                     for (int i = 0; i < n; ++i)
                     {
@@ -2319,9 +2319,9 @@ namespace Application
 
         // Perf monitoring: honor PERF_STAT / PERF_TRACE env vars, then sync
         // menu toggles with the resulting state.
-        PerfInitFromEnv();
-        appContext.perfStats = PerfIsEnabled() != 0;
-        appContext.perfTraceRec = PerfTraceIsActive() != 0;
+        ImageUtils::PerfInitFromEnv();
+        appContext.perfStats = ImageUtils::PerfIsEnabled() != 0;
+        appContext.perfTraceRec = ImageUtils::PerfTraceIsActive() != 0;
 
         ImGuiIO* io = &ImGui::GetIO();
         // We must load a font before loading notify, because we cannot merge font-awesome with default font

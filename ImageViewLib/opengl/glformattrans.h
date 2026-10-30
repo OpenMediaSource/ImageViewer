@@ -1,9 +1,8 @@
 #ifndef GLFORMATTRANS_H
 #define GLFORMATTRANS_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif
+namespace ImageGL
+{
 
 /**
  * @brief Last GPU format conversion error.
@@ -27,8 +26,6 @@ const char* GlFormatLastError(void);
 int GlFormatConvert(const unsigned char* src, int format,
                     int width, int height, unsigned char* dst);
 
-#ifdef __cplusplus
-}
-#endif
+} // namespace ImageGL
 
 #endif // GLFORMATTRANS_H

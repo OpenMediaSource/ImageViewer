@@ -79,11 +79,11 @@ std::string JoinChain(const std::vector<std::string>& names)
     return chain;
 }
 
-bool IsKnownBackend(GlGpuBackend backend)
+bool IsKnownBackend(ImageGL::GlGpuBackend backend)
 {
-    return backend == GL_GPU_BACKEND_AUTO ||
-           backend == GL_GPU_BACKEND_ANIME4K ||
-           backend == GL_GPU_BACKEND_CPU;
+    return backend == ImageGL::GL_GPU_BACKEND_AUTO ||
+           backend == ImageGL::GL_GPU_BACKEND_ANIME4K ||
+           backend == ImageGL::GL_GPU_BACKEND_CPU;
 }
 
 bool ValidateStructSize(int structSize, int expectedSize, std::string& error)

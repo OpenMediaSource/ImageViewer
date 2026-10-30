@@ -2,7 +2,6 @@
 #include "glheadless.h"
 #include "glrender.h"
 #include "gputimer.h"
-#include "perfstat.h"
 #include "shaderloader.h"
 #include "shaders_string.h"
 #include <glad/glad.h>
@@ -15,6 +14,9 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+namespace ImageGL
+{
 
 static void dbg_check_gl_error(const char* where) {
     GLenum err = glGetError();
@@ -666,13 +668,13 @@ thread_local std::string g_formatLastError;
 
 } // namespace
 
-extern "C" const char* GlFormatLastError(void)
+const char* GlFormatLastError(void)
 {
     return g_formatLastError.c_str();
 }
 
-extern "C" int GlFormatConvert(const unsigned char* src, int format,
-                               int width, int height, unsigned char* dst)
+int GlFormatConvert(const unsigned char* src, int format,
+                    int width, int height, unsigned char* dst)
 {
     if (src == nullptr || dst == nullptr || width <= 0 || height <= 0) {
         g_formatLastError = "invalid format conversion arguments";
@@ -695,3 +697,5 @@ extern "C" int GlFormatConvert(const unsigned char* src, int format,
     g_formatLastError.clear();
     return 0;
 }
+
+} // namespace ImageGL
