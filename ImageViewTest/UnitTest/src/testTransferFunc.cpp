@@ -2,10 +2,12 @@
 #include "image.h"
 #include "imageformat.h"
 #include "imagepixel.h"
+#include <cstring>
 #include <filesystem>
 #include <iostream>
 #include <iostream>
 #include <string>
+#include <vector>
 
 #ifdef _WIN32
     #include <windows.h>
@@ -295,3 +297,69 @@ TEST(Nv12TiledSwizzle, SeparateYAndUVPlanes)
     free(buffer);
 }
 
+
+TEST(Nv21PixelOrder, GetReadsVThenU)
+{
+    const unsigned int width = 4;
+    const unsigned int height = 4;
+    const unsigned int size = Format::CalculateImageSize(
+        width, height, Format::IMAGE_FORMAT_NV21);
+    std::vector<unsigned char> buffer(size, 0);
+
+    Pixel::PixValue input{10, 20, 30, 0xff};
+    Pixel::PixPos pos{0, 0};
+    ASSERT_EQ(0, Pixel::SetPixValueByFormat(
+        buffer.data(), width, height, input, pos, Format::IMAGE_FORMAT_NV21));
+
+    EXPECT_EQ(10, buffer[0]);
+    EXPECT_EQ(30, buffer[width * height]);
+    EXPECT_EQ(20, buffer[width * height + 1]);
+
+    Pixel::PixValue output{};
+    ASSERT_EQ(0, Pixel::GetPixValueByFormat(
+        buffer.data(), width, height, output, pos, Format::IMAGE_FORMAT_NV21));
+    EXPECT_EQ(10, output.x);
+    EXPECT_EQ(20, output.y);
+    EXPECT_EQ(30, output.z);
+}
+
+TEST(Nv21PixelOrder, RgbaMatchesNv12WithSwappedChroma)
+{
+    const unsigned int width = 4;
+    const unsigned int height = 4;
+    const unsigned int yuvSize = Format::CalculateImageSize(
+        width, height, Format::IMAGE_FORMAT_NV12);
+    const unsigned int rgbaSize = Format::CalculateImageSize(
+        width, height, Format::IMAGE_FORMAT_RGBA);
+
+    std::vector<unsigned char> nv12(yuvSize, 0);
+    std::vector<unsigned char> nv21(yuvSize, 0);
+    for (unsigned int i = 0; i < width * height; i++)
+    {
+        nv12[i] = nv21[i] = 81;
+    }
+    for (unsigned int i = 0; i < width * height / 2; i += 2)
+    {
+        nv12[width * height + i] = 90;
+        nv12[width * height + i + 1] = 240;
+        nv21[width * height + i] = 240;
+        nv21[width * height + i + 1] = 90;
+    }
+
+    std::vector<unsigned char> rgba12(rgbaSize, 0);
+    std::vector<unsigned char> rgba21(rgbaSize, 0);
+    ASSERT_EQ(0, Image::ImConvertFormat(width, height,
+        Format::IMAGE_FORMAT_NV12, nv12.data(),
+        Format::IMAGE_FORMAT_RGBA, rgba12.data()));
+    ASSERT_EQ(0, Image::ImConvertFormat(width, height,
+        Format::IMAGE_FORMAT_NV21, nv21.data(),
+        Format::IMAGE_FORMAT_RGBA, rgba21.data()));
+
+    EXPECT_TRUE(rgba12 == rgba21);
+
+    std::vector<unsigned char> wrong(rgbaSize, 0);
+    ASSERT_EQ(0, Image::ImConvertFormat(width, height,
+        Format::IMAGE_FORMAT_NV12, nv21.data(),
+        Format::IMAGE_FORMAT_RGBA, wrong.data()));
+    EXPECT_FALSE(rgba12 == wrong);
+}

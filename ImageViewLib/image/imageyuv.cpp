@@ -722,8 +722,8 @@ int GetYUVValueByFormat(unsigned char* src, unsigned int width, unsigned int hei
 		const int nv_step = width * height;
 		int nv_index = (pos.y / 2) * width + (pos.x / 2) * 2;
 		value.x = *(src + pos.y * width + pos.x);
-		value.y = *(src + nv_step + nv_index);
-		value.z = *(src + nv_step + nv_index + 1);
+		value.z = *(src + nv_step + nv_index);
+		value.y = *(src + nv_step + nv_index + 1);
 		value.a = 0xff;
 	}
 	else if (yuv_format == IMAGE_FORMAT_YV12)
