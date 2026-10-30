@@ -80,6 +80,7 @@ void JsonEscape(const char* s, char* out, size_t outSize) {
             out[o++] = static_cast<char>(c);
         }
     }
+    out[o] = '\0';
 }
 
 void WriteSepLocked() {
