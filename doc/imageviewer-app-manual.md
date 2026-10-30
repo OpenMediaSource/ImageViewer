@@ -41,8 +41,8 @@ ImageViewer 是一个基于 Dear ImGui + OpenGL 的桌面图像查看与处理�
 |------|------|------|
 | 查看模式（Viewer Mode） | `Mode > Viewer Mode` | 打开并查看一张或多张图像 |
 | 对比模式（Compare Mode） | `Mode > Compare Mode` | 并排比较两张文件的字节内容和质量指标 |
-| 批量格式转换（Batch Format Trans） | `Mode > Batch Mode > Batch Format Trans` | 批量转换目录中的图像格式 |
-| 批量缩放（Batch Scale） | `Mode > Batch Mode > Batch Scale` | 批量按目标尺寸缩放图像 |
+| 批量格式转换（Batch Format Trans） | `Batch > Batch Format Trans` | 批量转换目录中的图像格式 |
+| 批量缩放（Batch Scale） | `Batch > Batch Scale` | 批量按目标尺寸缩放图像 |
 
 模式切换不会关闭已经打开的图像窗口；切回查看模式后，原有窗口仍会保留。
 批量转换、批量缩放和对比模式会占用主窗口的整个内容区域，其面板会避开顶部主菜单栏，
@@ -105,7 +105,7 @@ cmake --build build --target ImageViewApp --parallel 8
 
 主界面由以下部分组成：
 
-1. **主菜单栏**：位于窗口顶部，包含 File、Settings、View、Mode、Tools、Help；批量和对比模式下固定可见。
+1. **主菜单栏**：位于窗口顶部，包含 File、Settings、View、Mode、Batch、Tools、Help；批量和对比模式下固定可见。
 2. **工作区**：查看模式下显示多个图像窗口；对比/批量模式下显示对应面板。
 3. **通知提示（Toast）**：加载失败、转换完成等信息会以浮层提示显示。
 4. **状态信息**：开启 FPS 显示后，菜单栏右侧显示帧率和帧耗时；开启性能统计后还会显示
@@ -130,9 +130,9 @@ cmake --build build --target ImageViewApp --parallel 8
 | Settings | Language | English / 中文，立即切换界面语言 |
 | View | Perf Stats Window | 显示或隐藏性能统计窗口 |
 | Mode | Viewer Mode | 切换到查看模式 |
-| Mode | Batch Mode > Batch Format Trans | 切换到批量格式转换 |
-| Mode | Batch Mode > Batch Scale | 切换到批量缩放 |
 | Mode | Compare Mode | 切换到对比模式 |
+| Batch | Batch Format Trans | 切换到批量格式转换 |
+| Batch | Batch Scale | 切换到批量缩放 |
 | Tools | DebugLog > Show FPS | 在菜单栏右侧显示 FPS 和帧耗时 |
 | Tools | DebugLog > Perf Stats | 开启/关闭性能统计 |
 | Tools | DebugLog > Record Perf Trace | 开始/停止记录性能跟踪，输出 `perf_trace.json` |
@@ -384,7 +384,7 @@ cmake --build build --target ImageViewApp --parallel 8
 
 ## 6. 批量格式转换
 
-通过 `Mode > Batch Mode > Batch Format Trans` 进入批量格式转换模式。该模式会显示
+通过 `Batch > Batch Format Trans` 进入批量格式转换模式。该模式会显示
 完整的批量转换面板。文件扫描在点击按钮时同步完成，逐个文件的转换在后台线程执行，
 转换期间界面保持可响应。
 
@@ -465,7 +465,7 @@ cmake --build build --target ImageViewApp --parallel 8
 
 ## 7. 批量缩放
 
-通过 `Mode > Batch Mode > Batch Scale` 进入批量缩放模式。
+通过 `Batch > Batch Scale` 进入批量缩放模式。
 
 ### 7.1 源文件设置（Src Settings）
 
@@ -569,7 +569,7 @@ cmake --build build --target ImageViewApp --parallel 8
 - 切换立即生效，不需要重启。
 - 语言选择本身不会保存到配置文件，下次启动仍按系统语言重新判断。
 - 中文语言文件 `i18n_zh_CN.lang` 需放在可执行文件目录或当前工作目录。
-- 部分专有名词（如 JPEG、PNG、Batch Mode、Perf Stats）可能保持英文，这是正常现象。
+- 部分专有名词（如 JPEG、PNG、Perf Stats）可能保持英文，这是正常现象。
 
 > **【截图占位】** 语言菜单（建议文件名：`images/app/21-language.png`）
 >
@@ -762,10 +762,11 @@ View
 
 Mode
 ├── Viewer Mode
-├── Batch Mode
-│   ├── Batch Format Trans
-│   └── Batch Scale
 └── Compare Mode
+
+Batch
+├── Batch Format Trans
+└── Batch Scale
 
 Tools
 └── DebugLog

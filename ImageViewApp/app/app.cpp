@@ -1050,19 +1050,19 @@ namespace Application
                 bool isCompare = (appCtx->currentMode == MODE_COMPARE);
                 if (ImGui::MenuItem(_T("Viewer Mode"), "", &isViewer))
                     appCtx->currentMode = MODE_VIEWER;
-
-                if (ImGui::BeginMenu(_T("Batch Mode")))
-                {
-                    if (ImGui::MenuItem(_T("Batch Format Trans"), "",nullptr)) {
-                        appCtx->currentMode = MODE_BATCH_FMTTRANS;
-                    }
-                    if (ImGui::MenuItem(_T("Batch Scale"), "", nullptr)) {
-                        appCtx->currentMode = MODE_BATCH_SCALE;
-                    }
-                    ImGui::EndMenu();
-                }
                 if (ImGui::MenuItem(_T("Compare Mode"), "", &isCompare))
                     appCtx->currentMode = MODE_COMPARE;
+                ImGui::EndMenu();
+            }
+            if (ImGui::BeginMenu(_T("Batch")))
+            {
+                IMGUI_APP_MARKER("Menu/Batch");
+                bool isFmt = (appCtx->currentMode == MODE_BATCH_FMTTRANS);
+                bool isScale = (appCtx->currentMode == MODE_BATCH_SCALE);
+                if (ImGui::MenuItem(_T("Batch Format Trans"), "", &isFmt))
+                    appCtx->currentMode = MODE_BATCH_FMTTRANS;
+                if (ImGui::MenuItem(_T("Batch Scale"), "", &isScale))
+                    appCtx->currentMode = MODE_BATCH_SCALE;
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu(_T("Tools")))

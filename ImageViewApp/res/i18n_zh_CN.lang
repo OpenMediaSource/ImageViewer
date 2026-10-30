@@ -32,6 +32,8 @@ Choose Directory=选择目录
 
 Mode=模式
 Viewer Mode=查看模式
+Batch=批量
+Batch Format Trans=批量格式转换
 Convert Mode=转换模式
 Batch Image Convert=批量图片转换
 Input Directory=输入目录
