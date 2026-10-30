@@ -3,8 +3,8 @@
 > 适用程序：ImageViewApp（ImageViewer 图形界面）
 > 适用版本：1.0.0（master 分支当前实现）
 > 文档性质：面向最终用户的操作说明，内容以源码实际行为为准。
-> 截图说明：文中标注“截图占位”的位置尚未配图，建议按给出的文件名将截图放入
-> `doc/images/app/`，再把占位块替换为对应的 Markdown 图片引用。
+> 截图说明：本文以文字说明为主，仅对主要功能保留截图占位。配图时按给出的文件名
+> 将截图放入 `doc/resource/res/`，再把占位块替换为对应的 Markdown 图片引用。
 
 ## 目录
 
@@ -53,16 +53,12 @@ ImageViewer 是一个基于 Dear ImGui + OpenGL 的桌面图像查看与处理�
 
 ### 1.2 支持的图像格式
 
-可读取的常规格式包括 PNG、JPEG、BMP、GIF、TIFF、WebP、PPM/PGM/PBM、XBM/XPM、
+可读取的常规格式包括 jpg、JPEG、BMP、GIF、TIFF、WebP、PPM/PGM/PBM、XBM/XPM、
 QOI、ICO/CUR、ICNS、DDS、KTX、HDR、SVG 等；HEIF/AVIF、RAW 相机格式是否可用
 取决于编译时启用的第三方库。此外还支持 YUV、RGB、Bayer 等原始像素格式。
 
 可写格式由构建配置决定，具体以“输出格式”下拉列表为准。常规格式通常可以直接
 再次打开；YUV/RGB/Bayer 等原始格式没有文件头，再次打开时需要手动填写宽、高和格式。
-
-> **【截图占位】** 主界面总览（建议文件名：`images/app/01-main-window.png`）
->
-> 此处留白，待补充截图。
 
 ---
 
@@ -97,10 +93,6 @@ cmake --build build --target ImageViewApp --parallel 8
   复制到可执行文件旁边。
 - 默认不打开任何图像，窗口中央为空白主界面。
 
-> **【截图占位】** 首次启动界面（建议文件名：`images/app/02-first-launch.png`）
->
-> 此处留白，待补充截图。
-
 ---
 
 ## 3. 界面总览
@@ -113,7 +105,7 @@ cmake --build build --target ImageViewApp --parallel 8
 4. **状态信息**：开启 FPS 显示后，菜单栏右侧显示帧率和帧耗时；开启性能统计后还会显示
    简短的性能摘要。
 
-> **【截图占位】** 主菜单与工作区布局（建议文件名：`images/app/03-main-layout.png`）
+> **【截图占位】** 主菜单与工作区布局（建议文件名：`resource/res/main-window.jpg`）
 >
 > 此处留白，待补充截图。
 
@@ -149,10 +141,6 @@ cmake --build build --target ImageViewApp --parallel 8
 - 图像窗口内真正可用的全局快捷键是 `F11` 和 `Ctrl+F`（最大化/还原），详见第 10 节。
 - `Log to File` 只在 Debug 构建中出现；Release 构建没有该菜单项。
 
-> **【截图占位】** About 对话框（建议文件名：`images/app/04-about.png`）
->
-> 此处留白，待补充截图。
-
 ### 3.2 关于窗口
 
 `Help > About ImageViewer` 打开的是 Dear ImGui 的关于窗口，显示 ImGui 版本、官方链接
@@ -185,10 +173,6 @@ cmake --build build --target ImageViewApp --parallel 8
 - 打开成功的文件会加入最近文件列表，列表在退出时保存到当前工作目录的
   `recentFiles.txt`。
 
-> **【截图占位】** 多选文件对话框（建议文件名：`images/app/05-open-dialog.png`）
->
-> 此处留白，待补充截图。
-
 ### 4.2 原始像素文件的手动设置
 
 对于没有文件头的原始数据（例如 `.yuv`、`.rgb`、`.bayer` 等），程序无法自动探测尺寸和格式。
@@ -203,10 +187,6 @@ cmake --build build --target ImageViewApp --parallel 8
 
 如果尺寸与文件大小不匹配，会提示
 `File size mismatch with expected image dimensions`，请核对宽高和格式。
-
-> **【截图占位】** 手动设置提示框与图像窗口菜单栏参数（建议文件名：`images/app/06-manual-settings.png`）
->
-> 此处留白，待补充截图。
 
 ### 4.3 图像窗口
 
@@ -235,11 +215,7 @@ cmake --build build --target ImageViewApp --parallel 8
 - 当前实现中，`F11` / `Ctrl+F` 会对所有已打开的图像窗口同时生效，而不是只作用于
   最后点击的窗口。
 
-> **【截图占位】** 图像窗口与窗口菜单（建议文件名：`images/app/07-image-window.png`）
->
-> 此处留白，待补充截图。
-
-> **【截图占位】** 最大化后的图像窗口（建议文件名：`images/app/08-image-maximized.png`）
+> **【截图占位】** 图像窗口与窗口菜单（建议文件名：`resource/res/image-window.jpg`）
 >
 > 此处留白，待补充截图。
 
@@ -259,14 +235,6 @@ cmake --build build --target ImageViewApp --parallel 8
 - `Reset Zoom/Pan`：恢复 100% 缩放并清除平移。
 - 查看纹理尺寸、显示尺寸、缩放百分比、平移偏移和鼠标位置。
 
-> **【截图占位】** 控制面板（建议文件名：`images/app/09-control-panel.png`）
->
-> 此处留白，待补充截图。
-
-> **【截图占位】** Shift+左键像素检查（建议文件名：`images/app/10-pixel-inspect.png`）
->
-> 此处留白，待补充截图。
-
 ### 4.5 十六进制查看（HexPanel）
 
 `View > HexPanel` 打开该图像解码后像素数据的内存编辑器。
@@ -274,10 +242,6 @@ cmake --build build --target ImageViewApp --parallel 8
 - 显示的是解码后的像素缓冲区，不是原始压缩文件字节。
 - 只有在图像成功解码后才会显示内容；加载中或加载失败时不显示。
 - 可用于检查像素排列、通道顺序和原始数值。
-
-> **【截图占位】** 十六进制像素查看器（建议文件名：`images/app/11-hex-panel.png`）
->
-> 此处留白，待补充截图。
 
 ### 4.6 单张图像格式转换（Format Trans）
 
@@ -293,7 +257,7 @@ cmake --build build --target ImageViewApp --parallel 8
    - `Final path`：最终输出路径预览；路径非法时会显示红色错误信息。
 3. **Result（结果）**：转换进度、成功/失败状态和输出文件信息。
 
-首次打开时默认输出到源文件所在目录；目标格式优先沿用源格式（若可写），否则默认 PNG。
+首次打开时默认输出到源文件所在目录；目标格式优先沿用源格式（若可写），否则默认 jpg。
 
 操作步骤：
 
@@ -316,11 +280,7 @@ cmake --build build --target ImageViewApp --parallel 8
 - 转换完成后再修改格式、路径或源图尺寸，结果区会提示
   `Settings changed since last conversion`，表示当前结果已过期。
 
-> **【截图占位】** 格式转换窗口（建议文件名：`images/app/12-format-trans.png`）
->
-> 此处留白，待补充截图。
-
-> **【截图占位】** 格式转换成功结果（建议文件名：`images/app/13-format-trans-result.png`）
+> **【截图占位】** 格式转换窗口（建议文件名：`resource/res/format-trans.jpg`）
 >
 > 此处留白，待补充截图。
 
@@ -341,10 +301,6 @@ cmake --build build --target ImageViewApp --parallel 8
 - 标签栏可拖动重新排序。
 - 点击标签栏右侧的 `+` 新建一个对比标签页。
 - 点击标签上的关闭按钮可关闭该标签页；关闭最后一个标签页后会自动新建一个空白标签页。
-
-> **【截图占位】** 对比模式与多标签页（建议文件名：`images/app/14-compare-tabs.png`）
->
-> 此处留白，待补充截图。
 
 ### 5.3 选择 A/B 文件
 
@@ -379,7 +335,7 @@ cmake --build build --target ImageViewApp --parallel 8
   - 两张图尺寸不同；
   - 像素位深不受支持。
 
-> **【截图占位】** 对比结果与 PSNR 指标（建议文件名：`images/app/15-compare-psnr.png`）
+> **【截图占位】** 对比模式与 PSNR/MSE 结果（建议文件名：`resource/res/image-compare.jpg`）
 >
 > 此处留白，待补充截图。
 
@@ -396,7 +352,7 @@ cmake --build build --target ImageViewApp --parallel 8
 源设置使用标签页区分输入类型：
 
 - `JPEG`
-- `PNG`
+- `jpg`
 - `TIFF`
 - `WebP`
 - `YUV/RGB`
@@ -456,11 +412,7 @@ cmake --build build --target ImageViewApp --parallel 8
 表格支持滚动、列宽调整、列顺序调整和隐藏列。批量转换的失败原因不会显示在表格中；
 如需逐条排查，可先单独打开源文件，用图像窗口的 `Operation > Format Trans` 转换一次。
 
-> **【截图占位】** 批量格式转换面板（建议文件名：`images/app/16-batch-convert.png`）
->
-> 此处留白，待补充截图。
-
-> **【截图占位】** 批量转换完成结果（建议文件名：`images/app/17-batch-convert-result.png`）
+> **【截图占位】** 批量格式转换面板与结果（建议文件名：`resource/res/atch-fmttrans.jpg`）
 >
 > 此处留白，待补充截图。
 
@@ -539,11 +491,7 @@ cmake --build build --target ImageViewApp --parallel 8
 
 进度条下方显示 `当前/总数 Success: n Failed: n`。
 
-> **【截图占位】** 批量缩放面板（建议文件名：`images/app/18-batch-scale.png`）
->
-> 此处留白，待补充截图。
-
-> **【截图占位】** 批量缩放结果与进度（建议文件名：`images/app/19-batch-scale-result.png`）
+> **【截图占位】** 批量缩放面板与结果（建议文件名：`resource/res/batch-scale.jpg`）
 >
 > 此处留白，待补充截图。
 
@@ -578,7 +526,7 @@ cmake --build build --target ImageViewApp --parallel 8
   面板会提示 `CPU bicubic fallback`，使用 CPU 双三次插值适配到 4K，结果中标注
   回退方式。
 - 输出文件名为 `<名称>_4k.<原扩展名>`，输出位置为所选输出目录（留空时与源图相同）。
-- 仅支持带文件头的常规图像格式（JPEG、PNG、TIFF、WebP、BMP 等）；原始像素格式
+- 仅支持带文件头的常规图像格式（JPEG、jpg、TIFF、WebP、BMP 等）；原始像素格式
   （YUV/RGB）没有文件头，暂不支持，请先在查看模式下手动标注尺寸后再转换。
 
 ### 8.3 预设选择
@@ -591,7 +539,7 @@ cmake --build build --target ImageViewApp --parallel 8
 Anime4K 需要 OpenGL 3.3 及以上环境；不可用时面板会提示
 `Anime4K is not available`，此时仅小于 1080p 的源图仍可用双三次回退处理。
 
-> **【截图占位】** 超分面板（建议文件名：`images/app/24-superres.png`）
+> **【截图占位】** 超分面板（建议文件名：`resource/res/image-superres.jpg`）
 >
 > 此处留白，待补充截图。
 
@@ -608,10 +556,6 @@ Anime4K 需要 OpenGL 3.3 及以上环境；不可用时面板会提示
 - 字号没有持久化，重启后恢复默认大小。
 - 字号过大时部分面板可能需要更多空间，建议在批量模式下适当放大主窗口。
 
-> **【截图占位】** 字号菜单（建议文件名：`images/app/20-font-size.png`）
->
-> 此处留白，待补充截图。
-
 ### 9.2 界面语言
 
 `Settings > Language` 可在 `English` 和 `中文` 之间切换：
@@ -621,10 +565,6 @@ Anime4K 需要 OpenGL 3.3 及以上环境；不可用时面板会提示
 - 语言选择本身不会保存到配置文件，下次启动仍按系统语言重新判断。
 - 中文语言文件 `i18n_zh_CN.lang` 需放在可执行文件目录或当前工作目录。
 - 部分专有名词（如 JPEG、PNG、Perf Stats）可能保持英文，这是正常现象。
-
-> **【截图占位】** 语言菜单（建议文件名：`images/app/21-language.png`）
->
-> 此处留白，待补充截图。
 
 ### 9.3 背景设置
 
@@ -652,14 +592,6 @@ Anime4K 需要 OpenGL 3.3 及以上环境；不可用时面板会提示
   `app_debug.log`。
 - Release 构建不显示 `Log to File`，因此不会生成该日志。
 - 性能跟踪文件 `perf_trace.json` 也写入当前工作目录。
-
-> **【截图占位】** Tools 与 DebugLog 菜单（建议文件名：`images/app/22-debuglog-menu.png`）
->
-> 此处留白，待补充截图。
-
-> **【截图占位】** 性能统计窗口（建议文件名：`images/app/23-perf-window.png`）
->
-> 此处留白，待补充截图。
 
 ### 9.6 环境变量
 
@@ -866,35 +798,3 @@ Operation
 | `app_debug.log` | 当前工作目录 | 仅 Debug 构建且开启 Log to File 时生成 |
 | `perf_trace.json` | 当前工作目录 | 开启 Record Perf Trace 后生成 |
 | `imgui.ini` | 当前工作目录 | ImGui 窗口布局缓存（由 ImGui 自动维护） |
-
-## 附录 C. 截图清单
-
-下表列出本文档建议补充的截图。将图片放入 `doc/images/app/` 后，把对应占位块替换为
-`![说明](images/app/文件名)` 即可。
-
-| 编号 | 建议文件名 | 内容 |
-|------|------------|------|
-| 01 | `01-main-window.png` | 主界面总览 |
-| 02 | `02-first-launch.png` | 首次启动界面 |
-| 03 | `03-main-layout.png` | 主菜单与工作区布局 |
-| 04 | `04-about.png` | About 对话框 |
-| 05 | `05-open-dialog.png` | 多选文件对话框 |
-| 06 | `06-manual-settings.png` | 原始像素手动设置 |
-| 07 | `07-image-window.png` | 图像窗口与窗口菜单 |
-| 08 | `08-image-maximized.png` | 最大化图像窗口 |
-| 09 | `09-control-panel.png` | 缩放/平移控制面板 |
-| 10 | `10-pixel-inspect.png` | Shift+左键像素检查 |
-| 11 | `11-hex-panel.png` | 十六进制像素查看器 |
-| 12 | `12-format-trans.png` | 单张格式转换窗口 |
-| 13 | `13-format-trans-result.png` | 转换成功结果 |
-| 14 | `14-compare-tabs.png` | 对比模式多标签页 |
-| 15 | `15-compare-psnr.png` | 对比 PSNR/MSE 结果 |
-| 16 | `16-batch-convert.png` | 批量格式转换面板 |
-| 17 | `17-batch-convert-result.png` | 批量转换结果 |
-| 18 | `18-batch-scale.png` | 批量缩放面板 |
-| 19 | `19-batch-scale-result.png` | 批量缩放结果 |
-| 20 | `20-font-size.png` | 字号菜单 |
-| 21 | `21-language.png` | 语言菜单 |
-| 22 | `22-debuglog-menu.png` | DebugLog 菜单 |
-| 23 | `23-perf-window.png` | 性能统计窗口 |
-| 24 | `24-superres.png` | 超分面板 |
