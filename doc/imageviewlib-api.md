@@ -29,7 +29,7 @@
 | `utils/perfstat.h` | `ImageUtils` | 计时统计、Perfetto/Chrome trace |
 | `io/imageio.h` | `ImageIO` | 底层 `ImageReader` / `ImageWriter` |
 | `opengl/glheadless.h` | `ImageGL` | 无窗口 OpenGL 上下文 |
-| `opengl/glformattrans.h` | `ImageGL` | `GlFormatConvert()` |
+| `opengl/glformattrans.h` | `ImageGL` | `GlFormatConvert()` / `GlFormatConvertToRgb24()` |
 | `opengl/glscale.h`、`gldenoise.h`、`glpostprocess.h` | `ImageGL` | GPU 缩放、降噪、视频后处理 |
 
 ## 2. 快速开始：读取 → 转 RGBA → 另存
@@ -287,7 +287,7 @@ int ImConvertFormat(int width, int height,
 - 支持 RGB↔YUV、YUV↔YUV、RGB↔RGB、RGB↔RAW、RAW↔RGB、RAW↔RAW；
 - 不支持的组合返回 `IMAGE_ERROR_UNSUPPORTED_CONVERSION`，转换失败返回 `IMAGE_ERROR_CONVERSION_FAILED`；
 - **不支持灰度源**（Y8/Y800/Y16）；
-- 输出为 RGBA 且像素数大于 1920×1080 时，会先尝试 GPU 路径（`GlFormatConvert`），失败自动回退 CPU；
+- 输出为 RGBA 或 RGB24 且像素数大于 1920×1080 时，会先尝试 GPU 路径（`GlFormatConvert` / `GlFormatConvertToRgb24`），失败自动回退 CPU；
 - 函数内部不做空指针/尺寸校验，参数非法属于调用方错误。
 
 示例：NV12 → RGB24
@@ -495,10 +495,18 @@ class GlHeadlessScope { bool IsValid() const; };  // RAII 版本
 ```cpp
 int GlFormatConvert(const unsigned char* src, int format,
                     int width, int height, unsigned char* dst);
+int GlFormatConvertToRgb24(const unsigned char* src, int format,
+                           int width, int height, unsigned char* dst);
 const char* GlFormatLastError();
 ```
 
-把任意受支持格式转换为 RGBA8，`dst` 需 `width * height * 4` 字节；成功返回 0。
+把任意受支持格式转换为 RGBA8 或 RGB24（共享同一套转换着色器，区别只在渲染目标与读回）：
+
+- RGBA8：`dst` 需 `width * height * 4` 字节；
+- RGB24：`dst` 需 `width * height * 3` 字节（行紧密排列，丢弃 alpha）；
+- 成功返回 0，失败返回 -1，原因见 `GlFormatLastError()`。
+
+`Image::ImConvertFormat()` 在目标格式为 RGBA/RGB24 且图像大于 1080p 时会自动优先尝试对应 GPU 路径。
 
 ### 12.3 GPU 缩放 / 降噪 / 后处理
 

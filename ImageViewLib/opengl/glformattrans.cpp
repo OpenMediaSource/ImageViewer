@@ -32,10 +32,12 @@ namespace {
 // ============================================================================
 // Internal GPU converter. The public surface is GlFormatConvert() below.
 // ============================================================================
+enum class OutputLayout { Rgba, Rgb24 };
+
 class GLFormatConverter {
 public:
     bool Convert(const unsigned char* data, int format, int width, int height,
-                 unsigned char* outRgba);
+                 unsigned char* out, OutputLayout layout);
     const std::string& LastError() const { return lastError_; }
 
 private:
@@ -45,7 +47,7 @@ private:
     unsigned int UploadTextureUI16(const void* data, int w, int h, int channels);
 
     void DeleteTextures();
-    bool GenerateFBO(int width, int height);
+    bool GenerateFBO(int width, int height, OutputLayout layout);
     bool GenerateQuad();
 
     GlFramebuffer fbo_;
@@ -256,9 +258,14 @@ unsigned int GLFormatConverter::UploadTextureUI16(const void* data, int w, int h
 // FBO management
 // ============================================================================
 
-bool GLFormatConverter::GenerateFBO(int width, int height) {
+bool GLFormatConverter::GenerateFBO(int width, int height,
+                                    OutputLayout layout) {
     std::string error;
-    if (!fbo_.EnsureColor(width, height, GL_RGBA8, GL_RGBA,
+    const GLint internalFormat =
+        (layout == OutputLayout::Rgb24) ? GL_RGB8 : GL_RGBA8;
+    const GLenum format =
+        (layout == OutputLayout::Rgb24) ? GL_RGB : GL_RGBA;
+    if (!fbo_.EnsureColor(width, height, internalFormat, format,
                           GL_UNSIGNED_BYTE, &error)) {
         GlLog("GLFormatConverter: FBO setup failed: %s\n", error.c_str());
         return false;
@@ -281,6 +288,11 @@ bool GLFormatConverter::GenerateQuad() {
 
 // ============================================================================
 // Shader selection
+//
+// Every conv/*_to_rgba.frag shader resolves a source format to RGB in
+// frag_col.rgb; the alpha value it writes is irrelevant when the render target
+// is RGB8. GlFormatConvertToRgb24() therefore reuses the same shader set and
+// only switches the framebuffer format and glReadPixels format.
 // ============================================================================
 
 static const char* selectShaderName(int format) {
@@ -377,9 +389,9 @@ static const char* selectShaderName(int format) {
 
 bool GLFormatConverter::Convert(const unsigned char* data, int format,
                                 int width, int height,
-                                unsigned char* outRgba) {
+                                unsigned char* out, OutputLayout layout) {
     lastError_.clear();
-    if (!data || !outRgba || width <= 0 || height <= 0) {
+    if (!data || !out || width <= 0 || height <= 0) {
         lastError_ = "invalid format conversion arguments";
         return false;
     }
@@ -550,7 +562,7 @@ bool GLFormatConverter::Convert(const unsigned char* data, int format,
 
     perfRender.Begin();
     // Ensure FBO
-    if (!GenerateFBO(width, height)) {
+    if (!GenerateFBO(width, height, layout)) {
         lastError_ = "failed to create GPU framebuffer";
         return false;
     }
@@ -643,10 +655,13 @@ bool GLFormatConverter::Convert(const unsigned char* data, int format,
     quad_.Draw();
     perfRender.End();
 
-    // Read back FBO result. Force tightly-packed rows so non-multiple-of-4 widths work.
+    // Read back FBO result. Force tightly-packed rows so non-multiple-of-4
+    // widths work for both RGBA (4 B/px) and RGB24 (3 B/px) targets.
     perfRead.Begin();
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, outRgba);
+    glReadPixels(0, 0, width, height,
+                 (layout == OutputLayout::Rgb24) ? GL_RGB : GL_RGBA,
+                 GL_UNSIGNED_BYTE, out);
     dbg_check_gl_error("after glReadPixels()");
     perfRead.End();
 
@@ -682,12 +697,40 @@ int GlFormatConvert(const unsigned char* src, int format,
     }
 
     GLFormatConverter converter;
-    if (!converter.Convert(src, format, width, height, dst)) {
+    if (!converter.Convert(src, format, width, height, dst,
+                           OutputLayout::Rgba)) {
         g_formatLastError = converter.LastError();
         if (g_formatLastError.empty()) {
             char message[128];
             std::snprintf(message, sizeof(message),
                           "format conversion failed (format=%d, %dx%d)",
+                          format, width, height);
+            g_formatLastError = message;
+        }
+        return -1;
+    }
+
+    g_formatLastError.clear();
+    return 0;
+}
+
+int GlFormatConvertToRgb24(const unsigned char* src, int format,
+                           int width, int height, unsigned char* dst)
+{
+    if (src == nullptr || dst == nullptr || width <= 0 || height <= 0) {
+        g_formatLastError = "invalid format conversion arguments";
+        return -1;
+    }
+
+    GLFormatConverter converter;
+    if (!converter.Convert(src, format, width, height, dst,
+                           OutputLayout::Rgb24)) {
+        g_formatLastError = converter.LastError();
+        if (g_formatLastError.empty()) {
+            char message[128];
+            std::snprintf(message,
+                          sizeof(message),
+                          "format conversion to RGB24 failed (format=%d, %dx%d)",
                           format, width, height);
             g_formatLastError = message;
         }

@@ -639,6 +639,76 @@ TEST(FormatConverter, ConvertsBgr24ToRgba)
     GlShutdownHeadless();
 }
 
+TEST(FormatConverter, ConvertsToRgb24)
+{
+    const char* runGpu = std::getenv("IMAGEVIEW_RUN_GPU_TESTS");
+    if (runGpu == nullptr || std::string(runGpu) != "1") {
+        return;
+    }
+
+    if (GlInitHeadless() != 0) {
+        std::fprintf(stderr, "headless OpenGL unavailable\n");
+        return;
+    }
+    if (!GlHeadlessSupportsGL33()) {
+        GlShutdownHeadless();
+        std::fprintf(stderr, "OpenGL 3.3 unavailable\n");
+        return;
+    }
+    if (!GlMakeHeadlessCurrent()) {
+        GlShutdownHeadless();
+        std::fprintf(stderr, "headless context unavailable\n");
+        return;
+    }
+
+    {
+        // BGR24 -> RGB24, 1x1. The trailing sentinel proves only 3 bytes are
+        // written per pixel.
+        unsigned char src[3] = { 10, 20, 30 };
+        unsigned char dst[4] = { 0xAA, 0xAA, 0xAA, 0xAA };
+
+        EXPECT_EQ(GlFormatConvertToRgb24(src, IMAGE_FORMAT_BGR24, 1, 1, dst), 0)
+            << GlFormatLastError();
+        EXPECT_EQ(dst[0], 30);
+        EXPECT_EQ(dst[1], 20);
+        EXPECT_EQ(dst[2], 10);
+        EXPECT_EQ(dst[3], 0xAA);
+    }
+
+    {
+        // RGBA -> RGB24 drops alpha; odd width checks GL_PACK_ALIGNMENT=1.
+        const int width = 3;
+        const int height = 2;
+        std::vector<unsigned char> src(
+            static_cast<size_t>(width) * height * 4, 0);
+        for (size_t i = 0; i < src.size(); ++i) {
+            src[i] = static_cast<unsigned char>((i * 29 + 7) & 0xFF);
+        }
+
+        std::vector<unsigned char> rgba(
+            static_cast<size_t>(width) * height * 4, 0);
+        std::vector<unsigned char> rgb(
+            static_cast<size_t>(width) * height * 3, 0);
+
+        ASSERT_EQ(GlFormatConvert(src.data(), IMAGE_FORMAT_RGBA,
+                                  width, height, rgba.data()),
+                  0) << GlFormatLastError();
+        ASSERT_EQ(GlFormatConvertToRgb24(src.data(), IMAGE_FORMAT_RGBA,
+                                         width, height, rgb.data()),
+                  0) << GlFormatLastError();
+
+        for (int p = 0; p < width * height; ++p) {
+            for (int c = 0; c < 3; ++c) {
+                EXPECT_EQ(rgb[p * 3 + c], rgba[p * 4 + c])
+                    << "pixel=" << p << " channel=" << c;
+            }
+        }
+    }
+
+    GlMakeHeadlessNotCurrent();
+    GlShutdownHeadless();
+}
+
 TEST(FormatConverter, Bayer8MatchesCpuBilinearInterior)
 {
     const char* runGpu = std::getenv("IMAGEVIEW_RUN_GPU_TESTS");
