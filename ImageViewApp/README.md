@@ -2,7 +2,7 @@
 
 ## 概述
 
-ImageViewer 是一款基于 OpenGL 和 Dear ImGui 的跨平台图像查看与格式转换工具。支持 50 余种图像格式的查看、像素数据分析和格式互转，提供单张图像查看与批量转换两种工作模式。
+ImageViewer 是一款基于 OpenGL 和 Dear ImGui 的跨平台图像查看与格式转换工具。支持 50 余种图像格式的查看、像素数据分析和格式互转，提供图像查看、对比分析、批量格式转换、批量缩放四种工作模式。
 
 ## 快速开始
 
@@ -40,10 +40,12 @@ ImageViewer 是一款基于 OpenGL 和 Dear ImGui 的跨平台图像查看与格
 
 | 菜单 | 功能 |
 |------|------|
-| **File** | 打开文件(Ctrl+O)、保存、最近文件列表、退出(Alt+F4) |
+| **File** | 打开文件、保存（占位）、最近文件列表、退出 |
 | **Settings** | 背景颜色、字体大小、语言(English/中文) |
-| **Mode** | 切换 Viewer Mode（查看模式）和 Convert Mode（转换模式） |
-| **Tools** | 显示 FPS、日志输出到文件 |
+| **View** | 显示/隐藏性能统计窗口 |
+| **Mode** | 切换 Viewer Mode（查看模式）和 Compare Mode（对比模式） |
+| **Batch** | 批量格式转换（Batch Format Trans）、批量缩放（Batch Scale） |
+| **Tools** | 显示 FPS、性能统计、性能跟踪、日志输出（仅 Debug 构建） |
 | **Help** | 关于 ImageViewer |
 
 ### 图像窗口（Viewer Mode）
@@ -88,9 +90,9 @@ ImageViewer 是一款基于 OpenGL 和 Dear ImGui 的跨平台图像查看与格
 
 ---
 
-## 批量转换模式（Convert Mode）
+## 批量格式转换（Batch Format Trans）
 
-通过菜单 **Mode** → **Convert Mode** 切换进入批量转换模式。
+通过顶层菜单 **Batch** → **Batch Format Trans** 切换进入批量格式转换模式。
 
 ### 输入设置（Src Settings）
 
@@ -120,6 +122,36 @@ ImageViewer 是一款基于 OpenGL 和 Dear ImGui 的跨平台图像查看与格
 
 ---
 
+## 批量缩放（Batch Scale）
+
+通过顶层菜单 **Batch** → **Batch Scale** 切换进入批量缩放模式。
+
+### 源文件设置（Src Settings）
+
+顶部选项卡选择输入文件类型：
+- **JPEG / PNG / TIFF / WebP**：选择对应格式的输入目录
+- **YUV/RGB**：除输入目录外，还需设置宽度、高度和具体格式
+
+### 缩放设置
+
+- **Target Width / Target Height**：目标宽度和高度（1–16384）
+- **Interpolation**：最近邻 / 双线性 / 双三次插值
+
+### 输出设置（Dst Settings）
+
+- **Output Directory**：输出目录
+- 输出命名规则：`<名称>_scaled.<原扩展名>`（与输入格式相同）
+
+### 操作步骤
+
+1. 选择输入格式选项卡，点击 **Browse** 选择输入目录
+2. 设置目标尺寸和插值方式，设置输出目录
+3. 点击 **Scan Files** 扫描输入目录中的文件
+4. 确认后点击 **Start Scale** 开始批量缩放
+5. 缩放过程中可点击 **Cancel** 取消
+
+---
+
 ## 支持的图像格式
 
 ### 标准格式（Normal Format）
@@ -143,9 +175,9 @@ BAYER8_RGGB、BAYER8_GRBG、BAYER8_BGGR、BAYER8_GBRG、BAYER10_RGGB、BAYER10_G
 
 | 快捷键 | 功能 |
 |--------|------|
-| `Ctrl+O` | 打开文件 |
-| `Ctrl+S` | 保存 |
-| `Alt+F4` | 退出程序 |
+| `Ctrl+O` | 打开文件（提示文本，程序当前未绑定该快捷键） |
+| `Ctrl+S` | 保存（占位，未实现） |
+| `Alt+F4` | 退出程序（由操作系统处理） |
 | `F11` / `Ctrl+F` | 图像窗口全屏/还原 |
 | `Shift` + 鼠标左键 | 像素探查 |
 | 鼠标滚轮 | 放大/缩小图像 |
@@ -172,7 +204,7 @@ BAYER8_RGGB、BAYER8_GRBG、BAYER8_BGGR、BAYER8_GBRG、BAYER10_RGGB、BAYER10_G
 菜单 **Tools** → **DebugLog** → **Show FPS**，在菜单栏右侧显示帧率。
 
 ### 日志输出到文件
-菜单 **Tools** → **DebugLog** → **Log to File**，将日志输出到 `my_log.txt`。
+菜单 **Tools** → **DebugLog** → **Log to File**（仅 Debug 构建可见），将日志输出到 `app_debug.log`。
 
 ---
 
