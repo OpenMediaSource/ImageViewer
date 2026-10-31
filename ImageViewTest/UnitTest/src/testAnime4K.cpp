@@ -3,6 +3,7 @@
 #include "glheadless.h"
 #include "gldenoise.h"
 #include "glpostprocess.h"
+#include "gldeblur.h"
 #include "glrestore.h"
 #include "glscale.h"
 #include "gl_debug.h"
@@ -360,7 +361,7 @@ TEST(Anime4K, GpuPresetsWhenRequested)
     }
 
     const char* presets[] = {
-        "fast-a", "fast-b", "fast-c", "hq-a", "hq-b", "hq-c",
+        "fast-a", "fast-b", "fast-c", "fast-d", "hq-a", "hq-b", "hq-c", "hq-d",
     };
     for (const char* preset : presets) {
         for (int factor : {2, 4}) {
@@ -1474,6 +1475,112 @@ TEST(Restore, RepeatedRunsOnFreshThreads)
     }
 
     GlRestoreResetConfig();
+}
+
+TEST(Deblur, ConfigureRejectsInvalidConfig)
+{
+    GlDeblurResetConfig();
+
+    GlDeblurConfig config{};
+    config.struct_size = sizeof(GlDeblurConfig);
+    EXPECT_EQ(GlDeblurConfigure(nullptr), -1);
+
+    config.struct_size = 4;
+    EXPECT_EQ(GlDeblurConfigure(&config), -1);
+    EXPECT_NE(std::string(GlDeblurLastError()).find("struct size"),
+              std::string::npos);
+    config.struct_size = sizeof(GlDeblurConfig);
+
+    config.enabled = 1;
+    config.mode = GL_DEBLUR_OFF;
+    EXPECT_EQ(GlDeblurConfigure(&config), -1);
+    EXPECT_NE(std::string(GlDeblurLastError()).find("without"),
+              std::string::npos);
+
+    config.mode = static_cast<GlDeblurMode>(99);
+    EXPECT_EQ(GlDeblurConfigure(&config), -1);
+    EXPECT_NE(std::string(GlDeblurLastError()).find("mode"),
+              std::string::npos);
+
+    config.mode = GL_DEBLUR_ORIGINAL;
+    config.backend = static_cast<GlGpuBackend>(99);
+    EXPECT_EQ(GlDeblurConfigure(&config), -1);
+    EXPECT_NE(std::string(GlDeblurLastError()).find("backend"),
+              std::string::npos);
+
+    config.backend = GL_GPU_BACKEND_ANIME4K;
+    config.max_texture_mb = -1;
+    EXPECT_EQ(GlDeblurConfigure(&config), -1);
+    EXPECT_NE(std::string(GlDeblurLastError()).find("max_texture_mb"),
+              std::string::npos);
+
+    config.max_texture_mb = 0;
+    config.chain = "NoSuchDeblurShader";
+    EXPECT_EQ(GlDeblurConfigure(&config), -1);
+    EXPECT_NE(std::string(GlDeblurLastError()).find("unknown shader"),
+              std::string::npos);
+
+    config.chain = "Anime4K_Deblur_Original";
+    ASSERT_EQ(GlDeblurConfigure(&config), 0) << GlDeblurLastError();
+
+    GlDeblurConfig out{};
+    out.struct_size = sizeof(GlDeblurConfig);
+    ASSERT_EQ(GlDeblurGetConfig(&out), 0) << GlDeblurLastError();
+    EXPECT_EQ(out.enabled, 1);
+    EXPECT_EQ(out.mode, GL_DEBLUR_ORIGINAL);
+    EXPECT_STREQ(out.chain, "Anime4K_Deblur_Original.glsl");
+
+    GlDeblurResetConfig();
+    GlDeblurConfig reset{};
+    reset.struct_size = sizeof(GlDeblurConfig);
+    ASSERT_EQ(GlDeblurGetConfig(&reset), 0);
+    EXPECT_EQ(reset.enabled, 0);
+    EXPECT_EQ(reset.mode, GL_DEBLUR_OFF);
+    EXPECT_STREQ(reset.chain, "");
+}
+
+TEST(Deblur, ShadersAvailable)
+{
+    EXPECT_TRUE(GlDeblurIsAvailable()) << GlDeblurLastError();
+}
+
+TEST(Deblur, GpuDeblurWhenRequested)
+{
+    if (!GpuTestsEnabled()) {
+        return;
+    }
+
+    const int width = 16;
+    const int height = 16;
+    // The deblur filters are edge-adaptive and leave perfectly sharp edges
+    // (pure checkerboards) untouched, so use a noisy pattern that offers
+    // soft transitions to sharpen.
+    std::vector<unsigned char> src(
+        static_cast<size_t>(width) * height * 4, 0);
+    for (size_t i = 0; i < src.size(); ++i) {
+        src[i] = static_cast<unsigned char>((i * 31 + 17) & 0xFF);
+    }
+    for (size_t i = 3; i < src.size(); i += 4) {
+        src[i] = 255;
+    }
+    std::vector<unsigned char> dst(src.size(), 0);
+
+    GlDeblurConfig config{};
+    config.struct_size = sizeof(GlDeblurConfig);
+    config.enabled = 1;
+    config.mode = GL_DEBLUR_DOG;
+    config.backend = GL_GPU_BACKEND_ANIME4K;
+    ASSERT_EQ(GlDeblurConfigure(&config), 0) << GlDeblurLastError();
+
+    ASSERT_EQ(GlDeblur(src.data(), width, height, dst.data()), 0)
+        << GlDeblurLastError();
+    EXPECT_TRUE(ContainsNonZero(dst));
+    EXPECT_NE(src, dst);
+    for (size_t i = 3; i < dst.size(); i += 4) {
+        EXPECT_EQ(dst[i], 255);
+    }
+
+    GlDeblurResetConfig();
 }
 
 TEST(Denoise, GpuCustomUpscaleChainRejectsSizeChange)

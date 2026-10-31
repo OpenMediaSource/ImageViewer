@@ -30,7 +30,7 @@
 | `io/imageio.h` | `ImageIO` | 底层 `ImageReader` / `ImageWriter` |
 | `opengl/glheadless.h` | `ImageGL` | 无窗口 OpenGL 上下文 |
 | `opengl/glformattrans.h` | `ImageGL` | `GlFormatConvert()` / `GlFormatConvertToRgb24()` |
-| `opengl/glscale.h`、`gldenoise.h`、`glrestore.h`、`glpostprocess.h` | `ImageGL` | GPU 缩放、降噪、修复（Anime4K Restore）、视频后处理 |
+| `opengl/glscale.h`、`gldenoise.h`、`glrestore.h`、`gldeblur.h`、`glpostprocess.h` | `ImageGL` | GPU 缩放、降噪、修复（Anime4K Restore）、锐化/去模糊（Anime4K Deblur）、视频后处理 |
 
 ## 2. 快速开始：读取 → 转 RGBA → 另存
 
@@ -523,7 +523,7 @@ const char* GlFormatLastError();
 typedef struct GlScaleConfig {
     int struct_size;
     int enabled;
-    const char* preset;        // "off"/"hq-a"/"hq-b"/"hq-c"/"fast-a"/"fast-b"/"fast-c"
+    const char* preset;        // "off"/"hq-a"/"hq-b"/"hq-c"/"hq-d"/"fast-a"/"fast-b"/"fast-c"/"fast-d"
     const char* chain;         // 非空时覆盖 preset，逗号/空格分隔的 shader 名
     GlGpuBackend backend;
     int allow_approximate;     // 允许非精确 2x/4x，CPU 重采样到目标尺寸
@@ -565,6 +565,8 @@ int  GlRestore(const unsigned char* src, int width, int height,
 ```
 
 `mode` 默认执行 `Anime4K_Clamp_Highlights` + 对应 `Anime4K_Restore_*.glsl` 链（上游预设的防振铃做法）；`chain` 字段非空时覆盖整条链，链中所有 pass 必须保持尺寸不变。需要 OpenGL 3.3；无 CPU 回退，不可用时返回 -1 并由 `GlRestoreLastError()` 给出原因。
+
+`GlDeblur`（`opengl/gldeblur.h`）在源分辨率上运行 Anime4K Deblur 系列 shader（基于亮度梯度的锐化/去模糊），结构同 `GlDenoise`/`GlRestore`：`mode` 取 `GL_DEBLUR_ORIGINAL`（Sobel 梯度 + 多项式细化）或 `GL_DEBLUR_DOG`（高斯差分），`chain` 可覆盖；输入输出 RGBA8、尺寸不变，需 OpenGL 3.3，无 CPU 回退。`GlVideoPostProcess` 的 `sharpen = GL_SHARPEN_DEBLUR_DOG` 亦复用同一 shader。
 
 ## 13. 日志
 
