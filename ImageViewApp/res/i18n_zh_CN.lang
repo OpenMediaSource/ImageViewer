@@ -255,3 +255,15 @@ PSNR: -=PSNR: -
 PSNR: N/A (image not loaded)=PSNR: 不可用（图像未加载）
 PSNR: N/A (dimensions differ: %dx%d vs %dx%d)=PSNR: 不可用（尺寸不同: %dx%d vs %dx%d）
 PSNR: N/A (unsupported pixel depth)=PSNR: 不可用（像素位深不支持）
+
+Restore=修复
+Restore Settings=修复设置
+Start Restore=开始修复
+Restoring...=修复中...
+Loading image...=加载图像...
+Converting to RGBA...=转换为 RGBA...
+Writing output...=写入输出...
+Restore Result=修复结果
+Restored: %d x %d=修复完成: %d x %d
+Output Size: %d x %d=输出尺寸: %d x %d
+Texture Budget (MB)=纹理预算（MB）

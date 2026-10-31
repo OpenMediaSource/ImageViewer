@@ -14,7 +14,7 @@
 - [5. 对比模式](#5-对比模式)
 - [6. 批量格式转换](#6-批量格式转换)
 - [7. 批量缩放](#7-批量缩放)
-- [8. 超分模式（Anime4K 4K）](#8-超分模式anime4k-4k)
+- [8. Anime4K 模式（超分与修复）](#8-anime4k-模式超分与修复)
 - [9. 设置、语言、日志与性能](#9-设置语言日志与性能)
 - [10. 快捷键与鼠标操作](#10-快捷键与鼠标操作)
 - [11. 常见问题与注意事项](#11-常见问题与注意事项)
@@ -35,7 +35,7 @@ ImageViewer 是一个基于 Dear ImGui + OpenGL 的桌面图像查看与处理�
 - 双图对比，提供二进制（hex）并排查看和 PSNR / MSE 指标。
 - 中英文界面、最近文件列表、性能统计和调试日志。
 
-### 1.1 四种工作模式
+### 1.1 工作模式
 
 | 模式 | 入口 | 用途 |
 |------|------|------|
@@ -43,10 +43,12 @@ ImageViewer 是一个基于 Dear ImGui + OpenGL 的桌面图像查看与处理�
 | 对比模式（Compare Mode） | `Mode > Compare Mode` | 并排比较两张文件的字节内容和质量指标 |
 | 批量格式转换（Batch Format Trans） | `Batch > Batch Format Trans` | 批量转换目录中的图像格式 |
 | 批量缩放（Batch Scale） | `Batch > Batch Scale` | 批量按目标尺寸缩放图像 |
-| 超分模式（Super Resolution） | `Super Resolution > Upscale to 4K` | 使用 Anime4K 将单张图像放大到 4K |
+| Anime4K 超分（Upscale to 4K） | `Anime4K > Upscale to 4K` | 使用 Anime4K 将单张图像放大到 4K |
+| Anime4K 修复（Restore） | `Anime4K > Restore` | 使用 Anime4K Restore 对单张图像做同尺寸修复增强，输出新文件 |
 
 模式切换不会关闭已经打开的图像窗口；切回查看模式后，原有窗口仍会保留。
-批量转换、批量缩放、对比和超分模式会占用主窗口的整个内容区域，其面板会避开顶部主菜单栏，
+批量转换、批量缩放、对比和 Anime4K 模式（超分/修复）会占用主窗口的整个内容区域，
+其面板会避开顶部主菜单栏，
 因此在批量和对比模式下主菜单始终可用。查看模式下若图像窗口被最大化，会覆盖整个工作区，
 此时主菜单可能被遮挡，按 `F11` 还原窗口后再操作主菜单。
 
@@ -98,7 +100,7 @@ cmake --build build --target ImageViewApp --parallel 8
 
 主界面由以下部分组成：
 
-1. **主菜单栏**：位于窗口顶部，包含 File、Settings、View、Mode、Batch、Super Resolution、Tools、Help；批量、对比和超分模式下固定可见。
+1. **主菜单栏**：位于窗口顶部，包含 File、Settings、View、Mode、Batch、Anime4K、Tools、Help；批量、对比和 Anime4K 模式下固定可见。
 2. **工作区**：查看模式下显示多个图像窗口；对比/批量/超分模式下显示对应面板。
 3. **通知提示（Toast）**：加载失败、转换完成等信息会以浮层提示显示。
 4. **状态信息**：开启 FPS 显示后，菜单栏右侧显示帧率和帧耗时；开启性能统计后还会显示
@@ -124,7 +126,8 @@ cmake --build build --target ImageViewApp --parallel 8
 | Mode | Compare Mode | 切换到对比模式 |
 | Batch | Batch Format Trans | 切换到批量格式转换 |
 | Batch | Batch Scale | 切换到批量缩放 |
-| Super Resolution | Upscale to 4K | 切换到超分模式（Anime4K 放大到 4K） |
+| Anime4K | Upscale to 4K | 切换到超分模式（Anime4K 放大到 4K） |
+| Anime4K | Restore | 切换到修复模式（Anime4K Restore 同尺寸修复增强） |
 | Tools | DebugLog > Show FPS | 在菜单栏右侧显示 FPS 和帧耗时 |
 | Tools | DebugLog > Perf Stats | 开启/关闭性能统计 |
 | Tools | DebugLog > Record Perf Trace | 开始/停止记录性能跟踪，输出 `perf_trace.json` |
@@ -488,13 +491,18 @@ cmake --build build --target ImageViewApp --parallel 8
 
 ---
 
-## 8. 超分模式（Anime4K 4K）
+## 8. Anime4K 模式（超分与修复）
 
-通过菜单 `Super Resolution > Upscale to 4K` 进入超分模式。该模式将**单张**图像
-通过 Anime4K GPU 流水线放大并适配到 4K（3840×2160）边界内，走 `ImageGL::GlScale`
-公开接口，不使用 CPU 的 `ImScale` 缩放接口。
+`Anime4K` 菜单提供两个单图 GPU 处理功能：
 
-### 8.1 面板布局
+- `Upscale to 4K`：超分面板，将**单张**图像通过 Anime4K GPU 流水线放大并适配到
+  4K（3840×2160）边界内，走 `ImageGL::GlScale` 公开接口，不使用 CPU 的
+  `ImScale` 缩放接口。
+- `Restore`：修复面板，使用 Anime4K Restore 系列 shader 对**单张**图像做
+  **同尺寸**修复增强（减轻压缩伪影、模糊等），走 `ImageGL::GlRestore` 公开接口，
+  不改变图像尺寸。
+
+### 8.1 超分面板布局
 
 超分面板占据主窗口整个内容区域，控件从上到下依次为：
 
@@ -531,6 +539,35 @@ Anime4K 需要 OpenGL 3.3 及以上环境；不可用时面板会提示
 `Anime4K is not available`，此时仅小于 1080p 的源图仍可用双三次回退处理。
 
 ![超分面板](../resource/res/image-superres.JPG)
+
+### 8.4 修复面板（Restore）
+
+通过菜单 `Anime4K > Restore` 进入修复面板。面板占据主窗口整个内容区域，
+控件从上到下依次为：
+
+1. **Input（输入）**：`Input Image` 文本框 + `Browse` 选择图像文件。
+2. **Source（源信息）**：选择文件后显示探测到的 `源: 宽 x 高 (格式)` 和
+   `输出尺寸: 宽 x 高`（与源图相同，修复不改变尺寸）。
+3. **Restore Settings（修复设置）**：
+   - `Preset`：修复档位，`Restore CNN VL (quality)`（默认，hq-a 预设同款修复档）、
+     `Restore CNN L`、`Restore CNN M (fast)`、`Restore CNN Soft VL`、
+     `Restore CNN Soft M`、`Restore GAN UL`；CNN 越大效果越好但越慢，
+     Soft 系列效果更柔和，GAN 系列锐度更高。
+   - `Texture Budget (MB)`：GPU 中间纹理预算，0 表示使用库默认值。
+4. **Dst Settings（输出设置）**：`Output Directory`（留空则输出到源图所在目录）、
+   `Output Format`（默认 `Same as source` 与原图相同）。
+5. **Dir Operation（操作）**：`Start Restore` 开始、运行中显示 `Cancel` 和进度。
+6. **Restore Result（结果）**：成功时显示输出尺寸和输出文件路径；失败时显示错误原因。
+
+修复规则：
+
+- 输出文件名为 `<名称>_restore.<原扩展名>`（选择了输出格式则为对应扩展名），
+  输出位置为所选输出目录（留空时与源图相同）。
+- 仅支持带文件头的常规图像格式（JPEG、jpg、TIFF、WebP、BMP 等）；原始像素格式
+  （YUV/RGB）没有文件头，暂不支持，请先在查看模式下手动标注尺寸后另存为
+  常规格式。
+- 修复为纯 GPU 操作，没有 CPU 回退：OpenGL 3.3 不可用或 Anime4K 资源缺失时
+  `Start Restore` 被禁用并提示 `Anime4K is not available`。
 
 ---
 
@@ -764,8 +801,9 @@ Batch
 ├── Batch Format Trans
 └── Batch Scale
 
-Super Resolution
-└── Upscale to 4K
+Anime4K
+├── Upscale to 4K
+└── Restore
 
 Tools
 └── DebugLog

@@ -30,7 +30,7 @@
 | `io/imageio.h` | `ImageIO` | 底层 `ImageReader` / `ImageWriter` |
 | `opengl/glheadless.h` | `ImageGL` | 无窗口 OpenGL 上下文 |
 | `opengl/glformattrans.h` | `ImageGL` | `GlFormatConvert()` / `GlFormatConvertToRgb24()` |
-| `opengl/glscale.h`、`gldenoise.h`、`glpostprocess.h` | `ImageGL` | GPU 缩放、降噪、视频后处理 |
+| `opengl/glscale.h`、`gldenoise.h`、`glrestore.h`、`glpostprocess.h` | `ImageGL` | GPU 缩放、降噪、修复（Anime4K Restore）、视频后处理 |
 
 ## 2. 快速开始：读取 → 转 RGBA → 另存
 
@@ -488,7 +488,13 @@ class GlHeadlessScope { bool IsValid() const; };  // RAII 版本
 } // namespace ImageGL
 ```
 
-只有在需要自行提交 GL 命令时才需要手动获取上下文；`GlFormatConvert`/`GlScale`/`GlDenoise`/`GlVideoPostProcess` 会自动处理。
+只有在需要自行提交 GL 命令时才需要手动获取上下文；`GlFormatConvert`/`GlScale`/`GlDenoise`/`GlRestore`/`GlVideoPostProcess` 会自动处理。
+
+> **重要**：`GlInitHeadless()` 必须在**长生命周期线程**（通常是主线程）上调用。
+> 其背后的隐藏 GLFW 窗口绑定创建线程的消息队列——如果在短命 worker 线程中首次
+> 惰性初始化，该线程退出后隐藏窗口的属主线程随之消亡，之后任何线程的
+> `wglMakeCurrent` 都会失败（WGL 错误 200"不支持请求的转换操作"）。
+> `ImageViewApp` 在 `Application::Initialize()`（主线程）中提前调用 `GlInitHeadless()`。
 
 ### 12.2 格式转换
 
@@ -508,7 +514,7 @@ const char* GlFormatLastError();
 
 `Image::ImConvertFormat()` 在目标格式为 RGBA/RGB24 且图像大于 1080p 时会自动优先尝试对应 GPU 路径。
 
-### 12.3 GPU 缩放 / 降噪 / 后处理
+### 12.3 GPU 缩放 / 降噪 / 修复 / 后处理
 
 三者都使用相同的配置模式：`struct_size` 填 `sizeof(...)`（或 0）、`backend` 选择 `GL_GPU_BACKEND_AUTO/ANIME4K/CPU`，字符串在配置时被复制。
 
@@ -533,7 +539,31 @@ int  GlScale(const unsigned char* src, int srcW, int srcH,
              unsigned char* dst, int dstW, int dstH);
 ```
 
-`GlDenoise` 使用 `GlDenoiseConfig`（`mode`：`GL_DENOISE_BILATERAL_MEDIAN/MEAN/MODE`）与 `GlDenoise()`；`GlVideoPostProcess` 使用 `GlVideoPostConfig`（`denoise` + `sharpen` + `process` 组合）与 `GlVideoPostProcess()`。输入输出均为 RGBA8，尺寸不变。
+`GlDenoise` 使用 `GlDenoiseConfig`（`mode`：`GL_DENOISE_BILATERAL_MEDIAN/MEAN/MODE`）与 `GlDenoise()`；`GlRestore` 使用 `GlRestoreConfig` 与 `GlRestore()`；`GlVideoPostProcess` 使用 `GlVideoPostConfig`（`denoise` + `sharpen` + `process` 组合）与 `GlVideoPostProcess()`。输入输出均为 RGBA8，尺寸不变。
+
+`GlRestore`（`opengl/glrestore.h`）在源分辨率上运行 Anime4K Restore 系列 shader（去压缩伪影/去模糊），不改变图像尺寸：
+
+```cpp
+typedef enum GlRestoreMode {
+    GL_RESTORE_OFF = 0,
+    GL_RESTORE_CNN_M = 1,          // 快，fast-a 预设的修复档
+    GL_RESTORE_CNN_L = 2,
+    GL_RESTORE_CNN_VL = 3,         // 质量，hq-a 预设的修复档
+    GL_RESTORE_CNN_SOFT_M = 4,     // 柔和系列
+    GL_RESTORE_CNN_SOFT_VL = 5,
+    GL_RESTORE_GAN_UL = 6
+} GlRestoreMode;
+
+int  GlRestoreConfigure(const GlRestoreConfig*);   // 结构同 GlDenoiseConfig
+int  GlRestoreGetConfig(GlRestoreConfig*);
+void GlRestoreResetConfig();
+bool GlRestoreIsAvailable();
+const char* GlRestoreLastError();
+int  GlRestore(const unsigned char* src, int width, int height,
+               unsigned char* dst);
+```
+
+`mode` 默认执行 `Anime4K_Clamp_Highlights` + 对应 `Anime4K_Restore_*.glsl` 链（上游预设的防振铃做法）；`chain` 字段非空时覆盖整条链，链中所有 pass 必须保持尺寸不变。需要 OpenGL 3.3；无 CPU 回退，不可用时返回 -1 并由 `GlRestoreLastError()` 给出原因。
 
 ## 13. 日志
 

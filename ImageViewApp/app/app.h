@@ -15,6 +15,8 @@ namespace Application
     struct BatchScaleContext;
     // Forward declaration — full definition in superres.h
     struct SuperResContext;
+    // Forward declaration — full definition in restore.cpp
+    struct RestoreContext;
     // Forward declaration — full definition in compare.cpp
     struct CompareContext;
 
@@ -32,7 +34,8 @@ namespace Application
         MODE_COMPARE,
         MODE_BATCH_FMTTRANS,
         MODE_BATCH_SCALE,
-        MODE_SUPER_RES
+        MODE_SUPER_RES,
+        MODE_RESTORE
     };
 
     // Overall UI theme (Settings > Background). Persisted as theme=...
@@ -76,6 +79,7 @@ namespace Application
         BatchContext* batchContext = nullptr;
         BatchScaleContext* batchScaleContext = nullptr;
         SuperResContext* superResContext = nullptr;
+        RestoreContext* restoreContext = nullptr;
 
         // Image Compare window state (nullptr while closed; see compare.cpp)
         struct CompareContext* compareCtx = nullptr;

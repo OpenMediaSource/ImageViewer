@@ -133,10 +133,12 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "batch_convert.h"
 #include "batch_scale.h"
 #include "superres.h"
+#include "restore.h"
 #include "i18n.h"
 #include "compare.h"
 #include "image_gl.h"
 #include "image_loader.h"
+#include "glheadless.h"
 
 #include "image.h"
 #include "imageformat.h"
@@ -1147,12 +1149,15 @@ namespace Application
                     appCtx->currentMode = MODE_BATCH_SCALE;
                 ImGui::EndMenu();
             }
-            if (ImGui::BeginMenu(_T("Super Resolution")))
+            if (ImGui::BeginMenu(_T("Anime4K")))
             {
-                IMGUI_APP_MARKER("Menu/SuperRes");
+                IMGUI_APP_MARKER("Menu/Anime4K");
                 bool isSuperRes = (appCtx->currentMode == MODE_SUPER_RES);
                 if (ImGui::MenuItem(_T("Upscale to 4K"), "", &isSuperRes))
                     appCtx->currentMode = MODE_SUPER_RES;
+                bool isRestore = (appCtx->currentMode == MODE_RESTORE);
+                if (ImGui::MenuItem(_T("Restore"), "", &isRestore))
+                    appCtx->currentMode = MODE_RESTORE;
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu(_T("Tools")))
@@ -2478,6 +2483,19 @@ namespace Application
         appContext.supportedFormats.reserve(256);
         appContext.supportedFormats = Format::QueryReadableFormats();
         appContext.writableFormats = Format::QueryWritableFormats();
+        // Create the headless OpenGL context on the main thread, up front.
+        // The hidden GLFW window behind it is bound to its creating thread's
+        // message queue; the GPU worker threads (restore / superres / denoise
+        // / format conversion) exit after each job, and a hidden window
+        // created lazily on such a short-lived thread makes every later
+        // wglMakeCurrent fail with WGL error 200. The main thread outlives
+        // the app, so the headless window must live here.
+        if (ImageGL::GlInitHeadless() != 0)
+        {
+            LOGE("headless OpenGL context init failed; GPU image "
+                 "operations (Anime4K restore/upscale, GPU convert) will be "
+                 "unavailable\n");
+        }
         // NOTE: debug batch open (openFiles.txt) is deferred to the first
         // rendered frame — see RenderUi(). Opening here would size windows
         // from a not-yet-initialized (0,0) main viewport.
@@ -2535,6 +2553,17 @@ namespace Application
                     appContext.writableFormats);
             }
             RenderSuperResWindow(appContext.superResContext);
+        }
+        else if (appContext.currentMode == MODE_RESTORE)
+        {
+            // ---- Anime4K Restore Mode (same-size quality restore) ----
+            if (!appContext.restoreContext)
+            {
+                appContext.restoreContext = CreateRestoreContext(
+                    appContext.supportedFormats,
+                    appContext.writableFormats);
+            }
+            RenderRestoreWindow(appContext.restoreContext);
         }
         else if(appContext.currentMode == MODE_COMPARE)
         {
@@ -2617,6 +2646,7 @@ namespace Application
         DestroyBatchContext(appContext.batchContext);
         DestroyBatchScaleContext(appContext.batchScaleContext);
         DestroySuperResContext(appContext.superResContext);
+        DestroyRestoreContext(appContext.restoreContext);
     }
 }; //namespace
 #endif

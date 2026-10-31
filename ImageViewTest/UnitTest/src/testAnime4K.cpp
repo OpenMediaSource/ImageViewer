@@ -3,7 +3,9 @@
 #include "glheadless.h"
 #include "gldenoise.h"
 #include "glpostprocess.h"
+#include "glrestore.h"
 #include "glscale.h"
+#include "gl_debug.h"
 #include "image.h"
 #include "imageformat.h"
 #include "imagedefines.h"
@@ -13,6 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace Format;
@@ -1252,6 +1255,164 @@ TEST(Denoise, GpuDenoiseWhenRequested)
     }
 
     GlDenoiseResetConfig();
+}
+
+TEST(Restore, ConfigureRejectsInvalidConfig)
+{
+    GlRestoreResetConfig();
+
+    GlRestoreConfig config{};
+    config.struct_size = sizeof(GlRestoreConfig);
+    EXPECT_EQ(GlRestoreConfigure(nullptr), -1);
+
+    config.struct_size = 4;
+    EXPECT_EQ(GlRestoreConfigure(&config), -1);
+    EXPECT_NE(std::string(GlRestoreLastError()).find("struct size"),
+              std::string::npos);
+    config.struct_size = sizeof(GlRestoreConfig);
+
+    config.enabled = 1;
+    config.mode = GL_RESTORE_OFF;
+    EXPECT_EQ(GlRestoreConfigure(&config), -1);
+    EXPECT_NE(std::string(GlRestoreLastError()).find("without"),
+              std::string::npos);
+
+    config.mode = static_cast<GlRestoreMode>(99);
+    EXPECT_EQ(GlRestoreConfigure(&config), -1);
+    EXPECT_NE(std::string(GlRestoreLastError()).find("mode"),
+              std::string::npos);
+
+    config.mode = GL_RESTORE_CNN_M;
+    config.backend = static_cast<GlGpuBackend>(99);
+    EXPECT_EQ(GlRestoreConfigure(&config), -1);
+    EXPECT_NE(std::string(GlRestoreLastError()).find("backend"),
+              std::string::npos);
+
+    config.backend = GL_GPU_BACKEND_ANIME4K;
+    config.max_texture_mb = -1;
+    EXPECT_EQ(GlRestoreConfigure(&config), -1);
+    EXPECT_NE(std::string(GlRestoreLastError()).find("max_texture_mb"),
+              std::string::npos);
+
+    config.max_texture_mb = 0;
+    config.chain = "NoSuchRestoreShader";
+    EXPECT_EQ(GlRestoreConfigure(&config), -1);
+    EXPECT_NE(std::string(GlRestoreLastError()).find("unknown shader"),
+              std::string::npos);
+
+    config.chain = "Anime4K_Restore_CNN_M";
+    ASSERT_EQ(GlRestoreConfigure(&config), 0) << GlRestoreLastError();
+
+    GlRestoreConfig out{};
+    out.struct_size = sizeof(GlRestoreConfig);
+    ASSERT_EQ(GlRestoreGetConfig(&out), 0) << GlRestoreLastError();
+    EXPECT_EQ(out.enabled, 1);
+    EXPECT_EQ(out.mode, GL_RESTORE_CNN_M);
+    EXPECT_STREQ(out.chain, "Anime4K_Restore_CNN_M.glsl");
+
+    GlRestoreResetConfig();
+    GlRestoreConfig reset{};
+    reset.struct_size = sizeof(GlRestoreConfig);
+    ASSERT_EQ(GlRestoreGetConfig(&reset), 0);
+    EXPECT_EQ(reset.enabled, 0);
+    EXPECT_EQ(reset.mode, GL_RESTORE_OFF);
+    EXPECT_STREQ(reset.chain, "");
+}
+
+TEST(Restore, ShadersAvailable)
+{
+    EXPECT_TRUE(GlRestoreIsAvailable()) << GlRestoreLastError();
+}
+
+TEST(Restore, GpuRestoreWhenRequested)
+{
+    if (!GpuTestsEnabled()) {
+        return;
+    }
+
+    const int width = 16;
+    const int height = 16;
+    std::vector<unsigned char> src(
+        static_cast<size_t>(width) * height * 4, 0);
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            const size_t offset =
+                (static_cast<size_t>(y) * width + x) * 4;
+            const unsigned char value =
+                static_cast<unsigned char>(((x + y) & 1) ? 220 : 40);
+            src[offset + 0] = value;
+            src[offset + 1] = value;
+            src[offset + 2] = value;
+            src[offset + 3] = 255;
+        }
+    }
+    std::vector<unsigned char> dst(src.size(), 0);
+
+    GlRestoreConfig config{};
+    config.struct_size = sizeof(GlRestoreConfig);
+    config.enabled = 1;
+    config.mode = GL_RESTORE_CNN_M;
+    config.backend = GL_GPU_BACKEND_ANIME4K;
+    ASSERT_EQ(GlRestoreConfigure(&config), 0) << GlRestoreLastError();
+
+    ASSERT_EQ(GlRestore(src.data(), width, height, dst.data()), 0)
+        << GlRestoreLastError();
+    EXPECT_TRUE(ContainsNonZero(dst));
+    EXPECT_NE(src, dst);
+    for (size_t i = 3; i < dst.size(); i += 4) {
+        EXPECT_EQ(dst[i], 255);
+    }
+
+    GlRestoreResetConfig();
+}
+
+// The app UI spawns a brand-new worker thread for every "Start" click while
+// the main thread keeps its own GLFW context current. Mimic that here: each
+// run executes GlRestore on a fresh thread, repeated back to back.
+// The headless context (hidden GLFW window) is created on this long-lived
+// thread first — exactly like the app's main-thread initialization. A hidden
+// window created on a short-lived worker thread breaks every later
+// wglMakeCurrent once that thread exits (WGL error 200).
+TEST(Restore, RepeatedRunsOnFreshThreads)
+{
+    if (!GpuTestsEnabled()) {
+        return;
+    }
+
+    ASSERT_EQ(GlInitHeadless(), 0);
+
+    GlSetDebugEnabled(true);   // capture GLFW error callbacks into gl_debug.log
+
+    GlRestoreConfig config{};
+    config.struct_size = sizeof(GlRestoreConfig);
+    config.enabled = 1;
+    config.mode = GL_RESTORE_CNN_M;
+    config.backend = GL_GPU_BACKEND_ANIME4K;
+    config.debug_log = 1;   // capture GLFW error callbacks into gl_debug.log
+    ASSERT_EQ(GlRestoreConfigure(&config), 0) << GlRestoreLastError();
+
+    const int width = 32;
+    const int height = 32;
+    std::vector<unsigned char> src(
+        static_cast<size_t>(width) * height * 4, 0);
+    for (size_t i = 0; i < src.size(); ++i) {
+        src[i] = static_cast<unsigned char>((i * 31 + 17) & 0xFF);
+    }
+
+    for (int run = 0; run < 10; ++run) {
+        SCOPED_TRACE(run);
+        std::vector<unsigned char> dst(src.size(), 0);
+        int result = -99;
+        std::string error;
+        std::thread worker([&]() {
+            result = GlRestore(src.data(), width, height, dst.data());
+            error = GlRestoreLastError();
+        });
+        worker.join();
+        EXPECT_EQ(result, 0) << "run " << run << ": " << error;
+    }
+
+    GlRestoreResetConfig();
 }
 
 TEST(Denoise, GpuCustomUpscaleChainRejectsSizeChange)
