@@ -510,7 +510,7 @@ cmake --build build --target ImageViewApp --parallel 8
 2. **Source（源信息）**：选择文件后显示探测到的 `源: 宽 x 高 (格式)` 和
    `目标尺寸: 宽 x 高`（按 4K 边界等比计算）。
 3. **Super Resolution（超分设置）**：`Preset` 下拉选择 Anime4K 预设
-   （`hq-a` / `hq-b` / `hq-c` / `fast-a` / `fast-b` / `fast-c`，默认 `hq-a`）。
+   （`hq-a` / `hq-b` / `hq-c` / `hq-d` / `fast-a` / `fast-b` / `fast-c` / `fast-d`，默认 `hq-a`）。
 4. **Dst Settings（输出设置）**：`Output Directory`（留空则输出到源图所在目录）、
    `Output Format`（默认 `Same as source` 与原图相同）、GPU 纹理预算（MB）。
 5. **Dir Operation（操作）**：`Start Upscale` 开始、运行中显示 `Cancel` 和进度。
@@ -533,7 +533,9 @@ cmake --build build --target ImageViewApp --parallel 8
 | 预设 | 说明 |
 |------|------|
 | `hq-a` / `hq-b` / `hq-c` | 高质量链，含 Restore CNN 大模型，速度较慢、效果最好 |
+| `hq-d` | 高质量"放大+降噪"链，首级使用 Upscale+Denoise CNN UL 模型，适合噪声较大的源图 |
 | `fast-a` / `fast-b` / `fast-c` | 快速链，使用中等模型，速度更快 |
+| `fast-d` | 最快的"放大+降噪"链，首级使用 Upscale+Denoise CNN S 模型 |
 
 Anime4K 需要 OpenGL 3.3 及以上环境；不可用时面板会提示
 `Anime4K is not available`，此时仅小于 1080p 的源图仍可用双三次回退处理。

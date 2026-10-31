@@ -22,7 +22,7 @@ namespace Application
     namespace
     {
         const char* const kPresetNames[] = {
-            "hq-a", "hq-b", "hq-c", "fast-a", "fast-b", "fast-c"
+            "hq-a", "hq-b", "hq-c", "hq-d", "fast-a", "fast-b", "fast-c", "fast-d"
         };
 
         // Anime4K can only upscale to a 2x/4x factor: sources wider or taller

@@ -36,7 +36,7 @@ namespace Application
         std::string outputDir;
         // 0 = encode with the source's own format.
         int outputFormat = 0;
-        // Anime4K preset name ("hq-a" ... "fast-c").
+        // Anime4K preset name ("hq-a" ... "hq-d", "fast-a" ... "fast-d").
         std::string preset = "hq-a";
         // GPU intermediate texture budget in MB (0 = unlimited).
         int maxTextureMb = 0;

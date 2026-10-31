@@ -12,7 +12,9 @@ namespace ImageGL
  * Set struct_size to sizeof(GlScaleConfig) (0 is also accepted). All strings
  * are copied by GlScaleConfigure() and may be released immediately.
  *
- * preset: "off", "hq-a", "hq-b", "hq-c", "fast-a", "fast-b" or "fast-c".
+ * preset: "off", "hq-a", "hq-b", "hq-c", "hq-d", "fast-a", "fast-b",
+ *         "fast-c" or "fast-d". The -d presets lead with the Anime4K
+ *         Upscale+Denoise CNN shaders (denoise while upscaling).
  * chain:  optional comma or whitespace separated list of Anime4K shader file
  *         names (for example "Anime4K_Restore_CNN_M,Anime4K_Upscale_CNN_x2_M").
  *         When non-empty the chain overrides preset and runs in the given order.

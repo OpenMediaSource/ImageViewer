@@ -165,7 +165,8 @@ CPU 的 `ImScale`。
 
 1. 点击 **Browse** 选择输入图像（仅支持带文件头的常规格式）
 2. 查看源图尺寸与按 4K 边界等比计算的目标尺寸
-3. 选择 Anime4K 预设（hq-a/hq-b/hq-c/fast-a/fast-b/fast-c，默认 hq-a）
+3. 选择 Anime4K 预设（hq-a/hq-b/hq-c/hq-d/fast-a/fast-b/fast-c/fast-d，默认 hq-a；
+   -d 为"放大+降噪"档，首级使用 Upscale+Denoise CNN 模型）
 4. 设置输出目录（留空则输出到源图所在目录）和输出格式（默认与源图相同）
 5. 点击 **Start Upscale** 开始，完成后显示输出路径
 

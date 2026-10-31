@@ -32,9 +32,11 @@ enum class Preset
     HQ_A,
     HQ_B,
     HQ_C,
+    HQ_D,
     FastA,
     FastB,
-    FastC
+    FastC,
+    FastD
 };
 
 struct Texture
@@ -200,12 +202,16 @@ bool ParsePreset(const std::string& value, Preset& preset)
         preset = Preset::HQ_B;
     } else if (value == "hq-c" || value == "hq_c") {
         preset = Preset::HQ_C;
+    } else if (value == "hq-d" || value == "hq_d") {
+        preset = Preset::HQ_D;
     } else if (value == "fast-a" || value == "fast_a") {
         preset = Preset::FastA;
     } else if (value == "fast-b" || value == "fast_b") {
         preset = Preset::FastB;
     } else if (value == "fast-c" || value == "fast_c") {
         preset = Preset::FastC;
+    } else if (value == "fast-d" || value == "fast_d") {
+        preset = Preset::FastD;
     } else {
         return false;
     }
@@ -221,12 +227,16 @@ const char* PresetName(Preset preset)
         return "hq-b";
     case Preset::HQ_C:
         return "hq-c";
+    case Preset::HQ_D:
+        return "hq-d";
     case Preset::FastA:
         return "fast-a";
     case Preset::FastB:
         return "fast-b";
     case Preset::FastC:
         return "fast-c";
+    case Preset::FastD:
+        return "fast-d";
     case Preset::Off:
         return "off";
     }
@@ -281,6 +291,23 @@ bool GetPresetFiles(Preset preset, std::vector<std::string>& files)
         "Anime4K_AutoDownscalePre_x4.glsl",
         "Anime4K_Upscale_CNN_x2_S.glsl"
     };
+    // Dedicated Upscale+Denoise presets: the leading stage denoises while
+    // upscaling, completing the S/M/L/VL/UL variant family of
+    // Anime4K_Upscale_Denoise_CNN_x2_* (L stays reachable via `chain`).
+    static const char* const hqD[] = {
+        "Anime4K_Clamp_Highlights.glsl",
+        "Anime4K_Upscale_Denoise_CNN_x2_UL.glsl",
+        "Anime4K_AutoDownscalePre_x2.glsl",
+        "Anime4K_AutoDownscalePre_x4.glsl",
+        "Anime4K_Upscale_CNN_x2_L.glsl"
+    };
+    static const char* const fastD[] = {
+        "Anime4K_Clamp_Highlights.glsl",
+        "Anime4K_Upscale_Denoise_CNN_x2_S.glsl",
+        "Anime4K_AutoDownscalePre_x2.glsl",
+        "Anime4K_AutoDownscalePre_x4.glsl",
+        "Anime4K_Upscale_CNN_x2_S.glsl"
+    };
 
     const char* const* list = nullptr;
     size_t count = 0;
@@ -297,6 +324,10 @@ bool GetPresetFiles(Preset preset, std::vector<std::string>& files)
         list = hqC;
         count = sizeof(hqC) / sizeof(hqC[0]);
         break;
+    case Preset::HQ_D:
+        list = hqD;
+        count = sizeof(hqD) / sizeof(hqD[0]);
+        break;
     case Preset::FastA:
         list = fastA;
         count = sizeof(fastA) / sizeof(fastA[0]);
@@ -308,6 +339,10 @@ bool GetPresetFiles(Preset preset, std::vector<std::string>& files)
     case Preset::FastC:
         list = fastC;
         count = sizeof(fastC) / sizeof(fastC[0]);
+        break;
+    case Preset::FastD:
+        list = fastD;
+        count = sizeof(fastD) / sizeof(fastD[0]);
         break;
     case Preset::Off:
         return false;
