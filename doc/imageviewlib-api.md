@@ -263,9 +263,6 @@ Image::Mat good(cols, rows, static_cast<Format::ImgFormat>(fmt));
 | `Mat ImFlip(Mat)` | 垂直翻转，返回深拷贝；仅支持 8 位数据 |
 | `int ImSplit(Mat image, Mat& out, int channelIndex)` | 抽取单通道到预分配的 `out`；仅支持 8 位 |
 | `Mat ImMerge(Mat a, Mat b)` | 两图逐像素取平均；仅支持 8 位 |
-| `Mat ImConvol(Mat, Mat kernel)` | 未实现，返回空 `Mat` |
-| `Mat ImShrink(Mat, int border)` | 未实现，返回空 `Mat` |
-| `Mat ImExpand(Mat, int border)` | 未实现，返回空 `Mat` |
 
 `ImClip` 当前实现把 `Rect.x` 当作行起点、`Rect.y` 当作列起点（与 `x=列/y=行` 的约定相反），越界只在 Debug 下由 ROI 构造函数的 `assert` 捕获。需要精确裁剪时建议直接使用 ROI 构造函数：
 
@@ -623,4 +620,3 @@ int  PerfInitFromEnv();             // PERF_STAT=1、PERF_TRACE=<path>
 7. **平面 YUV**：不要用 `At`/`ptr`，改用 `Pixel` 接口；YUV 的 `Clone()` 要求连续缓冲区。
 8. **GPU 路径**：GPU 失败会自动回退 CPU；`GlScale`/`GlDenoise`/`GlVideoPostProcess` 在未配置时返回 -1，属正常行为。
 9. **线程**：无窗口 GL 上下文的获取是进程内串行的；`ImRead` 的裸指针重载使用函数内静态缓冲区，不适合多线程并发调用。
-10. **未实现接口**：`ImConvol`/`ImShrink`/`ImExpand` 目前返回空 `Mat`，不要依赖。

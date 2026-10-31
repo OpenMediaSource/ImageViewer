@@ -434,16 +434,6 @@ namespace Image
                 }
         return img;
     }
-    Mat ImShrink(Mat image, int borderSize)
-    {
-        Mat img;
-        return img;
-    }
-    Mat ImExpand(Mat image, int borderSize)
-    {
-        Mat img;
-        return img;
-    }
     int ImConvertColorSpace(Mat src, Mat dst, MatCsTransFlags flags)
     {
         switch (flags)

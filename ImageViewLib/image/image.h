@@ -613,15 +613,6 @@ namespace Image
      */
     Mat ImMerge(Mat image0, Mat image1);
 
-    /** @brief Convolve an image with a kernel (TODO: not yet implemented). */
-    Mat ImConvol(Mat image, Mat kernel);
-
-    /** @brief Shrink / erode borders (TODO: not yet implemented). */
-    Mat ImShrink(Mat image, int borderSize);
-
-    /** @brief Expand / dilate borders (TODO: not yet implemented). */
-    Mat ImExpand(Mat image, int borderSize);
-
     // ========================================================================
     // Color-space conversion
     // ========================================================================
