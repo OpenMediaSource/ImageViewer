@@ -214,6 +214,10 @@ cmake --build build --target ImageViewApp --parallel 8
 
 ![图像窗口与窗口菜单](../resource/res/image-window.JPG)
 
+多个图像窗口叠放打开:
+
+![多图像窗口](../resource/res/image-multi-open.JPG)
+
 ### 4.4 缩放、平移、取色与控制面板
 
 在图像显示区域中：
