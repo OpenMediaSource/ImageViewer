@@ -631,7 +631,8 @@ TEST(FormatConverter, ConvertsBgr24ToRgba)
         unsigned char src[3] = { 10, 20, 30 };
         unsigned char dst[4] = { 0, 0, 0, 0 };
 
-        EXPECT_EQ(GlFormatConvert(src, IMAGE_FORMAT_BGR24, 1, 1, dst), 0)
+        EXPECT_EQ(GlFormatConvert(src, IMAGE_FORMAT_BGR24, 1, 1, dst,
+                                  IMAGE_FORMAT_RGBA), 0)
             << GlFormatLastError();
         EXPECT_EQ(dst[0], 30);
         EXPECT_EQ(dst[1], 20);
@@ -671,7 +672,8 @@ TEST(FormatConverter, ConvertsToRgb24)
         unsigned char src[3] = { 10, 20, 30 };
         unsigned char dst[4] = { 0xAA, 0xAA, 0xAA, 0xAA };
 
-        EXPECT_EQ(GlFormatConvertToRgb24(src, IMAGE_FORMAT_BGR24, 1, 1, dst), 0)
+        EXPECT_EQ(GlFormatConvert(src, IMAGE_FORMAT_BGR24, 1, 1, dst,
+                                  IMAGE_FORMAT_RGB24), 0)
             << GlFormatLastError();
         EXPECT_EQ(dst[0], 30);
         EXPECT_EQ(dst[1], 20);
@@ -695,10 +697,12 @@ TEST(FormatConverter, ConvertsToRgb24)
             static_cast<size_t>(width) * height * 3, 0);
 
         ASSERT_EQ(GlFormatConvert(src.data(), IMAGE_FORMAT_RGBA,
-                                  width, height, rgba.data()),
+                                  width, height, rgba.data(),
+                                  IMAGE_FORMAT_RGBA),
                   0) << GlFormatLastError();
-        ASSERT_EQ(GlFormatConvertToRgb24(src.data(), IMAGE_FORMAT_RGBA,
-                                         width, height, rgb.data()),
+        ASSERT_EQ(GlFormatConvert(src.data(), IMAGE_FORMAT_RGBA,
+                                  width, height, rgb.data(),
+                                  IMAGE_FORMAT_RGB24),
                   0) << GlFormatLastError();
 
         for (int p = 0; p < width * height; ++p) {
@@ -711,6 +715,79 @@ TEST(FormatConverter, ConvertsToRgb24)
 
     GlMakeHeadlessNotCurrent();
     GlShutdownHeadless();
+}
+
+TEST(FormatConverter, OutputSizeAndSupportedMatrix)
+{
+    EXPECT_EQ(GlFormatConvertOutputSize(4, 3, IMAGE_FORMAT_RGBA), 48u);
+    EXPECT_EQ(GlFormatConvertOutputSize(4, 3, IMAGE_FORMAT_RGB24), 36u);
+    EXPECT_EQ(GlFormatConvertOutputSize(4, 3, IMAGE_FORMAT_NV12), 0u);
+    EXPECT_EQ(GlFormatConvertOutputSize(0, 3, IMAGE_FORMAT_RGBA), 0u);
+    EXPECT_EQ(GlFormatConvertOutputSize(4, -1, IMAGE_FORMAT_RGBA), 0u);
+
+    // Every source with a conversion shader can target RGBA or RGB24.
+    EXPECT_TRUE(GlFormatConvertSupported(IMAGE_FORMAT_BGR24,
+                                         IMAGE_FORMAT_RGBA));
+    EXPECT_TRUE(GlFormatConvertSupported(IMAGE_FORMAT_NV12,
+                                         IMAGE_FORMAT_RGB24));
+    // YUV/half-planar destinations are not implemented yet.
+    EXPECT_FALSE(GlFormatConvertSupported(IMAGE_FORMAT_BGR24,
+                                          IMAGE_FORMAT_NV12));
+    EXPECT_FALSE(GlFormatConvertSupported(IMAGE_FORMAT_NV12,
+                                          IMAGE_FORMAT_NV12));
+    // Formats without a shader are unsupported.
+    EXPECT_FALSE(GlFormatConvertSupported(IMAGE_FORMAT_NONE,
+                                          IMAGE_FORMAT_RGBA));
+}
+
+TEST(FormatConverter, RejectsUnsupportedDestination)
+{
+    // Destination validation happens before any GL work, so this runs without
+    // a GPU/headless context.
+    unsigned char src[4] = { 1, 2, 3, 4 };
+    unsigned char dst[8] = { 0 };
+
+    EXPECT_EQ(GlFormatConvert(src, IMAGE_FORMAT_RGBA, 1, 1, dst,
+                              IMAGE_FORMAT_NV12), -1);
+    EXPECT_NE(std::string(GlFormatLastError()).find("destination"),
+              std::string::npos);
+    EXPECT_EQ(GlFormatConvert(src, IMAGE_FORMAT_RGBA, 1, 1, dst,
+                              IMAGE_FORMAT_P010), -1);
+    EXPECT_EQ(GlFormatConvert(src, IMAGE_FORMAT_RGBA, 1, 1, dst,
+                              IMAGE_FORMAT_YUY2), -1);
+
+    // Invalid arguments.
+    EXPECT_EQ(GlFormatConvert(nullptr, IMAGE_FORMAT_RGBA, 1, 1, dst,
+                              IMAGE_FORMAT_RGBA), -1);
+    EXPECT_EQ(GlFormatConvert(src, IMAGE_FORMAT_RGBA, 0, 1, dst,
+                              IMAGE_FORMAT_RGBA), -1);
+}
+
+TEST(FormatConverter, GpuRgb24ToRgb24Identity)
+{
+    if (!GpuTestsEnabled()) {
+        return;
+    }
+
+    // Odd width also exercises GL_PACK_ALIGNMENT=1 on the readback path.
+    const int width = 3;
+    const int height = 2;
+    std::vector<unsigned char> src(
+        static_cast<size_t>(width) * height * 3, 0);
+    for (size_t i = 0; i < src.size(); ++i) {
+        src[i] = static_cast<unsigned char>((i * 37 + 3) & 0xFF);
+    }
+    // Trailing sentinel proves exactly 3 * w * h bytes are written.
+    std::vector<unsigned char> dst(src.size() + 1, 0xAA);
+
+    ASSERT_EQ(GlFormatConvert(src.data(), IMAGE_FORMAT_RGB24,
+                              width, height, dst.data(),
+                              IMAGE_FORMAT_RGB24),
+              0) << GlFormatLastError();
+    for (size_t i = 0; i < src.size(); ++i) {
+        EXPECT_EQ(dst[i], src[i]) << "byte=" << i;
+    }
+    EXPECT_EQ(dst[src.size()], 0xAA);
 }
 
 TEST(FormatConverter, Bayer8MatchesCpuBilinearInterior)
@@ -762,7 +839,7 @@ TEST(FormatConverter, Bayer8MatchesCpuBilinearInterior)
         BayerBilinear(src.data(), cpu.data(), width, height, format);
 
         ASSERT_EQ(GlFormatConvert(src.data(), format, width, height,
-                                  gpu.data()),
+                                  gpu.data(), IMAGE_FORMAT_RGBA),
                   0) << GlFormatLastError() << " format=" << format;
 
         for (int y = 1; y < height - 1; ++y) {
@@ -848,7 +925,8 @@ TEST(FormatConverter, BayerHighBitDepthMatchesBayer8)
         std::vector<unsigned char> reference(
             static_cast<size_t>(width) * height * 4, 0);
         ASSERT_EQ(GlFormatConvert(src8.data(), bayer8[pattern],
-                                  width, height, reference.data()),
+                                  width, height, reference.data(),
+                                  IMAGE_FORMAT_RGBA),
                   0) << GlFormatLastError();
 
         for (int depthIndex = 0; depthIndex < 3; ++depthIndex) {
@@ -868,7 +946,7 @@ TEST(FormatConverter, BayerHighBitDepthMatchesBayer8)
                           reinterpret_cast<const unsigned char*>(
                               src16.data()),
                           highBitFormats[depthIndex][pattern],
-                          width, height, gpu.data()),
+                          width, height, gpu.data(), IMAGE_FORMAT_RGBA),
                       0) << GlFormatLastError()
                         << " depth=" << highBitDepth[depthIndex]
                         << " pattern=" << pattern;
@@ -924,7 +1002,7 @@ TEST(FormatConverter, BayerEdgePixelsUseClampedNeighbors)
             static_cast<size_t>(width) * height * 4, 0);
 
         ASSERT_EQ(GlFormatConvert(src.data(), format, width, height,
-                                  gpu.data()),
+                                  gpu.data(), IMAGE_FORMAT_RGBA),
                   0) << GlFormatLastError() << " format=" << format;
 
         for (size_t pixel = 0; pixel < src.size(); ++pixel) {
@@ -991,7 +1069,8 @@ TEST(FormatConverter, PreservesGpuState)
         unsigned char src[3] = { 1, 2, 3 };
         unsigned char dst[4] = { 0, 0, 0, 0 };
 
-        EXPECT_EQ(GlFormatConvert(src, IMAGE_FORMAT_BGR24, 1, 1, dst), 0)
+        EXPECT_EQ(GlFormatConvert(src, IMAGE_FORMAT_BGR24, 1, 1, dst,
+                                  IMAGE_FORMAT_RGBA), 0)
             << GlFormatLastError();
     }
 
@@ -1078,7 +1157,8 @@ TEST(FormatConverter, ConversionThenScale)
 
     {
         EXPECT_EQ(GlFormatConvert(bgr.data(), IMAGE_FORMAT_BGR24,
-                                  srcW, srcH, rgba.data()),
+                                  srcW, srcH, rgba.data(),
+                                  IMAGE_FORMAT_RGBA),
                   0) << GlFormatLastError();
     }
 

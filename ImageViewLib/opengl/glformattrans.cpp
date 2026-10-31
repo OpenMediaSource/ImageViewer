@@ -37,7 +37,7 @@ enum class OutputLayout { Rgba, Rgb24 };
 class GLFormatConverter {
 public:
     bool Convert(const unsigned char* data, int format, int width, int height,
-                 unsigned char* out, OutputLayout layout);
+                 unsigned char* out, int dstFormat);
     const std::string& LastError() const { return lastError_; }
 
 private:
@@ -290,9 +290,9 @@ bool GLFormatConverter::GenerateQuad() {
 // Shader selection
 //
 // Every conv/*_to_rgba.frag shader resolves a source format to RGB in
-// frag_col.rgb; the alpha value it writes is irrelevant when the render target
-// is RGB8. GlFormatConvertToRgb24() therefore reuses the same shader set and
-// only switches the framebuffer format and glReadPixels format.
+// frag_col.rgb. Every destination format (RGBA8 / RGB24) reuses the same
+// shader set; only the framebuffer format and the glReadPixels format change
+// with the requested destination.
 // ============================================================================
 
 static const char* selectShaderName(int format) {
@@ -389,10 +389,29 @@ static const char* selectShaderName(int format) {
 
 bool GLFormatConverter::Convert(const unsigned char* data, int format,
                                 int width, int height,
-                                unsigned char* out, OutputLayout layout) {
+                                unsigned char* out, int dstFormat) {
     lastError_.clear();
     if (!data || !out || width <= 0 || height <= 0) {
         lastError_ = "invalid format conversion arguments";
+        return false;
+    }
+
+    // Map the requested destination format onto a render-target layout. Only
+    // the destinations implemented so far are accepted; the public API keeps
+    // the general src->dst shape for future YUV encoders.
+    OutputLayout layout = OutputLayout::Rgba;
+    switch (dstFormat) {
+    case IMAGE_FORMAT_RGBA:
+        layout = OutputLayout::Rgba;
+        break;
+    case IMAGE_FORMAT_RGB24:
+        layout = OutputLayout::Rgb24;
+        break;
+    default:
+        lastError_ = std::string("unsupported destination format: ")
+            + MapFormatToString(dstFormat)
+            + " (only RGBA/RGB24 are implemented)";
+        GlLog("GLFormatConverter: %s\n", lastError_.c_str());
         return false;
     }
 
@@ -688,34 +707,32 @@ const char* GlFormatLastError(void)
     return g_formatLastError.c_str();
 }
 
-int GlFormatConvert(const unsigned char* src, int format,
-                    int width, int height, unsigned char* dst)
+size_t GlFormatConvertOutputSize(int width, int height, int dstFormat)
 {
-    if (src == nullptr || dst == nullptr || width <= 0 || height <= 0) {
-        g_formatLastError = "invalid format conversion arguments";
-        return -1;
+    if (width <= 0 || height <= 0)
+        return 0;
+    const size_t pixels =
+        static_cast<size_t>(width) * static_cast<size_t>(height);
+    switch (dstFormat) {
+    case IMAGE_FORMAT_RGBA:
+        return pixels * 4;
+    case IMAGE_FORMAT_RGB24:
+        return pixels * 3;
+    default:
+        return 0;
     }
-
-    GLFormatConverter converter;
-    if (!converter.Convert(src, format, width, height, dst,
-                           OutputLayout::Rgba)) {
-        g_formatLastError = converter.LastError();
-        if (g_formatLastError.empty()) {
-            char message[128];
-            std::snprintf(message, sizeof(message),
-                          "format conversion failed (format=%d, %dx%d)",
-                          format, width, height);
-            g_formatLastError = message;
-        }
-        return -1;
-    }
-
-    g_formatLastError.clear();
-    return 0;
 }
 
-int GlFormatConvertToRgb24(const unsigned char* src, int format,
-                           int width, int height, unsigned char* dst)
+bool GlFormatConvertSupported(int srcFormat, int dstFormat)
+{
+    if (dstFormat != IMAGE_FORMAT_RGBA && dstFormat != IMAGE_FORMAT_RGB24)
+        return false;
+    return selectShaderName(srcFormat) != nullptr;
+}
+
+int GlFormatConvert(const unsigned char* src, int srcFormat,
+                    int width, int height,
+                    unsigned char* dst, int dstFormat)
 {
     if (src == nullptr || dst == nullptr || width <= 0 || height <= 0) {
         g_formatLastError = "invalid format conversion arguments";
@@ -723,15 +740,15 @@ int GlFormatConvertToRgb24(const unsigned char* src, int format,
     }
 
     GLFormatConverter converter;
-    if (!converter.Convert(src, format, width, height, dst,
-                           OutputLayout::Rgb24)) {
+    if (!converter.Convert(src, srcFormat, width, height, dst, dstFormat)) {
         g_formatLastError = converter.LastError();
         if (g_formatLastError.empty()) {
-            char message[128];
-            std::snprintf(message,
-                          sizeof(message),
-                          "format conversion to RGB24 failed (format=%d, %dx%d)",
-                          format, width, height);
+            char message[192];
+            std::snprintf(message, sizeof(message),
+                          "format conversion failed (src=%s, dst=%s, %dx%d)",
+                          MapFormatToString(srcFormat).c_str(),
+                          MapFormatToString(dstFormat).c_str(),
+                          width, height);
             g_formatLastError = message;
         }
         return -1;

@@ -491,16 +491,16 @@ namespace Image
     {
         ImageUtils::ScopedTimer total("convert.total");
 #if 1
-        // GPU-accelerated path: images > 1080p, RGBA/RGB24 output, GL context available
+        // GPU-accelerated path: images > 1080p, supported src/dst pair, GL
+        // context available. The GPU converter implements every source format
+        // it has a shader for, into RGBA/RGB24 destinations.
         static constexpr long long k1080pThreshold = 1920LL * 1080;
-        if ((dstFormat == IMAGE_FORMAT_RGBA || dstFormat == IMAGE_FORMAT_RGB24) &&
-            static_cast<long long>(width) * height > k1080pThreshold)
+        if (static_cast<long long>(width) * height > k1080pThreshold &&
+            ImageGL::GlFormatConvertSupported(srcFormat, dstFormat))
         {
             ImageUtils::ScopedTimer gpu("convert.gpu");
-            const bool gpuOk = (dstFormat == IMAGE_FORMAT_RGBA)
-                ? (ImageGL::GlFormatConvert(src, srcFormat, width, height, dst) == 0)
-                : (ImageGL::GlFormatConvertToRgb24(src, srcFormat, width, height, dst) == 0);
-            if (gpuOk) {
+            if (ImageGL::GlFormatConvert(src, srcFormat, width, height,
+                dst, dstFormat) == 0) {
                 LOGI("using gpu to convert format tranfer ops");
                 return IMAGE_ERROR_OK;
             }

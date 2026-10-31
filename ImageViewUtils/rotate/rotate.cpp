@@ -195,7 +195,7 @@ int main(int argc, char** argv)
                 unsigned char* rgbaDst = (unsigned char*)malloc(rgbaDstSize);
 
                 if (rgbaSrc && rgbaDst &&
-                    ImageGL::GlFormatConvert(srcImage, format, ctx->width, ctx->height, rgbaSrc) == 0)
+                    ImageGL::GlFormatConvert(srcImage, format, ctx->width, ctx->height, rgbaSrc, Format::IMAGE_FORMAT_RGBA) == 0)
                 {
                     ret = Image::ImRotate(ctx->width, ctx->height, rgbaSrc,
                         ctx->dstWidth, ctx->dstHeight, Format::IMAGE_FORMAT_RGBA,

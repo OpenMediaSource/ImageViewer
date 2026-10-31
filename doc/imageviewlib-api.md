@@ -29,7 +29,7 @@
 | `utils/perfstat.h` | `ImageUtils` | 计时统计、Perfetto/Chrome trace |
 | `io/imageio.h` | `ImageIO` | 底层 `ImageReader` / `ImageWriter` |
 | `opengl/glheadless.h` | `ImageGL` | 无窗口 OpenGL 上下文 |
-| `opengl/glformattrans.h` | `ImageGL` | `GlFormatConvert()` / `GlFormatConvertToRgb24()` |
+| `opengl/glformattrans.h` | `ImageGL` | `GlFormatConvert()`（通用 src→dst）、`GlFormatConvertOutputSize()`、`GlFormatConvertSupported()` |
 | `opengl/glscale.h`、`gldenoise.h`、`glrestore.h`、`gldeblur.h`、`glpostprocess.h` | `ImageGL` | GPU 缩放、降噪、修复（Anime4K Restore）、锐化/去模糊（Anime4K Deblur）、视频后处理 |
 
 ## 2. 快速开始：读取 → 转 RGBA → 另存
@@ -284,7 +284,8 @@ int ImConvertFormat(int width, int height,
 - 支持 RGB↔YUV、YUV↔YUV、RGB↔RGB、RGB↔RAW、RAW↔RGB、RAW↔RAW；
 - 不支持的组合返回 `IMAGE_ERROR_UNSUPPORTED_CONVERSION`，转换失败返回 `IMAGE_ERROR_CONVERSION_FAILED`；
 - **不支持灰度源**（Y8/Y800/Y16）；
-- 输出为 RGBA 或 RGB24 且像素数大于 1920×1080 时，会先尝试 GPU 路径（`GlFormatConvert` / `GlFormatConvertToRgb24`），失败自动回退 CPU；
+- 像素数大于 1920×1080 且 `GlFormatConvertSupported(srcFormat, dstFormat)` 为真时，
+  会先尝试 GPU 路径（`GlFormatConvert`），失败自动回退 CPU；
 - 函数内部不做空指针/尺寸校验，参数非法属于调用方错误。
 
 示例：NV12 → RGB24
@@ -497,20 +498,26 @@ class GlHeadlessScope { bool IsValid() const; };  // RAII 版本
 ### 12.2 格式转换
 
 ```cpp
-int GlFormatConvert(const unsigned char* src, int format,
-                    int width, int height, unsigned char* dst);
-int GlFormatConvertToRgb24(const unsigned char* src, int format,
-                           int width, int height, unsigned char* dst);
+int    GlFormatConvert(const unsigned char* src, int srcFormat,
+                       int width, int height,
+                       unsigned char* dst, int dstFormat);
+size_t GlFormatConvertOutputSize(int width, int height, int dstFormat);
+bool   GlFormatConvertSupported(int srcFormat, int dstFormat);
 const char* GlFormatLastError();
 ```
 
-把任意受支持格式转换为 RGBA8 或 RGB24（共享同一套转换着色器，区别只在渲染目标与读回）：
+接口为通用的 **源格式 → 目标格式** 形态。当前实现支持**任意受支持源格式 → RGBA8 / RGB24**
+（复用同一套 `conv/*_to_rgba` 着色器，区别只在渲染目标与读回格式）；其他目标格式
+（如 NV12 / P010 / YUYV）尚未实现，返回 -1 并在 `GlFormatLastError()` 中说明。
+后续新增编码格式只需扩展实现，接口签名不变。
 
-- RGBA8：`dst` 需 `width * height * 4` 字节；
-- RGB24：`dst` 需 `width * height * 3` 字节（行紧密排列，丢弃 alpha）；
+- `GlFormatConvertOutputSize()`：RGBA8 = `width * height * 4`；
+  RGB24 = `width * height * 3`（行紧密排列，丢弃 alpha）；不支持的 `dstFormat` 返回 0；
+- `GlFormatConvertSupported()`：当前构建是否支持该组合（供调用方预判/门控）；
 - 成功返回 0，失败返回 -1，原因见 `GlFormatLastError()`。
 
-`Image::ImConvertFormat()` 在目标格式为 RGBA/RGB24 且图像大于 1080p 时会自动优先尝试对应 GPU 路径。
+`Image::ImConvertFormat()` 在图像大于 1080p 且 `GlFormatConvertSupported(src, dst)`
+为真时会自动优先尝试 GPU 路径，失败回退 CPU。
 
 ### 12.3 GPU 缩放 / 降噪 / 修复 / 后处理
 
