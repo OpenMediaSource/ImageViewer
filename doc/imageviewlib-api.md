@@ -319,6 +319,7 @@ int ImDenoise(int width, int height, int format,
 - `ImScale`：源/目标同格式。`RGBA` 先尝试 `GlScale`（未配置或失败时自动回退），CPU 路径固定为**双三次插值 + 边缘 Clamp**。目标尺寸任意。
 - `ImRotate`：`angle` 为角度，**正值为顺时针**。0/90/180/270 走快速路径；90/270 时 `dstW/dstH` 必须与源尺寸交换（`dstW == srcH && dstH == srcW`）。任意角度使用双线性采样，边界填充 0。
 - `ImDenoise`：`algorithm` 取值 `0/1 = 均值`、`2 = 中值`、`3 = 高斯`，核大小固定 3×3、边界 Clamp，源/目标同尺寸同格式。未知算法返回 -1。
+  与 `ImScale` 相同的 GPU 优先模式：`RGBA` 且像素数 **大于 1080p（1920×1080）** 时自动走 `GlDenoise` GPU 路径（均值→`BILATERAL_MEAN`、中值→`BILATERAL_MEDIAN`），失败自动回退 CPU；高斯无 GPU 等价，恒走 CPU。GPU 为 Anime4K 双边降噪，结果与 CPU 滤波器略有差异。
 - 三者都只接受原始缓冲区，没有 `Mat` 重载；转换 `Mat` 时传 `mat.Data()` 与 `mat.Format()`。
 
 ```cpp

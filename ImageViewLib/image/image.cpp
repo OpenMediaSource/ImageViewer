@@ -16,6 +16,7 @@
 
 // GPU-accelerated format conversion (requires OpenGL context)
 #include "glformattrans.h"
+#include "gldenoise.h"
 #include "glscale.h"
 
 // Portable existence-check primitive (access/F_OK are POSIX; MSVC exposes
@@ -619,8 +620,6 @@ namespace Image
 
     int ImDenoise(int width, int height, int format, unsigned char* src, unsigned char* dst, int algorithm)
     {
-        ImageProcess::ImageBufferView srcView{ src, width, height, format };
-        ImageProcess::ImageBufferView dstView{ dst, width, height, format };
         ImageProcess::DenoiseOptions options;
         switch (algorithm)
         {
@@ -639,6 +638,46 @@ namespace Image
         }
         options.kernelSize = 3;
         options.borderMode = ImageProcess::BorderMode::Clamp;
+
+#if 1
+        // GPU-accelerated path: images > 1080p, RGBA input, GL context
+        // available. Mirrors ImScale's GPU-first pattern with the 1080p
+        // threshold of ImConvertFormat; any GPU failure falls back to the
+        // CPU filter below. The Anime4K bilateral filters have no Gaussian
+        // equivalent, so legacy gaussian stays CPU-only.
+        static constexpr long long k1080pThreshold = 1920LL * 1080;
+        ImageGL::GlDenoiseMode gpuMode = ImageGL::GL_DENOISE_OFF;
+        if (format == IMAGE_FORMAT_RGBA &&
+            static_cast<long long>(width) * height > k1080pThreshold)
+        {
+            if (options.algorithm == ImageProcess::DenoiseAlgorithm::Average)
+                gpuMode = ImageGL::GL_DENOISE_BILATERAL_MEAN;
+            else if (options.algorithm == ImageProcess::DenoiseAlgorithm::Median)
+                gpuMode = ImageGL::GL_DENOISE_BILATERAL_MEDIAN;
+        }
+        if (gpuMode != ImageGL::GL_DENOISE_OFF)
+        {
+            ImageUtils::ScopedTimer gpu("denoise.gpu");
+            ImageGL::GlDenoiseConfig config{};
+            config.struct_size = static_cast<int>(sizeof(config));
+            config.enabled = 1;
+            config.mode = gpuMode;
+            config.backend = ImageGL::GL_GPU_BACKEND_AUTO;
+            if (ImageGL::GlDenoiseConfigure(&config) == 0 &&
+                ImageGL::GlDenoise(src, width, height, dst) == 0)
+            {
+                LOGI("using gpu to denoise ops");
+                return IMAGE_ERROR_OK;
+            }
+            LOGI("gpu denoise failed (%s), falling back to cpu",
+                ImageGL::GlDenoiseLastError());
+            // GPU failed - fall through to CPU
+        }
+#endif
+        ImageUtils::ScopedTimer cpu("denoise.cpu");
+        LOGI("using cpu to denoise ops");
+        ImageProcess::ImageBufferView srcView{ src, width, height, format };
+        ImageProcess::ImageBufferView dstView{ dst, width, height, format };
         return ImageProcess::DenoiseImage(srcView, dstView, options);
     }
 

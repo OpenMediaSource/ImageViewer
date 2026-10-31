@@ -1257,6 +1257,67 @@ TEST(Denoise, GpuDenoiseWhenRequested)
     GlDenoiseResetConfig();
 }
 
+// ImDenoise mirrors ImScale: RGBA buffers above 1080p go through the GPU
+// (Anime4K bilateral denoise) and fall back to the CPU filter on failure.
+TEST(Denoise, ImDenoiseGpuAbove1080pWhenRequested)
+{
+    if (!GpuTestsEnabled()) {
+        return;
+    }
+
+    const int width = 2048;   // 2048*1152 > 1920*1080 -> GPU path
+    const int height = 1152;
+    std::vector<unsigned char> src(
+        static_cast<size_t>(width) * height * 4, 0);
+    for (size_t i = 0; i < src.size(); ++i) {
+        src[i] = static_cast<unsigned char>((i * 29 + 11) & 0xFF);
+    }
+    for (size_t i = 3; i < src.size(); i += 4) {
+        src[i] = 255;
+    }
+    std::vector<unsigned char> dst(src.size(), 0);
+
+    // algorithm 1 = legacy average -> GL_DENOISE_BILATERAL_MEAN
+    EXPECT_EQ(Image::ImDenoise(width, height, IMAGE_FORMAT_RGBA,
+        src.data(), dst.data(), 1), 0);
+    EXPECT_TRUE(ContainsNonZero(dst));
+    EXPECT_NE(src, dst);
+    for (size_t i = 3; i < dst.size(); i += 4) {
+        EXPECT_EQ(dst[i], 255);
+    }
+
+    // algorithm 3 = gaussian has no GPU equivalent: always the CPU filter.
+    std::vector<unsigned char> dstCpu(src.size(), 0);
+    EXPECT_EQ(Image::ImDenoise(width, height, IMAGE_FORMAT_RGBA,
+        src.data(), dstCpu.data(), 3), 0);
+    EXPECT_TRUE(ContainsNonZero(dstCpu));
+}
+
+// Small RGBA buffers stay on the CPU filter (below the 1080p threshold).
+TEST(Denoise, ImDenoiseSmallStaysCpu)
+{
+    const int width = 64;
+    const int height = 64;
+    std::vector<unsigned char> src(
+        static_cast<size_t>(width) * height * 4, 0);
+    for (size_t i = 0; i < src.size(); ++i) {
+        src[i] = static_cast<unsigned char>((i * 13 + 7) & 0xFF);
+    }
+    for (size_t i = 3; i < src.size(); i += 4) {
+        src[i] = 255;
+    }
+    std::vector<unsigned char> dst(src.size(), 0);
+
+    EXPECT_EQ(Image::ImDenoise(width, height, IMAGE_FORMAT_RGBA,
+        src.data(), dst.data(), 2), 0);
+    EXPECT_TRUE(ContainsNonZero(dst));
+
+    // Unknown algorithm is rejected.
+    std::vector<unsigned char> dstBad(src.size(), 0);
+    EXPECT_EQ(Image::ImDenoise(width, height, IMAGE_FORMAT_RGBA,
+        src.data(), dstBad.data(), 99), -1);
+}
+
 TEST(Restore, ConfigureRejectsInvalidConfig)
 {
     GlRestoreResetConfig();
