@@ -116,7 +116,7 @@ cmake --build build --target ImageViewApp --parallel 8
 | File | Recent Files | 最近打开的文件，最多 10 个；文件不存在时该项不可用 |
 | File | Clear Recent Files | 清空最近文件列表，退出时写回磁盘 |
 | File | Quit | 退出程序 |
-| Settings | Background | 列出 ImGui 样式颜色项名称，当前版本点击不会改变背景（预留项） |
+| Settings | Background | 选择整体界面主题：Dark（暗色）/ Light（亮色）/ Classic（经典），立即生效并保存到 `appConfig.txt` |
 | Settings | FontSize | 选择界面字号，可选 10–21 |
 | Settings | Language | English / 中文，立即切换界面语言 |
 | View | Perf Stats Window | 显示或隐藏性能统计窗口 |
@@ -168,7 +168,7 @@ cmake --build build --target ImageViewApp --parallel 8
 - 图像在后台异步加载，窗口标题会显示 `[Loading...]`，加载完成后自动显示。
 - 加载失败会弹出 `Load failed: ...` 通知，并在窗口中显示默认占位图。
 - 打开成功的文件会加入最近文件列表，列表在退出时保存到当前工作目录的
-  `recentFiles.txt`。
+  `appConfig.txt`（`recent=` 键）。
 
 ### 4.2 原始像素文件的手动设置
 
@@ -557,8 +557,20 @@ Anime4K 需要 OpenGL 3.3 及以上环境；不可用时面板会提示
 
 ### 9.3 背景设置
 
-`Settings > Background` 目前只列出 ImGui 样式颜色项的名称和色块，点击不会修改界面背景。
-这是一个预留菜单，不影响正常使用。
+`Settings > Background` 提供三档整体界面主题：
+
+| 主题 | 说明 |
+|------|------|
+| Dark（暗色） | 默认主题，与旧版本外观一致 |
+| Light（亮色） | 亮色主题，适合明亮环境 |
+| Classic（经典） | ImGui 经典主题 |
+
+- 选择后立即生效，同时影响菜单、面板窗口和工作区底色。
+- 当前主题会打勾标记。
+- 主题选择保存到当前工作目录的 `appConfig.txt`（`theme=` 键），重启后自动恢复；
+  删除该文件会回退到默认 Dark 主题。
+- 该文件同时保存最近文件列表（`recent=` 键），与主题设置合并为同一份配置。
+- 旧版本的 `recentFiles.txt` 会在首次退出时自动迁移到 `appConfig.txt` 并删除。
 
 ### 9.4 FPS 与性能统计
 
@@ -647,7 +659,7 @@ Anime4K 需要 OpenGL 3.3 及以上环境；不可用时面板会提示
 
 - 最近文件最多保留 10 个。
 - 已删除或移动的文件会显示但不可点击。
-- `Clear Recent Files` 清空后，退出程序时才会写回 `recentFiles.txt`。
+- `Clear Recent Files` 清空后，退出程序时才会写回 `appConfig.txt`。
 
 ### 11.4 批量转换点击开始后没有反应
 
@@ -731,7 +743,10 @@ File
 └── Quit
 
 Settings
-├── Background            （预留，无实际效果）
+├── Background
+│   ├── Dark               （暗色，默认）
+│   ├── Light              （亮色）
+│   └── Classic            （经典）
 ├── FontSize
 │   └── 10 .. 21
 └── Language
@@ -783,7 +798,7 @@ Operation
 
 | 文件 | 位置 | 说明 |
 |------|------|------|
-| `recentFiles.txt` | 当前工作目录 | 最近文件列表，退出时保存 |
+| `appConfig.txt` | 当前工作目录 | 界面主题（`theme=dark/light/classic`）与最近文件列表（`recent=`），退出时保存；首次启动自动从旧 `recentFiles.txt` 迁移并删除旧文件 |
 | `app_debug.log` | 当前工作目录 | 仅 Debug 构建且开启 Log to File 时生成 |
 | `perf_trace.json` | 当前工作目录 | 开启 Record Perf Trace 后生成 |
 | `imgui.ini` | 当前工作目录 | ImGui 窗口布局缓存（由 ImGui 自动维护） |

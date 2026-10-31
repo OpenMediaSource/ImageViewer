@@ -41,7 +41,7 @@ ImageViewer 是一款基于 OpenGL 和 Dear ImGui 的跨平台图像查看与格
 | 菜单 | 功能 |
 |------|------|
 | **File** | 打开文件、保存（占位）、最近文件列表、退出 |
-| **Settings** | 背景颜色、字体大小、语言(English/中文) |
+| **Settings** | 界面主题（暗色/亮色/经典）、字体大小、语言(English/中文) |
 | **View** | 显示/隐藏性能统计窗口 |
 | **Mode** | 切换 Viewer Mode（查看模式）和 Compare Mode（对比模式） |
 | **Batch** | 批量格式转换（Batch Format Trans）、批量缩放（Batch Scale） |
@@ -205,8 +205,9 @@ BAYER8_RGGB、BAYER8_GRBG、BAYER8_BGGR、BAYER8_GBRG、BAYER10_RGGB、BAYER10_G
 
 ## 设置
 
-### 背景颜色（Background）
-菜单 **Settings** → **Background**，选择预设背景色。
+### 背景（Background）
+菜单 **Settings** → **Background**，选择整体界面主题 **Dark** / **Light** / **Classic**。
+选择立即生效，并保存到当前工作目录的 `appConfig.txt`（与最近文件列表合并为同一份配置），重启后保留。
 
 ### 字体大小（FontSize）
 菜单 **Settings** → **FontSize**，调整界面字体大小。

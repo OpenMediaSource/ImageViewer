@@ -21,6 +21,19 @@ static void GlfwErrorCallback(int error, const char* description)
     fprintf(stderr, "GLFW Error %d: %s\n", error, description);
 }
 
+// Workspace backdrop follows the selected UI theme (Settings > Background).
+// Dark keeps the original color so the default look is unchanged.
+static ImVec4 ClearColorForTheme(Application::AppTheme theme)
+{
+    switch (theme)
+    {
+    case Application::THEME_LIGHT:   return ImVec4(0.90f, 0.91f, 0.93f, 1.00f);
+    case Application::THEME_CLASSIC: return ImVec4(0.75f, 0.75f, 0.75f, 1.00f);
+    case Application::THEME_DARK:
+    default:                         return ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
+    }
+}
+
 static void GlfwDropCallback(GLFWwindow* window, int count, const char** paths)
 {
     (void)window;
@@ -76,7 +89,6 @@ int main(int, char**)
     ImGui_ImplOpenGL3_Init(glslVersion);
 
     // Initialize application
-    ImVec4 clearColor = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
     Application::Initialize();
 
     // Main loop
@@ -115,6 +127,7 @@ int main(int, char**)
         // Rendering
         ImGui::Render();
         glViewport(0, 0, g_width, g_height);
+        ImVec4 clearColor = ClearColorForTheme(Application::GetTheme());
         glClearColor(clearColor.x, clearColor.y, clearColor.z, clearColor.w);
         glClear(GL_COLOR_BUFFER_BIT);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());

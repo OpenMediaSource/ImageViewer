@@ -34,6 +34,15 @@ namespace Application
         MODE_BATCH_SCALE,
         MODE_SUPER_RES
     };
+
+    // Overall UI theme (Settings > Background). Persisted as theme=...
+    // in appConfig.txt — see LoadConfig/SaveConfig in app.cpp.
+    enum AppTheme
+    {
+        THEME_DARK,
+        THEME_LIGHT,
+        THEME_CLASSIC
+    };
 #define MAX_IMAGE_WINDOW_COUNT 32
     struct AppContext
     {
@@ -47,6 +56,7 @@ namespace Application
         bool showPerf = false;
         bool perfTraceRec = false;
         AppStatus appStatus = STATUS_OK;
+        AppTheme theme = THEME_DARK;
         bool showStyleEditor = false;
         bool showAbout = false;
         // Other data
@@ -56,7 +66,7 @@ namespace Application
         //image windows ctx and valid slots
         ImageContext* imageContext[MAX_IMAGE_WINDOW_COUNT];
         std::bitset<MAX_IMAGE_WINDOW_COUNT> imageBits;
-        // Recent files list (max 10, persisted to recentFiles.txt)
+        // Recent files list (max 10, persisted to appConfig.txt as recent= keys)
         std::vector<std::string> recentFiles;
         static const int kMaxRecentFiles = 10;
 
@@ -80,6 +90,8 @@ namespace Application
     AppStatus RenderUi();
     void CleanUp();
     void Initialize();
+    // Current UI theme (queried by main.cpp for the GL clear color)
+    AppTheme GetTheme();
     // Shared UI/file helpers (defined in app.cpp, also used by the batch modes)
     void HelpMarker(const char* desc);
     const char* FormatCapabilitySuffix(int format);
@@ -92,7 +104,5 @@ namespace Application
     void HandleDropFiles(const std::vector<std::string>& paths);
     static void OpenImageFile(AppContext* appCtx, const std::string& filePath);
     static void AddToRecentFiles(AppContext* appCtx, const std::string& filePath);
-    static void LoadRecentFiles(AppContext* appCtx);
-    static void SaveRecentFiles(const AppContext* appCtx);
 }; //namespace
 #endif

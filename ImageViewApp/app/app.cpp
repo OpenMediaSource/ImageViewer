@@ -377,7 +377,7 @@ namespace Application
     }
 
     // ========================================================================
-    // Recent files list — in-memory + recentFiles.txt persistence
+    // Recent files list — in-memory; persisted via appConfig.txt (recent= keys)
     // ========================================================================
     static void AddToRecentFiles(AppContext* appCtx, const std::string& filePath)
     {
@@ -394,34 +394,107 @@ namespace Application
             appCtx->recentFiles.pop_back();
     }
 
-    static void LoadRecentFiles(AppContext* appCtx)
+    // ========================================================================
+    // UI theme + recent files — combined appConfig.txt persistence
+    //   theme=dark|light|classic
+    //   recent=<path>   (repeated; order = list order, most recent first)
+    // Legacy recentFiles.txt (plain path lines) is still read on load and
+    // removed after a successful save, so migration happens on first exit.
+    // ========================================================================
+    static void ApplyTheme(AppTheme theme)
     {
-        std::ifstream file("recentFiles.txt");
-        if (!file.is_open())
-            return;
-        std::string line;
-        while (std::getline(file, line))
+        switch (theme)
         {
-            if (line.empty())
-                continue;
-            // Deduplicate: skip if the path already exists in the list
-            if (std::find(appCtx->recentFiles.begin(), appCtx->recentFiles.end(), line)
-                != appCtx->recentFiles.end())
-                continue;
-            appCtx->recentFiles.push_back(line);
+        case THEME_LIGHT:   ImGui::StyleColorsLight();   break;
+        case THEME_CLASSIC: ImGui::StyleColorsClassic(); break;
+        case THEME_DARK:
+        default:            ImGui::StyleColorsDark();    break;
         }
-        // Trim to max count
+    }
+
+    static AppTheme ParseTheme(const std::string& value)
+    {
+        if (value == "light")   return THEME_LIGHT;
+        if (value == "classic") return THEME_CLASSIC;
+        return THEME_DARK;
+    }
+
+    static const char* ThemeName(AppTheme theme)
+    {
+        switch (theme)
+        {
+        case THEME_LIGHT:   return "light";
+        case THEME_CLASSIC: return "classic";
+        case THEME_DARK:
+        default:            return "dark";
+        }
+    }
+
+    // Append one recent-file entry: skip empties/duplicates, cap at max count
+    static void AddRecentFileEntry(AppContext* appCtx, const std::string& path)
+    {
+        if (path.empty())
+            return;
+        if (std::find(appCtx->recentFiles.begin(), appCtx->recentFiles.end(), path)
+            != appCtx->recentFiles.end())
+            return;
+        appCtx->recentFiles.push_back(path);
         while (appCtx->recentFiles.size() > AppContext::kMaxRecentFiles)
             appCtx->recentFiles.pop_back();
     }
 
-    static void SaveRecentFiles(const AppContext* appCtx)
+    // key=value config, unknown keys/values ignored (fall back to defaults)
+    static void LoadConfig(AppContext* appCtx)
     {
-        std::ofstream file("recentFiles.txt", std::ios::trunc);
-        if (!file.is_open())
-            return;
-        for (const auto& path : appCtx->recentFiles)
-            file << path << "\n";
+        std::ifstream file("appConfig.txt");
+        if (file.is_open())
+        {
+            std::string line;
+            while (std::getline(file, line))
+            {
+                size_t eq = line.find('=');
+                if (eq == std::string::npos)
+                    continue;
+                std::string key = line.substr(0, eq);
+                std::string value = line.substr(eq + 1);
+                if (key == "theme")
+                    appCtx->theme = ParseTheme(value);
+                else if (key == "recent")
+                    AddRecentFileEntry(appCtx, value);
+            }
+        }
+
+        // Legacy migration: recentFiles.txt (plain path lines) may hold entries
+        // not yet present in appConfig.txt — merge them in on the first run
+        // after upgrading. Entries loaded above keep their position (the new
+        // file wins on duplicates).
+        std::ifstream legacy("recentFiles.txt");
+        if (legacy.is_open())
+        {
+            std::string line;
+            while (std::getline(legacy, line))
+                AddRecentFileEntry(appCtx, line);
+        }
+    }
+
+    static void SaveConfig(const AppContext* appCtx)
+    {
+        {
+            std::ofstream file("appConfig.txt", std::ios::trunc);
+            if (!file.is_open())
+                return;
+            file << "theme=" << ThemeName(appCtx->theme) << "\n";
+            for (const auto& path : appCtx->recentFiles)
+                file << "recent=" << path << "\n";
+        }
+        // Remove the legacy file only after the combined save succeeded;
+        // if we crashed before this point the old list is still on disk.
+        std::remove("recentFiles.txt");
+    }
+
+    AppTheme GetTheme()
+    {
+        return appContext.theme;
     }
 
     // ========================================================================
@@ -987,15 +1060,23 @@ namespace Application
                 if (ImGui::BeginMenu(_T("Background")))
                 {
                     IMGUI_APP_MARKER("Memu/Background");
-                    float sz = ImGui::GetTextLineHeight();
-                    for (int i = 0; i < ImGuiCol_COUNT; i++)
+                    bool isDark = (appCtx->theme == THEME_DARK);
+                    bool isLight = (appCtx->theme == THEME_LIGHT);
+                    bool isClassic = (appCtx->theme == THEME_CLASSIC);
+                    if (ImGui::MenuItem(_T("Dark"), nullptr, &isDark))
                     {
-                        const char* name = ImGui::GetStyleColorName((ImGuiCol)i);
-                        ImVec2 p = ImGui::GetCursorScreenPos();
-                        ImGui::GetWindowDrawList()->AddRectFilled(p, ImVec2(p.x + sz, p.y + sz), ImGui::GetColorU32((ImGuiCol)i));
-                        ImGui::Dummy(ImVec2(sz, sz));
-                        ImGui::SameLine();
-                        ImGui::MenuItem(name);
+                        appCtx->theme = THEME_DARK;
+                        ApplyTheme(THEME_DARK);
+                    }
+                    if (ImGui::MenuItem(_T("Light"), nullptr, &isLight))
+                    {
+                        appCtx->theme = THEME_LIGHT;
+                        ApplyTheme(THEME_LIGHT);
+                    }
+                    if (ImGui::MenuItem(_T("Classic"), nullptr, &isClassic))
+                    {
+                        appCtx->theme = THEME_CLASSIC;
+                        ApplyTheme(THEME_CLASSIC);
                     }
                     ImGui::EndMenu();
                 }
@@ -2065,7 +2146,6 @@ namespace Application
         ImGuiImage::State& zoomState = imgCtx->zoomState;
         zoomState.textureSize = ImVec2(width, height);
 
-        ImVec4 clearColor{ 0.45f, 0.55f, 0.60f, 1.00f };
         ImVec2 displaySize{ 0, 0 };
         ImVec2 frameSize = ImGui::GetMainViewport()->Size;
         ImVec2& imageWindowPos = imgCtx->initialPos;
@@ -2391,7 +2471,8 @@ namespace Application
         // Initialize notify
         ImGui::MergeIconsWithLatestFont(16.f, false);
         appContext.showFontSize = DEFAULT_FONT_SIZE;
-        LoadRecentFiles(&appContext);
+        LoadConfig(&appContext);
+        ApplyTheme(appContext.theme);
         appContext.imageBits.reset();
         memset(appContext.imageContext, 0, sizeof(appContext.imageContext));
         appContext.supportedFormats.reserve(256);
@@ -2500,8 +2581,9 @@ namespace Application
     }
     void CleanUp()
     {
-        // Persist recent files list
-        SaveRecentFiles(&appContext);
+        // Persist settings (theme + recent files) to appConfig.txt,
+        // then drop the legacy recentFiles.txt if it still exists.
+        SaveConfig(&appContext);
 
         // Stop the compare worker first — it holds its own Mat snapshots
         // (shared pixel data), so joining before the image windows are
