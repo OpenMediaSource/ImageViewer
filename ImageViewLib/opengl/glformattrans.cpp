@@ -32,7 +32,7 @@ namespace {
 // ============================================================================
 // Internal GPU converter. The public surface is GlFormatConvert() below.
 // ============================================================================
-enum class OutputLayout { Rgba, Rgb24 };
+enum class OutputLayout { Rgba, Rgb24, Y8, Uv8, Y16, Uv16, Yuy2 };
 
 class GLFormatConverter {
 public:
@@ -49,6 +49,12 @@ private:
     void DeleteTextures();
     bool GenerateFBO(int width, int height, OutputLayout layout);
     bool GenerateQuad();
+    bool RenderPass(const char* fragShader,
+                    int targetWidth, int targetHeight, OutputLayout layout,
+                    GLenum readFormat, GLenum readType, void* readOut,
+                    const char* passName);
+    bool EncodeRgbToYuv(int width, int height, unsigned char* out,
+                        int dstFormat);
 
     GlFramebuffer fbo_;
     GlFullscreenQuad quad_;
@@ -261,16 +267,113 @@ unsigned int GLFormatConverter::UploadTextureUI16(const void* data, int w, int h
 bool GLFormatConverter::GenerateFBO(int width, int height,
                                     OutputLayout layout) {
     std::string error;
-    const GLint internalFormat =
-        (layout == OutputLayout::Rgb24) ? GL_RGB8 : GL_RGBA8;
-    const GLenum format =
-        (layout == OutputLayout::Rgb24) ? GL_RGB : GL_RGBA;
-    if (!fbo_.EnsureColor(width, height, internalFormat, format,
-                          GL_UNSIGNED_BYTE, &error)) {
+    GLint internalFormat = GL_RGBA8;
+    GLenum format = GL_RGBA;
+    GLenum type = GL_UNSIGNED_BYTE;
+    switch (layout) {
+    case OutputLayout::Rgb24:
+        internalFormat = GL_RGB8;
+        format = GL_RGB;
+        break;
+    case OutputLayout::Y16:
+    case OutputLayout::Uv16:
+        internalFormat = GL_RGBA16;
+        type = GL_UNSIGNED_SHORT;
+        break;
+    default:
+        break;
+    }
+    if (!fbo_.EnsureColor(width, height, internalFormat, format, type,
+                          &error)) {
         GlLog("GLFormatConverter: FBO setup failed: %s\n", error.c_str());
         return false;
     }
     return true;
+}
+
+bool GLFormatConverter::RenderPass(const char* fragShader,
+                                   int targetWidth, int targetHeight,
+                                   OutputLayout layout,
+                                   GLenum readFormat, GLenum readType,
+                                   void* readOut, const char* passName) {
+    if (textures_.empty()) {
+        lastError_ = std::string("no source texture for ") + passName;
+        return false;
+    }
+
+    if (!GenerateFBO(targetWidth, targetHeight, layout)) {
+        lastError_ = std::string("failed to create GPU framebuffer for ")
+            + passName;
+        return false;
+    }
+
+    ShaderLoader shader(default_content, fragShader);
+    if (!shader.IsValid()) {
+        lastError_ = std::string("failed to compile ") + passName + " shader";
+        GlLog("GLFormatConverter: shader compile/link failed for %s\n",
+              passName);
+        return false;
+    }
+
+    if (!GenerateQuad()) {
+        lastError_ = "failed to create fullscreen quad";
+        return false;
+    }
+
+    fbo_.Bind();
+    glViewport(0, 0, targetWidth, targetHeight);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    shader.Use();
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, textures_[0].id());
+    shader.SetInt("display", 0);
+
+    quad_.Draw();
+    dbg_check_gl_error("after draw for YUV output pass");
+
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(0, 0, targetWidth, targetHeight, readFormat, readType,
+                 readOut);
+    dbg_check_gl_error("after glReadPixels() for YUV output");
+    return true;
+}
+
+bool GLFormatConverter::EncodeRgbToYuv(int width, int height,
+                                       unsigned char* out, int dstFormat) {
+    switch (dstFormat) {
+    case IMAGE_FORMAT_NV12:
+        if (!RenderPass(conv_rgb_to_nv12_y_content,
+                        width, height, OutputLayout::Y8,
+                        GL_RED, GL_UNSIGNED_BYTE, out, "NV12 Y")) {
+            return false;
+        }
+        return RenderPass(conv_rgb_to_nv12_uv_content,
+                          width / 2, height / 2, OutputLayout::Uv8,
+                          GL_RG, GL_UNSIGNED_BYTE,
+                          out + static_cast<size_t>(width) * height,
+                          "NV12 UV");
+    case IMAGE_FORMAT_P010:
+        if (!RenderPass(conv_rgb_to_p010_y_content,
+                        width, height, OutputLayout::Y16,
+                        GL_RED, GL_UNSIGNED_SHORT, out, "P010 Y")) {
+            return false;
+        }
+        return RenderPass(conv_rgb_to_p010_uv_content,
+                          width / 2, height / 2, OutputLayout::Uv16,
+                          GL_RG, GL_UNSIGNED_SHORT,
+                          out + static_cast<size_t>(width) * height * 2,
+                          "P010 UV");
+    case IMAGE_FORMAT_YUY2:
+        return RenderPass(conv_rgb_to_yuy2_content,
+                          width / 2, height, OutputLayout::Yuy2,
+                          GL_RGBA, GL_UNSIGNED_BYTE, out, "YUY2");
+    default:
+        lastError_ = std::string("unsupported YUV destination format: ")
+            + MapFormatToString(dstFormat);
+        return false;
+    }
 }
 
 // ============================================================================
@@ -396,10 +499,11 @@ bool GLFormatConverter::Convert(const unsigned char* data, int format,
         return false;
     }
 
-    // Map the requested destination format onto a render-target layout. Only
-    // the destinations implemented so far are accepted; the public API keeps
-    // the general src->dst shape for future YUV encoders.
+    // Map the requested destination format onto a render-target layout. YUV
+    // destinations use dedicated RGB->YUV encoder shaders; the remaining
+    // destinations keep the existing source->RGBA shader path.
     OutputLayout layout = OutputLayout::Rgba;
+    bool yuvDestination = false;
     switch (dstFormat) {
     case IMAGE_FORMAT_RGBA:
         layout = OutputLayout::Rgba;
@@ -407,12 +511,37 @@ bool GLFormatConverter::Convert(const unsigned char* data, int format,
     case IMAGE_FORMAT_RGB24:
         layout = OutputLayout::Rgb24;
         break;
+    case IMAGE_FORMAT_NV12:
+    case IMAGE_FORMAT_P010:
+    case IMAGE_FORMAT_YUY2:
+        yuvDestination = true;
+        break;
     default:
         lastError_ = std::string("unsupported destination format: ")
-            + MapFormatToString(dstFormat)
-            + " (only RGBA/RGB24 are implemented)";
+            + MapFormatToString(dstFormat);
         GlLog("GLFormatConverter: %s\n", lastError_.c_str());
         return false;
+    }
+
+    if (yuvDestination) {
+        if (format != IMAGE_FORMAT_RGBA && format != IMAGE_FORMAT_RGB24) {
+            lastError_ = std::string("source format ")
+                + MapFormatToString(format)
+                + " is not supported for YUV encoding "
+                  "(only RGBA/RGB24 are implemented)";
+            GlLog("GLFormatConverter: %s\n", lastError_.c_str());
+            return false;
+        }
+        const bool yuy2 = (dstFormat == IMAGE_FORMAT_YUY2);
+        const bool badWidth = (width % 2) != 0;
+        const bool badHeight = !yuy2 && (height % 2) != 0;
+        if (badWidth || badHeight) {
+            lastError_ = std::string("invalid dimensions for ")
+                + MapFormatToString(dstFormat) + ": width"
+                + (badHeight ? " and height" : "") + " must be even";
+            GlLog("GLFormatConverter: %s\n", lastError_.c_str());
+            return false;
+        }
     }
 
     GlHeadlessScope context;
@@ -467,6 +596,8 @@ bool GLFormatConverter::Convert(const unsigned char* data, int format,
     glDisable(GL_CULL_FACE);
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_STENCIL_TEST);
+    glDisable(GL_FRAMEBUFFER_SRGB);
+    glDisable(GL_DITHER);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 
     DeleteTextures();
@@ -570,6 +701,16 @@ bool GLFormatConverter::Convert(const unsigned char* data, int format,
         }
     }
     perfUpload.End();
+
+    if (yuvDestination) {
+        perfRender.Begin();
+        const bool ok = EncodeRgbToYuv(width, height, out, dstFormat);
+        perfRender.End();
+        ReportGpuTimer("gl.upload", perfUpload);
+        ReportGpuTimer("gl.render", perfRender);
+        DeleteTextures();
+        return ok;
+    }
 
     // Select shader
     const char* fragShader = selectShaderName(format);
@@ -718,6 +859,18 @@ size_t GlFormatConvertOutputSize(int width, int height, int dstFormat)
         return pixels * 4;
     case IMAGE_FORMAT_RGB24:
         return pixels * 3;
+    case IMAGE_FORMAT_NV12:
+        if ((width % 2) != 0 || (height % 2) != 0)
+            return 0;
+        return pixels + pixels / 2;
+    case IMAGE_FORMAT_P010:
+        if ((width % 2) != 0 || (height % 2) != 0)
+            return 0;
+        return pixels * 3;
+    case IMAGE_FORMAT_YUY2:
+        if ((width % 2) != 0)
+            return 0;
+        return pixels * 2;
     default:
         return 0;
     }
@@ -725,6 +878,11 @@ size_t GlFormatConvertOutputSize(int width, int height, int dstFormat)
 
 bool GlFormatConvertSupported(int srcFormat, int dstFormat)
 {
+    if (dstFormat == IMAGE_FORMAT_NV12 || dstFormat == IMAGE_FORMAT_P010 ||
+        dstFormat == IMAGE_FORMAT_YUY2) {
+        return srcFormat == IMAGE_FORMAT_RGBA ||
+               srcFormat == IMAGE_FORMAT_RGB24;
+    }
     if (dstFormat != IMAGE_FORMAT_RGBA && dstFormat != IMAGE_FORMAT_RGB24)
         return false;
     return selectShaderName(srcFormat) != nullptr;

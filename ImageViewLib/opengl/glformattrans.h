@@ -16,11 +16,10 @@ const char* GlFormatLastError(void);
  *
  * The interface accepts an arbitrary source/destination format pair. The
  * current implementation supports every source format that has a conversion
- * shader (query with GlFormatConvertSupported()) and the RGBA8 / RGB24
- * destinations; any other destination format fails with a descriptive
- * GlFormatLastError() message. YUV/half-planar encoders such as NV12, P010 or
- * YUYV are not implemented yet — adding them extends the implementation only,
- * this signature stays stable.
+ * shader (query with GlFormatConvertSupported()) for the RGBA8 / RGB24
+ * destinations. RGBA and RGB24 sources can additionally be encoded to NV12,
+ * P010 and YUYV (IMAGE_FORMAT_YUY2); other destination pairs fail with a
+ * descriptive GlFormatLastError() message.
  *
  * The implementation acquires the headless OpenGL context when necessary and
  * restores the previous context on return. @p srcFormat / @p dstFormat use the
@@ -41,8 +40,10 @@ int GlFormatConvert(const unsigned char* src, int srcFormat,
 /**
  * @brief Bytes required in the destination buffer for a conversion.
  *
- * RGBA8: width * height * 4. RGB24: width * height * 3 with tightly packed
- * rows (GL_PACK_ALIGNMENT 1). Unsupported destination formats return 0.
+ * RGBA8: width * height * 4. RGB24: width * height * 3. NV12:
+ * width * height * 3 / 2. P010: width * height * 3. YUYV: width * height * 2.
+ * YUV sizes assume even dimensions (YUYV only requires an even width) and
+ * return 0 otherwise. Rows are tightly packed (GL_PACK_ALIGNMENT 1).
  */
 size_t GlFormatConvertOutputSize(int width, int height, int dstFormat);
 
@@ -50,7 +51,8 @@ size_t GlFormatConvertOutputSize(int width, int height, int dstFormat);
  * @brief Whether this build can convert @p srcFormat to @p dstFormat on the GPU.
  *
  * True when the source format has a conversion shader and the destination is
- * RGBA8 or RGB24.
+ * RGBA8 or RGB24, or when the source is RGBA/RGB24 and the destination is
+ * NV12, P010 or YUYV.
  */
 bool GlFormatConvertSupported(int srcFormat, int dstFormat);
 

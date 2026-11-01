@@ -1,7 +1,9 @@
 #include "test.h"
+#include "glformattrans.h"
 #include "image.h"
 #include "imageformat.h"
 #include "imagepixel.h"
+#include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <iostream>
@@ -362,4 +364,204 @@ TEST(Nv21PixelOrder, RgbaMatchesNv12WithSwappedChroma)
         Format::IMAGE_FORMAT_NV12, nv21.data(),
         Format::IMAGE_FORMAT_RGBA, wrong.data()));
     EXPECT_FALSE(rgba12 == wrong);
+}
+
+namespace {
+
+std::vector<unsigned char> MakeRedBlueRgb(int width, int height, int channels)
+{
+    std::vector<unsigned char> pixels(
+        static_cast<size_t>(width) * height * channels, 0);
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            unsigned char* p = pixels.data() +
+                (static_cast<size_t>(y) * width + x) * channels;
+            if (x < width / 2) {
+                p[0] = 255;
+            } else {
+                p[2] = 255;
+            }
+            if (channels == 4)
+                p[3] = 255;
+        }
+    }
+    return pixels;
+}
+
+} // namespace
+
+TEST(GlFormatTrans, SupportsRgbaAndRgb24ToYuv)
+{
+    const int destinations[] = {
+        Format::IMAGE_FORMAT_NV12,
+        Format::IMAGE_FORMAT_P010,
+        Format::IMAGE_FORMAT_YUY2,
+    };
+    for (int dst : destinations) {
+        EXPECT_TRUE(ImageGL::GlFormatConvertSupported(
+            Format::IMAGE_FORMAT_RGBA, dst));
+        EXPECT_TRUE(ImageGL::GlFormatConvertSupported(
+            Format::IMAGE_FORMAT_RGB24, dst));
+        EXPECT_FALSE(ImageGL::GlFormatConvertSupported(
+            Format::IMAGE_FORMAT_BGR24, dst));
+        EXPECT_FALSE(ImageGL::GlFormatConvertSupported(
+            Format::IMAGE_FORMAT_Y8, dst));
+    }
+}
+
+TEST(GlFormatTrans, RgbaAndRgb24ToNv12)
+{
+    const int width = 16;
+    const int height = 8;
+    const auto rgba = MakeRedBlueRgb(width, height, 4);
+    const auto rgb24 = MakeRedBlueRgb(width, height, 3);
+
+    const size_t size = ImageGL::GlFormatConvertOutputSize(
+        width, height, Format::IMAGE_FORMAT_NV12);
+    ASSERT_EQ(static_cast<size_t>(width) * height * 3 / 2, size);
+
+    std::vector<unsigned char> nv12(size, 0);
+    ASSERT_EQ(0, ImageGL::GlFormatConvert(
+        rgba.data(), Format::IMAGE_FORMAT_RGBA, width, height,
+        nv12.data(), Format::IMAGE_FORMAT_NV12))
+        << ImageGL::GlFormatLastError();
+
+    EXPECT_NEAR(81, nv12[0], 2);
+    EXPECT_NEAR(81, nv12[width / 2 - 1], 2);
+    EXPECT_NEAR(41, nv12[width / 2], 2);
+
+    const size_t uvOffset = static_cast<size_t>(width) * height;
+    EXPECT_NEAR(90, nv12[uvOffset + 0], 2);
+    EXPECT_NEAR(240, nv12[uvOffset + 1], 2);
+    EXPECT_NEAR(240, nv12[uvOffset + 8], 2);
+    EXPECT_NEAR(110, nv12[uvOffset + 9], 2);
+
+    std::vector<unsigned char> nv12FromRgb24(size, 0);
+    ASSERT_EQ(0, ImageGL::GlFormatConvert(
+        rgb24.data(), Format::IMAGE_FORMAT_RGB24, width, height,
+        nv12FromRgb24.data(), Format::IMAGE_FORMAT_NV12))
+        << ImageGL::GlFormatLastError();
+    EXPECT_EQ(nv12, nv12FromRgb24);
+}
+
+TEST(GlFormatTrans, RgbaToP010)
+{
+    const int width = 16;
+    const int height = 8;
+    const auto rgba = MakeRedBlueRgb(width, height, 4);
+
+    const size_t size = ImageGL::GlFormatConvertOutputSize(
+        width, height, Format::IMAGE_FORMAT_P010);
+    ASSERT_EQ(static_cast<size_t>(width) * height * 3, size);
+
+    std::vector<unsigned char> p010(size, 0);
+    ASSERT_EQ(0, ImageGL::GlFormatConvert(
+        rgba.data(), Format::IMAGE_FORMAT_RGBA, width, height,
+        p010.data(), Format::IMAGE_FORMAT_P010))
+        << ImageGL::GlFormatLastError();
+
+    auto word = [&](size_t index) {
+        uint16_t value = 0;
+        std::memcpy(&value, p010.data() + index * 2, sizeof(value));
+        return value;
+    };
+
+    EXPECT_NEAR(326, word(0) >> 6, 2);
+    EXPECT_NEAR(326, word(width / 2 - 1) >> 6, 2);
+    EXPECT_NEAR(164, word(width / 2) >> 6, 2);
+
+    const size_t uvWordOffset = static_cast<size_t>(width) * height;
+    EXPECT_NEAR(361, word(uvWordOffset + 0) >> 6, 2);
+    EXPECT_NEAR(960, word(uvWordOffset + 1) >> 6, 2);
+    EXPECT_NEAR(960, word(uvWordOffset + 8) >> 6, 2);
+    EXPECT_NEAR(439, word(uvWordOffset + 9) >> 6, 2);
+}
+
+TEST(GlFormatTrans, RgbaToYuy2)
+{
+    const int width = 16;
+    const int height = 8;
+    const auto rgba = MakeRedBlueRgb(width, height, 4);
+
+    const size_t size = ImageGL::GlFormatConvertOutputSize(
+        width, height, Format::IMAGE_FORMAT_YUY2);
+    ASSERT_EQ(static_cast<size_t>(width) * height * 2, size);
+
+    std::vector<unsigned char> yuy2(size, 0);
+    ASSERT_EQ(0, ImageGL::GlFormatConvert(
+        rgba.data(), Format::IMAGE_FORMAT_RGBA, width, height,
+        yuy2.data(), Format::IMAGE_FORMAT_YUY2))
+        << ImageGL::GlFormatLastError();
+
+    EXPECT_NEAR(81, yuy2[0], 2);
+    EXPECT_NEAR(90, yuy2[1], 2);
+    EXPECT_NEAR(81, yuy2[2], 2);
+    EXPECT_NEAR(240, yuy2[3], 2);
+
+    EXPECT_NEAR(41, yuy2[16], 2);
+    EXPECT_NEAR(240, yuy2[17], 2);
+    EXPECT_NEAR(41, yuy2[18], 2);
+    EXPECT_NEAR(110, yuy2[19], 2);
+}
+
+TEST(GlFormatTrans, YuvRoundTripToRgba)
+{
+    const int width = 16;
+    const int height = 8;
+    const auto rgba = MakeRedBlueRgb(width, height, 4);
+    const auto decoded = [&](int format, const std::vector<unsigned char>& in) {
+        std::vector<unsigned char> out(rgba.size(), 0);
+        EXPECT_EQ(0, ImageGL::GlFormatConvert(
+            in.data(), format, width, height,
+            out.data(), Format::IMAGE_FORMAT_RGBA))
+            << ImageGL::GlFormatLastError();
+        return out;
+    };
+
+    const int formats[] = {
+        Format::IMAGE_FORMAT_NV12,
+        Format::IMAGE_FORMAT_P010,
+        Format::IMAGE_FORMAT_YUY2,
+    };
+    for (int format : formats) {
+        std::vector<unsigned char> encoded(
+            ImageGL::GlFormatConvertOutputSize(width, height, format), 0);
+        ASSERT_EQ(0, ImageGL::GlFormatConvert(
+            rgba.data(), Format::IMAGE_FORMAT_RGBA, width, height,
+            encoded.data(), format))
+            << ImageGL::GlFormatLastError();
+
+        const auto out = decoded(format, encoded);
+        EXPECT_NEAR(255, out[0], 3);
+        EXPECT_NEAR(0, out[1], 3);
+        EXPECT_NEAR(0, out[2], 3);
+        EXPECT_NEAR(255, out[3], 3);
+
+        const size_t blue = (static_cast<size_t>(height - 1) * width +
+                             width - 1) * 4;
+        EXPECT_NEAR(0, out[blue + 0], 3);
+        EXPECT_NEAR(0, out[blue + 1], 3);
+        EXPECT_NEAR(255, out[blue + 2], 3);
+        EXPECT_NEAR(255, out[blue + 3], 3);
+    }
+}
+
+TEST(GlFormatTrans, RejectsOddYuvDimensions)
+{
+    EXPECT_EQ(0u, ImageGL::GlFormatConvertOutputSize(
+        15, 8, Format::IMAGE_FORMAT_NV12));
+    EXPECT_EQ(0u, ImageGL::GlFormatConvertOutputSize(
+        16, 7, Format::IMAGE_FORMAT_NV12));
+    EXPECT_EQ(0u, ImageGL::GlFormatConvertOutputSize(
+        15, 7, Format::IMAGE_FORMAT_P010));
+    EXPECT_EQ(0u, ImageGL::GlFormatConvertOutputSize(
+        15, 8, Format::IMAGE_FORMAT_YUY2));
+    EXPECT_NE(0u, ImageGL::GlFormatConvertOutputSize(
+        16, 7, Format::IMAGE_FORMAT_YUY2));
+
+    std::vector<unsigned char> src(15 * 8 * 4, 0);
+    std::vector<unsigned char> dst(15 * 8 * 3 / 2, 0);
+    EXPECT_NE(0, ImageGL::GlFormatConvert(
+        src.data(), Format::IMAGE_FORMAT_RGBA, 15, 8,
+        dst.data(), Format::IMAGE_FORMAT_NV12));
 }

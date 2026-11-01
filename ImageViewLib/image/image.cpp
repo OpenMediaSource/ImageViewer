@@ -493,7 +493,8 @@ namespace Image
 #if 1
         // GPU-accelerated path: images > 1080p, supported src/dst pair, GL
         // context available. The GPU converter implements every source format
-        // it has a shader for, into RGBA/RGB24 destinations.
+        // it has a shader for into RGBA/RGB24, plus RGBA/RGB24 encoders for
+        // NV12/P010/YUY2 destinations.
         static constexpr long long k1080pThreshold = 1920LL * 1080;
         if (static_cast<long long>(width) * height > k1080pThreshold &&
             ImageGL::GlFormatConvertSupported(srcFormat, dstFormat))

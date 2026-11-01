@@ -1597,6 +1597,21 @@ const char conv_rgb24_to_rgba_content[] =
 const char conv_rgb565_to_rgba_content[] =
     "#version 330 core\nuniform usampler2D display;\nuniform vec2 res;\nin vec2 uv;\nlayout(location=0) out vec4 frag_col;\nvoid main() {\n    ivec2 coord = ivec2(gl_FragCoord.xy);\n    uvec2 texel = texelFetch(display, coord, 0).rg;\n    uint lo = texel.r; // byte 0\n    uint hi = texel.g; // byte 1\n    // RGB565 little-endian: byte0 = G2 G1 G0 B4 B3 B2 B1 B0, byte1 = R4 R3 R2 G3 G2 G1\n    uint r5 = (hi >> 3u) & 0x1Fu;\n    uint g6 = ((hi & 0x07u) << 3u) | ((lo >> 5u) & 0x07u);\n    uint b5 = lo & 0x1Fu;\n    float r = float(r5) / 31.0;\n    float g = float(g6) / 63.0;\n    float b = float(b5) / 31.0;\n    frag_col = vec4(r, g, b, 1.0);\n}\n";
 
+const char conv_rgb_to_nv12_uv_content[] =
+    "#version 330 core\nuniform sampler2D display;\nin vec2 uv;\nlayout(location=0) out vec4 frag_col;\nvoid main() {\n    // Half-resolution pass: bilinear sampling at the 2x2 block centre gives\n    // the chroma average.  R = U, G = V, matching the interleaved NV12 plane.\n    vec3 rgb = texture(display, uv).rgb;\n    float u = 128.0 + 224.0 * (-0.168736 * rgb.r - 0.331264 * rgb.g + 0.5 * rgb.b);\n    float v = 128.0 + 224.0 * (0.5 * rgb.r - 0.418688 * rgb.g - 0.081312 * rgb.b);\n    frag_col = vec4(clamp(u, 0.0, 255.0) / 255.0,\n                    clamp(v, 0.0, 255.0) / 255.0, 0.0, 1.0);\n}\n";
+
+const char conv_rgb_to_nv12_y_content[] =
+    "#version 330 core\nuniform sampler2D display;\nin vec2 uv;\nlayout(location=0) out vec4 frag_col;\nvoid main() {\n    // BT.601 limited-range luma.  The full-resolution pass writes Y into R.\n    vec3 rgb = texture(display, uv).rgb;\n    float y = 16.0 + 219.0 * (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b);\n    frag_col = vec4(clamp(y, 0.0, 255.0) / 255.0, 0.0, 0.0, 1.0);\n}\n";
+
+const char conv_rgb_to_p010_uv_content[] =
+    "#version 330 core\nuniform sampler2D display;\nin vec2 uv;\nlayout(location=0) out vec4 frag_col;\nvoid main() {\n    // P010 chroma pass: half resolution, U in R and V in G, each 10-bit\n    // sample left-shifted by six bits in its 16-bit container.\n    vec3 rgb = texture(display, uv).rgb;\n    float u = 512.0 + 896.0 * (-0.168736 * rgb.r - 0.331264 * rgb.g + 0.5 * rgb.b);\n    float v = 512.0 + 896.0 * (0.5 * rgb.r - 0.418688 * rgb.g - 0.081312 * rgb.b);\n    frag_col = vec4(clamp(u, 0.0, 1023.0) * 64.0 / 65535.0,\n                    clamp(v, 0.0, 1023.0) * 64.0 / 65535.0, 0.0, 1.0);\n}\n";
+
+const char conv_rgb_to_p010_y_content[] =
+    "#version 330 core\nuniform sampler2D display;\nin vec2 uv;\nlayout(location=0) out vec4 frag_col;\nvoid main() {\n    // P010 stores 10-bit BT.601 limited-range samples left-shifted by six\n    // bits in a 16-bit container.  The framebuffer is RGBA16, so the write is\n    // normalised by 65535 and the readback yields the shifted 16-bit word.\n    vec3 rgb = texture(display, uv).rgb;\n    float y = 64.0 + 876.0 * (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b);\n    float stored = clamp(y, 0.0, 1023.0) * 64.0;\n    frag_col = vec4(stored / 65535.0, 0.0, 0.0, 1.0);\n}\n";
+
+const char conv_rgb_to_yuy2_content[] =
+    "#version 330 core\nuniform sampler2D display;\nlayout(location=0) out vec4 frag_col;\nvoid main() {\n    // YUY2 (YUYV) packs two pixels into Y0 U Y1 V.  One output texel covers\n    // two source columns, so sample both pixels explicitly and average their\n    // chroma while keeping each luma sample separate.\n    ivec2 dst = ivec2(gl_FragCoord.xy);\n    vec3 rgb0 = texelFetch(display, ivec2(dst.x * 2, dst.y), 0).rgb;\n    vec3 rgb1 = texelFetch(display, ivec2(dst.x * 2 + 1, dst.y), 0).rgb;\n    vec3 rgb = (rgb0 + rgb1) * 0.5;\n\n    float y0 = 16.0 + 219.0 * (0.299 * rgb0.r + 0.587 * rgb0.g + 0.114 * rgb0.b);\n    float y1 = 16.0 + 219.0 * (0.299 * rgb1.r + 0.587 * rgb1.g + 0.114 * rgb1.b);\n    float u = 128.0 + 224.0 * (-0.168736 * rgb.r - 0.331264 * rgb.g + 0.5 * rgb.b);\n    float v = 128.0 + 224.0 * (0.5 * rgb.r - 0.418688 * rgb.g - 0.081312 * rgb.b);\n\n    frag_col = vec4(clamp(y0, 0.0, 255.0) / 255.0,\n                    clamp(u, 0.0, 255.0) / 255.0,\n                    clamp(y1, 0.0, 255.0) / 255.0,\n                    clamp(v, 0.0, 255.0) / 255.0);\n}\n";
+
 const char conv_rgbp_to_rgba_content[] =
     "#version 330 core\nuniform sampler2D uRtex;\nuniform sampler2D uGtex;\nuniform sampler2D uBtex;\nuniform vec2 res;\nin vec2 uv;\nlayout(location=0) out vec4 frag_col;\nvoid main() {\n    float r = texture(uRtex, uv).r;\n    float g = texture(uGtex, uv).r;\n    float b = texture(uBtex, uv).r;\n    frag_col = vec4(r, g, b, 1.0);\n}\n";
 
@@ -1813,6 +1828,11 @@ const ShaderStringEntry shader_string_entries[] = {
     { "conv/p208_to_rgba.frag", "p208_to_rgba.frag", conv_p208_to_rgba_content },
     { "conv/rgb24_to_rgba.frag", "rgb24_to_rgba.frag", conv_rgb24_to_rgba_content },
     { "conv/rgb565_to_rgba.frag", "rgb565_to_rgba.frag", conv_rgb565_to_rgba_content },
+    { "conv/rgb_to_nv12_uv.frag", "rgb_to_nv12_uv.frag", conv_rgb_to_nv12_uv_content },
+    { "conv/rgb_to_nv12_y.frag", "rgb_to_nv12_y.frag", conv_rgb_to_nv12_y_content },
+    { "conv/rgb_to_p010_uv.frag", "rgb_to_p010_uv.frag", conv_rgb_to_p010_uv_content },
+    { "conv/rgb_to_p010_y.frag", "rgb_to_p010_y.frag", conv_rgb_to_p010_y_content },
+    { "conv/rgb_to_yuy2.frag", "rgb_to_yuy2.frag", conv_rgb_to_yuy2_content },
     { "conv/rgbp_to_rgba.frag", "rgbp_to_rgba.frag", conv_rgbp_to_rgba_content },
     { "conv/vyuy_to_rgba.frag", "vyuy_to_rgba.frag", conv_vyuy_to_rgba_content },
     { "conv/y16_to_rgba.frag", "y16_to_rgba.frag", conv_y16_to_rgba_content },

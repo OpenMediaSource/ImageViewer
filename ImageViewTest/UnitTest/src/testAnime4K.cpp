@@ -722,6 +722,9 @@ TEST(FormatConverter, OutputSizeAndSupportedMatrix)
     EXPECT_EQ(GlFormatConvertOutputSize(4, 3, IMAGE_FORMAT_RGBA), 48u);
     EXPECT_EQ(GlFormatConvertOutputSize(4, 3, IMAGE_FORMAT_RGB24), 36u);
     EXPECT_EQ(GlFormatConvertOutputSize(4, 3, IMAGE_FORMAT_NV12), 0u);
+    EXPECT_EQ(GlFormatConvertOutputSize(4, 4, IMAGE_FORMAT_NV12), 24u);
+    EXPECT_EQ(GlFormatConvertOutputSize(4, 4, IMAGE_FORMAT_P010), 48u);
+    EXPECT_EQ(GlFormatConvertOutputSize(4, 3, IMAGE_FORMAT_YUY2), 24u);
     EXPECT_EQ(GlFormatConvertOutputSize(0, 3, IMAGE_FORMAT_RGBA), 0u);
     EXPECT_EQ(GlFormatConvertOutputSize(4, -1, IMAGE_FORMAT_RGBA), 0u);
 
@@ -730,7 +733,11 @@ TEST(FormatConverter, OutputSizeAndSupportedMatrix)
                                          IMAGE_FORMAT_RGBA));
     EXPECT_TRUE(GlFormatConvertSupported(IMAGE_FORMAT_NV12,
                                          IMAGE_FORMAT_RGB24));
-    // YUV/half-planar destinations are not implemented yet.
+    // YUV destinations accept only RGBA/RGB24 sources.
+    EXPECT_TRUE(GlFormatConvertSupported(IMAGE_FORMAT_RGBA,
+                                         IMAGE_FORMAT_NV12));
+    EXPECT_TRUE(GlFormatConvertSupported(IMAGE_FORMAT_RGB24,
+                                         IMAGE_FORMAT_P010));
     EXPECT_FALSE(GlFormatConvertSupported(IMAGE_FORMAT_BGR24,
                                           IMAGE_FORMAT_NV12));
     EXPECT_FALSE(GlFormatConvertSupported(IMAGE_FORMAT_NV12,
@@ -748,13 +755,15 @@ TEST(FormatConverter, RejectsUnsupportedDestination)
     unsigned char dst[8] = { 0 };
 
     EXPECT_EQ(GlFormatConvert(src, IMAGE_FORMAT_RGBA, 1, 1, dst,
-                              IMAGE_FORMAT_NV12), -1);
+                              IMAGE_FORMAT_BGR24), -1);
     EXPECT_NE(std::string(GlFormatLastError()).find("destination"),
               std::string::npos);
-    EXPECT_EQ(GlFormatConvert(src, IMAGE_FORMAT_RGBA, 1, 1, dst,
-                              IMAGE_FORMAT_P010), -1);
-    EXPECT_EQ(GlFormatConvert(src, IMAGE_FORMAT_RGBA, 1, 1, dst,
-                              IMAGE_FORMAT_YUY2), -1);
+
+    // YUV destinations reject unsupported sources before any GL work.
+    EXPECT_EQ(GlFormatConvert(src, IMAGE_FORMAT_NV12, 2, 2, dst,
+                              IMAGE_FORMAT_NV12), -1);
+    EXPECT_NE(std::string(GlFormatLastError()).find("source"),
+              std::string::npos);
 
     // Invalid arguments.
     EXPECT_EQ(GlFormatConvert(nullptr, IMAGE_FORMAT_RGBA, 1, 1, dst,
