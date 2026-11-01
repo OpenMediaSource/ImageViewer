@@ -2582,8 +2582,14 @@ namespace Application
         const bool hasSource = !imgCtx->image.Empty();
         int effectiveFormat = imgCtx->scaleFormat != 0
             ? imgCtx->scaleFormat : imgCtx->format;
+        if (imgCtx->scaleFactorIndex < 0
+            || imgCtx->scaleFactorIndex >= kScaleFactorCount)
+        {
+            imgCtx->scaleFactorIndex = 0;
+        }
         std::string outPath = BuildImageScaleOutputPath(imgCtx->path,
-            imgCtx->scaleOutDir, effectiveFormat, imgCtx->scaleFactor);
+            imgCtx->scaleOutDir, effectiveFormat,
+            kScaleFactors[imgCtx->scaleFactorIndex]);
 
         // ---- Settings ----
         ImGui::SeparatorText(_T("Scale Settings"));
@@ -2602,24 +2608,17 @@ namespace Application
             ImGui::TextUnformatted(_T("Factor"));
             ImGui::TableSetColumnIndex(1);
             {
-                const char* factorNames[] = { "2x", "4x" };
-                static_assert(IM_COUNTOF(factorNames) == kScaleFactorCount,
-                    "factor names must match kScaleFactors");
-                int factorIdx = 0;
+                if (imgCtx->scaleFactorIndex < 0
+                    || imgCtx->scaleFactorIndex >= kScaleFactorCount)
+                {
+                    imgCtx->scaleFactorIndex = 0;
+                }
+                const char* factorNames[kScaleFactorCount];
                 for (int i = 0; i < kScaleFactorCount; ++i)
-                {
-                    if (kScaleFactors[i] == imgCtx->scaleFactor)
-                    {
-                        factorIdx = i;
-                        break;
-                    }
-                }
+                    factorNames[i] = kScaleFactors[i].label;
                 ImGui::SetNextItemWidth(-1.0f);
-                if (ImGui::Combo("##scaleFactor", &factorIdx, factorNames,
-                    kScaleFactorCount))
-                {
-                    imgCtx->scaleFactor = kScaleFactors[factorIdx];
-                }
+                ImGui::Combo("##scaleFactor", &imgCtx->scaleFactorIndex,
+                    factorNames, kScaleFactorCount);
             }
 
             ImGui::TableNextRow();
@@ -2628,13 +2627,27 @@ namespace Application
             ImGui::TextUnformatted(_T("Target Size"));
             ImGui::TableSetColumnIndex(1);
             {
-                char targetBuf[64];
-                snprintf(targetBuf, sizeof(targetBuf), "%d x %d",
-                    imgCtx->width * imgCtx->scaleFactor,
-                    imgCtx->height * imgCtx->scaleFactor);
-                ImGui::PushStyleColor(ImGuiCol_Text, mutedColor);
-                ImGui::TextUnformatted(targetBuf);
-                ImGui::PopStyleColor();
+                const ScaleFactor& factor =
+                    kScaleFactors[imgCtx->scaleFactorIndex];
+                int targetW = 0;
+                int targetH = 0;
+                if (ComputeScaleTargetSize(imgCtx->width, imgCtx->height,
+                    factor.num, factor.den, targetW, targetH))
+                {
+                    char targetBuf[64];
+                    snprintf(targetBuf, sizeof(targetBuf), "%d x %d",
+                        targetW, targetH);
+                    ImGui::PushStyleColor(ImGuiCol_Text, mutedColor);
+                    ImGui::TextUnformatted(targetBuf);
+                    ImGui::PopStyleColor();
+                }
+                else
+                {
+                    ImGui::PushStyleColor(ImGuiCol_Text,
+                        ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+                    ImGui::TextUnformatted(_T("Output size exceeds the limit"));
+                    ImGui::PopStyleColor();
+                }
             }
 
             ImGui::TableNextRow();
@@ -2758,7 +2771,8 @@ namespace Application
             effectiveFormat = imgCtx->scaleFormat != 0
                 ? imgCtx->scaleFormat : imgCtx->format;
             outPath = BuildImageScaleOutputPath(imgCtx->path,
-                imgCtx->scaleOutDir, effectiveFormat, imgCtx->scaleFactor);
+                imgCtx->scaleOutDir, effectiveFormat,
+                kScaleFactors[imgCtx->scaleFactorIndex]);
             ImGui::PushStyleColor(ImGuiCol_Text, mutedColor);
             ImGui::TextWrapped("%s", outPath.c_str());
             ImGui::PopStyleColor();
@@ -2784,12 +2798,13 @@ namespace Application
         ImGui::Spacing();
 
         // ---- Actions / progress ----
-        const long long dstW =
-            static_cast<long long>(imgCtx->width) * imgCtx->scaleFactor;
-        const long long dstH =
-            static_cast<long long>(imgCtx->height) * imgCtx->scaleFactor;
-        const bool sizeOk = dstW > 0 && dstH > 0
-            && dstW <= kMaxScaleDimension && dstH <= kMaxScaleDimension;
+        const ScaleFactor& activeFactor =
+            kScaleFactors[imgCtx->scaleFactorIndex];
+        int targetW = 0;
+        int targetH = 0;
+        const bool sizeOk = ComputeScaleTargetSize(imgCtx->width,
+            imgCtx->height, activeFactor.num, activeFactor.den,
+            targetW, targetH);
         const bool canStart = hasSource && !running && !imgCtx->isLoading
             && sizeOk;
         if (running)
@@ -2815,7 +2830,8 @@ namespace Application
                 settings.inputPath = imgCtx->path;
                 settings.outputDir = imgCtx->scaleOutDir;
                 settings.outputFormat = effectiveFormat;
-                settings.factor = imgCtx->scaleFactor;
+                settings.factorNum = activeFactor.num;
+                settings.factorDen = activeFactor.den;
 
                 Image::Mat src;
                 if (imgCtx->image.Format() == settings.outputFormat)

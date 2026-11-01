@@ -4,11 +4,12 @@
 // Single-image scale worker for the viewer's image window.
 //
 // The source Mat is snapshotted on the UI thread; the worker converts it to
-// RGBA and resizes it by an exact 2x/4x factor through the public
-// Image::ImScale API (the library decides between its GPU and CPU paths).
-// The result is converted to the requested output format and written next to
-// the source (or into the chosen output directory). The ImGui panel lives in
-// app.cpp and only reads job state / calls Start() / Cancel() / Join().
+// RGBA and resizes it by a rational factor (2x/4x upscale, 1/2x/1/4x
+// downscale) through the public Image::ImScale API (the library decides
+// between its GPU and CPU paths). The result is converted to the requested
+// output format and written next to the source (or into the chosen output
+// directory). The ImGui panel lives in app.cpp and only reads job state /
+// calls Start() / Cancel() / Join().
 
 #include <atomic>
 #include <mutex>
@@ -19,8 +20,23 @@
 
 namespace Application
 {
-    // Exact upscale factors supported by the panel.
-    constexpr const int kScaleFactors[] = { 2, 4 };
+    // Scale factors supported by the panel: upscale and downscale as exact
+    // rational numbers. "label" is shown in the factor combo; "suffix" is
+    // appended to the output file stem.
+    struct ScaleFactor
+    {
+        int num;
+        int den;
+        const char* label;
+        const char* suffix;
+    };
+
+    constexpr const ScaleFactor kScaleFactors[] = {
+        { 2, 1, "2x",   "_x2" },
+        { 4, 1, "4x",   "_x4" },
+        { 1, 2, "1/2x", "_half" },
+        { 1, 4, "1/4x", "_quarter" },
+    };
     constexpr const int kScaleFactorCount =
         static_cast<int>(sizeof(kScaleFactors) / sizeof(kScaleFactors[0]));
 
@@ -40,8 +56,9 @@ namespace Application
         std::string outputDir;
         // 0 = encode with the source's own format.
         int outputFormat = 0;
-        // Exact upscale factor (2 or 4).
-        int factor = 2;
+        // Rational scale factor (e.g. 2/1 upscales, 1/2 downscales).
+        int factorNum = 2;
+        int factorDen = 1;
     };
 
     struct ScaleResult
@@ -60,9 +77,16 @@ namespace Application
         int dstFormat = 0;
     };
 
-    // Pure helper (unit-testable).
+    // Pure helpers (unit-testable).
+    // Computes the scaled target size by rounding src * num/den per side and
+    // clamping to at least 1 pixel. Returns false when a dimension would
+    // exceed kMaxScaleDimension.
+    bool ComputeScaleTargetSize(int srcWidth, int srcHeight,
+        int factorNum, int factorDen, int& dstWidth, int& dstHeight);
+
     std::string BuildImageScaleOutputPath(const std::string& inputPath,
-        const std::string& outputDir, int outputFormat, int factor);
+        const std::string& outputDir, int outputFormat,
+        const ScaleFactor& factor);
 
     struct ScaleJob
     {

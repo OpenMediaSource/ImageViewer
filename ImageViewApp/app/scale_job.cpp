@@ -52,8 +52,30 @@ namespace Application
         }
     }
 
+    bool ComputeScaleTargetSize(int srcWidth, int srcHeight,
+        int factorNum, int factorDen, int& dstWidth, int& dstHeight)
+    {
+        dstWidth = 0;
+        dstHeight = 0;
+        if (srcWidth <= 0 || srcHeight <= 0
+            || factorNum <= 0 || factorDen <= 0)
+            return false;
+
+        const long long dstW64 = (static_cast<long long>(srcWidth)
+            * factorNum + factorDen / 2) / factorDen;
+        const long long dstH64 = (static_cast<long long>(srcHeight)
+            * factorNum + factorDen / 2) / factorDen;
+        if (dstW64 > kMaxScaleDimension || dstH64 > kMaxScaleDimension)
+            return false;
+
+        dstWidth = static_cast<int>(dstW64 > 1 ? dstW64 : 1);
+        dstHeight = static_cast<int>(dstH64 > 1 ? dstH64 : 1);
+        return true;
+    }
+
     std::string BuildImageScaleOutputPath(const std::string& inputPath,
-        const std::string& outputDir, int outputFormat, int factor)
+        const std::string& outputDir, int outputFormat,
+        const ScaleFactor& factor)
     {
         std::string directory = outputDir;
         if (directory.empty())
@@ -81,8 +103,7 @@ namespace Application
             extension.erase(extension.begin());
 
         return JoinDir(directory,
-            PathStem(inputPath) + "_x" + std::to_string(factor)
-                + "." + extension);
+            PathStem(inputPath) + factor.suffix + "." + extension);
     }
 
     ScaleResult ScaleJob::SnapshotResult()
@@ -187,7 +208,7 @@ namespace Application
             ? settings.outputFormat : srcFormat;
         const std::string outPath = BuildImageScaleOutputPath(
             settings.inputPath, settings.outputDir, outFormat,
-            settings.factor);
+            ScaleFactor{ settings.factorNum, settings.factorDen, "", "" });
 
         if (job->cancel_.load())
         {
@@ -214,11 +235,10 @@ namespace Application
             return;
         }
 
-        const long long dstW64 = static_cast<long long>(srcW)
-            * settings.factor;
-        const long long dstH64 = static_cast<long long>(srcH)
-            * settings.factor;
-        if (dstW64 > kMaxScaleDimension || dstH64 > kMaxScaleDimension)
+        int dstW = 0;
+        int dstH = 0;
+        if (!ComputeScaleTargetSize(srcW, srcH, settings.factorNum,
+            settings.factorDen, dstW, dstH))
         {
             job->Finish(SCALE_STATUS_FAILED, outPath,
                 _T("Output size exceeds the limit"), srcW, srcH, 0, 0,
@@ -227,8 +247,6 @@ namespace Application
             job->completed_ = true;
             return;
         }
-        const int dstW = static_cast<int>(dstW64);
-        const int dstH = static_cast<int>(dstH64);
 
         if (job->cancel_.load())
         {
@@ -319,9 +337,9 @@ namespace Application
 
         job->Finish(SCALE_STATUS_SUCCESS, outPath, std::string(),
             srcW, srcH, dstW, dstH, srcFormat, outFormat);
-        LOGI("scale: %s %dx%d x%d -> %s",
-            settings.inputPath.c_str(), srcW, srcH, settings.factor,
-            outPath.c_str());
+        LOGI("scale: %s %dx%d x%d/%d -> %s",
+            settings.inputPath.c_str(), srcW, srcH, settings.factorNum,
+            settings.factorDen, outPath.c_str());
         job->running_ = false;
         job->completed_ = true;
     }
