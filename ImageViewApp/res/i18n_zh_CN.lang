@@ -267,3 +267,22 @@ Restore Result=修复结果
 Restored: %d x %d=修复完成: %d x %d
 Output Size: %d x %d=输出尺寸: %d x %d
 Texture Budget (MB)=纹理预算（MB）
+
+# ---- Image Denoise ----
+Denoise=去噪
+Denoise Window=去噪窗口
+Denoise Settings=去噪设置
+Algorithm=算法
+Average=均值
+Median=中值
+Gaussian=高斯
+Browse##denoiseOutDir=浏览
+Start Denoise=开始去噪
+Denoising...=正在去噪...
+Denoise Result=去噪结果
+No denoise yet=尚无去噪结果
+Denoised to: %s=已去噪到: %s
+Denoise failed: %s=去噪失败: %s
+Denoise cancelled=去噪已取消
+Denoise failed=去噪失败
+Failed to convert denoised image=转换去噪后图像失败

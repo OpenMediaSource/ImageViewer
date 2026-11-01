@@ -10,6 +10,7 @@
 #include "i18n.h"
 
 #include "imagedefines.h"
+#include "imagepixel.h"
 #include "imageprocess.h"
 #include "imageutils.h"
 #include "log.h"
@@ -81,6 +82,29 @@ namespace Application
         return img;
     }
 
+    // CPU ImConvertFormat has no grayscale<->RGB branch (the GPU converter
+    // does, but only above 1080p). Expanding Y8/Y800/Y16 to RGBA keeps
+    // grayscale raw inputs usable for normal-format output (PNG/JPEG/...).
+    static void ExpandGrayToRgba(Image::Mat& src, Image::Mat& dst)
+    {
+        const int width = src.Cols();
+        const int height = src.Rows();
+        Pixel::PixPos pos;
+        Pixel::PixValue value;
+        for (int y = 0; y < height; ++y)
+        {
+            pos.y = static_cast<unsigned int>(y);
+            for (int x = 0; x < width; ++x)
+            {
+                pos.x = static_cast<unsigned int>(x);
+                Pixel::GetPixValueByFormat(src.Data(), width, height, value,
+                    pos, src.Format());
+                Pixel::SetPixValueByFormat(dst.Data(), width, height, value,
+                    pos, dst.Format());
+            }
+        }
+    }
+
     Image::Mat ConvertImageMat(Image::Mat& src, int dstFormat,
         int& errorCode, std::string& errorMessage)
     {
@@ -112,6 +136,12 @@ namespace Application
             static_cast<Format::ImgFormat>(convertFormat));
         int ret = Image::ImConvertFormat(src.Cols(), src.Rows(), src.Format(),
             src.Data(), convertFormat, dst.Data());
+        if (ret != 0 && Format::IsGRAYFormat(src.Format()) &&
+            convertFormat == Format::IMAGE_FORMAT_RGBA)
+        {
+            ExpandGrayToRgba(src, dst);
+            ret = IMAGE_ERROR_OK;
+        }
         if (ret != 0)
         {
             errorCode = ret;

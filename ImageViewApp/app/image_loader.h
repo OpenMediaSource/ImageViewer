@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "image_job.h"                        // shared read/convert/write core
+#include "denoise_job.h"                      // per-image denoise worker
 #include "imgui_impl_opengl3_loader.h"        // GLuint
 #include "image.h"                            // Image::Mat
 #include "imageformat.h"                      // Format::IMAGE_FORMAT_*
@@ -108,6 +109,7 @@ namespace Application
         bool ctrlWindowOpen;
         bool hexWindowOpen;
         bool formatTransOpen;
+        bool denoiseOpen;
         //window initial position (cascaded to avoid overlap)
         ImVec2 initialPos;
         ImVec2 initialSize;
@@ -130,6 +132,13 @@ namespace Application
         FmtTransJob fmtTrans;
         FmtTransResult fmtTransResult;
         std::vector<int> supportedFormats;
+
+        // Per-image denoise settings and worker (Operation > Denoise).
+        DenoiseJob denoise;
+        DenoiseResult denoiseResult;
+        int denoiseAlgorithm = DENOISE_ALGO_AVERAGE;
+        int denoiseFormat = 0;  // 0 = same as source
+        std::string denoiseOutDir;
 
         ~ImageContext()
         {
