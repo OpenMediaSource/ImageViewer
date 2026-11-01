@@ -2589,26 +2589,12 @@ namespace Application
         ImGui::SeparatorText(_T("Scale Settings"));
         ImGui::BeginDisabled(running);
 
-        if (imgCtx->scalePresetIndex < 0
-            || imgCtx->scalePresetIndex >= kScalePresetCount)
-        {
-            imgCtx->scalePresetIndex = 0;
-        }
         if (ImGui::BeginTable("##scaleSettings", 2,
             ImGuiTableFlags_SizingFixedFit))
         {
             ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed,
                 92.0f);
             ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthStretch);
-
-            ImGui::TableNextRow();
-            ImGui::TableSetColumnIndex(0);
-            ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted(_T("Preset"));
-            ImGui::TableSetColumnIndex(1);
-            ImGui::SetNextItemWidth(-1.0f);
-            ImGui::Combo("##scalePreset", &imgCtx->scalePresetIndex,
-                kScalePresetNames, kScalePresetCount);
 
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
@@ -2829,7 +2815,6 @@ namespace Application
                 settings.inputPath = imgCtx->path;
                 settings.outputDir = imgCtx->scaleOutDir;
                 settings.outputFormat = effectiveFormat;
-                settings.presetIndex = imgCtx->scalePresetIndex;
                 settings.factor = imgCtx->scaleFactor;
 
                 Image::Mat src;
@@ -2916,14 +2901,6 @@ namespace Application
                 ImGui::TextUnformatted(_T("Size"));
                 ImGui::TableSetColumnIndex(1);
                 ImGui::TextUnformatted(sizeBuf);
-
-                ImGui::TableNextRow();
-                ImGui::TableSetColumnIndex(0);
-                ImGui::AlignTextToFramePadding();
-                ImGui::TextUnformatted(_T("Backend"));
-                ImGui::TableSetColumnIndex(1);
-                ImGui::TextUnformatted(result.usedGpu
-                    ? _T("Anime4K (GPU)") : _T("CPU (Bicubic)"));
 
                 ImGui::TableNextRow();
                 ImGui::TableSetColumnIndex(0);

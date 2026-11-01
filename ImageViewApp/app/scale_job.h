@@ -4,12 +4,11 @@
 // Single-image scale worker for the viewer's image window.
 //
 // The source Mat is snapshotted on the UI thread; the worker converts it to
-// RGBA and upscales it by an exact 2x/4x factor with the Anime4K GlScale
-// pipeline (GPU). When the GPU pipeline is unavailable the job falls back to
-// a CPU bicubic resize of the same target size. The result is converted to
-// the requested output format and written next to the source (or into the
-// chosen output directory). The ImGui panel lives in app.cpp and only reads
-// job state / calls Start() / Cancel() / Join().
+// RGBA and resizes it by an exact 2x/4x factor through the public
+// Image::ImScale API (the library decides between its GPU and CPU paths).
+// The result is converted to the requested output format and written next to
+// the source (or into the chosen output directory). The ImGui panel lives in
+// app.cpp and only reads job state / calls Start() / Cancel() / Join().
 
 #include <atomic>
 #include <mutex>
@@ -20,15 +19,7 @@
 
 namespace Application
 {
-    // Anime4K presets accepted by ImageGL::GlScaleConfigure.
-    constexpr const char* kScalePresetNames[] = {
-        "hq-a", "hq-b", "hq-c", "hq-d",
-        "fast-a", "fast-b", "fast-c", "fast-d"
-    };
-    constexpr const int kScalePresetCount =
-        static_cast<int>(sizeof(kScalePresetNames) / sizeof(kScalePresetNames[0]));
-
-    // Exact upscale factors supported by the Anime4K pipeline.
+    // Exact upscale factors supported by the panel.
     constexpr const int kScaleFactors[] = { 2, 4 };
     constexpr const int kScaleFactorCount =
         static_cast<int>(sizeof(kScaleFactors) / sizeof(kScaleFactors[0]));
@@ -49,8 +40,6 @@ namespace Application
         std::string outputDir;
         // 0 = encode with the source's own format.
         int outputFormat = 0;
-        // Index into kScalePresetNames.
-        int presetIndex = 0;
         // Exact upscale factor (2 or 4).
         int factor = 2;
     };
@@ -69,9 +58,6 @@ namespace Application
         int dstHeight = 0;
         int srcFormat = 0;
         int dstFormat = 0;
-        // True when the Anime4K GPU pipeline produced the result; false when
-        // the CPU bicubic fallback was used.
-        bool usedGpu = false;
     };
 
     // Pure helper (unit-testable).
@@ -113,7 +99,7 @@ namespace Application
         void SetPhase(const std::string& key, int progress);
         void Finish(ScaleStatus status, std::string outputPath,
             std::string errorMessage, int srcW, int srcH, int dstW, int dstH,
-            int srcFormat, int dstFormat, bool usedGpu);
+            int srcFormat, int dstFormat);
         static void Run(ScaleJob* job, ScaleSettings settings,
             Image::Mat src, int srcFormat);
     };

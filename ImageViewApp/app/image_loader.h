@@ -145,7 +145,6 @@ namespace Application
         // Per-image scale settings and worker (Operation > Scale).
         ScaleJob scale;
         ScaleResult scaleResult;
-        int scalePresetIndex = 0;   // index into kScalePresetNames
         int scaleFactor = 2;        // exact upscale factor (2 or 4)
         int scaleFormat = 0;        // 0 = same as source
         std::string scaleOutDir;

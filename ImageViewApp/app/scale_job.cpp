@@ -5,30 +5,15 @@
 #include "image_job.h"
 #include "i18n.h"
 
-#include "glscale.h"
 #include "imagedefines.h"
 #include "imageformat.h"
-#include "imageprocess.h"
 #include "imageutils.h"
 #include "log.h"
-
-#include <algorithm>
-#include <exception>
 
 namespace Application
 {
     namespace
     {
-        // Restores the global Anime4K configuration (disabled by default) so
-        // other GPU paths are unaffected after the job finishes.
-        struct GlScaleConfigGuard
-        {
-            ~GlScaleConfigGuard()
-            {
-                ImageGL::GlScaleResetConfig();
-            }
-        };
-
         std::string JoinDir(const std::string& directory,
             const std::string& name)
         {
@@ -64,34 +49,6 @@ namespace Application
             if (extension.front() == '.')
                 extension.erase(extension.begin());
             return extension;
-        }
-
-        Image::Mat ScaleRgbaBicubic(Image::Mat& src,
-            int dstWidth, int dstHeight)
-        {
-            Image::Mat result(dstWidth, dstHeight,
-                static_cast<Format::ImgFormat>(Format::IMAGE_FORMAT_RGBA));
-            if (result.Empty())
-                return result;
-
-            ImageProcess::ImageBufferView srcView;
-            srcView.data = src.Data();
-            srcView.width = src.Cols();
-            srcView.height = src.Rows();
-            srcView.format = src.Format();
-
-            ImageProcess::ImageBufferView dstView;
-            dstView.data = result.Data();
-            dstView.width = dstWidth;
-            dstView.height = dstHeight;
-            dstView.format = Format::IMAGE_FORMAT_RGBA;
-
-            ImageProcess::ScaleOptions options;
-            options.borderMode = ImageProcess::BorderMode::Clamp;
-            options.interpolation = ImageProcess::Interpolation::Bicubic;
-            if (ImageProcess::ScaleImage(srcView, dstView, options) != 0)
-                return Image::Mat();
-            return result;
         }
     }
 
@@ -146,7 +103,7 @@ namespace Application
 
     void ScaleJob::Finish(ScaleStatus status, std::string outputPath,
         std::string errorMessage, int srcW, int srcH, int dstW, int dstH,
-        int srcFormat, int dstFormat, bool usedGpu)
+        int srcFormat, int dstFormat)
     {
         std::lock_guard<std::mutex> lock(resultMutex_);
         result_.status = status;
@@ -160,7 +117,6 @@ namespace Application
         result_.dstHeight = dstH;
         result_.srcFormat = srcFormat;
         result_.dstFormat = dstFormat;
-        result_.usedGpu = usedGpu;
     }
 
     void ScaleJob::Start(const ScaleSettings& settings, Image::Mat src,
@@ -216,13 +172,10 @@ namespace Application
     void ScaleJob::Run(ScaleJob* job, ScaleSettings settings,
         Image::Mat src, int srcFormat)
     {
-        GlScaleConfigGuard configGuard;
-
         if (src.Empty() || srcFormat == 0)
         {
             job->Finish(SCALE_STATUS_FAILED, std::string(),
-                _T("Source image is not available"), 0, 0, 0, 0, srcFormat, 0,
-                false);
+                _T("Source image is not available"), 0, 0, 0, 0, srcFormat, 0);
             job->running_ = false;
             job->completed_ = true;
             return;
@@ -239,8 +192,7 @@ namespace Application
         if (job->cancel_.load())
         {
             job->Finish(SCALE_STATUS_CANCELLED, std::string(),
-                _T("Cancelled"), srcW, srcH, 0, 0, srcFormat, outFormat,
-                false);
+                _T("Cancelled"), srcW, srcH, 0, 0, srcFormat, outFormat);
             job->running_ = false;
             job->completed_ = true;
             return;
@@ -256,7 +208,7 @@ namespace Application
             job->Finish(SCALE_STATUS_FAILED, outPath,
                 errorMessage.empty()
                     ? _T("Failed to convert source image") : errorMessage,
-                srcW, srcH, 0, 0, srcFormat, outFormat, false);
+                srcW, srcH, 0, 0, srcFormat, outFormat);
             job->running_ = false;
             job->completed_ = true;
             return;
@@ -270,7 +222,7 @@ namespace Application
         {
             job->Finish(SCALE_STATUS_FAILED, outPath,
                 _T("Output size exceeds the limit"), srcW, srcH, 0, 0,
-                srcFormat, outFormat, false);
+                srcFormat, outFormat);
             job->running_ = false;
             job->completed_ = true;
             return;
@@ -278,57 +230,32 @@ namespace Application
         const int dstW = static_cast<int>(dstW64);
         const int dstH = static_cast<int>(dstH64);
 
-        Image::Mat output;
-        bool usedGpu = false;
         if (job->cancel_.load())
         {
             job->Finish(SCALE_STATUS_CANCELLED, std::string(),
                 _T("Cancelled"), srcW, srcH, dstW, dstH, srcFormat,
-                outFormat, false);
+                outFormat);
             job->running_ = false;
             job->completed_ = true;
             return;
         }
 
+        // Public API only: Image::ImScale picks its GPU or CPU path
+        // internally and falls back to CPU bicubic on GPU failure.
         job->SetPhase("Scaling...", 45);
-        ImageGL::GlScaleConfig config = {};
-        config.struct_size = static_cast<int>(sizeof(config));
-        config.enabled = 1;
-        config.preset = kScalePresetNames[std::min(std::max(
-            settings.presetIndex, 0), kScalePresetCount - 1)];
-        config.chain = nullptr;
-        config.backend = ImageGL::GL_GPU_BACKEND_AUTO;
-        config.allow_approximate = 0;
-        config.max_texture_mb = 0;
-        config.debug_log = 0;
-        if (ImageGL::GlScaleConfigure(&config) == 0
-            && ImageGL::GlScaleIsAvailable())
+        Image::Mat output(dstW, dstH,
+            static_cast<Format::ImgFormat>(Format::IMAGE_FORMAT_RGBA));
+        if (output.Empty()
+            || Image::ImScale(srcW, srcH, rgba.Data(), dstW, dstH,
+                Format::IMAGE_FORMAT_RGBA, output.Data()) != 0)
         {
-            Image::Mat dst(dstW, dstH,
-                static_cast<Format::ImgFormat>(Format::IMAGE_FORMAT_RGBA));
-            if (!dst.Empty()
-                && ImageGL::GlScale(rgba.Data(), srcW, srcH, dst.Data(),
-                    dstW, dstH) == 0)
-            {
-                output = dst;
-                usedGpu = true;
-            }
-            else
-            {
-                LOGE("scale: GlScale failed for %s, falling back to CPU",
-                    outPath.c_str());
-            }
-        }
-        if (output.Empty())
-        {
-            output = ScaleRgbaBicubic(rgba, dstW, dstH);
-            usedGpu = false;
+            output = Image::Mat();
         }
         if (output.Empty())
         {
             job->Finish(SCALE_STATUS_FAILED, outPath,
                 _T("Image scaling failed"), srcW, srcH, dstW, dstH,
-                srcFormat, outFormat, false);
+                srcFormat, outFormat);
             job->running_ = false;
             job->completed_ = true;
             return;
@@ -338,7 +265,7 @@ namespace Application
         {
             job->Finish(SCALE_STATUS_CANCELLED, std::string(),
                 _T("Cancelled"), srcW, srcH, dstW, dstH, srcFormat,
-                outFormat, usedGpu);
+                outFormat);
             job->running_ = false;
             job->completed_ = true;
             return;
@@ -356,7 +283,7 @@ namespace Application
                     errorMessage.empty()
                         ? _T("Failed to convert scaled image")
                         : errorMessage,
-                    srcW, srcH, dstW, dstH, srcFormat, outFormat, usedGpu);
+                    srcW, srcH, dstW, dstH, srcFormat, outFormat);
                 job->running_ = false;
                 job->completed_ = true;
                 return;
@@ -367,7 +294,7 @@ namespace Application
         {
             job->Finish(SCALE_STATUS_CANCELLED, std::string(),
                 _T("Cancelled"), srcW, srcH, dstW, dstH, srcFormat,
-                outFormat, usedGpu);
+                outFormat);
             job->running_ = false;
             job->completed_ = true;
             return;
@@ -382,7 +309,7 @@ namespace Application
             job->Finish(SCALE_STATUS_FAILED, outPath,
                 errorMessage.empty()
                     ? _T("Failed to write output image") : errorMessage,
-                srcW, srcH, dstW, dstH, srcFormat, outFormat, usedGpu);
+                srcW, srcH, dstW, dstH, srcFormat, outFormat);
             LOGE("scale: write failed %s (%d %s)", outPath.c_str(),
                 errorCode, errorMessage.c_str());
             job->running_ = false;
@@ -391,10 +318,10 @@ namespace Application
         }
 
         job->Finish(SCALE_STATUS_SUCCESS, outPath, std::string(),
-            srcW, srcH, dstW, dstH, srcFormat, outFormat, usedGpu);
-        LOGI("scale: %s %dx%d x%d (%s) -> %s",
+            srcW, srcH, dstW, dstH, srcFormat, outFormat);
+        LOGI("scale: %s %dx%d x%d -> %s",
             settings.inputPath.c_str(), srcW, srcH, settings.factor,
-            usedGpu ? "gpu" : "cpu", outPath.c_str());
+            outPath.c_str());
         job->running_ = false;
         job->completed_ = true;
     }
