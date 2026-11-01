@@ -286,3 +286,20 @@ Denoise failed: %s=去噪失败: %s
 Denoise cancelled=去噪已取消
 Denoise failed=去噪失败
 Failed to convert denoised image=转换去噪后图像失败
+
+# ---- Image Scale ----
+Scale=缩放
+Scale Window=缩放窗口
+Factor=倍率
+Target Size=目标尺寸
+Browse##scaleOutDir=浏览
+Scaling...=正在缩放...
+No scale yet=尚无缩放结果
+Backend=后端
+Anime4K (GPU)=Anime4K（GPU）
+CPU (Bicubic)=CPU（双三次）
+Scaled to: %s=已缩放到: %s
+Scale cancelled=缩放已取消
+Scale failed: %s=缩放失败: %s
+Output size exceeds the limit=输出尺寸超出限制
+Converting output...=正在转换输出...

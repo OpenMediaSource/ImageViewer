@@ -2502,6 +2502,470 @@ namespace Application
         ImGui::End();
     }
 
+    static void RenderScaleWindow(ImageContext* imgCtx)
+    {
+        ImVec2 frameSize = ImGui::GetMainViewport()->Size;
+        ImVec2 windowPos = ImVec2(frameSize.x * 0.60f, frameSize.y * 0.10f);
+        ImVec2 windowSize = ImVec2(540.0f, 560.0f);
+        if (windowPos.x + windowSize.x > frameSize.x)
+            windowPos.x = IM_MAX(20.0f, frameSize.x - windowSize.x - 20.0f);
+        if (windowPos.y + windowSize.y > frameSize.y)
+            windowPos.y = IM_MAX(20.0f, frameSize.y - windowSize.y - 20.0f);
+        ImGui::SetNextWindowPos(windowPos, ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize(windowSize, ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSizeConstraints(ImVec2(480.0f, 480.0f),
+            ImVec2(FLT_MAX, FLT_MAX));
+
+        char winBuf[160];
+        snprintf(winBuf, sizeof(winBuf), "%s - ImageID %d##scale%d",
+            _T("Scale Window"), imgCtx->imageID, imgCtx->imageID);
+        if (!ImGui::Begin(winBuf, &imgCtx->scaleOpen))
+        {
+            ImGui::End();
+            return;
+        }
+        IMGUI_APP_MARKER("Image/Scale");
+
+        const ImVec4 okColor(0.35f, 0.85f, 0.45f, 1.0f);
+        const ImVec4 errColor(0.95f, 0.35f, 0.35f, 1.0f);
+        const ImVec4 warnColor(1.0f, 0.75f, 0.20f, 1.0f);
+        const ImVec4 mutedColor =
+            ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+
+        // ---- Source ----
+        ImGui::SeparatorText(_T("Source"));
+        if (ImGui::BeginTable("##scaleSrc", 2,
+            ImGuiTableFlags_SizingFixedFit))
+        {
+            ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, 92.0f);
+            ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthStretch);
+
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("File"));
+            ImGui::TableSetColumnIndex(1);
+            ImGui::TextWrapped("%s",
+                ImageUtils::GetFileName(imgCtx->path).c_str());
+
+            char sizeBuf[64];
+            snprintf(sizeBuf, sizeof(sizeBuf), "%d x %d",
+                imgCtx->width, imgCtx->height);
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("Size"));
+            ImGui::TableSetColumnIndex(1);
+            ImGui::TextUnformatted(sizeBuf);
+
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("Format"));
+            ImGui::TableSetColumnIndex(1);
+            ImGui::TextUnformatted(
+                Format::MapFormatToString(imgCtx->format).c_str());
+
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("Channels"));
+            ImGui::TableSetColumnIndex(1);
+            ImGui::Text("%d", imgCtx->channels);
+
+            ImGui::EndTable();
+        }
+
+        ImGui::Spacing();
+
+        const bool running = imgCtx->scale.IsRunning();
+        const bool hasSource = !imgCtx->image.Empty();
+        int effectiveFormat = imgCtx->scaleFormat != 0
+            ? imgCtx->scaleFormat : imgCtx->format;
+        std::string outPath = BuildImageScaleOutputPath(imgCtx->path,
+            imgCtx->scaleOutDir, effectiveFormat, imgCtx->scaleFactor);
+
+        // ---- Settings ----
+        ImGui::SeparatorText(_T("Scale Settings"));
+        ImGui::BeginDisabled(running);
+
+        if (imgCtx->scalePresetIndex < 0
+            || imgCtx->scalePresetIndex >= kScalePresetCount)
+        {
+            imgCtx->scalePresetIndex = 0;
+        }
+        if (ImGui::BeginTable("##scaleSettings", 2,
+            ImGuiTableFlags_SizingFixedFit))
+        {
+            ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed,
+                92.0f);
+            ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthStretch);
+
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("Preset"));
+            ImGui::TableSetColumnIndex(1);
+            ImGui::SetNextItemWidth(-1.0f);
+            ImGui::Combo("##scalePreset", &imgCtx->scalePresetIndex,
+                kScalePresetNames, kScalePresetCount);
+
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("Factor"));
+            ImGui::TableSetColumnIndex(1);
+            {
+                const char* factorNames[] = { "2x", "4x" };
+                static_assert(IM_COUNTOF(factorNames) == kScaleFactorCount,
+                    "factor names must match kScaleFactors");
+                int factorIdx = 0;
+                for (int i = 0; i < kScaleFactorCount; ++i)
+                {
+                    if (kScaleFactors[i] == imgCtx->scaleFactor)
+                    {
+                        factorIdx = i;
+                        break;
+                    }
+                }
+                ImGui::SetNextItemWidth(-1.0f);
+                if (ImGui::Combo("##scaleFactor", &factorIdx, factorNames,
+                    kScaleFactorCount))
+                {
+                    imgCtx->scaleFactor = kScaleFactors[factorIdx];
+                }
+            }
+
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("Target Size"));
+            ImGui::TableSetColumnIndex(1);
+            {
+                char targetBuf[64];
+                snprintf(targetBuf, sizeof(targetBuf), "%d x %d",
+                    imgCtx->width * imgCtx->scaleFactor,
+                    imgCtx->height * imgCtx->scaleFactor);
+                ImGui::PushStyleColor(ImGuiCol_Text, mutedColor);
+                ImGui::TextUnformatted(targetBuf);
+                ImGui::PopStyleColor();
+            }
+
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("Output Format"));
+            ImGui::TableSetColumnIndex(1);
+            {
+                const std::vector<int>& writable = appContext.writableFormats;
+                const int itemCount = 1 + static_cast<int>(writable.size());
+                if (imgCtx->scaleFormat != 0)
+                {
+                    int found = -1;
+                    for (int i = 0; i < (int)writable.size(); ++i)
+                    {
+                        if (writable[static_cast<size_t>(i)]
+                            == imgCtx->scaleFormat)
+                        {
+                            found = i;
+                            break;
+                        }
+                    }
+                    if (found < 0)
+                        imgCtx->scaleFormat = 0;
+                }
+                int formatIdx = 0;
+                if (imgCtx->scaleFormat != 0)
+                {
+                    for (int i = 0; i < (int)writable.size(); ++i)
+                    {
+                        if (writable[static_cast<size_t>(i)]
+                            == imgCtx->scaleFormat)
+                        {
+                            formatIdx = i + 1;
+                            break;
+                        }
+                    }
+                }
+                std::string preview;
+                if (formatIdx <= 0)
+                    preview = _T("Same as source");
+                else
+                {
+                    const int format =
+                        writable[static_cast<size_t>(formatIdx - 1)];
+                    preview = Format::MapFormatToString(format)
+                        + FormatCapabilitySuffix(format);
+                }
+                ImGui::SetNextItemWidth(-1.0f);
+                if (ImGui::BeginCombo("##scaleFormat", preview.c_str()))
+                {
+                    for (int item = 0; item < itemCount; ++item)
+                    {
+                        const bool selected = formatIdx == item;
+                        std::string label;
+                        if (item == 0)
+                            label = _T("Same as source");
+                        else
+                        {
+                            const int format = writable[
+                                static_cast<size_t>(item - 1)];
+                            label = Format::MapFormatToString(format)
+                                + FormatCapabilitySuffix(format);
+                        }
+                        if (ImGui::Selectable(label.c_str(), selected))
+                        {
+                            imgCtx->scaleFormat = item == 0
+                                ? 0 : writable[static_cast<size_t>(item - 1)];
+                            formatIdx = item;
+                        }
+                        if (selected)
+                            ImGui::SetItemDefaultFocus();
+                    }
+                    ImGui::EndCombo();
+                }
+            }
+
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("Directory"));
+            ImGui::TableSetColumnIndex(1);
+            {
+                if (imgCtx->scaleOutDir.empty())
+                {
+                    imgCtx->scaleOutDir =
+                        GetDirectoryFromFilePath(imgCtx->path);
+                }
+                const float browseWidth = 96.0f;
+                char dirBuf[512];
+                snprintf(dirBuf, sizeof(dirBuf), "%s",
+                    imgCtx->scaleOutDir.c_str());
+                ImGui::SetNextItemWidth(
+                    -(browseWidth + ImGui::GetStyle().ItemSpacing.x));
+                ImGui::InputText("##scaleOutDir", dirBuf, sizeof(dirBuf),
+                    ImGuiInputTextFlags_ElideLeft);
+                if (ImGui::IsItemDeactivatedAfterEdit())
+                {
+                    imgCtx->scaleOutDir = FmtTransTrim(dirBuf);
+                }
+                ImGui::SameLine();
+                if (ImGui::Button(_T("Browse##scaleOutDir"),
+                    ImVec2(browseWidth, 0.0f)))
+                {
+                    char dlgKey[64];
+                    snprintf(dlgKey, sizeof(dlgKey), "ScaleDirDlg_%d",
+                        imgCtx->imageID);
+                    IGFD::FileDialogConfig config;
+                    config.path = imgCtx->scaleOutDir.empty()
+                        ? "." : imgCtx->scaleOutDir;
+                    ImGuiFileDialog::Instance()->OpenDialog(dlgKey,
+                        _T("Choose Directory"), nullptr, config);
+                }
+            }
+
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("Output"));
+            ImGui::TableSetColumnIndex(1);
+            effectiveFormat = imgCtx->scaleFormat != 0
+                ? imgCtx->scaleFormat : imgCtx->format;
+            outPath = BuildImageScaleOutputPath(imgCtx->path,
+                imgCtx->scaleOutDir, effectiveFormat, imgCtx->scaleFactor);
+            ImGui::PushStyleColor(ImGuiCol_Text, mutedColor);
+            ImGui::TextWrapped("%s", outPath.c_str());
+            ImGui::PopStyleColor();
+
+            ImGui::EndTable();
+        }
+        ImGui::EndDisabled();
+
+        char dlgKey[64];
+        snprintf(dlgKey, sizeof(dlgKey), "ScaleDirDlg_%d", imgCtx->imageID);
+        if (ImGuiFileDialog::Instance()->Display(dlgKey))
+        {
+            if (ImGuiFileDialog::Instance()->IsOk())
+            {
+                std::string dir =
+                    ImGuiFileDialog::Instance()->GetCurrentPath();
+                if (!dir.empty())
+                    imgCtx->scaleOutDir = dir;
+            }
+            ImGuiFileDialog::Instance()->Close();
+        }
+
+        ImGui::Spacing();
+
+        // ---- Actions / progress ----
+        const long long dstW =
+            static_cast<long long>(imgCtx->width) * imgCtx->scaleFactor;
+        const long long dstH =
+            static_cast<long long>(imgCtx->height) * imgCtx->scaleFactor;
+        const bool sizeOk = dstW > 0 && dstH > 0
+            && dstW <= kMaxScaleDimension && dstH <= kMaxScaleDimension;
+        const bool canStart = hasSource && !running && !imgCtx->isLoading
+            && sizeOk;
+        if (running)
+        {
+            ScaleResult progress = imgCtx->scale.SnapshotResult();
+            ImGui::ProgressBar(progress.progress / 100.0f,
+                ImVec2(ImGui::GetContentRegionAvail().x, 0.0f));
+            ImGui::TextColored(warnColor, "%s",
+                progress.phaseKey.empty()
+                    ? _T("Scaling...") : _T(progress.phaseKey.c_str()));
+            if (ImGui::Button(_T("Cancel")))
+                imgCtx->scale.Cancel();
+        }
+        else
+        {
+            ImGui::BeginDisabled(!canStart);
+            if (ImGui::Button(_T("Start Scale"), ImVec2(200.0f, 0.0f)))
+            {
+                // Pick the source Mat: an exact output-format match wins,
+                // then the decoded image for file formats / the original
+                // data for raw formats (same rule as Image Trans).
+                ScaleSettings settings;
+                settings.inputPath = imgCtx->path;
+                settings.outputDir = imgCtx->scaleOutDir;
+                settings.outputFormat = effectiveFormat;
+                settings.presetIndex = imgCtx->scalePresetIndex;
+                settings.factor = imgCtx->scaleFactor;
+
+                Image::Mat src;
+                if (imgCtx->image.Format() == settings.outputFormat)
+                    src = imgCtx->image;
+                else if (imgCtx->oriImage.Format() == settings.outputFormat)
+                    src = imgCtx->oriImage;
+                else if (Format::IsNormalFormat(imgCtx->format))
+                    src = imgCtx->image;
+                else
+                    src = imgCtx->oriImage;
+                if (src.Empty())
+                {
+                    src = imgCtx->image.Empty()
+                        ? imgCtx->oriImage : imgCtx->image;
+                }
+
+                if (src.Empty())
+                {
+                    AppNoticeMessage(_T("Failed"),
+                        _T("Source image is not available"),
+                        ImGuiToastType_Error, 3000);
+                }
+                else
+                {
+                    imgCtx->scaleResult = ScaleResult();
+                    imgCtx->scale.Start(settings, src, src.Format());
+                    LOGI("Scale started: %s -> %s\n",
+                        imgCtx->path.c_str(), outPath.c_str());
+                }
+            }
+            ImGui::EndDisabled();
+            if (!canStart && ImGui::IsItemHovered(
+                ImGuiHoveredFlags_AllowWhenDisabled))
+            {
+                if (!hasSource)
+                    ImGui::SetTooltip("%s",
+                        _T("Source image is not available"));
+                else if (imgCtx->isLoading)
+                    ImGui::SetTooltip("%s", _T("Image is still loading"));
+                else if (!sizeOk)
+                    ImGui::SetTooltip("%s",
+                        _T("Output size exceeds the limit"));
+            }
+        }
+
+        ImGui::Spacing();
+
+        // ---- Result ----
+        ImGui::SeparatorText(_T("Scale Result"));
+        const ScaleResult& result = imgCtx->scaleResult;
+        if (running)
+        {
+            ImGui::TextColored(warnColor, "%s", _T("Scaling..."));
+        }
+        else if (result.status == SCALE_STATUS_IDLE)
+        {
+            ImGui::TextColored(mutedColor, "%s", _T("No scale yet"));
+        }
+        else if (result.status == SCALE_STATUS_SUCCESS)
+        {
+            ImGui::TextColored(okColor, "%s", _T("Success"));
+            if (ImGui::BeginTable("##scaleResult", 2,
+                ImGuiTableFlags_SizingFixedFit))
+            {
+                ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed,
+                    92.0f);
+                ImGui::TableSetupColumn("",
+                    ImGuiTableColumnFlags_WidthStretch);
+
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextUnformatted(_T("Output"));
+                ImGui::TableSetColumnIndex(1);
+                ImGui::TextWrapped("%s", result.outputPath.c_str());
+
+                char sizeBuf[64];
+                snprintf(sizeBuf, sizeof(sizeBuf), "%d x %d",
+                    result.dstWidth, result.dstHeight);
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextUnformatted(_T("Size"));
+                ImGui::TableSetColumnIndex(1);
+                ImGui::TextUnformatted(sizeBuf);
+
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextUnformatted(_T("Backend"));
+                ImGui::TableSetColumnIndex(1);
+                ImGui::TextUnformatted(result.usedGpu
+                    ? _T("Anime4K (GPU)") : _T("CPU (Bicubic)"));
+
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextUnformatted(_T("Format"));
+                ImGui::TableSetColumnIndex(1);
+                ImGui::TextUnformatted(
+                    Format::MapFormatToString(result.dstFormat).c_str());
+
+                ImGui::EndTable();
+            }
+
+            if (ImGui::Button(_T("Copy Path")))
+                ImGui::SetClipboardText(result.outputPath.c_str());
+            ImGui::SameLine();
+            const bool openable = Format::IsNormalFormat(result.dstFormat)
+                && FileExists(result.outputPath);
+            ImGui::BeginDisabled(!openable);
+            if (ImGui::Button(_T("Open Result")))
+                OpenImageFile(&appContext, result.outputPath);
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            if (ImGui::Button(_T("Open Folder")))
+                FmtTransOpenFolder(
+                    GetDirectoryFromFilePath(result.outputPath));
+        }
+        else if (result.status == SCALE_STATUS_CANCELLED)
+        {
+            ImGui::TextColored(warnColor, "%s", _T("Cancelled"));
+        }
+        else if (result.status == SCALE_STATUS_FAILED)
+        {
+            ImGui::TextColored(errColor, "%s", _T("Failed"));
+            ImGui::TextWrapped("%s", result.errorMessage.empty()
+                ? _T("Unknown error") : result.errorMessage.c_str());
+            if (ImGui::Button(_T("Copy")))
+                ImGui::SetClipboardText(result.errorMessage.c_str());
+        }
+
+        ImGui::End();
+    }
+
     static void RenderImageWindow(ImageContext* imgCtx)
     {
         // Finalize a completed denoise job even when its panel is closed.
@@ -2529,6 +2993,36 @@ namespace Application
                     denoiseDone.errorMessage.empty()
                         ? _T("Unknown error")
                         : denoiseDone.errorMessage.c_str());
+                AppNoticeMessage(_T("Failed"), msg,
+                    ImGuiToastType_Error, 5000);
+            }
+        }
+
+        // Finalize a completed scale job even when its panel is closed.
+        ScaleResult scaleDone;
+        if (imgCtx->scale.Poll(scaleDone))
+        {
+            imgCtx->scaleResult = scaleDone;
+            char msg[600];
+            if (scaleDone.status == SCALE_STATUS_SUCCESS)
+            {
+                snprintf(msg, sizeof(msg), _T("Scaled to: %s"),
+                    scaleDone.outputPath.c_str());
+                AppNoticeMessage(_T("Success"), msg,
+                    ImGuiToastType_Success, 3000);
+            }
+            else if (scaleDone.status == SCALE_STATUS_CANCELLED)
+            {
+                AppNoticeMessage(_T("Cancelled"),
+                    _T("Scale cancelled"),
+                    ImGuiToastType_Info, 2000);
+            }
+            else if (scaleDone.status == SCALE_STATUS_FAILED)
+            {
+                snprintf(msg, sizeof(msg), _T("Scale failed: %s"),
+                    scaleDone.errorMessage.empty()
+                        ? _T("Unknown error")
+                        : scaleDone.errorMessage.c_str());
                 AppNoticeMessage(_T("Failed"), msg,
                     ImGuiToastType_Error, 5000);
             }
@@ -2712,6 +3206,7 @@ namespace Application
                     IMGUI_APP_MARKER("Menu/Operation");
                     ImGui::MenuItem(_T("Format Trans"), "", &imgCtx->formatTransOpen);
                     ImGui::MenuItem(_T("Denoise"), "", &imgCtx->denoiseOpen);
+                    ImGui::MenuItem(_T("Scale"), "", &imgCtx->scaleOpen);
                     ImGui::EndMenu();
                 }
                 RenderImageSettingMenu(imgCtx);
@@ -2826,6 +3321,9 @@ namespace Application
         }
         if (imgCtx->denoiseOpen) {
             RenderDenoiseWindow(imgCtx);
+        }
+        if (imgCtx->scaleOpen) {
+            RenderScaleWindow(imgCtx);
         }
 
     }

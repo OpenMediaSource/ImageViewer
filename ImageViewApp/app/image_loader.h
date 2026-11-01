@@ -9,6 +9,7 @@
 
 #include "image_job.h"                        // shared read/convert/write core
 #include "denoise_job.h"                      // per-image denoise worker
+#include "scale_job.h"                        // per-image scale worker
 #include "imgui_impl_opengl3_loader.h"        // GLuint
 #include "image.h"                            // Image::Mat
 #include "imageformat.h"                      // Format::IMAGE_FORMAT_*
@@ -110,6 +111,7 @@ namespace Application
         bool hexWindowOpen;
         bool formatTransOpen;
         bool denoiseOpen;
+        bool scaleOpen;
         //window initial position (cascaded to avoid overlap)
         ImVec2 initialPos;
         ImVec2 initialSize;
@@ -139,6 +141,14 @@ namespace Application
         int denoiseAlgorithm = DENOISE_ALGO_AVERAGE;
         int denoiseFormat = 0;  // 0 = same as source
         std::string denoiseOutDir;
+
+        // Per-image scale settings and worker (Operation > Scale).
+        ScaleJob scale;
+        ScaleResult scaleResult;
+        int scalePresetIndex = 0;   // index into kScalePresetNames
+        int scaleFactor = 2;        // exact upscale factor (2 or 4)
+        int scaleFormat = 0;        // 0 = same as source
+        std::string scaleOutDir;
 
         ~ImageContext()
         {
