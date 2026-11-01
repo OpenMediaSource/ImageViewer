@@ -19,5 +19,31 @@ link_directories(${ImageViewLibDir})
 add_executable(ImageViewTest ${SRC_FILE})
 target_link_libraries(ImageViewTest gtest ImageView)
 
+# The MinGW runtime DLLs (libstdc++-6, libgcc_s_sjlj-1, libwinpthread-1) live
+# next to the compiler and are not on the default PATH of ctest-spawned
+# processes — give every test process a PATH with the compiler bin dir
+# prepended (baked from the configure-time PATH).
+get_filename_component(_mingw_bin_dir "${CMAKE_CXX_COMPILER}" DIRECTORY)
+file(TO_CMAKE_PATH "$ENV{PATH}" _configure_time_path)
+set(IMAGE_TEST_ENV_PATH "PATH=${_mingw_bin_dir};${_configure_time_path}")
+
+# YUV color matrix suites: the matrix is resolved once per process
+# (imagecolormatrix.h), so each suite runs in its own CTest process with a
+# dedicated environment variable. Tests skip themselves when the resolved
+# matrix does not match, keeping the unfiltered run green.
+add_test(NAME ImageViewTestYuvMatrixBt601 COMMAND ImageViewTest
+    --gtest_filter=YuvMatrixBt601*)
+set_tests_properties(ImageViewTestYuvMatrixBt601 PROPERTIES
+    ENVIRONMENT "${IMAGE_TEST_ENV_PATH};IMAGE_YUV_COLOR_MATRIX=bt601")
+add_test(NAME ImageViewTestYuvMatrixBt709 COMMAND ImageViewTest
+    --gtest_filter=YuvMatrixBt709*)
+set_tests_properties(ImageViewTestYuvMatrixBt709 PROPERTIES
+    ENVIRONMENT "${IMAGE_TEST_ENV_PATH};IMAGE_YUV_COLOR_MATRIX=bt709")
+add_test(NAME ImageViewTestYuvMatrixBt2020 COMMAND ImageViewTest
+    --gtest_filter=YuvMatrixBt2020*)
+set_tests_properties(ImageViewTestYuvMatrixBt2020 PROPERTIES
+    ENVIRONMENT "${IMAGE_TEST_ENV_PATH};IMAGE_YUV_COLOR_MATRIX=bt2020")
 add_test(NAME ImageViewTest COMMAND ImageViewTest)
+set_tests_properties(ImageViewTest PROPERTIES
+    ENVIRONMENT "${IMAGE_TEST_ENV_PATH}")
 

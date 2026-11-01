@@ -6,6 +6,7 @@
 #include "shaders_string.h"
 #include <glad/glad.h>
 #include "imageformat.h"
+#include "imagecolormatrix.h"
 #include "gl_debug.h"
 #include <cassert>
 #include <cstdio>
@@ -291,6 +292,49 @@ bool GLFormatConverter::GenerateFBO(int width, int height,
     return true;
 }
 
+// ============================================================================
+// Color matrix coefficients
+//
+// Every conv shader resolves limited-range YUV to RGB (or encodes RGB to
+// YUV) through vec3 uniforms; the values are injected per draw from the
+// matrix selected by GetYuvColorMatrix() (environment variable /
+// imageConfig.txt, default BT.601). BT.601 values are identical to the
+// constants that used to be hardcoded in the shader sources, so the default
+// output is bit-identical to previous releases. Missing uniforms (RGB
+// passthrough, Bayer, etc.) are ignored by ShaderLoader::SetVec3.
+// ============================================================================
+
+struct YuvMatrixUniforms {
+    float kr[3], kg[3], kb[3]; // YUV -> RGB: dot(vec3(Y,U,V), k*)
+    float yc[3], uc[3], vc[3]; // RGB -> YUV encode weights
+};
+
+static const YuvMatrixUniforms g_yuvMatrixUniforms[YUV_MATRIX_MAX] = {
+    // BT.601 (Kr=0.299 Kb=0.114)
+    { {1.0f, 0.0f, 1.402f}, {1.0f, -0.344f, -0.714f}, {1.0f, 1.772f, 0.0f},
+      {0.299f, 0.587f, 0.114f},
+      {-0.168736f, -0.331264f, 0.5f}, {0.5f, -0.418688f, -0.081312f} },
+    // BT.709 (Kr=0.2126 Kb=0.0722)
+    { {1.0f, 0.0f, 1.5748f}, {1.0f, -0.1873f, -0.4681f}, {1.0f, 1.8556f, 0.0f},
+      {0.2126f, 0.7152f, 0.0722f},
+      {-0.114574f, -0.385426f, 0.5f}, {0.5f, -0.454202f, -0.045846f} },
+    // BT.2020 (Kr=0.2627 Kb=0.0593)
+    { {1.0f, 0.0f, 1.4746f}, {1.0f, -0.1646f, -0.5714f}, {1.0f, 1.8814f, 0.0f},
+      {0.2627f, 0.6780f, 0.0593f},
+      {-0.139634f, -0.360353f, 0.5f}, {0.5f, -0.459733f, -0.040214f} },
+};
+
+static void SetColorMatrixUniforms(const ShaderLoader& shader) {
+    const YuvMatrixUniforms& m =
+        g_yuvMatrixUniforms[GetYuvColorMatrix()];
+    shader.SetVec3("uYuvKr", m.kr[0], m.kr[1], m.kr[2]);
+    shader.SetVec3("uYuvKg", m.kg[0], m.kg[1], m.kg[2]);
+    shader.SetVec3("uYuvKb", m.kb[0], m.kb[1], m.kb[2]);
+    shader.SetVec3("uYuvYc", m.yc[0], m.yc[1], m.yc[2]);
+    shader.SetVec3("uYuvUc", m.uc[0], m.uc[1], m.uc[2]);
+    shader.SetVec3("uYuvVc", m.vc[0], m.vc[1], m.vc[2]);
+}
+
 bool GLFormatConverter::RenderPass(const char* fragShader,
                                    int targetWidth, int targetHeight,
                                    OutputLayout layout,
@@ -329,6 +373,7 @@ bool GLFormatConverter::RenderPass(const char* fragShader,
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, textures_[0].id());
     shader.SetInt("display", 0);
+    SetColorMatrixUniforms(shader);
 
     quad_.Draw();
     dbg_check_gl_error("after draw for YUV output pass");
@@ -811,6 +856,7 @@ bool GLFormatConverter::Convert(const unsigned char* data, int format,
 
     // Set resolution uniform (used by some shaders)
     shader.SetVec2("res", (float)width, (float)height);
+    SetColorMatrixUniforms(shader);
 
     quad_.Draw();
     perfRender.End();

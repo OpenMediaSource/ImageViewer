@@ -1,4 +1,5 @@
 #include "imagefmttrans.h"
+#include "imagecolormatrix.h"
 #include "imagepixel.h"
 #include "imagedefines.h"
 #include "imageutils.h"
@@ -19,7 +20,13 @@ using namespace Pixel;
 
 #define GET_TRANSTR_ALGORITHM(a, b) g_algorithm_##a##To##b
 /*
-BT601
+All conversions use limited range (studio swing): Y in [16,235], UV in [16,240].
+Supported matrices: BT.601 (Kr=0.299 Kb=0.114), BT.709 (Kr=0.2126 Kb=0.0722)
+and BT.2020 (Kr=0.2627 Kb=0.0593); the active one is selected by
+GetYuvColorMatrix() (environment variable IMAGE_YUV_COLOR_MATRIX or
+imageConfig.txt, default BT.601). See imagecolormatrix.h.
+
+BT601 (Kr=0.299 Kb=0.114)
 Y = 0.257*R + 0.504*G + 0.098*B + 16;
 U = 0.439*B - 0.291*G - 0.148*R + 128;
 V = 0.439*R - 0.368*G - 0.071*B + 128;
@@ -29,54 +36,81 @@ G = 1.164*(Y-16) - 0.392*(U-128) - 0.812*(V-128);
 B = 1.164*(Y-16) + 2.016*(U-128);
 
 
-BT709
+BT709 (Kr=0.2126 Kb=0.0722)
 Y = 0.183*R + 0.614*G + 0.062*B + 16;
 U = 0.439*B - 0.339*G - 0.101*R + 128;
 V = 0.439*R - 0.399*G - 0.040*B + 128;
 
-R = 1.164*(Y-16) + 1.792*(V-128);
-G = 1.164*(Y-16) - 0.213*(U-128) - 0.534*(V-128);
-B = 1.164*(Y-16) + 2.114*(U-128);
+R = 1.164*(Y-16) + 1.793*(V-128);
+G = 1.164*(Y-16) - 0.213*(U-128) - 0.533*(V-128);
+B = 1.164*(Y-16) + 2.112*(U-128);
+
+
+BT2020 (Kr=0.2627 Kb=0.0593)
+Y = 0.226*R + 0.578*G + 0.051*B + 16;
+U = 0.439*B - 0.317*G - 0.123*R + 128;
+V = 0.439*R - 0.404*G - 0.035*B + 128;
+
+R = 1.164*(Y-16) + 1.679*(V-128);
+G = 1.164*(Y-16) - 0.187*(U-128) - 0.650*(V-128);
+B = 1.164*(Y-16) + 2.142*(U-128);
 */
+
+// ============================================================================
+// RGB -> YUV fixed-point coefficient sets (scaled by 1024, applied with >>10).
+//   Y  = (16384  + yR*R + yG*G + yB*B) >> 10
+//   Cb = (131072 - cbR*R - cbG*G + cbB*B) >> 10
+//   Cr = (131072 + crR*R - crG*G - crB*B) >> 10
+// BT.601 keeps the historical constants verbatim so default output is
+// bit-identical to previous releases.
+// ============================================================================
+struct RgbToYuvCoef {
+    int yR, yG, yB;
+    int cbR, cbG, cbB;
+    int crR, crG, crB;
+};
+
+static const RgbToYuvCoef g_rgbToYuvCoef[YUV_MATRIX_MAX] = {
+    // BT.601
+    { 263, 516, 100, 152, 298, 450, 450, 377, 73 },
+    // BT.709
+    { 187, 629, 63, 103, 347, 450, 450, 409, 41 },
+    // BT.2020
+    { 231, 596, 52, 126, 324, 450, 450, 414, 36 },
+};
 
 static long long rgb_yr[256], rgb_yg[256], rgb_yb[256];
 static long long rgb_ur[256], rgb_ug[256], rgb_ub[256];
 static long long rgb_vr[256], rgb_vg[256], rgb_vb[256];
 
-static int init_rgb_to_yuv_table_flag = 0;
-void InitRGBToYUVTable()
+static int rgbToYuvTableMatrix = -1; // matrix the tables were built for
+void InitRGBToYUVTable(int matrix)
 {
-	// Y = 16  + 0.257 * R + 0.504 * g + 0.098 * b
-	// Cb = 128 - 0.148 * R - 0.291 * g + 0.439 * b
-	// Cr = 128 + 0.439 * R - 0.368 * g - 0.071 * b
-	// it can almostly equal to:
-	// Y = (16384  + 263 * R + 516 * g + 100 * b)/1024
-	// Cb = (131072 - 152 * R - 298 * g + 450 * b)/1024
-	// Cr = (131072 + 450 * R - 377 * g - 73 * b)/1024
+	const RgbToYuvCoef& c = g_rgbToYuvCoef[matrix];
 	int i;
 
 	for (i = 0; i < 256; i++)
 	{
-
-		rgb_yr[i] = (263 * i + 16384) >> 10;
-		rgb_ur[i] = (131072 - 152 * i) >> 10;
-		rgb_vr[i] = (131072 + 450 * i) >> 10;
-		rgb_yg[i] = (516 * i) >> 10;
-		rgb_ug[i] = (298 * i) >> 10;
-		rgb_vg[i] = (377 * i) >> 10;
-		rgb_yb[i] = (100 * i) >> 10;
-		rgb_ub[i] = (450 * i) >> 10;
-		rgb_vb[i] = (73 * i) >> 10;
+		rgb_yr[i] = (c.yR * i + 16384) >> 10;
+		rgb_ur[i] = (131072 - c.cbR * i) >> 10;
+		rgb_vr[i] = (131072 + c.crR * i) >> 10;
+		rgb_yg[i] = (c.yG * i) >> 10;
+		rgb_ug[i] = (c.cbG * i) >> 10;
+		rgb_vg[i] = (c.crG * i) >> 10;
+		rgb_yb[i] = (c.yB * i) >> 10;
+		rgb_ub[i] = (c.cbB * i) >> 10;
+		rgb_vb[i] = (c.crB * i) >> 10;
 	}
 }
 DEFINE_TRANSTR_ALGORITHM(RGB, YUV)
 int RGBToYUV(unsigned char* rgb, int rgb_format, unsigned char* yuv, int yuv_format, unsigned int width, unsigned int height)
 {
 	unsigned char y, u, v, a;
-	if (init_rgb_to_yuv_table_flag == 0)
+	int matrix = GetYuvColorMatrix();
+	if (rgbToYuvTableMatrix != matrix)
 	{
-		InitRGBToYUVTable();
-		init_rgb_to_yuv_table_flag = 1;
+		InitRGBToYUVTable(matrix);
+		rgbToYuvTableMatrix = matrix;
 	}
 	for (unsigned int i = 0; i < width; i++)
 		for (unsigned int j = 0; j < height; j++)
@@ -135,52 +169,47 @@ int RGBToRaw(unsigned char* src, int src_format, unsigned char* dst, int dst_for
 {
 	return RGBToRGB(src, src_format, dst, dst_format, width, height);
 }
-/*
-BT601
-Y = 0.257*R + 0.504*G + 0.098*B + 16;
-U = 0.439*B - 0.291*G - 0.148*R + 128;
-V = 0.439*R - 0.368*G - 0.071*B + 128;
-
-R = 1.164*(Y-16) + 1.596*(V-128);
-G = 1.164*(Y-16) - 0.392*(U-128) - 0.812*(V-128);
-B = 1.164*(Y-16) + 2.016*(U-128);
-
-
-BT709
-Y = 0.183*R + 0.614*G + 0.062*B + 16;
-U = 0.439*B - 0.339*G - 0.101*R + 128;
-V = 0.439*R - 0.399*G - 0.040*B + 128;
-
-R = 1.164*(Y-16) + 1.792*(V-128);
-G = 1.164*(Y-16) - 0.213*(U-128) - 0.534*(V-128);
-B = 1.164*(Y-16) + 2.114*(U-128);
-*/
-static long long yuv_y[256], yuv_u1[256], yuv_u2[256], yuv_v1[256], yuv_v2[256];
+// ============================================================================
+// YUV -> RGB fixed-point coefficient sets (scaled by 8192, BITS_TRANSFER=13).
+//   R = (y*Y + rV*V + rOff) >> 13
+//   G = (y*Y - gU*U - gV*V + gOff) >> 13
+//   B = (y*Y + bU*U + bOff) >> 13
+// The 1.164 luma gain is identical for every limited-range matrix, so the
+// legacy BT.601 constant is shared; chroma gains and offsets are derived per
+// matrix from the exact integer constants (Y=16,UV=128 maps to black).
+// ============================================================================
 #define BITS_TRANSFER 13
-/*
- * original formula :
- * R = 1.164*Y + 1.596 * V - 222.9
- * G = 1.164*Y - 0.391 * U - 0.813 * V+ 135.5
- * B = 1.164*Y + 2.018 * U- 276.9
- */
-static int init_yuv_to_rgb_table_flag = 0; // just do it once
-void InitYUVToRGBTable()
+struct YuvToRgbCoef {
+    int y;
+    int rV, rOff;
+    int gU, gV, gOff;
+    int bU, bOff;
+};
+
+static const YuvToRgbCoef g_yuvToRgbCoef[YUV_MATRIX_MAX] = {
+    // BT.601 (legacy constants kept verbatim)
+    { 9535, 13074, -1825997, 3203, 6660, 1110016, 16531, -2268364 },
+    // BT.709
+    { 9535, 14686, -2032368, 1746, 4366, 629776, 17306, -2367728 },
+    // BT.2020
+    { 9535, 13750, -1912560, 1535, 5328, 725904, 17544, -2398192 },
+};
+
+static long long yuv_y[256], yuv_u1[256], yuv_u2[256], yuv_v1[256], yuv_v2[256];
+
+static int yuvToRgbTableMatrix = -1; // matrix the tables were built for
+void InitYUVToRGBTable(int matrix)
 {
-	//     R = 1.164*Y + 1.596 * V - 222.9
-	//     G = 1.164*Y - 0.391 * U - 0.813 * V+ 135.5
-	//     B = 1.164*Y + 2.018 * U- 276.9
-	// it can almostly equal to:
-	//     R = (9535*Y + 13074 * V - 1825997)/8192
-	//     G = (9535*Y - 3203 * U - 6660 * V+ 1110016)/8192
-	//     B = (9535*Y + 16531 * U- 2268364)/8192
+	const YuvToRgbCoef& c = g_yuvToRgbCoef[matrix];
 	// Initialize table
 	for (int i = 0; i < 256; i++)
 	{
-		yuv_y[i] = (9535 * i);
-		yuv_u1[i] = (3203 * i);
-		yuv_u2[i] = (16531 * i - 2268364);
-		yuv_v1[i] = (13074 * i - 1825997);
-		yuv_v2[i] = (6660 * i - 1110016);
+		yuv_y[i] = (c.y * i);
+		yuv_u1[i] = (c.gU * i);
+		yuv_u2[i] = (c.bU * i + c.bOff);
+		yuv_v1[i] = (c.rV * i + c.rOff);
+		// g is evaluated as y - u1 - v2, so the g offset is stored negated
+		yuv_v2[i] = (c.gV * i - c.gOff);
 	}
 }
 
@@ -188,10 +217,11 @@ DEFINE_TRANSTR_ALGORITHM(YUV, RGB)
 int YUVToRGB(unsigned char* yuv, int yuv_format, unsigned char* rgb, int rgb_format, unsigned int width, unsigned int height)
 {
 	unsigned char r, g, b, a;
-	if (init_yuv_to_rgb_table_flag == 0)
+	int matrix = GetYuvColorMatrix();
+	if (yuvToRgbTableMatrix != matrix)
 	{
-		InitYUVToRGBTable();
-		init_yuv_to_rgb_table_flag = 1;
+		InitYUVToRGBTable(matrix);
+		yuvToRgbTableMatrix = matrix;
 	}
 	//start_time = ImageUtils::GetCurrentTime();
 	//LOGD("start yuv to rgb process at %lu", start_time);
@@ -206,8 +236,8 @@ int YUVToRGB(unsigned char* yuv, int yuv_format, unsigned char* rgb, int rgb_for
 				return -1;
 			}
 			r = MAX(0, MIN(255, (yuv_y[readValue.x] + yuv_v1[readValue.z]) >> BITS_TRANSFER));                         // R value
-			g = MAX(0, MIN(255, (yuv_y[readValue.x] - yuv_u1[readValue.y] - yuv_v2[readValue.z]) >> BITS_TRANSFER)); // B value
-			b = MAX(0, MIN(255, (yuv_y[readValue.x] + yuv_u2[readValue.y]) >> BITS_TRANSFER));                         // G value
+			g = MAX(0, MIN(255, (yuv_y[readValue.x] - yuv_u1[readValue.y] - yuv_v2[readValue.z]) >> BITS_TRANSFER)); // G value
+			b = MAX(0, MIN(255, (yuv_y[readValue.x] + yuv_u2[readValue.y]) >> BITS_TRANSFER));                         // B value
 			a = readValue.a;
 			PixValue writeValue = { r, g, b, a };
 			if (SetPixValueByFormat(rgb, width, height, writeValue, pos, rgb_format))

@@ -1,6 +1,7 @@
 #include "test.h"
 #include "glformattrans.h"
 #include "image.h"
+#include "imagecolormatrix.h"
 #include "imageformat.h"
 #include "imagepixel.h"
 #include <cstdint>
@@ -564,4 +565,239 @@ TEST(GlFormatTrans, RejectsOddYuvDimensions)
     EXPECT_NE(0, ImageGL::GlFormatConvert(
         src.data(), Format::IMAGE_FORMAT_RGBA, 15, 8,
         dst.data(), Format::IMAGE_FORMAT_NV12));
+}
+
+// ============================================================================
+// YUV <-> RGB color matrix suites (see imagecolormatrix.h).
+//
+// The matrix is resolved once per process from IMAGE_YUV_COLOR_MATRIX (or
+// imageConfig.txt; default BT.601), so each suite below runs in its own CTest
+// process with a dedicated ENVIRONMENT property (UnitTest/CMakeLists.txt).
+// Every suite skips itself when the resolved matrix does not match, so the
+// unfiltered ImageViewTest run keeps exercising the BT.601 default.
+// ============================================================================
+
+namespace {
+
+// The vendored gtest has no GTEST_SKIP; suites whose matrix is not selected
+// in this process just report and return (they run fully in their dedicated
+// CTest process, see UnitTest/CMakeLists.txt).
+bool YuvMatrixMatches(int expected)
+{
+    if (GetYuvColorMatrix() != expected) {
+        std::cout << "[  SKIPPED ] resolved color matrix does not match this suite\n";
+        return false;
+    }
+    return true;
+}
+
+std::vector<unsigned char> MakeUniformRgb(int w, int h, int channels,
+                                          unsigned char r, unsigned char g,
+                                          unsigned char b)
+{
+    std::vector<unsigned char> pixels(static_cast<size_t>(w) * h * channels, 0);
+    for (size_t i = 0; i < pixels.size(); i += channels) {
+        pixels[i + 0] = r;
+        pixels[i + 1] = g;
+        pixels[i + 2] = b;
+        if (channels == 4)
+            pixels[i + 3] = 255;
+    }
+    return pixels;
+}
+
+std::vector<unsigned char> MakeUniformNv12(int w, int h, unsigned char y,
+                                           unsigned char u, unsigned char v)
+{
+    std::vector<unsigned char> buf(static_cast<size_t>(w) * h * 3 / 2, 0);
+    for (size_t i = 0; i < static_cast<size_t>(w) * h; i++)
+        buf[i] = y;
+    for (size_t i = static_cast<size_t>(w) * h; i < buf.size(); i += 2) {
+        buf[i] = u;
+        buf[i + 1] = v;
+    }
+    return buf;
+}
+
+struct RgbToYuvCase { unsigned char r, g, b, y, cb, cr; };
+
+void RunRgbToNv12KnownValues(const RgbToYuvCase* cases, size_t count)
+{
+    const unsigned int w = 4, h = 4;
+    const size_t yuvSize = Format::CalculateImageSize(
+        w, h, Format::IMAGE_FORMAT_NV12);
+    const size_t chromaOffset = static_cast<size_t>(w) * h;
+    for (size_t i = 0; i < count; i++) {
+        const RgbToYuvCase& c = cases[i];
+        auto rgb = MakeUniformRgb(w, h, 3, c.r, c.g, c.b);
+        std::vector<unsigned char> nv12(yuvSize, 0);
+        ASSERT_EQ(0, Image::ImConvertFormat(
+            w, h, Format::IMAGE_FORMAT_RGB24, rgb.data(),
+            Format::IMAGE_FORMAT_NV12, nv12.data()));
+        EXPECT_NEAR(c.y, nv12[0], 2) << "case " << i << " Y";
+        EXPECT_NEAR(c.cb, nv12[chromaOffset], 2) << "case " << i << " Cb";
+        EXPECT_NEAR(c.cr, nv12[chromaOffset + 1], 2) << "case " << i << " Cr";
+    }
+}
+
+void RunRgbNv12RgbRoundTrip(void)
+{
+    const unsigned int w = 4, h = 4;
+    const size_t yuvSize = Format::CalculateImageSize(
+        w, h, Format::IMAGE_FORMAT_NV12);
+    const size_t rgbSize = static_cast<size_t>(w) * h * 3;
+    const unsigned char colors[][3] = {
+        {255, 0, 0}, {0, 255, 0}, {0, 0, 255},
+        {255, 255, 255}, {0, 0, 0},
+    };
+    for (const auto& color : colors) {
+        auto rgb = MakeUniformRgb(w, h, 3, color[0], color[1], color[2]);
+        std::vector<unsigned char> nv12(yuvSize, 0);
+        ASSERT_EQ(0, Image::ImConvertFormat(
+            w, h, Format::IMAGE_FORMAT_RGB24, rgb.data(),
+            Format::IMAGE_FORMAT_NV12, nv12.data()));
+        std::vector<unsigned char> back(rgbSize, 0);
+        ASSERT_EQ(0, Image::ImConvertFormat(
+            w, h, Format::IMAGE_FORMAT_NV12, nv12.data(),
+            Format::IMAGE_FORMAT_RGB24, back.data()));
+        // 5 covers the double quantization of encode+decode (per-channel
+        // integer tables then 8-bit chroma sharing), e.g. white decodes G=251
+        EXPECT_NEAR(color[0], back[0], 5) << "R";
+        EXPECT_NEAR(color[1], back[1], 5) << "G";
+        EXPECT_NEAR(color[2], back[2], 5) << "B";
+    }
+}
+
+void RunGlCpuNv12ToRgbConsistency(void)
+{
+    if (!ImageGL::GlFormatConvertSupported(
+            Format::IMAGE_FORMAT_NV12, Format::IMAGE_FORMAT_RGBA)) {
+        std::cout << "[  SKIPPED ] GL format converter unavailable\n";
+        return;
+    }
+    const int w = 16, h = 8;
+    // limited-range reference patterns: white, black, and saturated primaries
+    const unsigned char patterns[][3] = {
+        {235, 128, 128}, {16, 128, 128},
+        {81, 90, 240}, {145, 54, 34}, {41, 240, 110},
+    };
+    const size_t rgbaSize = static_cast<size_t>(w) * h * 4;
+    for (const auto& p : patterns) {
+        auto nv12 = MakeUniformNv12(w, h, p[0], p[1], p[2]);
+        std::vector<unsigned char> viaGl(rgbaSize, 0);
+        ASSERT_EQ(0, ImageGL::GlFormatConvert(
+            nv12.data(), Format::IMAGE_FORMAT_NV12, w, h,
+            viaGl.data(), Format::IMAGE_FORMAT_RGBA))
+            << ImageGL::GlFormatLastError();
+        std::vector<unsigned char> viaCpu(rgbaSize, 0);
+        ASSERT_EQ(0, Image::ImConvertFormat(
+            w, h, Format::IMAGE_FORMAT_NV12, nv12.data(),
+            Format::IMAGE_FORMAT_RGBA, viaCpu.data()));
+        for (size_t i = 0; i < rgbaSize; i += 4) {
+            EXPECT_NEAR(viaCpu[i + 0], viaGl[i + 0], 3) << "pixel " << i / 4 << " R";
+            EXPECT_NEAR(viaCpu[i + 1], viaGl[i + 1], 3) << "pixel " << i / 4 << " G";
+            EXPECT_NEAR(viaCpu[i + 2], viaGl[i + 2], 3) << "pixel " << i / 4 << " B";
+        }
+    }
+}
+
+} // namespace
+
+TEST(YuvMatrixFallback, DefaultResolvesToBt601)
+{
+    // Runs in the unfiltered ImageViewTest process (no env var, no config
+    // file): the legacy BT.601 values must stay untouched.
+    if (!YuvMatrixMatches(YUV_MATRIX_BT601))
+        return;
+    const RgbToYuvCase cases[] = {
+        {255, 0, 0, 81, 90, 240},    // red: legacy regression values
+        {255, 255, 255, 233, 128, 129},
+        {0, 0, 0, 16, 128, 128},
+    };
+    RunRgbToNv12KnownValues(cases, sizeof(cases) / sizeof(cases[0]));
+}
+
+TEST(YuvMatrixBt601, RgbToYuvKnownValues)
+{
+    if (!YuvMatrixMatches(YUV_MATRIX_BT601))
+        return;
+    // values as produced by the per-channel quantized integer tables
+    const RgbToYuvCase cases[] = {
+        {255, 0, 0, 81, 90, 240},
+        {0, 255, 0, 144, 54, 35},
+        {0, 0, 255, 40, 240, 110},
+        {255, 255, 255, 233, 128, 129},
+        {0, 0, 0, 16, 128, 128},
+    };
+    RunRgbToNv12KnownValues(cases, sizeof(cases) / sizeof(cases[0]));
+}
+
+TEST(YuvMatrixBt601, RoundTripPrimaries)
+{
+    if (!YuvMatrixMatches(YUV_MATRIX_BT601))
+        return;
+    RunRgbNv12RgbRoundTrip();
+}
+
+TEST(YuvMatrixBt601, GlCpuConsistency)
+{
+    if (!YuvMatrixMatches(YUV_MATRIX_BT601))
+        return;
+    RunGlCpuNv12ToRgbConsistency();
+}
+
+TEST(YuvMatrixBt709, RgbToYuvKnownValues)
+{
+    if (!YuvMatrixMatches(YUV_MATRIX_BT709))
+        return;
+    const RgbToYuvCase cases[] = {
+        {255, 0, 0, 62, 102, 240},
+        {0, 255, 0, 172, 42, 27},
+        {0, 0, 255, 31, 240, 118},
+        {255, 255, 255, 233, 128, 129},
+        {0, 0, 0, 16, 128, 128},
+    };
+    RunRgbToNv12KnownValues(cases, sizeof(cases) / sizeof(cases[0]));
+}
+
+TEST(YuvMatrixBt709, RoundTripPrimaries)
+{
+    if (!YuvMatrixMatches(YUV_MATRIX_BT709))
+        return;
+    RunRgbNv12RgbRoundTrip();
+}
+
+TEST(YuvMatrixBt709, GlCpuConsistency)
+{
+    if (!YuvMatrixMatches(YUV_MATRIX_BT709))
+        return;
+    RunGlCpuNv12ToRgbConsistency();
+}
+
+TEST(YuvMatrixBt2020, RgbToYuvKnownValues)
+{
+    if (!YuvMatrixMatches(YUV_MATRIX_BT2020))
+        return;
+    const RgbToYuvCase cases[] = {
+        {255, 0, 0, 73, 96, 240},
+        {0, 255, 0, 164, 48, 25},
+        {0, 0, 255, 28, 240, 120},
+        {255, 255, 255, 233, 128, 129},
+        {0, 0, 0, 16, 128, 128},
+    };
+    RunRgbToNv12KnownValues(cases, sizeof(cases) / sizeof(cases[0]));
+}
+
+TEST(YuvMatrixBt2020, RoundTripPrimaries)
+{
+    if (!YuvMatrixMatches(YUV_MATRIX_BT2020))
+        return;
+    RunRgbNv12RgbRoundTrip();
+}
+
+TEST(YuvMatrixBt2020, GlCpuConsistency)
+{
+    if (!YuvMatrixMatches(YUV_MATRIX_BT2020))
+        return;
+    RunGlCpuNv12ToRgbConsistency();
 }
