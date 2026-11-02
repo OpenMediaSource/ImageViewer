@@ -317,6 +317,25 @@ rotate -i input.rgb -s 1920x1080 --if RGB24 --angle 90 -o output.rgb --hw
 | `--hw` | 全部 | 启用 OpenGL GPU 硬件加速 |
 | `--cfg <file>` | 全部 | 从 INI 配置文件读取参数 |
 
+### YUV 色彩矩阵（BT.601 / BT.709 / BT.2020）
+
+YUV 与 RGB 互转默认使用 BT.601（limited range），可通过环境变量或工作目录下的
+`imageConfig.txt` 切换为 BT.709 / BT.2020；GUI 与命令行工具均不提供单独设置项。
+
+```bash
+# 环境变量（优先级最高）
+IMAGE_YUV_COLOR_MATRIX=bt709 formattrans -i in.nv12 -s 1920x1080 --if NV12 --of RGB24 -o out.rgb
+```
+
+```ini
+# imageConfig.txt（放在进程工作目录）
+yuvColorMatrix=bt2020
+```
+
+取值：`bt601`（默认）、`bt709`、`bt2020`，大小写不敏感，也接受 `0`/`1`/`2`。
+无效值自动回退到默认。注意这里的 `imageConfig.txt` 与工具参数用的 `--cfg <file>`
+INI 配置是两个不同的文件。
+
 ---
 
 ## 参与贡献

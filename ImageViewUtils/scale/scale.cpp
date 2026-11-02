@@ -11,7 +11,6 @@
 #include "xgetopt.h"
 #include "image.h"
 #include "imageformat.h"
-#include "imagecolormatrix.h"
 #include "inireader.h"
 #include "glheadless.h"
 #include "glformattrans.h"
@@ -34,15 +33,6 @@ struct MainContext
     string perfTrace;
 };
 
-static void SetColorMatrixEnv(const char* value)
-{
-#ifdef __linux__
-    setenv(IMAGE_YUV_MATRIX_ENV, value, 1);
-#else
-    _putenv_s(IMAGE_YUV_MATRIX_ENV, value);
-#endif
-}
-
 static int PrintHelp(void)
 {
     std::vector<int> formatVec = Format::QuerySupportFormats();
@@ -52,7 +42,6 @@ static int PrintHelp(void)
     printf("   --size,-s  input size, <width>x<height>\n");
     printf("   --if       input format (e.g. NV12, RGB24, RGBA)\n");
     printf("   --os       output size, <width>x<height>\n");
-    printf("   --matrix   YUV<->RGB color matrix: bt601 (default), bt709, bt2020\n");
     printf("   --hw       use GPU (OpenGL) for format conversion\n");
     printf("   --cfg      input config file\n");
     printf("   --perf     print timing statistics when finished\n");
@@ -90,7 +79,6 @@ static MainContext* processCmdline(int argc, char* argv[])
         {"cfg",  xrequired_argument, NULL, 3},
         {"perf", xno_argument,       NULL, 5},
         {"perf-trace", xrequired_argument, NULL, 6},
-        {"matrix", xrequired_argument, NULL, 7},
         {NULL, xno_argument, NULL, 0}
     };
     int longIndex;
@@ -123,20 +111,6 @@ static MainContext* processCmdline(int argc, char* argv[])
         case 6: // --perf-trace
             mainCtx.perfTrace = xoptarg;
             break;
-        case 7: // --matrix
-        {
-            if (ParseYuvColorMatrix(xoptarg) < 0)
-            {
-                printf("invalid --matrix value '%s' (expected bt601, bt709 or bt2020)\n",
-                       xoptarg);
-                PrintHelp();
-                exit(1);
-            }
-            // highest priority: run-scoped environment override, read by
-            // GetYuvColorMatrix() before the first conversion
-            SetColorMatrixEnv(xoptarg);
-            break;
-        }
         case 3: // --cfg
         {
             string configfile = xoptarg;

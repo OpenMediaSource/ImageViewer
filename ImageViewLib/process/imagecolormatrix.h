@@ -18,9 +18,9 @@
 // Any missing or invalid value falls back to the next level; unknown values
 // never produce errors, they just resolve to the default.
 //
-// The CLI tools implement their --matrix option by setting the environment
-// variable for their own process before the first conversion, so this single
-// resolver serves every configuration channel with no library-side API.
+// This single resolver is the only configuration channel: the library exposes
+// no setter and ImageViewApp has no UI for it. The CLI tools read the same
+// environment variable / config file as any other consumer.
 // ============================================================================
 
 #include <cctype>

@@ -300,6 +300,28 @@ int ret = Image::ImConvertFormat(w, h, Format::IMAGE_FORMAT_NV12, nv12.data(),
                                  Format::IMAGE_FORMAT_RGB24, rgb.Data());
 ```
 
+#### YUV 色彩矩阵（BT.601 / BT.709 / BT.2020）
+
+YUV↔RGB 转换使用 limited range（Y 16-235，UV 16-240），支持 BT.601、BT.709、
+BT.2020 三种矩阵。矩阵在进程内首次转换时解析一次，CPU 查表与 GPU uniform 同时
+生效；默认 BT.601，与历史版本输出逐位一致。
+
+解析优先级：
+
+1. 环境变量 `IMAGE_YUV_COLOR_MATRIX`，取值 `bt601` / `bt709` / `bt2020`
+   （大小写不敏感，也接受 `0` / `1` / `2`）；
+2. 当前工作目录下 `imageConfig.txt` 中的 `yuvColorMatrix=bt709`；
+3. 默认 `bt601`。
+
+缺失或无法识别的值会回退到下一级，不报错。库不提供 setter，`ImageViewApp` 也不
+提供设置界面；需要切换时请在启动进程前设置环境变量，或在进程工作目录放置
+`imageConfig.txt`。
+
+```ini
+# imageConfig.txt（当前工作目录）
+yuvColorMatrix=bt709
+```
+
 ### 6.4 缩放、旋转、降噪
 
 ```cpp
@@ -518,6 +540,9 @@ const char* GlFormatLastError();
 
 `Image::ImConvertFormat()` 在图像大于 1080p 且 `GlFormatConvertSupported(src, dst)`
 为真时会自动优先尝试 GPU 路径，失败回退 CPU。
+
+GPU 路径与 CPU 路径共用同一色彩矩阵设置（`IMAGE_YUV_COLOR_MATRIX` 或
+`imageConfig.txt`，默认 BT.601），由 conv 着色器的 uniform 注入，见 6.3 节。
 
 ### 12.3 GPU 缩放 / 降噪 / 修复 / 后处理
 
