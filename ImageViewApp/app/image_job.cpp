@@ -6,6 +6,8 @@
 
 #include "image_job.h"
 
+#include "scale_job.h"
+
 #include "app.h"
 #include "i18n.h"
 
@@ -406,15 +408,19 @@ namespace Application
     // ========================================================================
     // Batch scaling helpers
     // ========================================================================
-    bool IsTargetSizeValid(const BatchScaleSettings& settings)
+    bool IsScaleFactorValid(const BatchScaleSettings& settings)
     {
-        return settings.targetWidth > 0 && settings.targetHeight > 0 &&
-            settings.targetWidth <= kMaxScaleDimension &&
-            settings.targetHeight <= kMaxScaleDimension;
+        for (int i = 0; i < kScaleFactorCount; ++i)
+        {
+            if (settings.factorNum == kScaleFactors[i].num &&
+                settings.factorDen == kScaleFactors[i].den)
+                return true;
+        }
+        return false;
     }
 
     bool ComputeTargetSize(int srcWidth, int srcHeight,
-        int targetWidth, int targetHeight, bool allowUpscale,
+        int factorNum, int factorDen,
         int& dstWidth, int& dstHeight, std::string& errorMessage)
     {
         if (srcWidth <= 0 || srcHeight <= 0)
@@ -422,22 +428,17 @@ namespace Application
             errorMessage = _T("Invalid source image dimensions");
             return false;
         }
-        if (targetWidth <= 0 || targetHeight <= 0 ||
-            targetWidth > kMaxScaleDimension || targetHeight > kMaxScaleDimension)
+        if (factorNum <= 0 || factorDen <= 0)
         {
-            errorMessage = _T("Target size must be between 1 and 16384");
+            errorMessage = _T("Invalid scale factor");
             return false;
         }
-
-        double scale = std::min(static_cast<double>(targetWidth) / srcWidth,
-            static_cast<double>(targetHeight) / srcHeight);
-        if (!allowUpscale)
-            scale = std::min(scale, 1.0);
-
-        dstWidth = static_cast<int>(std::lround(srcWidth * scale));
-        dstHeight = static_cast<int>(std::lround(srcHeight * scale));
-        dstWidth = std::max(dstWidth, 1);
-        dstHeight = std::max(dstHeight, 1);
+        if (!ComputeScaleTargetSize(srcWidth, srcHeight,
+            factorNum, factorDen, dstWidth, dstHeight))
+        {
+            errorMessage = _T("Output size exceeds the limit");
+            return false;
+        }
         return true;
     }
 
@@ -555,8 +556,8 @@ namespace Application
         int dstWidth = 0;
         int dstHeight = 0;
         if (!ComputeTargetSize(src.Cols(), src.Rows(),
-            settings.targetWidth, settings.targetHeight,
-            settings.allowUpscale, dstWidth, dstHeight, errorMessage))
+            settings.factorNum, settings.factorDen,
+            dstWidth, dstHeight, errorMessage))
         {
             return false;
         }
@@ -639,7 +640,7 @@ namespace Application
     {
         if (progress.running.load() || items.empty())
             return false;
-        if (!IsTargetSizeValid(settings))
+        if (!IsScaleFactorValid(settings))
             return false;
         return !scanSignature.empty() &&
             scanSignature == BuildScanSignature();

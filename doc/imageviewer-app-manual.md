@@ -42,7 +42,7 @@ ImageViewer 是一个基于 Dear ImGui + OpenGL 的桌面图像查看与处理�
 | 查看模式（Viewer Mode） | `Mode > Viewer Mode` | 打开并查看一张或多张图像 |
 | 对比模式（Compare Mode） | `Mode > Compare Mode` | 并排比较两张文件的字节内容和质量指标 |
 | 批量格式转换（Batch Format Trans） | `Batch > Batch Format Trans` | 批量转换目录中的图像格式 |
-| 批量缩放（Batch Scale） | `Batch > Batch Scale` | 批量按目标尺寸缩放图像 |
+| 批量缩放（Batch Scale） | `Batch > Batch Scale` | 批量按 2x/4x 倍率缩放图像 |
 | Anime4K 超分（Upscale to 4K） | `Anime4K > Upscale to 4K` | 使用 Anime4K 将单张图像放大到 4K |
 | Anime4K 修复（Restore） | `Anime4K > Restore` | 使用 Anime4K Restore 对单张图像做同尺寸修复增强，输出新文件 |
 
@@ -430,17 +430,17 @@ cmake --build build --target ImageViewApp --parallel 8
 
 | 控件 | 说明 |
 |------|------|
-| Target Width | 目标框宽度，范围 1–16384 |
-| Target Height | 目标框高度，范围 1–16384 |
-| Allow Upscale | 允许放大；不勾选时不会把图像放大 |
+| Factor | 缩放倍率：`2x`、`4x`（放大）、`1/2x`、`1/4x`（缩小） |
 | Interpolation | 插值方式：Nearest（最近邻）、Bilinear（双线性）、Bicubic（双三次） |
 
 缩放规则：
 
-- 目标宽高是一个“边界框”，图像按比例缩放到框内，**保持宽高比，不裁剪**。
-- 例如 1920×1080 的图像缩放到 800×800，结果约为 800×450。
-- 不勾选 `Allow Upscale` 时，小于目标框的图像保持原尺寸，但仍会生成缩放后的副本。
-- 原始像素格式缩放后，宽高会按格式要求对齐（例如 YUV 偶数对齐、平铺格式块对齐）。
+- 所有图像按选定倍率缩放，**保持宽高比，不裁剪**。
+- 仅提供固定倍率，不支持自定义目标宽高。
+- 原始像素格式缩放后，宽高会按格式要求对齐（例如 YUV 偶数对齐、平铺格式块对齐），
+  因此最终尺寸可能与精确倍率略有差异。
+- 若某张图像按倍率计算后的尺寸超过 16384 像素，该文件会失败并显示
+  `Output size exceeds the limit`。
 
 ### 7.3 输出与执行
 
@@ -457,14 +457,14 @@ cmake --build build --target ImageViewApp --parallel 8
 操作按钮：
 
 1. `Scan Files`：扫描匹配文件并生成输出路径。
-2. `Start Scale`：开始缩放；只有目标尺寸有效且扫描结果仍匹配当前设置时才可用。
+2. `Start Scale`：开始缩放；只有扫描结果仍匹配当前设置时才可用。
 3. `Cancel`：运行中出现，用于停止批处理。
 
 扫描与设置的关系：
 
 - 修改输入目录、输出目录、输入格式或原始像素宽高后，需要重新 `Scan Files`，
   否则会提示 `Settings changed. Scan Files again before starting.`。
-- 修改目标宽高、允许放大或插值方式不需要重新扫描，下一次 `Start Scale` 会使用新参数。
+- 修改倍率或插值方式不需要重新扫描，下一次 `Start Scale` 会使用新参数。
 
 扫描提示信息：
 
@@ -472,7 +472,7 @@ cmake --build build --target ImageViewApp --parallel 8
 - `Output directory does not exist.`：输出目录不存在。
 - `No matching files found.`：没有找到匹配扩展名的文件。
 - `Scan Files first.`：尚未扫描。
-- `Target size must be between 1 and 16384.`：目标尺寸超出范围。
+- `Output size exceeds the limit`：按倍率计算后的输出尺寸超过 16384 像素。
 
 ### 7.4 结果列表
 
@@ -721,10 +721,10 @@ Anime4K 需要 OpenGL 3.3 及以上环境；不可用时面板会提示
 批量转换和批量缩放都使用固定命名规则，输出目录中同名文件会被直接覆盖，没有确认提示。
 建议为每次任务使用独立输出目录。
 
-### 11.7 批量缩放没有放大图像
+### 11.7 批量缩放没有按预期倍数输出
 
-未勾选 `Allow Upscale` 时，程序只缩小不放大。小于目标框的图像会保持原尺寸。
-需要放大时请勾选该选项。
+请确认 `Scale Settings` 中选择的倍率：`2x`/`4x` 为放大，`1/2x`/`1/4x` 为缩小。
+原始 YUV/RGB 输入会按格式要求对齐宽高，最终尺寸可能略偏离精确倍数。
 
 ### 11.8 对比模式 PSNR 显示 N/A
 

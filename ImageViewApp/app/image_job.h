@@ -123,9 +123,9 @@ namespace Application
         int inputFormat = Format::IMAGE_FORMAT_JPEG;
         int inputWidth = 320;
         int inputHeight = 240;
-        int targetWidth = 800;
-        int targetHeight = 600;
-        bool allowUpscale = false;
+        // Fixed rational scale factor (2x/4x upscale, 1/2x/1/4x downscale).
+        int factorNum = 2;
+        int factorDen = 1;
         int interpolation = SCALE_INTERPOLATION_BICUBIC;
     };
 
@@ -158,10 +158,10 @@ namespace Application
     // Pure helpers (exposed for UI validation and unit tests).
     // ------------------------------------------------------------------------
     bool IsRawInputFormat(int format);
-    bool IsTargetSizeValid(const BatchScaleSettings& settings);
+    bool IsScaleFactorValid(const BatchScaleSettings& settings);
 
     bool ComputeTargetSize(int srcWidth, int srcHeight,
-        int targetWidth, int targetHeight, bool allowUpscale,
+        int factorNum, int factorDen,
         int& dstWidth, int& dstHeight, std::string& errorMessage);
 
     void AdjustTargetSizeForFormat(int format, int& width, int& height);

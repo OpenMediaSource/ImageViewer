@@ -23,6 +23,7 @@ namespace Application
         int rawInputFormat = Format::IMAGE_FORMAT_RGB24;
         int lastInIdx = 0;
         int curInIdx = 0;
+        int scaleFactorIndex = 0;
     };
 
     // Create a batch context and select a sensible default raw input format.

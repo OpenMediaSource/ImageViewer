@@ -11,6 +11,7 @@
 #include "i18n.h"
 
 #include "imageformat.h"
+#include "scale_job.h"
 
 #include "imGuiFileDialog/ImGuiFileDialog.h"
 
@@ -227,28 +228,24 @@ namespace Application
 
         // ---- Scale settings ----
         ImGui::SeparatorText(_T("Scale Settings"));
-        ImGui::TextUnformatted(_T("Target Width"));
+        ImGui::TextUnformatted(_T("Factor"));
         ImGui::SameLine();
-        ImGui::PushItemWidth(100);
-        ImGui::InputInt("##batchScaleTargetWidth", &job.settings.targetWidth);
+        const char* factorLabels[kScaleFactorCount] = {};
+        for (int i = 0; i < kScaleFactorCount; ++i)
+            factorLabels[i] = kScaleFactors[i].label;
+        ImGui::PushItemWidth(140);
+        if (ImGui::Combo("##batchScaleFactor", &batchCtx->scaleFactorIndex,
+            factorLabels, kScaleFactorCount))
+        {
+            const ScaleFactor& factor =
+                kScaleFactors[batchCtx->scaleFactorIndex];
+            job.settings.factorNum = factor.num;
+            job.settings.factorDen = factor.den;
+        }
         ImGui::PopItemWidth();
-        job.settings.targetWidth = std::max(1, std::min(
-            job.settings.targetWidth, kMaxScaleDimension));
-
         ImGui::SameLine();
-        ImGui::TextUnformatted(_T("Target Height"));
-        ImGui::SameLine();
-        ImGui::PushItemWidth(100);
-        ImGui::InputInt("##batchScaleTargetHeight", &job.settings.targetHeight);
-        ImGui::PopItemWidth();
-        job.settings.targetHeight = std::max(1, std::min(
-            job.settings.targetHeight, kMaxScaleDimension));
-
-        ImGui::SameLine();
-        ImGui::Checkbox(_T("Allow Upscale"), &job.settings.allowUpscale);
-        ImGui::SameLine();
-        HelpMarker(_T("Images are scaled proportionally to fit inside the "
-            "target box; aspect ratio is preserved."));
+        HelpMarker(_T("Images are scaled by the selected factor; "
+            "aspect ratio is preserved."));
 
         const char* interpolationItems[] = {
             _T("Nearest"), _T("Bilinear"), _T("Bicubic")
@@ -309,7 +306,7 @@ namespace Application
         if (running)
             ImGui::EndDisabled();
 
-        const bool targetValid = IsTargetSizeValid(job.settings);
+        const bool factorValid = IsScaleFactorValid(job.settings);
         const bool canStart = job.CanStart();
         const bool startDisabled = running || !canStart;
         if (startDisabled)
@@ -332,10 +329,10 @@ namespace Application
             }
         }
 
-        if (!targetValid)
+        if (!factorValid)
         {
             ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.35f, 1.0f),
-                "%s", _T("Target size must be between 1 and 16384."));
+                "%s", _T("Invalid scale factor"));
         }
         else if (job.scanSignature.empty())
         {
