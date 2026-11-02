@@ -210,6 +210,8 @@ cd ImageViewTest/UnitTest/src
 
 > MinGW 生成的可执行文件位于 `build/ImageViewTest/UnitTest/`（无 `Release/` 子目录）。
 
+测试结构、CTest 测试项、过滤方式与覆盖范围见 [ImageViewTest 单元测试说明](imageviewtest-guide.md)。
+
 ---
 
 ## 绿色包打包

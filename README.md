@@ -50,19 +50,15 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 
 ### ImageViewUtils — 命令行工具
 
-基于 ImageViewLib 的命令行图像处理工具集：
+基于 ImageViewLib 的命令行图像处理工具集，包含 `formattrans`（格式转换）、`scale`（缩放）、`rotate`（旋转）和 `imgproc`（普通图片一站式处理）。
 
-| 工具 | 功能 | GPU 加速 |
-|------|------|----------|
-| `formattrans` | 图像格式转换 | `--hw` 选项 |
-| `scale` | 图像缩放 | `--hw` 选项 |
-| `rotate` | 图像旋转 | `--hw` 选项 |
-
-所有工具支持 `--size/-s` + `--if` 参数风格，可配合自动化流水线使用。
+参数、示例、INI 配置与 GPU 说明见 [ImageViewUtils 命令行工具使用说明](doc/imageviewutils-guide.md)。
 
 ### ImageViewTest — 单元测试
 
-基于 Google Test 框架的单元测试项目，覆盖格式转换等核心功能。
+基于 Google Test 框架的单元测试项目，覆盖 `Mat`、格式转换、编解码、GPU 路径与性能统计。
+
+构建、运行、过滤与覆盖范围见 [ImageViewTest 单元测试说明](doc/imageviewtest-guide.md)。
 
 ---
 
@@ -70,11 +66,7 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 
 ### ImageViewer — 主界面
 
-![ImageViewer 主界面](resource/res/ImageViewer.JPG)
-
-### YUV Viewer — YUV 图像查看
-
-![YUV Viewer](resource/res/YUVViewer.JPG)
+![ImageViewer 主界面](resource/res/main-window.JPG)
 
 ---
 
@@ -85,6 +77,8 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 | [编译指南](doc/build-guide.md) | 构建系统概览、各平台编译、可选功能、单元测试与绿色包打包 |
 | [ImageViewer 用户使用说明书](doc/imageviewer-app-manual.md) | GUI 五种模式、菜单、查看/对比/批量/超分、快捷键、FAQ |
 | [ImageViewLib 公开 API 使用说明](doc/imageviewlib-api.md) | `Mat`、格式体系、读写、转换、处理、GPU、日志与性能统计 |
+| [ImageViewUtils 命令行工具使用说明](doc/imageviewutils-guide.md) | formattrans/scale/rotate/imgproc 参数、示例、INI 配置与色彩矩阵 |
+| [ImageViewTest 单元测试说明](doc/imageviewtest-guide.md) | 测试结构、构建、CTest、过滤与覆盖范围 |
 | [ImageViewLib 格式说明](ImageViewLib/README.md) | 各格式的位宽、有效位深与平面布局 |
 | [隐私策略](doc/privacy-policy.md) | 离线运行与个人信息说明 |
 | [代码风格](doc/CODING_STYLE.md) | 命名、注释与代码约定 |
@@ -202,18 +196,23 @@ ImageViewer/
 │   │   └── formatrans.cpp          # 格式转换主程序
 │   ├── scale/
 │   │   └── scale.cpp               # 图像缩放工具
-│   └── rotate/
-│       └── rotate.cpp              # 图像旋转工具
+│   ├── rotate/
+│   │   └── rotate.cpp              # 图像旋转工具
+│   └── imgproc/
+│       └── imgproc.cpp             # 一站式图片处理工具
 │
 ├── ImageViewTest/                  # 单元测试
 │   ├── CMakeLists.txt
 │   ├── gtest/                      # Google Test 框架
-│   └── unittest/
+│   └── UnitTest/
 │       └── src/
 │           ├── main.cpp
 │           ├── testTransferFunc.cpp
 │           ├── testImageCore.cpp   # Mat 所有权 / PPM / TIFF / ImRead 回归
 │           ├── testImageFormats.cpp # QOI/ICO/ICNS/DDS/KTX 解码
+│           ├── testImageEval.cpp   # 直方图 / PSNR
+│           ├── testAnime4K.cpp     # GPU 缩放/降噪/修复/后处理
+│           ├── testPerfStat.cpp    # 性能统计 / Perfetto trace
 │           ├── test.h
 │           ├── testdata.h
 │           └── testdef.h
@@ -264,77 +263,9 @@ cmake --build build --parallel 8
 
 ## 使用说明
 
-### ImageViewApp (GUI)
-
-菜单说明、查看/对比/批量转换/批量缩放/超分、快捷键和常见问题请参见
-[ImageViewer 用户使用说明书](doc/imageviewer-app-manual.md)。
-
-### formattrans — 格式转换
-
-```bash
-# 基本格式转换
-formattrans -i input.rgb -s 1920x1080 --if RGB24 --of NV12 -o output.yuv
-
-# GPU 加速转换
-formattrans -i input.rgb -s 1920x1080 --if RGB24 --of NV12 -o output.yuv --hw
-
-# 转换并生成预览图
-formattrans -i input.yuv -s 640x480 --if NV12 --of BGRA -o output.rgb --pic preview.bmp
-```
-
-### scale — 图像缩放
-
-```bash
-# CPU 缩放
-scale -i input.rgb -s 1920x1080 --if RGB24 --os 640x480 -o output.rgb
-
-# GPU 加速缩放
-scale -i input.rgb -s 1920x1080 --if RGB24 --os 640x480 -o output.rgb --hw
-```
-
-### rotate — 图像旋转
-
-```bash
-# CPU 旋转 (90/180/270 度或任意角度)
-rotate -i input.rgb -s 1920x1080 --if RGB24 --angle 90 -o output.rgb
-
-# GPU 加速旋转
-rotate -i input.rgb -s 1920x1080 --if RGB24 --angle 90 -o output.rgb --hw
-```
-
-### 通用参数说明
-
-| 参数 | 适用工具 | 说明 |
-|------|---------|------|
-| `-i <file>` | 全部 | 输入文件路径 |
-| `-o <file>` | 全部 | 输出文件路径 |
-| `-s WxH` | 全部 | 输入图像尺寸，格式为 `<宽度>x<高度>` |
-| `--if <FORMAT>` | 全部 | 输入图像格式（如 NV12, RGB24, RGBA） |
-| `--of <FORMAT>` | formattrans | 输出图像格式 |
-| `--os WxH` | scale | 输出图像尺寸 |
-| `--angle <度>` | rotate | 旋转角度（0/90/180/270 或任意角度） |
-| `--pic <file>` | formattrans | 将输出同时保存为图片预览（支持 bmp/jpg/ppm） |
-| `--hw` | 全部 | 启用 OpenGL GPU 硬件加速 |
-| `--cfg <file>` | 全部 | 从 INI 配置文件读取参数 |
-
-### YUV 色彩矩阵（BT.601 / BT.709 / BT.2020）
-
-YUV 与 RGB 互转默认使用 BT.601（limited range），可通过环境变量或工作目录下的
-`imageConfig.txt` 切换为 BT.709 / BT.2020；GUI 与命令行工具均不提供单独设置项。
-
-```bash
-# 环境变量（优先级最高）
-IMAGE_YUV_COLOR_MATRIX=bt709 formattrans -i in.nv12 -s 1920x1080 --if NV12 --of RGB24 -o out.rgb
-```
-
-```ini
-# imageConfig.txt（放在进程工作目录）
-yuvColorMatrix=bt2020
-```
-
-取值：`bt601`（默认）、`bt709`、`bt2020`，大小写不敏感，也接受 `0`/`1`/`2`。
-无效值自动回退到默认。注意这里的 `imageConfig.txt` 与工具参数用的 `--cfg <file>`
-INI 配置是两个不同的文件。
+- GUI 图像查看器：菜单、查看/对比/批量转换/批量缩放/超分与快捷键见 [ImageViewer 用户使用说明书](doc/imageviewer-app-manual.md)。
+- 命令行工具：`formattrans`、`scale`、`rotate`、`imgproc` 的参数与示例见 [ImageViewUtils 命令行工具使用说明](doc/imageviewutils-guide.md)。
+- 单元测试：构建、CTest、过滤与覆盖范围见 [ImageViewTest 单元测试说明](doc/imageviewtest-guide.md)。
 
 ---
 
