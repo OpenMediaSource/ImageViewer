@@ -38,4 +38,54 @@ int HeifRead(const char* filename, int& width, int& height,
 int HeifWrite(const char* filename, int width, int height,
               int channels, unsigned char* image);
 
+/**
+ * @brief Options for writing a 10-bit HDR10 AVIF file.
+ *
+ * Pass nullptr to use the defaults, or fill every field explicitly.
+ * struct_size must be 0 or sizeof(HeifHdrWriteOptions).
+ *
+ * Defaults: quality=90, speed=6, threads=0 (encoder default), full_chroma=1,
+ * peak_nits=1000, min_nits=0.005.
+ */
+typedef struct HeifHdrWriteOptions
+{
+    int struct_size;
+    int quality;
+    int speed;
+    int threads;
+    int full_chroma;
+    double peak_nits;
+    double min_nits;
+} HeifHdrWriteOptions;
+
+/**
+ * @brief Whether an AV1 encoder is available for HDR AVIF writing.
+ */
+bool HeifHdrWriteSupported(void);
+
+/**
+ * @brief Last HDR AVIF writer error for the calling thread.
+ */
+const char* HeifHdrLastError(void);
+
+/**
+ * @brief Write a 10-bit PQ10 HDR10 image as an AVIF file.
+ *
+ * The pixel buffer must contain tightly packed RGB, three uint16_t samples
+ * per pixel in little-endian byte order, with values in the range 0..1023 and
+ * rows stored top-down. The writer sets BT.2020/PQ full-range NCLX metadata,
+ * derives MaxCLL/MaxFALL from the samples, and writes an ST 2086 mastering
+ * display colour volume from the supplied peak/min luminance.
+ *
+ * @param filename Output file path; must end in .avif.
+ * @param width    Image width in pixels.
+ * @param height   Image height in pixels.
+ * @param rgb10    Packed RGB10 pixel data.
+ * @param options  Optional writer options; null uses the defaults.
+ * @return IMAGE_ERROR_OK on success, negative error code on failure.
+ */
+int HeifWriteHdrAvif(const char* filename, int width, int height,
+                     const unsigned char* rgb10,
+                     const HeifHdrWriteOptions* options);
+
 #endif

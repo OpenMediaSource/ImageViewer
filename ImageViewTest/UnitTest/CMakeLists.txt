@@ -18,6 +18,9 @@ link_directories(${ImageViewLibDir})
 
 add_executable(ImageViewTest ${SRC_FILE})
 target_link_libraries(ImageViewTest gtest ImageView)
+if(TARGET heif)
+    target_link_libraries(ImageViewTest heif)
+endif()
 
 # The MinGW runtime DLLs (libstdc++-6, libgcc_s_sjlj-1, libwinpthread-1) live
 # next to the compiler and are not on the default PATH of ctest-spawned
