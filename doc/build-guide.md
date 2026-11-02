@@ -48,6 +48,8 @@ ImageViewer/ (顶层)
 | Dear ImGui / GLFW / GLAD | 源码引入 | ImGui 以 OBJECT 库编入 ImageViewApp |
 | Google Test | 子模块独立构建 | 供 ImageViewTest 使用 |
 
+各组件许可证、商业使用条件与静态链接义务见 [许可证与商业使用说明](licenses.md)。
+
 ### CMake 辅助脚本
 
 | 脚本 | 用途 |
