@@ -1149,9 +1149,9 @@ namespace Application
                     appCtx->currentMode = MODE_BATCH_SCALE;
                 ImGui::EndMenu();
             }
-            if (ImGui::BeginMenu(_T("Anime4K")))
+            if (ImGui::BeginMenu(_T("Image Accelerate")))
             {
-                IMGUI_APP_MARKER("Menu/Anime4K");
+                IMGUI_APP_MARKER("Menu/Image Accelerate");
                 bool isSuperRes = (appCtx->currentMode == MODE_SUPER_RES);
                 if (ImGui::MenuItem(_T("Upscale to 4K"), "", &isSuperRes))
                     appCtx->currentMode = MODE_SUPER_RES;

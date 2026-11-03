@@ -45,7 +45,7 @@ ImageViewer 是一款基于 OpenGL 和 Dear ImGui 的跨平台图像查看与格
 | **View** | 显示/隐藏性能统计窗口 |
 | **Mode** | 切换 Viewer Mode（查看模式）和 Compare Mode（对比模式） |
 | **Batch** | 批量格式转换（Batch Format Trans）、批量缩放（Batch Scale） |
-| **Anime4K** | 超分（Upscale to 4K，Anime4K 放大到 4K）、修复（Restore，同尺寸修复增强） |
+| **Image Accelerate** | 超分（Upscale to 4K，Anime4K 放大到 4K）、修复（Restore，同尺寸修复增强） |
 | **Tools** | 显示 FPS、性能统计、性能跟踪、日志输出（仅 Debug 构建） |
 | **Help** | 关于 ImageViewer |
 
@@ -153,13 +153,13 @@ ImageViewer 是一款基于 OpenGL 和 Dear ImGui 的跨平台图像查看与格
 
 ---
 
-## Anime4K 模式（超分与修复）
+## 图像加速模式（Image Accelerate，超分与修复）
 
-主菜单 **Anime4K** 提供两个单图 GPU 处理功能。
+主菜单 **Image Accelerate** 提供两个单图 GPU 处理功能。
 
 ### 超分（Upscale to 4K）
 
-通过 **Anime4K** > **Upscale to 4K** 切换到超分模式。该模式将单张
+通过 **Image Accelerate** > **Upscale to 4K** 切换到超分模式。该模式将单张
 图像通过 Anime4K GPU 流水线放大到 4K，内部走公开接口 `ImageGL::GlScale`，不使用
 CPU 的 `ImScale`。
 
@@ -175,7 +175,7 @@ CPU 的 `ImScale`。
 
 ### 修复（Restore）
 
-通过 **Anime4K** > **Restore** 切换到修复模式。使用 Anime4K Restore shader 在
+通过 **Image Accelerate** > **Restore** 切换到修复模式。使用 Anime4K Restore shader 在
 GPU 上对单张图像做**同尺寸**修复增强（减轻压缩伪影、模糊），不改变图像尺寸：
 
 1. 点击 **Browse** 选择输入图像（仅支持带文件头的常规格式）

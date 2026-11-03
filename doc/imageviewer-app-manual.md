@@ -43,11 +43,11 @@ ImageViewer 是一个基于 Dear ImGui + OpenGL 的桌面图像查看与处理�
 | 对比模式（Compare Mode） | `Mode > Compare Mode` | 并排比较两张文件的字节内容和质量指标 |
 | 批量格式转换（Batch Format Trans） | `Batch > Batch Format Trans` | 批量转换目录中的图像格式 |
 | 批量缩放（Batch Scale） | `Batch > Batch Scale` | 批量按 2x/4x 倍率缩放图像 |
-| Anime4K 超分（Upscale to 4K） | `Anime4K > Upscale to 4K` | 使用 Anime4K 将单张图像放大到 4K |
-| Anime4K 修复（Restore） | `Anime4K > Restore` | 使用 Anime4K Restore 对单张图像做同尺寸修复增强，输出新文件 |
+| 图像加速超分（Upscale to 4K） | `Image Accelerate > Upscale to 4K` | 使用 Anime4K 将单张图像放大到 4K |
+| 图像加速修复（Restore） | `Image Accelerate > Restore` | 使用 Anime4K Restore 对单张图像做同尺寸修复增强，输出新文件 |
 
 模式切换不会关闭已经打开的图像窗口；切回查看模式后，原有窗口仍会保留。
-批量转换、批量缩放、对比和 Anime4K 模式（超分/修复）会占用主窗口的整个内容区域，
+批量转换、批量缩放、对比和图像加速模式（超分/修复）会占用主窗口的整个内容区域，
 其面板会避开顶部主菜单栏，
 因此在批量和对比模式下主菜单始终可用。查看模式下若图像窗口被最大化，会覆盖整个工作区，
 此时主菜单可能被遮挡，按 `F11` 还原窗口后再操作主菜单。
@@ -126,8 +126,8 @@ cmake --build build --target ImageViewApp --parallel 8
 | Mode | Compare Mode | 切换到对比模式 |
 | Batch | Batch Format Trans | 切换到批量格式转换 |
 | Batch | Batch Scale | 切换到批量缩放 |
-| Anime4K | Upscale to 4K | 切换到超分模式（Anime4K 放大到 4K） |
-| Anime4K | Restore | 切换到修复模式（Anime4K Restore 同尺寸修复增强） |
+| Image Accelerate | Upscale to 4K | 切换到超分模式（Anime4K 放大到 4K） |
+| Image Accelerate | Restore | 切换到修复模式（Anime4K Restore 同尺寸修复增强） |
 | Tools | DebugLog > Show FPS | 在菜单栏右侧显示 FPS 和帧耗时 |
 | Tools | DebugLog > Perf Stats | 开启/关闭性能统计 |
 | Tools | DebugLog > Record Perf Trace | 开始/停止记录性能跟踪，输出 `perf_trace.json` |
@@ -491,9 +491,9 @@ cmake --build build --target ImageViewApp --parallel 8
 
 ---
 
-## 8. Anime4K 模式（超分与修复）
+## 8. 图像加速模式（Image Accelerate，超分与修复）
 
-`Anime4K` 菜单提供两个单图 GPU 处理功能：
+`Image Accelerate` 菜单提供两个单图 GPU 处理功能：
 
 - `Upscale to 4K`：超分面板，将**单张**图像通过 Anime4K GPU 流水线放大并适配到
   4K（3840×2160）边界内，走 `ImageGL::GlScale` 公开接口，不使用 CPU 的
@@ -544,7 +544,7 @@ Anime4K 需要 OpenGL 3.3 及以上环境；不可用时面板会提示
 
 ### 8.4 修复面板（Restore）
 
-通过菜单 `Anime4K > Restore` 进入修复面板。面板占据主窗口整个内容区域，
+通过菜单 `Image Accelerate > Restore` 进入修复面板。面板占据主窗口整个内容区域，
 控件从上到下依次为：
 
 1. **Input（输入）**：`Input Image` 文本框 + `Browse` 选择图像文件。
@@ -803,7 +803,7 @@ Batch
 ├── Batch Format Trans
 └── Batch Scale
 
-Anime4K
+Image Accelerate
 ├── Upscale to 4K
 └── Restore
 

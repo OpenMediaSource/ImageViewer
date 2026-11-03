@@ -97,6 +97,7 @@ Browse##batchScaleInput=浏览
 Browse##batchScaleOutput=浏览
 
 # ---- Super Resolution ----
+Image Accelerate=图像加速
 Super Resolution=超分辨率
 Upscale to 4K=放大到 4K
 Input=输入
