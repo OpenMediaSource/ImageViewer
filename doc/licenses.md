@@ -63,7 +63,7 @@ MIT 许可证允许：
 | nanosvg | 随子模块，`ImageViewLib/io/nanosvg` | Zlib | 允许 | 保留声明；修改版需明确标注 |
 | Tiny JPEG Encoder | `ImageViewLib/io/tinyjpg.h/.cpp` | Public Domain（上游声明） | 允许 | 无强制义务；建议保留来源说明 |
 | Anime4K 着色器 | `ImageViewLib/opengl/shaders/anime4k` | MIT | 允许 | 保留版权与许可声明 |
-| Google Test | 1.x，`ImageViewTest/gtest` | BSD-3-Clause | 允许 | 仅用于测试，不进入发布产物；保留声明 |
+| Google Test | v1.18.0（子模块），`ImageViewTest/gtest` | BSD-3-Clause | 允许 | 仅用于测试，不进入发布产物；保留声明 |
 | imageinfo | `ImageViewLib/io/imageinfo.h` | MIT | 允许 | 保留版权与许可声明 |
 | dirent | `ImageViewApp/plugins/imGuiFileDialog/dirent` | MIT | 允许 | 保留版权与许可声明 |
 

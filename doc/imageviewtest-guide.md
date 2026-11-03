@@ -23,7 +23,7 @@ ImageViewTest 基于 Google Test，用于验证 ImageViewLib 的核心容器、�
 ```text
 ImageViewTest/
 ├── CMakeLists.txt
-├── gtest/                      # 内置 Google Test（1.x）
+├── gtest/                      # Google Test 子模块（v1.18.0）
 └── UnitTest/
     ├── CMakeLists.txt          # ImageViewTest 可执行文件与 CTest 配置
     └── src/
@@ -135,7 +135,7 @@ IMAGE_YUV_COLOR_MATRIX=bt709
 IMAGE_YUV_COLOR_MATRIX=bt2020
 ```
 
-矩阵套件在解析结果与自身不匹配时会打印 `[ SKIPPED ]` 并直接返回（内置 gtest 没有 `GTEST_SKIP`），所以全量 `ImageViewTest` 在默认 BT.601 下仍能保持绿色。
+矩阵套件在解析结果与自身不匹配时会打印 `[ SKIPPED ]` 并直接返回（保留手动跳过逻辑以配合独立的 CTest 进程），所以全量 `ImageViewTest` 在默认 BT.601 下仍能保持绿色。
 
 手动验证某个矩阵：
 

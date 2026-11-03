@@ -46,7 +46,7 @@ ImageViewer/ (顶层)
 | giflib | 直接编译源码 | 剔除工具程序与 MSVC 不兼容的源文件 |
 | stb / TinyTIFF / nanosvg / Eigen | 源码 / 头文件引入 | 无需独立构建 |
 | Dear ImGui / GLFW / GLAD | 源码引入 | ImGui 以 OBJECT 库编入 ImageViewApp |
-| Google Test | 子模块独立构建 | 供 ImageViewTest 使用 |
+| Google Test | 子模块独立构建（v1.18.0） | 供 ImageViewTest 使用；`BUILD_GMOCK=OFF`、`INSTALL_GTEST=OFF` |
 
 各组件许可证、商业使用条件与静态链接义务见 [许可证与商业使用说明](licenses.md)。
 

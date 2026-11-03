@@ -192,7 +192,7 @@ TEST_P(TestTransferFunc, TransferWithOutData)
     EXPECT_EQ(true,Execute());
 }
 
-INSTANTIATE_TEST_CASE_P(
+INSTANTIATE_TEST_SUITE_P(
     Transfer, TestTransferFunc,
     ::testing::Combine(::testing::ValuesIn(gSrcTransferBuffer),
                 ::testing::ValuesIn(gDstTransferBuffer)));
@@ -579,9 +579,8 @@ TEST(GlFormatTrans, RejectsOddYuvDimensions)
 
 namespace {
 
-// The vendored gtest has no GTEST_SKIP; suites whose matrix is not selected
-// in this process just report and return (they run fully in their dedicated
-// CTest process, see UnitTest/CMakeLists.txt).
+// Suites whose matrix is not selected in this process just report and return
+// (they run fully in their dedicated CTest process, see UnitTest/CMakeLists.txt).
 bool YuvMatrixMatches(int expected)
 {
     if (GetYuvColorMatrix() != expected) {

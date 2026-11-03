@@ -203,7 +203,7 @@ ImageViewer/
 │
 ├── ImageViewTest/                  # 单元测试
 │   ├── CMakeLists.txt
-│   ├── gtest/                      # Google Test 框架
+│   ├── gtest/                      # Google Test 子模块（v1.18.0）
 │   └── UnitTest/
 │       └── src/
 │           ├── main.cpp
@@ -248,7 +248,7 @@ ImageViewer/
 | [nanosvg](https://github.com/memononen/nanosvg) | latest | SVG 解析 | Zlib | 允许 |
 | [Tiny JPEG Encoder](https://github.com/serge-rgb/TinyJPEG) | latest | JPEG 编码 | Public Domain | 允许 |
 | [Anime4K](https://github.com/bloc97/Anime4K) | latest | 超分着色器 | MIT | 允许 |
-| [Google Test](https://github.com/google/googletest) | 1.x | 单元测试框架 | BSD-3-Clause | 允许（仅测试） |
+| [Google Test](https://gitee.com/open-linux/googletest) | v1.18.0（子模块） | 单元测试框架 | BSD-3-Clause | 允许（仅测试） |
 | [imageinfo](https://github.com/xiaozhuai/imageinfo) | latest | 图像格式探测 | MIT | 允许 |
 | [dirent](https://github.com/tronkko/dirent) | latest | 目录遍历 | MIT | 允许 |
 

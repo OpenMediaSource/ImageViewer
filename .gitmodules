@@ -34,3 +34,6 @@
 [submodule "ImageViewLib/io/nanosvg"]
 	path = ImageViewLib/io/nanosvg
 	url = https://gitee.com/OpenMedia/nanosvg.git
+[submodule "ImageViewTest/gtest"]
+	path = ImageViewTest/gtest
+	url = https://gitee.com/open-linux/googletest.git
