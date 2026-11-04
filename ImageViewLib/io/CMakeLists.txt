@@ -317,18 +317,20 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
             # <PKG>_INCLUDE_DIR/<PKG>_LIBRARY, which sidesteps the semicolon
             # pitfalls of passing a list-valued CMAKE_PREFIX_PATH through
             # ExternalProject. The inner build only compiles heif.lib (never
-            # links), so the recorded Release lib path is just a hint; final
-            # consumers link the per-config IMPORTED targets declared below.
+            # links), so the recorded lib path is just a hint; final consumers
+            # link the per-config IMPORTED targets declared below. The hints
+            # must follow the active configuration because each config has its
+            # own install prefix.
             set(HEIF_CODEC_CMAKE_ARGS "")
             if(TARGET de265_build)
                 list(APPEND HEIF_CODEC_CMAKE_ARGS
-                    "-DLIBDE265_INCLUDE_DIR=${DE265_INSTALL_DIR}/Release/include"
-                    "-DLIBDE265_LIBRARY=${DE265_INSTALL_DIR}/Release/lib/${DE265_ARCHIVE_NAME}")
+                    "-DLIBDE265_INCLUDE_DIR=${DE265_INSTALL_DIR}/$<CONFIG>/include"
+                    "-DLIBDE265_LIBRARY=${DE265_INSTALL_DIR}/$<CONFIG>/lib/${DE265_ARCHIVE_NAME}")
             endif()
             if(TARGET aom_build)
                 list(APPEND HEIF_CODEC_CMAKE_ARGS
-                    "-DAOM_INCLUDE_DIR=${AOM_INSTALL_DIR}/Release/include"
-                    "-DAOM_LIBRARY=${AOM_INSTALL_DIR}/Release/lib/${AOM_ARCHIVE_NAME}")
+                    "-DAOM_INCLUDE_DIR=${AOM_INSTALL_DIR}/$<CONFIG>/include"
+                    "-DAOM_LIBRARY=${AOM_INSTALL_DIR}/$<CONFIG>/lib/${AOM_ARCHIVE_NAME}")
             endif()
 
             # de265.h decorates its API with __declspec(dllimport) on Windows
