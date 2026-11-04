@@ -364,6 +364,11 @@ namespace Application
             ImGui::SameLine();
             ImGui::Text("%s", snapshot.outputPath.c_str());
         }
+        else if (snapshot.status == RESTORE_STATUS_CANCELLED)
+        {
+            ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.25f, 1.0f), "%s",
+                _T("Cancelled"));
+        }
         else if (snapshot.status == RESTORE_STATUS_FAILED)
         {
             ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.35f, 1.0f), "%s",

@@ -25,7 +25,8 @@ namespace Application
         RESTORE_STATUS_IDLE = 0,
         RESTORE_STATUS_RUNNING = 1,
         RESTORE_STATUS_SUCCESS = 2,
-        RESTORE_STATUS_FAILED = 3
+        RESTORE_STATUS_FAILED = 3,
+        RESTORE_STATUS_CANCELLED = 4
     };
 
     struct RestoreSettings
@@ -61,6 +62,15 @@ namespace Application
 
     struct RestoreJob
     {
+        RestoreJob() = default;
+        ~RestoreJob()
+        {
+            Cancel();
+            Join();
+        }
+        RestoreJob(const RestoreJob&) = delete;
+        RestoreJob& operator=(const RestoreJob&) = delete;
+
         RestoreSettings settings;
 
         void Start();

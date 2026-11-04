@@ -153,9 +153,9 @@ ImageViewer 是一款基于 OpenGL 和 Dear ImGui 的跨平台图像查看与格
 
 ---
 
-## 图像加速模式（Image Accelerate，超分与修复）
+## 图像加速模式（Image Accelerate，超分、修复与 HDR）
 
-主菜单 **Image Accelerate** 提供两个单图 GPU 处理功能。
+主菜单 **Image Accelerate** 提供三个单图 GPU 处理功能。
 
 ### 超分（Upscale to 4K）
 
@@ -185,6 +185,21 @@ GPU 上对单张图像做**同尺寸**修复增强（减轻压缩伪影、模糊
 
 输出文件名为 `<名称>_restore.<原扩展名>`。修复为纯 GPU 操作（无 CPU 回退），
 需要 OpenGL 3.3 及以上环境；灰度和 YUV/RGB 系列原始格式暂不支持。
+
+### SDR 转 HDR（SDR to HDR）
+
+通过 **Image Accelerate** > **SDR to HDR** 切换到 HDR 转换模式。使用 BT.709 → BT.2020
+色彩转换和 PQ（ST 2084）编码，将 SDR 图像转换为 10-bit HDR10（PQ10）AVIF：
+
+1. 点击 **Browse** 选择输入图像（仅支持带文件头的常规格式）
+2. 调整 HDR 参数：SDR 白点亮度、漫反射白亮度、峰值亮度、高光拐点与高光伽马
+3. 设置 AVIF 编码质量与编码速度
+4. 设置输出目录（留空则输出到源图所在目录）
+5. 点击 **Start SDR to HDR** 开始，完成后显示输出路径
+
+输出文件名为 `<名称>_hdr.avif`，固定为 10-bit HDR10 AVIF（BT.2020/PQ、全范围），
+并写入 ST 2086 母版显示信息。该功能为纯 GPU 转换（无 CPU 回退），需要 OpenGL 3.3
+及以上环境，且构建时需启用 libheif 与 AV1 编码器；不可用时面板会给出提示并禁用开始按钮。
 
 ---
 

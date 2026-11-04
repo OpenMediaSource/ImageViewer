@@ -4,84 +4,19 @@
 
 #include "image_job.h"
 #include "i18n.h"
+#include "job_utils.h"
 
 #include "imageformat.h"
 #include "imagedefines.h"
-#include "imageutils.h"
 #include "log.h"
 
 namespace Application
 {
-    namespace
-    {
-        std::string JoinDir(const std::string& directory,
-            const std::string& name)
-        {
-#ifdef _WIN32
-            const char separator = '\\';
-#else
-            const char separator = '/';
-#endif
-            if (directory.empty())
-                return name;
-            const char last = directory.back();
-            if (last == '/' || last == '\\')
-                return directory + name;
-            return directory + separator + name;
-        }
-
-        std::string PathStem(const std::string& inputPath)
-        {
-            std::string fileName = ImageUtils::GetFileName(inputPath);
-            const size_t dot = fileName.find_last_of('.');
-            std::string stem = (dot == std::string::npos || dot == 0)
-                ? fileName : fileName.substr(0, dot);
-            if (stem.empty())
-                stem = "image";
-            return stem;
-        }
-
-        std::string OriginalExtension(const std::string& inputPath)
-        {
-            std::string extension = ImageUtils::GetFileExtension(inputPath);
-            if (extension.empty())
-                return "png";
-            if (extension.front() == '.')
-                extension.erase(extension.begin());
-            return extension;
-        }
-    }
-
     std::string BuildDenoiseOutputPath(const std::string& inputPath,
         const std::string& outputDir, int outputFormat)
     {
-        std::string directory = outputDir;
-        if (directory.empty())
-        {
-            const size_t slash = inputPath.find_last_of("/\\");
-            directory = (slash == std::string::npos)
-                ? std::string() : inputPath.substr(0, slash);
-        }
-
-        std::string extension;
-        if (outputFormat != 0)
-        {
-            const std::vector<std::string> formats =
-                Format::GetExtensionsFromFormat(outputFormat);
-            if (!formats.empty())
-                extension = formats.front();
-        }
-        else
-        {
-            extension = OriginalExtension(inputPath);
-        }
-        if (extension.empty())
-            extension = "bin";
-        if (extension.front() == '.')
-            extension.erase(extension.begin());
-
-        return JoinDir(directory,
-            PathStem(inputPath) + kDenoiseSuffix + "." + extension);
+        return BuildOutputPath(inputPath, outputDir, kDenoiseSuffix,
+            OutputExtension(inputPath, outputFormat));
     }
 
     DenoiseResult DenoiseJob::SnapshotResult()

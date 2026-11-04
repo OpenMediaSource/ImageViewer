@@ -134,6 +134,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "batch_scale.h"
 #include "superres.h"
 #include "restore.h"
+#include "hdr.h"
 #include "i18n.h"
 #include "compare.h"
 #include "image_gl.h"
@@ -143,6 +144,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "image.h"
 #include "imageformat.h"
 #include "imageutils.h"
+#include "job_utils.h"
 #include "log.h"
 #include "perfstat.h"
 #include "imagedefines.h"
@@ -1158,6 +1160,9 @@ namespace Application
                 bool isRestore = (appCtx->currentMode == MODE_RESTORE);
                 if (ImGui::MenuItem(_T("Restore"), "", &isRestore))
                     appCtx->currentMode = MODE_RESTORE;
+                bool isHdr = (appCtx->currentMode == MODE_HDR);
+                if (ImGui::MenuItem(_T("SDR to HDR"), "", &isHdr))
+                    appCtx->currentMode = MODE_HDR;
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu(_T("Tools")))
@@ -2589,7 +2594,7 @@ namespace Application
         }
         std::string outPath = BuildImageScaleOutputPath(imgCtx->path,
             imgCtx->scaleOutDir, effectiveFormat,
-            kScaleFactors[imgCtx->scaleFactorIndex]);
+            kScaleFactors[imgCtx->scaleFactorIndex].suffix);
 
         // ---- Settings ----
         ImGui::SeparatorText(_T("Scale Settings"));
@@ -2772,7 +2777,7 @@ namespace Application
                 ? imgCtx->scaleFormat : imgCtx->format;
             outPath = BuildImageScaleOutputPath(imgCtx->path,
                 imgCtx->scaleOutDir, effectiveFormat,
-                kScaleFactors[imgCtx->scaleFactorIndex]);
+                kScaleFactors[imgCtx->scaleFactorIndex].suffix);
             ImGui::PushStyleColor(ImGuiCol_Text, mutedColor);
             ImGui::TextWrapped("%s", outPath.c_str());
             ImGui::PopStyleColor();
@@ -2830,6 +2835,7 @@ namespace Application
                 settings.inputPath = imgCtx->path;
                 settings.outputDir = imgCtx->scaleOutDir;
                 settings.outputFormat = effectiveFormat;
+                settings.outputPath = outPath;
                 settings.factorNum = activeFactor.num;
                 settings.factorDen = activeFactor.den;
 
@@ -3507,6 +3513,17 @@ namespace Application
             }
             RenderRestoreWindow(appContext.restoreContext);
         }
+        else if (appContext.currentMode == MODE_HDR)
+        {
+            // ---- SDR to HDR10 Mode ----
+            if (!appContext.hdrContext)
+            {
+                appContext.hdrContext = CreateHdrContext(
+                    appContext.supportedFormats,
+                    appContext.writableFormats);
+            }
+            RenderHdrWindow(appContext.hdrContext);
+        }
         else if(appContext.currentMode == MODE_COMPARE)
         {
             OpenCompareWindow(&appContext);
@@ -3589,6 +3606,7 @@ namespace Application
         DestroyBatchScaleContext(appContext.batchScaleContext);
         DestroySuperResContext(appContext.superResContext);
         DestroyRestoreContext(appContext.restoreContext);
+        DestroyHdrContext(appContext.hdrContext);
     }
 }; //namespace
 #endif

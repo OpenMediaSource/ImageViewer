@@ -297,3 +297,22 @@ Scale cancelled=缩放已取消
 Scale failed: %s=缩放失败: %s
 Output size exceeds the limit=输出尺寸超出限制
 Converting output...=正在转换输出...
+
+# ---- SDR to HDR ----
+SDR to HDR=SDR 转 HDR
+HDR Settings=HDR 设置
+SDR White (nits)=SDR 白点亮度（nits）
+Diffuse White (nits)=漫反射白亮度（nits）
+Peak Brightness (nits)=峰值亮度（nits）
+Highlight Knee=高光拐点
+Highlight Gamma=高光伽马
+Encoder Speed=编码速度
+HDR conversion is not available=HDR 转换不可用
+HDR AVIF output is not available=HDR AVIF 输出不可用
+Start SDR to HDR=开始 SDR 转 HDR
+HDR Result=HDR 结果
+HDR: %d x %d=HDR: %d x %d
+Peak: %.0f nits=峰值: %.0f nits
+Converting to HDR...=正在转换为 HDR...
+Browse##hdrInput=浏览
+Browse##hdrOutput=浏览

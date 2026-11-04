@@ -10,11 +10,11 @@
 
 #include "app.h"
 #include "i18n.h"
+#include "job_utils.h"
 
 #include "imagedefines.h"
 #include "imagepixel.h"
 #include "imageprocess.h"
-#include "imageutils.h"
 #include "log.h"
 
 #include <algorithm>
@@ -179,69 +179,20 @@ namespace Application
             Format::IsRAWFormat(format) || Format::IsGRAYFormat(format);
     }
 
-    static std::string Lowercase(std::string text)
-    {
-        std::transform(text.begin(), text.end(), text.begin(),
-            [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        return text;
-    }
-
-    static std::string JoinPath(const std::string& directory,
-        const std::string& name)
-    {
-#ifdef _WIN32
-        const char separator = '\\';
-#else
-        const char separator = '/';
-#endif
-        if (directory.empty())
-            return name;
-        const char last = directory.back();
-        if (last == '/' || last == '\\')
-            return directory + name;
-        return directory + separator + name;
-    }
-
-    static std::string FileStem(const std::string& inputPath)
-    {
-        std::string fileName = ImageUtils::GetFileName(inputPath);
-        const size_t dot = fileName.find_last_of('.');
-        std::string stem = (dot == std::string::npos || dot == 0)
-            ? fileName : fileName.substr(0, dot);
-        if (stem.empty())
-            stem = "image";
-        return stem;
-    }
-
-    static std::string FormatExtension(int format)
-    {
-        const std::vector<std::string> extensions =
-            Format::GetExtensionsFromFormat(format);
-        if (!extensions.empty())
-            return extensions.front();
-
-        return Lowercase(Format::MapFormatToString(format));
-    }
-
     static std::string BuildConvertOutputPath(const std::string& inputPath,
         const std::string& outputDir, int outputFormat)
     {
-        std::string extension = FormatExtension(outputFormat);
-        if (extension.empty())
-            extension = "bin";
-        return JoinPath(outputDir, FileStem(inputPath) + "." + extension);
+        return BuildOutputPath(inputPath, outputDir, std::string(),
+            FormatExtension(outputFormat));
     }
 
     std::string BuildScaleOutputPath(const std::string& inputPath,
         const std::string& outputDir, int format)
     {
-        std::string extension = ImageUtils::GetFileExtension(inputPath);
+        std::string extension = SourceExtension(inputPath);
         if (extension.empty())
             extension = FormatExtension(format);
-        if (extension.empty())
-            extension = "bin";
-        return JoinPath(outputDir,
-            FileStem(inputPath) + kScaledSuffix + "." + extension);
+        return BuildOutputPath(inputPath, outputDir, kScaledSuffix, extension);
     }
 
     // ========================================================================

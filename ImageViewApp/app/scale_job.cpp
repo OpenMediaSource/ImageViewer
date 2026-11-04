@@ -4,51 +4,42 @@
 
 #include "image_job.h"
 #include "i18n.h"
+#include "job_utils.h"
 
 #include "imagedefines.h"
 #include "imageformat.h"
-#include "imageutils.h"
 #include "log.h"
 
 namespace Application
 {
     namespace
     {
-        std::string JoinDir(const std::string& directory,
-            const std::string& name)
+        const ScaleFactor* FindScaleFactor(int factorNum, int factorDen)
         {
-#ifdef _WIN32
-            const char separator = '\\';
-#else
-            const char separator = '/';
-#endif
-            if (directory.empty())
-                return name;
-            const char last = directory.back();
-            if (last == '/' || last == '\\')
-                return directory + name;
-            return directory + separator + name;
+            for (int i = 0; i < kScaleFactorCount; ++i)
+            {
+                if (kScaleFactors[i].num == factorNum
+                    && kScaleFactors[i].den == factorDen)
+                {
+                    return &kScaleFactors[i];
+                }
+            }
+            return nullptr;
         }
 
-        std::string PathStem(const std::string& inputPath)
+        std::string ResolveScaleOutputPath(const ScaleSettings& settings,
+            int srcFormat)
         {
-            std::string fileName = ImageUtils::GetFileName(inputPath);
-            const size_t dot = fileName.find_last_of('.');
-            std::string stem = (dot == std::string::npos || dot == 0)
-                ? fileName : fileName.substr(0, dot);
-            if (stem.empty())
-                stem = "image";
-            return stem;
-        }
+            if (!settings.outputPath.empty())
+                return settings.outputPath;
 
-        std::string OriginalExtension(const std::string& inputPath)
-        {
-            std::string extension = ImageUtils::GetFileExtension(inputPath);
-            if (extension.empty())
-                return "png";
-            if (extension.front() == '.')
-                extension.erase(extension.begin());
-            return extension;
+            const int outFormat = settings.outputFormat != 0
+                ? settings.outputFormat : srcFormat;
+            const ScaleFactor* factor =
+                FindScaleFactor(settings.factorNum, settings.factorDen);
+            const char* suffix = factor != nullptr ? factor->suffix : "_scaled";
+            return BuildImageScaleOutputPath(settings.inputPath,
+                settings.outputDir, outFormat, suffix);
         }
     }
 
@@ -71,39 +62,6 @@ namespace Application
         dstWidth = static_cast<int>(dstW64 > 1 ? dstW64 : 1);
         dstHeight = static_cast<int>(dstH64 > 1 ? dstH64 : 1);
         return true;
-    }
-
-    std::string BuildImageScaleOutputPath(const std::string& inputPath,
-        const std::string& outputDir, int outputFormat,
-        const ScaleFactor& factor)
-    {
-        std::string directory = outputDir;
-        if (directory.empty())
-        {
-            const size_t slash = inputPath.find_last_of("/\\");
-            directory = (slash == std::string::npos)
-                ? std::string() : inputPath.substr(0, slash);
-        }
-
-        std::string extension;
-        if (outputFormat != 0)
-        {
-            const std::vector<std::string> formats =
-                Format::GetExtensionsFromFormat(outputFormat);
-            if (!formats.empty())
-                extension = formats.front();
-        }
-        else
-        {
-            extension = OriginalExtension(inputPath);
-        }
-        if (extension.empty())
-            extension = "bin";
-        if (extension.front() == '.')
-            extension.erase(extension.begin());
-
-        return JoinDir(directory,
-            PathStem(inputPath) + factor.suffix + "." + extension);
     }
 
     ScaleResult ScaleJob::SnapshotResult()
@@ -152,7 +110,7 @@ namespace Application
             fresh.status = SCALE_STATUS_RUNNING;
             fresh.phaseKey = "Scaling...";
             fresh.progress = 5;
-            fresh.outputPath = settings.inputPath;
+            fresh.outputPath = ResolveScaleOutputPath(settings, srcFormat);
             fresh.srcWidth = src.Cols();
             fresh.srcHeight = src.Rows();
             fresh.srcFormat = srcFormat;
@@ -206,9 +164,7 @@ namespace Application
         const int srcH = src.Rows();
         const int outFormat = settings.outputFormat != 0
             ? settings.outputFormat : srcFormat;
-        const std::string outPath = BuildImageScaleOutputPath(
-            settings.inputPath, settings.outputDir, outFormat,
-            ScaleFactor{ settings.factorNum, settings.factorDen, "", "" });
+        const std::string outPath = ResolveScaleOutputPath(settings, srcFormat);
 
         if (job->cancel_.load())
         {

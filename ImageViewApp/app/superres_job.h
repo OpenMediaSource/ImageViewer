@@ -26,7 +26,8 @@ namespace Application
         SUPERRES_STATUS_IDLE = 0,
         SUPERRES_STATUS_RUNNING = 1,
         SUPERRES_STATUS_SUCCESS = 2,
-        SUPERRES_STATUS_FAILED = 3
+        SUPERRES_STATUS_FAILED = 3,
+        SUPERRES_STATUS_CANCELLED = 4
     };
 
     struct SuperResSettings
@@ -64,6 +65,15 @@ namespace Application
 
     struct SuperResJob
     {
+        SuperResJob() = default;
+        ~SuperResJob()
+        {
+            Cancel();
+            Join();
+        }
+        SuperResJob(const SuperResJob&) = delete;
+        SuperResJob& operator=(const SuperResJob&) = delete;
+
         SuperResSettings settings;
 
         void Start();

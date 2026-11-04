@@ -45,9 +45,10 @@ ImageViewer 是一个基于 Dear ImGui + OpenGL 的桌面图像查看与处理�
 | 批量缩放（Batch Scale） | `Batch > Batch Scale` | 批量按 2x/4x 倍率缩放图像 |
 | 图像加速超分（Upscale to 4K） | `Image Accelerate > Upscale to 4K` | 使用 Anime4K 将单张图像放大到 4K |
 | 图像加速修复（Restore） | `Image Accelerate > Restore` | 使用 Anime4K Restore 对单张图像做同尺寸修复增强，输出新文件 |
+| 图像加速 HDR（SDR to HDR） | `Image Accelerate > SDR to HDR` | 将单张 SDR 图像转换为 10-bit HDR10（PQ10）AVIF |
 
 模式切换不会关闭已经打开的图像窗口；切回查看模式后，原有窗口仍会保留。
-批量转换、批量缩放、对比和图像加速模式（超分/修复）会占用主窗口的整个内容区域，
+批量转换、批量缩放、对比和图像加速模式（超分/修复/HDR）会占用主窗口的整个内容区域，
 其面板会避开顶部主菜单栏，
 因此在批量和对比模式下主菜单始终可用。查看模式下若图像窗口被最大化，会覆盖整个工作区，
 此时主菜单可能被遮挡，按 `F11` 还原窗口后再操作主菜单。
@@ -491,9 +492,9 @@ cmake --build build --target ImageViewApp --parallel 8
 
 ---
 
-## 8. 图像加速模式（Image Accelerate，超分与修复）
+## 8. 图像加速模式（Image Accelerate，超分、修复与 HDR）
 
-`Image Accelerate` 菜单提供两个单图 GPU 处理功能：
+`Image Accelerate` 菜单提供三个单图 GPU 处理功能：
 
 - `Upscale to 4K`：超分面板，将**单张**图像通过 Anime4K GPU 流水线放大并适配到
   4K（3840×2160）边界内，走 `ImageGL::GlScale` 公开接口，不使用 CPU 的
@@ -501,6 +502,9 @@ cmake --build build --target ImageViewApp --parallel 8
 - `Restore`：修复面板，使用 Anime4K Restore 系列 shader 对**单张**图像做
   **同尺寸**修复增强（减轻压缩伪影、模糊等），走 `ImageGL::GlRestore` 公开接口，
   不改变图像尺寸。
+- `SDR to HDR`：HDR 面板，使用 BT.709 → BT.2020 色彩转换与 PQ（ST 2084）编码，
+  将**单张** SDR 图像转换为 10-bit HDR10（PQ10）AVIF，走 `ImageGL::GlHdr` 与
+  `HeifWriteHdrAvif` 公开接口。
 
 ### 8.1 超分面板布局
 
@@ -570,6 +574,36 @@ Anime4K 需要 OpenGL 3.3 及以上环境；不可用时面板会提示
   常规格式。
 - 修复为纯 GPU 操作，没有 CPU 回退：OpenGL 3.3 不可用或 Anime4K 资源缺失时
   `Start Restore` 被禁用并提示 `Anime4K is not available`。
+
+### 8.5 HDR 面板（SDR to HDR）
+
+通过菜单 `Image Accelerate > SDR to HDR` 进入 HDR 转换面板。面板占据主窗口整个
+内容区域，控件从上到下依次为：
+
+1. **Input（输入）**：`Input Image` 文本框 + `Browse` 选择图像文件。
+2. **Source（源信息）**：选择文件后显示探测到的 `源: 宽 x 高 (格式)` 和
+   `输出尺寸: 宽 x 高`（HDR 转换不改变尺寸）。
+3. **HDR Settings（HDR 设置）**：
+   - `SDR White (nits)`：SDR 白点参考亮度，默认 100。
+   - `Diffuse White (nits)`：漫反射白亮度，默认 203。
+   - `Peak Brightness (nits)`：目标峰值亮度，默认 1000，同时写入 AVIF 母版信息。
+   - `Highlight Knee` / `Highlight Gamma`：高光压缩拐点与伽马，默认 0.90 / 2.00。
+   - `Quality`：AVIF 编码质量（0–100），默认 90。
+   - `Encoder Speed`：AV1 编码速度（0–9，越大越快），默认 6。
+4. **Dst Settings（输出设置）**：`Output Directory`（留空则输出到源图所在目录）；
+   输出格式固定为 `AVIF (HDR10)`，面板会预览最终输出路径。
+5. **Dir Operation（操作）**：`Start SDR to HDR` 开始、运行中显示 `Cancel` 和进度。
+6. **HDR Result（结果）**：成功时显示输出尺寸、峰值亮度和输出文件路径；失败时
+   显示错误原因。
+
+HDR 转换规则：
+
+- 输出文件名为 `<名称>_hdr.avif`，固定为 10-bit HDR10 AVIF（BT.2020/PQ、全范围），
+  并写入 ST 2086 母版显示信息。
+- 仅支持带文件头的常规图像格式（JPEG、png、TIFF、WebP、BMP 等）；原始像素格式
+  （YUV/RGB）没有文件头，暂不支持。
+- 转换为纯 GPU 操作，没有 CPU 回退：OpenGL 3.3 不可用或构建时未启用 libheif /
+  AV1 编码器时，`Start SDR to HDR` 被禁用并给出对应提示。
 
 ---
 

@@ -56,6 +56,9 @@ namespace Application
         std::string outputDir;
         // 0 = encode with the source's own format.
         int outputFormat = 0;
+        // Precomputed output path shown by the UI. When set, the worker writes
+        // exactly this path so the preview and the written file cannot drift.
+        std::string outputPath;
         // Rational scale factor (e.g. 2/1 upscales, 1/2 downscales).
         int factorNum = 2;
         int factorDen = 1;
@@ -83,10 +86,6 @@ namespace Application
     // exceed kMaxScaleDimension.
     bool ComputeScaleTargetSize(int srcWidth, int srcHeight,
         int factorNum, int factorDen, int& dstWidth, int& dstHeight);
-
-    std::string BuildImageScaleOutputPath(const std::string& inputPath,
-        const std::string& outputDir, int outputFormat,
-        const ScaleFactor& factor);
 
     struct ScaleJob
     {

@@ -8,15 +8,15 @@
 #include "superres_job.h"
 
 #include "i18n.h"
+#include "job_utils.h"
 
 #include "glscale.h"
 #include "imagedefines.h"
 #include "imageformat.h"
 #include "imageprocess.h"
-#include "imageutils.h"
 #include "log.h"
 
-#include <cctype>
+#include <algorithm>
 #include <cmath>
 #include <exception>
 
@@ -24,43 +24,6 @@ namespace Application
 {
     namespace
     {
-        std::string JoinDir(const std::string& directory,
-            const std::string& name)
-        {
-#ifdef _WIN32
-            const char separator = '\\';
-#else
-            const char separator = '/';
-#endif
-            if (directory.empty())
-                return name;
-            const char last = directory.back();
-            if (last == '/' || last == '\\')
-                return directory + name;
-            return directory + separator + name;
-        }
-
-        std::string PathStem(const std::string& inputPath)
-        {
-            std::string fileName = ImageUtils::GetFileName(inputPath);
-            const size_t dot = fileName.find_last_of('.');
-            std::string stem = (dot == std::string::npos || dot == 0)
-                ? fileName : fileName.substr(0, dot);
-            if (stem.empty())
-                stem = "image";
-            return stem;
-        }
-
-        std::string OriginalExtension(const std::string& inputPath)
-        {
-            std::string extension = ImageUtils::GetFileExtension(inputPath);
-            if (extension.empty())
-                return "png";
-            if (extension.front() == '.')
-                extension.erase(extension.begin());
-            return extension;
-        }
-
         Image::Mat ScaleRgbaBicubic(Image::Mat& src,
             int dstWidth, int dstHeight)
         {
@@ -114,33 +77,8 @@ namespace Application
     std::string BuildSuperResOutputPath(const std::string& inputPath,
         const std::string& outputDir, int outputFormat)
     {
-        std::string directory = outputDir;
-        if (directory.empty())
-        {
-            const size_t slash = inputPath.find_last_of("/\\");
-            directory = (slash == std::string::npos)
-                ? std::string() : inputPath.substr(0, slash);
-        }
-
-        std::string extension;
-        if (outputFormat != 0)
-        {
-            const std::vector<std::string> formats =
-                Format::GetExtensionsFromFormat(outputFormat);
-            if (!formats.empty())
-                extension = formats.front();
-        }
-        else
-        {
-            extension = OriginalExtension(inputPath);
-        }
-        if (extension.empty())
-            extension = "bin";
-        if (extension.front() == '.')
-            extension.erase(extension.begin());
-
-        return JoinDir(directory,
-            PathStem(inputPath) + kSuperResSuffix + "." + extension);
+        return BuildOutputPath(inputPath, outputDir, kSuperResSuffix,
+            OutputExtension(inputPath, outputFormat));
     }
 
     // ========================================================================
@@ -169,6 +107,7 @@ namespace Application
         result_.status = status;
         result_.outputPath = std::move(outputPath);
         result_.errorMessage = std::move(errorMessage);
+        result_.phaseKey.clear();
         result_.usedAnime4K = usedAnime4K;
         result_.srcWidth = srcW;
         result_.srcHeight = srcH;
@@ -214,7 +153,7 @@ namespace Application
         const std::string inPath = settings.inputPath;
         if (!job->running_.load())
         {
-            job->Finish(SUPERRES_STATUS_FAILED, std::string(),
+            job->Finish(SUPERRES_STATUS_CANCELLED, std::string(),
                 _T("Cancelled"), false, 0, 0, 0, 0);
             job->running_ = false;
             return;
@@ -256,7 +195,7 @@ namespace Application
 
         if (!job->running_.load())
         {
-            job->Finish(SUPERRES_STATUS_FAILED, std::string(),
+            job->Finish(SUPERRES_STATUS_CANCELLED, std::string(),
                 _T("Cancelled"), false, srcW, srcH, 0, 0);
             job->running_ = false;
             return;
@@ -290,7 +229,7 @@ namespace Application
         {
             if (!job->running_.load())
             {
-                job->Finish(SUPERRES_STATUS_FAILED, std::string(),
+                job->Finish(SUPERRES_STATUS_CANCELLED, std::string(),
                     _T("Cancelled"), false, srcW, srcH, dstW, dstH);
                 job->running_ = false;
                 return;
@@ -353,7 +292,7 @@ namespace Application
         {
             if (!job->running_.load())
             {
-                job->Finish(SUPERRES_STATUS_FAILED, std::string(),
+                job->Finish(SUPERRES_STATUS_CANCELLED, std::string(),
                     _T("Cancelled"), false, srcW, srcH, dstW, dstH);
                 job->running_ = false;
                 return;
@@ -373,7 +312,7 @@ namespace Application
 
         if (!job->running_.load())
         {
-            job->Finish(SUPERRES_STATUS_FAILED, std::string(),
+            job->Finish(SUPERRES_STATUS_CANCELLED, std::string(),
                 _T("Cancelled"), false, srcW, srcH, dstW, dstH);
             job->running_ = false;
             return;
