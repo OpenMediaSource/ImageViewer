@@ -8,12 +8,10 @@
 // never through Image::ImScale. The ImGui panel lives in superres.cpp and only
 // reads job state / calls Start() / Cancel() / Join().
 
-#include <atomic>
-#include <mutex>
 #include <string>
-#include <thread>
 
 #include "image_job.h"   // ReadSourceImage / ConvertImageMat / WriteImageFile
+#include "job_base.h"
 
 namespace Application
 {
@@ -21,14 +19,8 @@ namespace Application
     constexpr int kSuperResTargetHeight = 2160;
     constexpr const char* kSuperResSuffix = "_4k";
 
-    enum SuperResStatus
-    {
-        SUPERRES_STATUS_IDLE = 0,
-        SUPERRES_STATUS_RUNNING = 1,
-        SUPERRES_STATUS_SUCCESS = 2,
-        SUPERRES_STATUS_FAILED = 3,
-        SUPERRES_STATUS_CANCELLED = 4
-    };
+    using SuperResStatus = JobStatus;
+    using SuperResResult = JobResult;
 
     struct SuperResSettings
     {
@@ -43,27 +35,13 @@ namespace Application
         int maxTextureMb = 0;
     };
 
-    struct SuperResResult
-    {
-        SuperResStatus status = SUPERRES_STATUS_IDLE;
-        std::string outputPath;
-        std::string errorMessage;
-        // i18n key describing the current worker phase while running.
-        std::string phaseKey;
-        int srcWidth = 0;
-        int srcHeight = 0;
-        int dstWidth = 0;
-        int dstHeight = 0;
-        bool usedAnime4K = false;
-    };
-
     // Pure helpers (unit-testable).
     void ComputeSuperResTargetSize(int srcWidth, int srcHeight,
         int& dstWidth, int& dstHeight);
     std::string BuildSuperResOutputPath(const std::string& inputPath,
         const std::string& outputDir, int outputFormat);
 
-    struct SuperResJob
+    struct SuperResJob : ImageJobBase
     {
         SuperResJob() = default;
         ~SuperResJob()
@@ -71,29 +49,15 @@ namespace Application
             Cancel();
             Join();
         }
-        SuperResJob(const SuperResJob&) = delete;
-        SuperResJob& operator=(const SuperResJob&) = delete;
 
         SuperResSettings settings;
 
         void Start();
-        void Cancel();
-        void Join();
-        bool IsRunning() const;
-        // Thread-safe copy of the worker's result / progress state.
-        SuperResResult SnapshotResult();
 
     private:
-        std::mutex resultMutex_;
-        SuperResResult result_;
-        std::atomic<bool> running_{ false };
-        std::thread thread_;
+        SuperResSettings runSettings_;
 
-        void SetPhase(const std::string& key);
-        void Finish(SuperResStatus status, std::string outputPath,
-            std::string errorMessage, bool usedAnime4K,
-            int srcW, int srcH, int dstW, int dstH);
-        static void Run(SuperResJob* job, SuperResSettings settings);
+        void Run() override;
     };
 
 } // namespace Application

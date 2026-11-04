@@ -10,6 +10,8 @@
 #include "imageformat.h"
 #include "log.h"
 
+#include <utility>
+
 namespace Application
 {
     namespace
@@ -64,99 +66,39 @@ namespace Application
         return true;
     }
 
-    ScaleResult ScaleJob::SnapshotResult()
-    {
-        std::lock_guard<std::mutex> lock(resultMutex_);
-        ScaleResult copy = result_;
-        if (running_.load())
-            copy.status = SCALE_STATUS_RUNNING;
-        return copy;
-    }
-
-    void ScaleJob::SetPhase(const std::string& key, int progress)
-    {
-        std::lock_guard<std::mutex> lock(resultMutex_);
-        result_.phaseKey = key;
-        result_.progress = progress;
-    }
-
-    void ScaleJob::Finish(ScaleStatus status, std::string outputPath,
-        std::string errorMessage, int srcW, int srcH, int dstW, int dstH,
-        int srcFormat, int dstFormat)
-    {
-        std::lock_guard<std::mutex> lock(resultMutex_);
-        result_.status = status;
-        result_.outputPath = std::move(outputPath);
-        result_.errorMessage = std::move(errorMessage);
-        result_.phaseKey.clear();
-        result_.progress = status == SCALE_STATUS_SUCCESS ? 100 : 0;
-        result_.srcWidth = srcW;
-        result_.srcHeight = srcH;
-        result_.dstWidth = dstW;
-        result_.dstHeight = dstH;
-        result_.srcFormat = srcFormat;
-        result_.dstFormat = dstFormat;
-    }
-
     void ScaleJob::Start(const ScaleSettings& settings, Image::Mat src,
         int srcFormat)
     {
-        if (running_.load() || src.Empty())
+        if (IsRunning() || src.Empty())
             return;
-        Join();
-        {
-            std::lock_guard<std::mutex> lock(resultMutex_);
-            ScaleResult fresh;
-            fresh.status = SCALE_STATUS_RUNNING;
-            fresh.phaseKey = "Scaling...";
-            fresh.progress = 5;
-            fresh.outputPath = ResolveScaleOutputPath(settings, srcFormat);
-            fresh.srcWidth = src.Cols();
-            fresh.srcHeight = src.Rows();
-            fresh.srcFormat = srcFormat;
-            result_ = fresh;
-        }
-        cancel_ = false;
-        completed_ = false;
-        running_ = true;
-        thread_ = std::thread(&ScaleJob::Run, this, settings, src,
-            srcFormat);
+
+        runSettings_ = settings;
+        runSrc_ = std::move(src);
+        runSrcFormat_ = srcFormat;
+
+        JobResult fresh;
+        fresh.phaseKey = "Scaling...";
+        fresh.progress = 5;
+        fresh.outputPath = ResolveScaleOutputPath(settings, srcFormat);
+        fresh.srcWidth = runSrc_.Cols();
+        fresh.srcHeight = runSrc_.Rows();
+        fresh.srcFormat = srcFormat;
+
+        if (!PrepareStart(std::move(fresh)))
+            return;
+        Launch();
     }
 
-    void ScaleJob::Cancel()
+    void ScaleJob::Run()
     {
-        cancel_ = true;
-    }
+        const ScaleSettings& settings = runSettings_;
+        Image::Mat& src = runSrc_;
+        const int srcFormat = runSrcFormat_;
 
-    void ScaleJob::Join()
-    {
-        if (thread_.joinable())
-            thread_.join();
-    }
-
-    bool ScaleJob::IsRunning() const
-    {
-        return running_.load();
-    }
-
-    bool ScaleJob::Poll(ScaleResult& out)
-    {
-        if (!completed_.exchange(false))
-            return false;
-        Join();
-        out = SnapshotResult();
-        return true;
-    }
-
-    void ScaleJob::Run(ScaleJob* job, ScaleSettings settings,
-        Image::Mat src, int srcFormat)
-    {
         if (src.Empty() || srcFormat == 0)
         {
-            job->Finish(SCALE_STATUS_FAILED, std::string(),
+            Finish(JOB_STATUS_FAILED, std::string(),
                 _T("Source image is not available"), 0, 0, 0, 0, srcFormat, 0);
-            job->running_ = false;
-            job->completed_ = true;
             return;
         }
 
@@ -166,28 +108,24 @@ namespace Application
             ? settings.outputFormat : srcFormat;
         const std::string outPath = ResolveScaleOutputPath(settings, srcFormat);
 
-        if (job->cancel_.load())
+        if (Cancelled())
         {
-            job->Finish(SCALE_STATUS_CANCELLED, std::string(),
+            Finish(JOB_STATUS_CANCELLED, std::string(),
                 _T("Cancelled"), srcW, srcH, 0, 0, srcFormat, outFormat);
-            job->running_ = false;
-            job->completed_ = true;
             return;
         }
 
-        job->SetPhase("Converting to RGBA...", 20);
+        SetPhase("Converting to RGBA...", 20);
         int errorCode = IMAGE_ERROR_OK;
         std::string errorMessage;
         Image::Mat rgba = ConvertImageMat(src, Format::IMAGE_FORMAT_RGBA,
             errorCode, errorMessage);
         if (rgba.Empty())
         {
-            job->Finish(SCALE_STATUS_FAILED, outPath,
+            Finish(JOB_STATUS_FAILED, outPath,
                 errorMessage.empty()
                     ? _T("Failed to convert source image") : errorMessage,
                 srcW, srcH, 0, 0, srcFormat, outFormat);
-            job->running_ = false;
-            job->completed_ = true;
             return;
         }
 
@@ -196,27 +134,23 @@ namespace Application
         if (!ComputeScaleTargetSize(srcW, srcH, settings.factorNum,
             settings.factorDen, dstW, dstH))
         {
-            job->Finish(SCALE_STATUS_FAILED, outPath,
+            Finish(JOB_STATUS_FAILED, outPath,
                 _T("Output size exceeds the limit"), srcW, srcH, 0, 0,
                 srcFormat, outFormat);
-            job->running_ = false;
-            job->completed_ = true;
             return;
         }
 
-        if (job->cancel_.load())
+        if (Cancelled())
         {
-            job->Finish(SCALE_STATUS_CANCELLED, std::string(),
+            Finish(JOB_STATUS_CANCELLED, std::string(),
                 _T("Cancelled"), srcW, srcH, dstW, dstH, srcFormat,
                 outFormat);
-            job->running_ = false;
-            job->completed_ = true;
             return;
         }
 
         // Public API only: Image::ImScale picks its GPU or CPU path
         // internally and falls back to CPU bicubic on GPU failure.
-        job->SetPhase("Scaling...", 45);
+        SetPhase("Scaling...", 45);
         Image::Mat output(dstW, dstH,
             static_cast<Format::ImgFormat>(Format::IMAGE_FORMAT_RGBA));
         if (output.Empty()
@@ -227,77 +161,65 @@ namespace Application
         }
         if (output.Empty())
         {
-            job->Finish(SCALE_STATUS_FAILED, outPath,
+            Finish(JOB_STATUS_FAILED, outPath,
                 _T("Image scaling failed"), srcW, srcH, dstW, dstH,
                 srcFormat, outFormat);
-            job->running_ = false;
-            job->completed_ = true;
             return;
         }
 
-        if (job->cancel_.load())
+        if (Cancelled())
         {
-            job->Finish(SCALE_STATUS_CANCELLED, std::string(),
+            Finish(JOB_STATUS_CANCELLED, std::string(),
                 _T("Cancelled"), srcW, srcH, dstW, dstH, srcFormat,
                 outFormat);
-            job->running_ = false;
-            job->completed_ = true;
             return;
         }
 
         Image::Mat finalOutput = output;
         if (outFormat != Format::IMAGE_FORMAT_RGBA)
         {
-            job->SetPhase("Converting output...", 75);
+            SetPhase("Converting output...", 75);
             finalOutput = ConvertImageMat(output, outFormat, errorCode,
                 errorMessage);
             if (finalOutput.Empty())
             {
-                job->Finish(SCALE_STATUS_FAILED, outPath,
+                Finish(JOB_STATUS_FAILED, outPath,
                     errorMessage.empty()
                         ? _T("Failed to convert scaled image")
                         : errorMessage,
                     srcW, srcH, dstW, dstH, srcFormat, outFormat);
-                job->running_ = false;
-                job->completed_ = true;
                 return;
             }
         }
 
-        if (job->cancel_.load())
+        if (Cancelled())
         {
-            job->Finish(SCALE_STATUS_CANCELLED, std::string(),
+            Finish(JOB_STATUS_CANCELLED, std::string(),
                 _T("Cancelled"), srcW, srcH, dstW, dstH, srcFormat,
                 outFormat);
-            job->running_ = false;
-            job->completed_ = true;
             return;
         }
 
-        job->SetPhase("Writing output...", 90);
+        SetPhase("Writing output...", 90);
         errorCode = IMAGE_ERROR_OK;
         errorMessage.clear();
         if (!WriteImageFile(outPath, finalOutput, outFormat, errorCode,
             errorMessage))
         {
-            job->Finish(SCALE_STATUS_FAILED, outPath,
+            Finish(JOB_STATUS_FAILED, outPath,
                 errorMessage.empty()
                     ? _T("Failed to write output image") : errorMessage,
                 srcW, srcH, dstW, dstH, srcFormat, outFormat);
             LOGE("scale: write failed %s (%d %s)", outPath.c_str(),
                 errorCode, errorMessage.c_str());
-            job->running_ = false;
-            job->completed_ = true;
             return;
         }
 
-        job->Finish(SCALE_STATUS_SUCCESS, outPath, std::string(),
+        Finish(JOB_STATUS_SUCCESS, outPath, std::string(),
             srcW, srcH, dstW, dstH, srcFormat, outFormat);
         LOGI("scale: %s %dx%d x%d/%d -> %s",
             settings.inputPath.c_str(), srcW, srcH, settings.factorNum,
             settings.factorDen, outPath.c_str());
-        job->running_ = false;
-        job->completed_ = true;
     }
 
 } // namespace Application

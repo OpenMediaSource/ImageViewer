@@ -8,25 +8,17 @@
 // panel lives in hdr.cpp and only reads job state / calls Start() / Cancel()
 // / Join().
 
-#include <atomic>
-#include <mutex>
 #include <string>
-#include <thread>
 
 #include "image_job.h"   // ReadSourceImage / ConvertImageMat
+#include "job_base.h"
 
 namespace Application
 {
     constexpr const char* kHdrSuffix = "_hdr";
 
-    enum HdrStatus
-    {
-        HDR_STATUS_IDLE = 0,
-        HDR_STATUS_RUNNING = 1,
-        HDR_STATUS_SUCCESS = 2,
-        HDR_STATUS_FAILED = 3,
-        HDR_STATUS_CANCELLED = 4
-    };
+    using HdrStatus = JobStatus;
+    using HdrResult = JobResult;
 
     struct HdrSettings
     {
@@ -44,26 +36,12 @@ namespace Application
         int speed = 6;
     };
 
-    struct HdrResult
-    {
-        HdrStatus status = HDR_STATUS_IDLE;
-        std::string outputPath;
-        std::string errorMessage;
-        // i18n key describing the current worker phase while running.
-        std::string phaseKey;
-        int srcWidth = 0;
-        int srcHeight = 0;
-        int dstWidth = 0;
-        int dstHeight = 0;
-        float peakNits = 0.0f;
-    };
-
     // Pure helper (unit-testable). HDR output is always RGB10 inside an
     // AVIF container, so the extension ignores the source format.
     std::string BuildHdrOutputPath(const std::string& inputPath,
         const std::string& outputDir);
 
-    struct HdrJob
+    struct HdrJob : ImageJobBase
     {
         HdrJob() = default;
         ~HdrJob()
@@ -71,29 +49,15 @@ namespace Application
             Cancel();
             Join();
         }
-        HdrJob(const HdrJob&) = delete;
-        HdrJob& operator=(const HdrJob&) = delete;
 
         HdrSettings settings;
 
         void Start();
-        void Cancel();
-        void Join();
-        bool IsRunning() const;
-        // Thread-safe copy of the worker's result / progress state.
-        HdrResult SnapshotResult();
 
     private:
-        std::mutex resultMutex_;
-        HdrResult result_;
-        std::atomic<bool> running_{ false };
-        std::thread thread_;
+        HdrSettings runSettings_;
 
-        void SetPhase(const std::string& key);
-        void Finish(HdrStatus status, std::string outputPath,
-            std::string errorMessage, int srcW, int srcH, int dstW, int dstH,
-            float peakNits);
-        static void Run(HdrJob* job, HdrSettings settings);
+        void Run() override;
     };
 
 } // namespace Application

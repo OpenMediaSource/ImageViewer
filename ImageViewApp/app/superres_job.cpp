@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <cmath>
 #include <exception>
+#include <utility>
 
 namespace Application
 {
@@ -81,87 +82,37 @@ namespace Application
             OutputExtension(inputPath, outputFormat));
     }
 
-    // ========================================================================
-    // SuperResJob
-    // ========================================================================
-    SuperResResult SuperResJob::SnapshotResult()
-    {
-        std::lock_guard<std::mutex> lock(resultMutex_);
-        SuperResResult copy = result_;
-        if (running_.load())
-            copy.status = SUPERRES_STATUS_RUNNING;
-        return copy;
-    }
-
-    void SuperResJob::SetPhase(const std::string& key)
-    {
-        std::lock_guard<std::mutex> lock(resultMutex_);
-        result_.phaseKey = key;
-    }
-
-    void SuperResJob::Finish(SuperResStatus status, std::string outputPath,
-        std::string errorMessage, bool usedAnime4K,
-        int srcW, int srcH, int dstW, int dstH)
-    {
-        std::lock_guard<std::mutex> lock(resultMutex_);
-        result_.status = status;
-        result_.outputPath = std::move(outputPath);
-        result_.errorMessage = std::move(errorMessage);
-        result_.phaseKey.clear();
-        result_.usedAnime4K = usedAnime4K;
-        result_.srcWidth = srcW;
-        result_.srcHeight = srcH;
-        result_.dstWidth = dstW;
-        result_.dstHeight = dstH;
-    }
-
     void SuperResJob::Start()
     {
-        if (running_.load() || settings.inputPath.empty())
+        if (IsRunning() || settings.inputPath.empty())
             return;
-        Join();
-        {
-            std::lock_guard<std::mutex> lock(resultMutex_);
-            SuperResResult fresh;
-            fresh.status = SUPERRES_STATUS_RUNNING;
-            fresh.phaseKey = "Loading image...";
-            fresh.outputPath = settings.inputPath;
-            result_ = fresh;
-        }
-        running_ = true;
-        thread_ = std::thread(&SuperResJob::Run, this, settings);
+
+        runSettings_ = settings;
+
+        JobResult fresh;
+        fresh.phaseKey = "Loading image...";
+        fresh.outputPath = settings.inputPath;
+
+        if (!PrepareStart(std::move(fresh)))
+            return;
+        Launch();
     }
 
-    void SuperResJob::Cancel()
+    void SuperResJob::Run()
     {
-        running_ = false;
-    }
-
-    void SuperResJob::Join()
-    {
-        if (thread_.joinable())
-            thread_.join();
-    }
-
-    bool SuperResJob::IsRunning() const
-    {
-        return running_.load();
-    }
-
-    void SuperResJob::Run(SuperResJob* job, SuperResSettings settings)
-    {
+        const SuperResSettings& settings = runSettings_;
         const std::string inPath = settings.inputPath;
-        if (!job->running_.load())
+
+        if (Cancelled())
         {
-            job->Finish(SUPERRES_STATUS_CANCELLED, std::string(),
-                _T("Cancelled"), false, 0, 0, 0, 0);
-            job->running_ = false;
+            Finish(JOB_STATUS_CANCELLED, std::string(),
+                _T("Cancelled"), 0, 0, 0, 0, 0, 0, false);
             return;
         }
 
         int errorCode = IMAGE_ERROR_OK;
         std::string errorMessage;
-        job->SetPhase("Loading image...");
+        SetPhase("Loading image...");
 
         // Probe the file: this mode only handles normal (header-carrying)
         // image formats — raw pixel data has no headers to probe.
@@ -175,42 +126,39 @@ namespace Application
         {
             LOGE("superres: unsupported source format %d for %s",
                 srcFormat, inPath.c_str());
-            job->Finish(SUPERRES_STATUS_FAILED, std::string(),
-                _T("Unsupported source format"), false, 0, 0, 0, 0);
-            job->running_ = false;
+            Finish(JOB_STATUS_FAILED, std::string(),
+                _T("Unsupported source format"), 0, 0, 0, 0, 0, 0, false);
             return;
         }
 
         Image::Mat src = Image::ImRead(inPath);
         if (src.Empty())
         {
-            job->Finish(SUPERRES_STATUS_FAILED, std::string(),
-                _T("Failed to read source image"), false, srcW, srcH, 0, 0);
-            job->running_ = false;
+            Finish(JOB_STATUS_FAILED, std::string(),
+                _T("Failed to read source image"), srcW, srcH, 0, 0,
+                0, 0, false);
             return;
         }
         // Trust the decoded Mat over the probed dimensions.
         srcW = src.Cols();
         srcH = src.Rows();
 
-        if (!job->running_.load())
+        if (Cancelled())
         {
-            job->Finish(SUPERRES_STATUS_CANCELLED, std::string(),
-                _T("Cancelled"), false, srcW, srcH, 0, 0);
-            job->running_ = false;
+            Finish(JOB_STATUS_CANCELLED, std::string(),
+                _T("Cancelled"), srcW, srcH, 0, 0, 0, 0, false);
             return;
         }
 
-        job->SetPhase("Converting to RGBA...");
+        SetPhase("Converting to RGBA...");
         Image::Mat rgba = ConvertImageMat(src, Format::IMAGE_FORMAT_RGBA,
             errorCode, errorMessage);
         if (rgba.Empty())
         {
-            job->Finish(SUPERRES_STATUS_FAILED, std::string(),
+            Finish(JOB_STATUS_FAILED, std::string(),
                 errorMessage.empty()
                     ? _T("Failed to convert source image") : errorMessage,
-                false, srcW, srcH, 0, 0);
-            job->running_ = false;
+                srcW, srcH, 0, 0, 0, 0, false);
             return;
         }
 
@@ -227,15 +175,14 @@ namespace Application
         bool usedAnime4K = false;
         if (upscalable)
         {
-            if (!job->running_.load())
+            if (Cancelled())
             {
-                job->Finish(SUPERRES_STATUS_CANCELLED, std::string(),
-                    _T("Cancelled"), false, srcW, srcH, dstW, dstH);
-                job->running_ = false;
+                Finish(JOB_STATUS_CANCELLED, std::string(),
+                    _T("Cancelled"), srcW, srcH, dstW, dstH, 0, 0, false);
                 return;
             }
 
-            job->SetPhase("Upscaling to 4K...");
+            SetPhase("Upscaling to 4K...");
             ImageGL::GlScaleConfig config = {};
             config.struct_size = static_cast<int>(sizeof(config));
             config.enabled = 1;
@@ -247,19 +194,18 @@ namespace Application
             config.debug_log = 0;
             if (ImageGL::GlScaleConfigure(&config) != 0)
             {
-                job->Finish(SUPERRES_STATUS_FAILED, std::string(),
-                    ImageGL::GlScaleLastError(), false, srcW, srcH, dstW, dstH);
-                job->running_ = false;
+                Finish(JOB_STATUS_FAILED, std::string(),
+                    ImageGL::GlScaleLastError(), srcW, srcH, dstW, dstH,
+                    0, 0, false);
                 return;
             }
             if (!ImageGL::GlScaleIsAvailable())
             {
                 const char* lastError = ImageGL::GlScaleLastError();
-                job->Finish(SUPERRES_STATUS_FAILED, std::string(),
+                Finish(JOB_STATUS_FAILED, std::string(),
                     lastError != nullptr && *lastError != '\0'
                         ? lastError : _T("Anime4K is not available"),
-                    false, srcW, srcH, dstW, dstH);
-                job->running_ = false;
+                    srcW, srcH, dstW, dstH, 0, 0, false);
                 return;
             }
 
@@ -267,10 +213,9 @@ namespace Application
                 static_cast<Format::ImgFormat>(Format::IMAGE_FORMAT_RGBA));
             if (dst.Empty())
             {
-                job->Finish(SUPERRES_STATUS_FAILED, std::string(),
-                    _T("Failed to allocate target image"), false,
-                    srcW, srcH, dstW, dstH);
-                job->running_ = false;
+                Finish(JOB_STATUS_FAILED, std::string(),
+                    _T("Failed to allocate target image"), srcW, srcH,
+                    dstW, dstH, 0, 0, false);
                 return;
             }
 
@@ -278,11 +223,10 @@ namespace Application
                 dstW, dstH) != 0)
             {
                 const char* lastError = ImageGL::GlScaleLastError();
-                job->Finish(SUPERRES_STATUS_FAILED, std::string(),
+                Finish(JOB_STATUS_FAILED, std::string(),
                     lastError != nullptr && *lastError != '\0'
                         ? lastError : _T("Anime4K upscaling failed"),
-                    false, srcW, srcH, dstW, dstH);
-                job->running_ = false;
+                    srcW, srcH, dstW, dstH, 0, 0, false);
                 return;
             }
             output = dst;
@@ -290,35 +234,33 @@ namespace Application
         }
         else
         {
-            if (!job->running_.load())
+            if (Cancelled())
             {
-                job->Finish(SUPERRES_STATUS_CANCELLED, std::string(),
-                    _T("Cancelled"), false, srcW, srcH, dstW, dstH);
-                job->running_ = false;
+                Finish(JOB_STATUS_CANCELLED, std::string(),
+                    _T("Cancelled"), srcW, srcH, dstW, dstH, 0, 0, false);
                 return;
             }
 
-            job->SetPhase("Resizing to 4K...");
+            SetPhase("Resizing to 4K...");
             Image::Mat scaled = ScaleRgbaBicubic(rgba, dstW, dstH);
             if (scaled.Empty())
             {
-                job->Finish(SUPERRES_STATUS_FAILED, std::string(),
-                    _T("Image scaling failed"), false, srcW, srcH, dstW, dstH);
-                job->running_ = false;
+                Finish(JOB_STATUS_FAILED, std::string(),
+                    _T("Image scaling failed"), srcW, srcH, dstW, dstH,
+                    0, 0, false);
                 return;
             }
             output = scaled;
         }
 
-        if (!job->running_.load())
+        if (Cancelled())
         {
-            job->Finish(SUPERRES_STATUS_CANCELLED, std::string(),
-                _T("Cancelled"), false, srcW, srcH, dstW, dstH);
-            job->running_ = false;
+            Finish(JOB_STATUS_CANCELLED, std::string(),
+                _T("Cancelled"), srcW, srcH, dstW, dstH, 0, 0, false);
             return;
         }
 
-        job->SetPhase("Writing output...");
+        SetPhase("Writing output...");
         const int outFormat = settings.outputFormat != 0
             ? settings.outputFormat : srcFormat;
         const std::string outPath = BuildSuperResOutputPath(inPath,
@@ -329,22 +271,20 @@ namespace Application
         if (!WriteImageFile(outPath, output, outFormat, errorCode,
             errorMessage))
         {
-            job->Finish(SUPERRES_STATUS_FAILED, outPath,
+            Finish(JOB_STATUS_FAILED, outPath,
                 errorMessage.empty()
                     ? _T("Failed to write output image") : errorMessage,
-                usedAnime4K, srcW, srcH, dstW, dstH);
+                srcW, srcH, dstW, dstH, 0, 0, usedAnime4K);
             LOGE("superres: write failed %s (%d %s)", outPath.c_str(),
                 errorCode, errorMessage.c_str());
-            job->running_ = false;
             return;
         }
 
-        job->Finish(SUPERRES_STATUS_SUCCESS, outPath, std::string(),
-            usedAnime4K, srcW, srcH, dstW, dstH);
+        Finish(JOB_STATUS_SUCCESS, outPath, std::string(),
+            srcW, srcH, dstW, dstH, 0, 0, usedAnime4K);
         LOGI("superres: %s %dx%d -> %dx%d %s via %s", outPath.c_str(),
             srcW, srcH, dstW, dstH,
             usedAnime4K ? "anime4k" : "bicubic", settings.preset.c_str());
-        job->running_ = false;
     }
 
 } // namespace Application

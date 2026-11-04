@@ -16,6 +16,7 @@
 #include "imageformat.h"
 #include "log.h"
 
+#include <utility>
 #include <vector>
 
 namespace Application
@@ -26,87 +27,37 @@ namespace Application
         return BuildOutputPath(inputPath, outputDir, kHdrSuffix, "avif");
     }
 
-    // ========================================================================
-    // HdrJob
-    // ========================================================================
-    HdrResult HdrJob::SnapshotResult()
-    {
-        std::lock_guard<std::mutex> lock(resultMutex_);
-        HdrResult copy = result_;
-        if (running_.load())
-            copy.status = HDR_STATUS_RUNNING;
-        return copy;
-    }
-
-    void HdrJob::SetPhase(const std::string& key)
-    {
-        std::lock_guard<std::mutex> lock(resultMutex_);
-        result_.phaseKey = key;
-    }
-
-    void HdrJob::Finish(HdrStatus status, std::string outputPath,
-        std::string errorMessage, int srcW, int srcH, int dstW, int dstH,
-        float peakNits)
-    {
-        std::lock_guard<std::mutex> lock(resultMutex_);
-        result_.status = status;
-        result_.outputPath = std::move(outputPath);
-        result_.errorMessage = std::move(errorMessage);
-        result_.phaseKey.clear();
-        result_.srcWidth = srcW;
-        result_.srcHeight = srcH;
-        result_.dstWidth = dstW;
-        result_.dstHeight = dstH;
-        result_.peakNits = peakNits;
-    }
-
     void HdrJob::Start()
     {
-        if (running_.load() || settings.inputPath.empty())
+        if (IsRunning() || settings.inputPath.empty())
             return;
-        Join();
-        {
-            std::lock_guard<std::mutex> lock(resultMutex_);
-            HdrResult fresh;
-            fresh.status = HDR_STATUS_RUNNING;
-            fresh.phaseKey = "Loading image...";
-            fresh.outputPath = settings.inputPath;
-            result_ = fresh;
-        }
-        running_ = true;
-        thread_ = std::thread(&HdrJob::Run, this, settings);
+
+        runSettings_ = settings;
+
+        JobResult fresh;
+        fresh.phaseKey = "Loading image...";
+        fresh.outputPath = settings.inputPath;
+
+        if (!PrepareStart(std::move(fresh)))
+            return;
+        Launch();
     }
 
-    void HdrJob::Cancel()
+    void HdrJob::Run()
     {
-        running_ = false;
-    }
-
-    void HdrJob::Join()
-    {
-        if (thread_.joinable())
-            thread_.join();
-    }
-
-    bool HdrJob::IsRunning() const
-    {
-        return running_.load();
-    }
-
-    void HdrJob::Run(HdrJob* job, HdrSettings settings)
-    {
+        const HdrSettings& settings = runSettings_;
         const std::string inPath = settings.inputPath;
-        if (!job->running_.load())
+
+        if (Cancelled())
         {
-            job->Finish(HDR_STATUS_CANCELLED, std::string(),
-                _T("Cancelled"), 0, 0, 0, 0, settings.peakNits);
-            job->running_ = false;
+            Finish(JOB_STATUS_CANCELLED, std::string(),
+                _T("Cancelled"), 0, 0, 0, 0, 0, 0, false, settings.peakNits);
             return;
         }
 
         int errorCode = IMAGE_ERROR_OK;
         std::string errorMessage;
-        job->SetPhase("Loading image...");
+        SetPhase("Loading image...");
 
         int srcW = 0, srcH = 0, channels = 0, srcFormat = 0;
         unsigned long fileSize = 0;
@@ -118,55 +69,52 @@ namespace Application
         {
             LOGE("hdr: unsupported source format %d for %s",
                 srcFormat, inPath.c_str());
-            job->Finish(HDR_STATUS_FAILED, std::string(),
-                _T("Unsupported source format"), 0, 0, 0, 0,
+            Finish(JOB_STATUS_FAILED, std::string(),
+                _T("Unsupported source format"), 0, 0, 0, 0, 0, 0, false,
                 settings.peakNits);
-            job->running_ = false;
             return;
         }
 
         Image::Mat src = Image::ImRead(inPath);
         if (src.Empty())
         {
-            job->Finish(HDR_STATUS_FAILED, std::string(),
+            Finish(JOB_STATUS_FAILED, std::string(),
                 _T("Failed to read source image"), srcW, srcH, 0, 0,
-                settings.peakNits);
-            job->running_ = false;
+                0, 0, false, settings.peakNits);
             return;
         }
         srcW = src.Cols();
         srcH = src.Rows();
 
-        if (!job->running_.load())
+        if (Cancelled())
         {
-            job->Finish(HDR_STATUS_CANCELLED, std::string(),
-                _T("Cancelled"), srcW, srcH, 0, 0, settings.peakNits);
-            job->running_ = false;
+            Finish(JOB_STATUS_CANCELLED, std::string(),
+                _T("Cancelled"), srcW, srcH, 0, 0, 0, 0, false,
+                settings.peakNits);
             return;
         }
 
-        job->SetPhase("Converting to RGBA...");
+        SetPhase("Converting to RGBA...");
         Image::Mat rgba = ConvertImageMat(src, Format::IMAGE_FORMAT_RGBA,
             errorCode, errorMessage);
         if (rgba.Empty())
         {
-            job->Finish(HDR_STATUS_FAILED, std::string(),
+            Finish(JOB_STATUS_FAILED, std::string(),
                 errorMessage.empty()
                     ? _T("Failed to convert source image") : errorMessage,
-                srcW, srcH, 0, 0, settings.peakNits);
-            job->running_ = false;
+                srcW, srcH, 0, 0, 0, 0, false, settings.peakNits);
             return;
         }
 
-        if (!job->running_.load())
+        if (Cancelled())
         {
-            job->Finish(HDR_STATUS_CANCELLED, std::string(),
-                _T("Cancelled"), srcW, srcH, 0, 0, settings.peakNits);
-            job->running_ = false;
+            Finish(JOB_STATUS_CANCELLED, std::string(),
+                _T("Cancelled"), srcW, srcH, 0, 0, 0, 0, false,
+                settings.peakNits);
             return;
         }
 
-        job->SetPhase("Converting to HDR...");
+        SetPhase("Converting to HDR...");
         ImageGL::GlHdrConfig config = {};
         config.struct_size = static_cast<int>(sizeof(config));
         config.enabled = 1;
@@ -178,21 +126,19 @@ namespace Application
         if (ImageGL::GlHdrConfigure(&config) != 0)
         {
             const char* lastError = ImageGL::GlHdrLastError();
-            job->Finish(HDR_STATUS_FAILED, std::string(),
+            Finish(JOB_STATUS_FAILED, std::string(),
                 lastError != nullptr && *lastError != '\0'
                     ? lastError : _T("HDR conversion is not available"),
-                srcW, srcH, 0, 0, settings.peakNits);
-            job->running_ = false;
+                srcW, srcH, 0, 0, 0, 0, false, settings.peakNits);
             return;
         }
         if (!ImageGL::GlHdrIsAvailable())
         {
             const char* lastError = ImageGL::GlHdrLastError();
-            job->Finish(HDR_STATUS_FAILED, std::string(),
+            Finish(JOB_STATUS_FAILED, std::string(),
                 lastError != nullptr && *lastError != '\0'
                     ? lastError : _T("HDR conversion is not available"),
-                srcW, srcH, 0, 0, settings.peakNits);
-            job->running_ = false;
+                srcW, srcH, 0, 0, 0, 0, false, settings.peakNits);
             return;
         }
 
@@ -200,10 +146,9 @@ namespace Application
             ImageGL::GlHdrConvertOutputSize(srcW, srcH);
         if (outSize == 0)
         {
-            job->Finish(HDR_STATUS_FAILED, std::string(),
+            Finish(JOB_STATUS_FAILED, std::string(),
                 _T("Failed to allocate target image"), srcW, srcH, 0, 0,
-                settings.peakNits);
-            job->running_ = false;
+                0, 0, false, settings.peakNits);
             return;
         }
         std::vector<unsigned char> rgb10(outSize);
@@ -211,25 +156,24 @@ namespace Application
             srcW, srcH, rgb10.data()) != 0)
         {
             const char* lastError = ImageGL::GlHdrLastError();
-            job->Finish(HDR_STATUS_FAILED, std::string(),
+            Finish(JOB_STATUS_FAILED, std::string(),
                 lastError != nullptr && *lastError != '\0'
                     ? lastError : _T("HDR conversion failed"),
-                srcW, srcH, 0, 0, settings.peakNits);
+                srcW, srcH, 0, 0, 0, 0, false, settings.peakNits);
             LOGE("hdr: GlHdrConvert failed for %s (%s)",
                 inPath.c_str(), ImageGL::GlHdrLastError());
-            job->running_ = false;
             return;
         }
 
-        if (!job->running_.load())
+        if (Cancelled())
         {
-            job->Finish(HDR_STATUS_CANCELLED, std::string(),
-                _T("Cancelled"), srcW, srcH, 0, 0, settings.peakNits);
-            job->running_ = false;
+            Finish(JOB_STATUS_CANCELLED, std::string(),
+                _T("Cancelled"), srcW, srcH, 0, 0, 0, 0, false,
+                settings.peakNits);
             return;
         }
 
-        job->SetPhase("Writing output...");
+        SetPhase("Writing output...");
         const std::string outPath =
             BuildHdrOutputPath(inPath, settings.outputDir);
 
@@ -247,21 +191,19 @@ namespace Application
         if (writeResult != IMAGE_ERROR_OK)
         {
             const char* lastError = HeifHdrLastError();
-            job->Finish(HDR_STATUS_FAILED, outPath,
+            Finish(JOB_STATUS_FAILED, outPath,
                 lastError != nullptr && *lastError != '\0'
                     ? lastError : _T("Failed to write output image"),
-                srcW, srcH, srcW, srcH, settings.peakNits);
+                srcW, srcH, srcW, srcH, 0, 0, false, settings.peakNits);
             LOGE("hdr: write failed %s (%d %s)", outPath.c_str(),
                 writeResult, HeifHdrLastError());
-            job->running_ = false;
             return;
         }
 
-        job->Finish(HDR_STATUS_SUCCESS, outPath, std::string(),
-            srcW, srcH, srcW, srcH, settings.peakNits);
+        Finish(JOB_STATUS_SUCCESS, outPath, std::string(),
+            srcW, srcH, srcW, srcH, 0, 0, false, settings.peakNits);
         LOGI("hdr: %s %dx%d peak %.0f nits", outPath.c_str(),
             srcW, srcH, settings.peakNits);
-        job->running_ = false;
     }
 
 } // namespace Application

@@ -15,7 +15,7 @@
 #include "imageformat.h"
 #include "log.h"
 
-#include <exception>
+#include <utility>
 
 namespace Application
 {
@@ -26,86 +26,37 @@ namespace Application
             OutputExtension(inputPath, outputFormat));
     }
 
-    // ========================================================================
-    // RestoreJob
-    // ========================================================================
-    RestoreResult RestoreJob::SnapshotResult()
-    {
-        std::lock_guard<std::mutex> lock(resultMutex_);
-        RestoreResult copy = result_;
-        if (running_.load())
-            copy.status = RESTORE_STATUS_RUNNING;
-        return copy;
-    }
-
-    void RestoreJob::SetPhase(const std::string& key)
-    {
-        std::lock_guard<std::mutex> lock(resultMutex_);
-        result_.phaseKey = key;
-    }
-
-    void RestoreJob::Finish(RestoreStatus status, std::string outputPath,
-        std::string errorMessage, int srcW, int srcH, int dstW, int dstH)
-    {
-        std::lock_guard<std::mutex> lock(resultMutex_);
-        result_.status = status;
-        result_.outputPath = std::move(outputPath);
-        result_.errorMessage = std::move(errorMessage);
-        result_.phaseKey.clear();
-        result_.usedAnime4K = (status == RESTORE_STATUS_SUCCESS);
-        result_.srcWidth = srcW;
-        result_.srcHeight = srcH;
-        result_.dstWidth = dstW;
-        result_.dstHeight = dstH;
-    }
-
     void RestoreJob::Start()
     {
-        if (running_.load() || settings.inputPath.empty())
+        if (IsRunning() || settings.inputPath.empty())
             return;
-        Join();
-        {
-            std::lock_guard<std::mutex> lock(resultMutex_);
-            RestoreResult fresh;
-            fresh.status = RESTORE_STATUS_RUNNING;
-            fresh.phaseKey = "Loading image...";
-            fresh.outputPath = settings.inputPath;
-            result_ = fresh;
-        }
-        running_ = true;
-        thread_ = std::thread(&RestoreJob::Run, this, settings);
+
+        runSettings_ = settings;
+
+        JobResult fresh;
+        fresh.phaseKey = "Loading image...";
+        fresh.outputPath = settings.inputPath;
+
+        if (!PrepareStart(std::move(fresh)))
+            return;
+        Launch();
     }
 
-    void RestoreJob::Cancel()
+    void RestoreJob::Run()
     {
-        running_ = false;
-    }
-
-    void RestoreJob::Join()
-    {
-        if (thread_.joinable())
-            thread_.join();
-    }
-
-    bool RestoreJob::IsRunning() const
-    {
-        return running_.load();
-    }
-
-    void RestoreJob::Run(RestoreJob* job, RestoreSettings settings)
-    {
+        const RestoreSettings& settings = runSettings_;
         const std::string inPath = settings.inputPath;
-        if (!job->running_.load())
+
+        if (Cancelled())
         {
-            job->Finish(RESTORE_STATUS_CANCELLED, std::string(),
-                _T("Cancelled"), 0, 0, 0, 0);
-            job->running_ = false;
+            Finish(JOB_STATUS_CANCELLED, std::string(),
+                _T("Cancelled"), 0, 0, 0, 0, 0, 0, false);
             return;
         }
 
         int errorCode = IMAGE_ERROR_OK;
         std::string errorMessage;
-        job->SetPhase("Loading image...");
+        SetPhase("Loading image...");
 
         // Probe the file: this mode only handles normal (header-carrying)
         // image formats — raw pixel data has no headers to probe.
@@ -119,50 +70,46 @@ namespace Application
         {
             LOGE("restore: unsupported source format %d for %s",
                 srcFormat, inPath.c_str());
-            job->Finish(RESTORE_STATUS_FAILED, std::string(),
-                _T("Unsupported source format"), 0, 0, 0, 0);
-            job->running_ = false;
+            Finish(JOB_STATUS_FAILED, std::string(),
+                _T("Unsupported source format"), 0, 0, 0, 0, 0, 0, false);
             return;
         }
 
         Image::Mat src = Image::ImRead(inPath);
         if (src.Empty())
         {
-            job->Finish(RESTORE_STATUS_FAILED, std::string(),
-                _T("Failed to read source image"), srcW, srcH, 0, 0);
-            job->running_ = false;
+            Finish(JOB_STATUS_FAILED, std::string(),
+                _T("Failed to read source image"), srcW, srcH, 0, 0,
+                0, 0, false);
             return;
         }
         // Trust the decoded Mat over the probed dimensions.
         srcW = src.Cols();
         srcH = src.Rows();
 
-        if (!job->running_.load())
+        if (Cancelled())
         {
-            job->Finish(RESTORE_STATUS_CANCELLED, std::string(),
-                _T("Cancelled"), srcW, srcH, 0, 0);
-            job->running_ = false;
+            Finish(JOB_STATUS_CANCELLED, std::string(),
+                _T("Cancelled"), srcW, srcH, 0, 0, 0, 0, false);
             return;
         }
 
-        job->SetPhase("Converting to RGBA...");
+        SetPhase("Converting to RGBA...");
         Image::Mat rgba = ConvertImageMat(src, Format::IMAGE_FORMAT_RGBA,
             errorCode, errorMessage);
         if (rgba.Empty())
         {
-            job->Finish(RESTORE_STATUS_FAILED, std::string(),
+            Finish(JOB_STATUS_FAILED, std::string(),
                 errorMessage.empty()
                     ? _T("Failed to convert source image") : errorMessage,
-                srcW, srcH, 0, 0);
-            job->running_ = false;
+                srcW, srcH, 0, 0, 0, 0, false);
             return;
         }
 
-        if (!job->running_.load())
+        if (Cancelled())
         {
-            job->Finish(RESTORE_STATUS_CANCELLED, std::string(),
-                _T("Cancelled"), srcW, srcH, 0, 0);
-            job->running_ = false;
+            Finish(JOB_STATUS_CANCELLED, std::string(),
+                _T("Cancelled"), srcW, srcH, 0, 0, 0, 0, false);
             return;
         }
 
@@ -170,7 +117,7 @@ namespace Application
         const int dstW = srcW;
         const int dstH = srcH;
 
-        job->SetPhase("Restoring...");
+        SetPhase("Restoring...");
         ImageGL::GlRestoreConfig config = {};
         config.struct_size = static_cast<int>(sizeof(config));
         config.enabled = 1;
@@ -181,19 +128,18 @@ namespace Application
         config.debug_log = 0;
         if (ImageGL::GlRestoreConfigure(&config) != 0)
         {
-            job->Finish(RESTORE_STATUS_FAILED, std::string(),
-                ImageGL::GlRestoreLastError(), srcW, srcH, 0, 0);
-            job->running_ = false;
+            Finish(JOB_STATUS_FAILED, std::string(),
+                ImageGL::GlRestoreLastError(), srcW, srcH, 0, 0,
+                0, 0, false);
             return;
         }
         if (!ImageGL::GlRestoreIsAvailable())
         {
             const char* lastError = ImageGL::GlRestoreLastError();
-            job->Finish(RESTORE_STATUS_FAILED, std::string(),
+            Finish(JOB_STATUS_FAILED, std::string(),
                 lastError != nullptr && *lastError != '\0'
                     ? lastError : _T("Anime4K is not available"),
-                srcW, srcH, 0, 0);
-            job->running_ = false;
+                srcW, srcH, 0, 0, 0, 0, false);
             return;
         }
 
@@ -201,34 +147,32 @@ namespace Application
             static_cast<Format::ImgFormat>(Format::IMAGE_FORMAT_RGBA));
         if (dst.Empty())
         {
-            job->Finish(RESTORE_STATUS_FAILED, std::string(),
-                _T("Failed to allocate target image"), srcW, srcH, 0, 0);
-            job->running_ = false;
+            Finish(JOB_STATUS_FAILED, std::string(),
+                _T("Failed to allocate target image"), srcW, srcH, 0, 0,
+                0, 0, false);
             return;
         }
 
         if (ImageGL::GlRestore(rgba.Data(), srcW, srcH, dst.Data()) != 0)
         {
             const char* lastError = ImageGL::GlRestoreLastError();
-            job->Finish(RESTORE_STATUS_FAILED, std::string(),
+            Finish(JOB_STATUS_FAILED, std::string(),
                 lastError != nullptr && *lastError != '\0'
                     ? lastError : _T("Anime4K restore failed"),
-                srcW, srcH, 0, 0);
+                srcW, srcH, 0, 0, 0, 0, false);
             LOGE("restore: GlRestore failed for %s (%s)", inPath.c_str(),
                 ImageGL::GlRestoreLastError());
-            job->running_ = false;
             return;
         }
 
-        if (!job->running_.load())
+        if (Cancelled())
         {
-            job->Finish(RESTORE_STATUS_CANCELLED, std::string(),
-                _T("Cancelled"), srcW, srcH, 0, 0);
-            job->running_ = false;
+            Finish(JOB_STATUS_CANCELLED, std::string(),
+                _T("Cancelled"), srcW, srcH, 0, 0, 0, 0, false);
             return;
         }
 
-        job->SetPhase("Writing output...");
+        SetPhase("Writing output...");
         const int outFormat = settings.outputFormat != 0
             ? settings.outputFormat : srcFormat;
         const std::string outPath = BuildRestoreOutputPath(inPath,
@@ -239,21 +183,19 @@ namespace Application
         if (!WriteImageFile(outPath, dst, outFormat, errorCode,
             errorMessage))
         {
-            job->Finish(RESTORE_STATUS_FAILED, outPath,
+            Finish(JOB_STATUS_FAILED, outPath,
                 errorMessage.empty()
                     ? _T("Failed to write output image") : errorMessage,
-                srcW, srcH, dstW, dstH);
+                srcW, srcH, dstW, dstH, 0, 0, false);
             LOGE("restore: write failed %s (%d %s)", outPath.c_str(),
                 errorCode, errorMessage.c_str());
-            job->running_ = false;
             return;
         }
 
-        job->Finish(RESTORE_STATUS_SUCCESS, outPath, std::string(),
-            srcW, srcH, dstW, dstH);
+        Finish(JOB_STATUS_SUCCESS, outPath, std::string(),
+            srcW, srcH, dstW, dstH, 0, 0, true);
         LOGI("restore: %s %dx%d -> %dx%d via mode %d", outPath.c_str(),
             srcW, srcH, dstW, dstH, settings.restoreMode);
-        job->running_ = false;
     }
 
 } // namespace Application

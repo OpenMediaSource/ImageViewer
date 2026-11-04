@@ -11,12 +11,10 @@
 // directory). The ImGui panel lives in app.cpp and only reads job state /
 // calls Start() / Cancel() / Join().
 
-#include <atomic>
-#include <mutex>
 #include <string>
-#include <thread>
 
 #include "image.h"
+#include "job_base.h"
 
 namespace Application
 {
@@ -40,14 +38,8 @@ namespace Application
     constexpr const int kScaleFactorCount =
         static_cast<int>(sizeof(kScaleFactors) / sizeof(kScaleFactors[0]));
 
-    enum ScaleStatus
-    {
-        SCALE_STATUS_IDLE = 0,
-        SCALE_STATUS_RUNNING = 1,
-        SCALE_STATUS_SUCCESS = 2,
-        SCALE_STATUS_FAILED = 3,
-        SCALE_STATUS_CANCELLED = 4
-    };
+    using ScaleStatus = JobStatus;
+    using ScaleResult = JobResult;
 
     struct ScaleSettings
     {
@@ -64,22 +56,6 @@ namespace Application
         int factorDen = 1;
     };
 
-    struct ScaleResult
-    {
-        ScaleStatus status = SCALE_STATUS_IDLE;
-        std::string outputPath;
-        std::string errorMessage;
-        // i18n key describing the current worker phase while running.
-        std::string phaseKey;
-        int progress = 0;
-        int srcWidth = 0;
-        int srcHeight = 0;
-        int dstWidth = 0;
-        int dstHeight = 0;
-        int srcFormat = 0;
-        int dstFormat = 0;
-    };
-
     // Pure helpers (unit-testable).
     // Computes the scaled target size by rounding src * num/den per side and
     // clamping to at least 1 pixel. Returns false when a dimension would
@@ -87,44 +63,28 @@ namespace Application
     bool ComputeScaleTargetSize(int srcWidth, int srcHeight,
         int factorNum, int factorDen, int& dstWidth, int& dstHeight);
 
-    struct ScaleJob
+    struct ScaleJob : ImageJobBase
     {
         ScaleJob() = default;
         ~ScaleJob()
         {
-            cancel_ = true;
+            Cancel();
             Join();
         }
-        ScaleJob(const ScaleJob&) = delete;
-        ScaleJob& operator=(const ScaleJob&) = delete;
 
         void Start(const ScaleSettings& settings, Image::Mat src,
             int srcFormat);
-        void Cancel();
-        void Join();
-        bool IsRunning() const;
-
-        // Thread-safe copy of the worker's result / progress state.
-        ScaleResult SnapshotResult();
-
-        // Join a finished worker and copy its result. Returns true once per
-        // completed job; call from the UI thread every frame.
-        bool Poll(ScaleResult& out);
 
     private:
-        std::mutex resultMutex_;
-        ScaleResult result_;
-        std::atomic<bool> running_{ false };
-        std::atomic<bool> cancel_{ false };
-        std::atomic<bool> completed_{ false };
-        std::thread thread_;
+        ScaleSettings runSettings_;
+        Image::Mat runSrc_;
+        int runSrcFormat_ = 0;
 
-        void SetPhase(const std::string& key, int progress);
-        void Finish(ScaleStatus status, std::string outputPath,
-            std::string errorMessage, int srcW, int srcH, int dstW, int dstH,
-            int srcFormat, int dstFormat);
-        static void Run(ScaleJob* job, ScaleSettings settings,
-            Image::Mat src, int srcFormat);
+        void Run() override;
+        void ResetRunState() override
+        {
+            runSrc_ = Image::Mat();
+        }
     };
 
 } // namespace Application

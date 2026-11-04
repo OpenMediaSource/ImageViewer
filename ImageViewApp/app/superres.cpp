@@ -339,7 +339,7 @@ namespace Application
             ImGui::TextUnformatted(_T(phaseKey.c_str()));
             ImGui::ProgressBar(0.0f, ImVec2(-1.0f, 0.0f));
         }
-        else if (snapshot.status == SUPERRES_STATUS_SUCCESS)
+        else if (snapshot.status == JOB_STATUS_SUCCESS)
         {
             ImGui::TextColored(ImVec4(0.45f, 0.9f, 0.45f, 1.0f), "%s",
                 _T("Success"));
@@ -351,12 +351,12 @@ namespace Application
             ImGui::SameLine();
             ImGui::Text("%s", snapshot.outputPath.c_str());
         }
-        else if (snapshot.status == SUPERRES_STATUS_CANCELLED)
+        else if (snapshot.status == JOB_STATUS_CANCELLED)
         {
             ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.25f, 1.0f), "%s",
                 _T("Cancelled"));
         }
-        else if (snapshot.status == SUPERRES_STATUS_FAILED)
+        else if (snapshot.status == JOB_STATUS_FAILED)
         {
             ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.35f, 1.0f), "%s",
                 _T("Failed"));

@@ -2434,11 +2434,11 @@ namespace Application
         {
             ImGui::TextColored(warnColor, "%s", _T("Denoising..."));
         }
-        else if (result.status == DENOISE_STATUS_IDLE)
+        else if (result.status == JOB_STATUS_IDLE)
         {
             ImGui::TextColored(mutedColor, "%s", _T("No denoise yet"));
         }
-        else if (result.status == DENOISE_STATUS_SUCCESS)
+        else if (result.status == JOB_STATUS_SUCCESS)
         {
             ImGui::TextColored(okColor, "%s", _T("Success"));
             if (ImGui::BeginTable("##denoiseResult", 2,
@@ -2491,11 +2491,11 @@ namespace Application
                 FmtTransOpenFolder(
                     GetDirectoryFromFilePath(result.outputPath));
         }
-        else if (result.status == DENOISE_STATUS_CANCELLED)
+        else if (result.status == JOB_STATUS_CANCELLED)
         {
             ImGui::TextColored(warnColor, "%s", _T("Cancelled"));
         }
-        else if (result.status == DENOISE_STATUS_FAILED)
+        else if (result.status == JOB_STATUS_FAILED)
         {
             ImGui::TextColored(errColor, "%s", _T("Failed"));
             ImGui::TextWrapped("%s", result.errorMessage.empty()
@@ -2892,11 +2892,11 @@ namespace Application
         {
             ImGui::TextColored(warnColor, "%s", _T("Scaling..."));
         }
-        else if (result.status == SCALE_STATUS_IDLE)
+        else if (result.status == JOB_STATUS_IDLE)
         {
             ImGui::TextColored(mutedColor, "%s", _T("No scale yet"));
         }
-        else if (result.status == SCALE_STATUS_SUCCESS)
+        else if (result.status == JOB_STATUS_SUCCESS)
         {
             ImGui::TextColored(okColor, "%s", _T("Success"));
             if (ImGui::BeginTable("##scaleResult", 2,
@@ -2949,11 +2949,11 @@ namespace Application
                 FmtTransOpenFolder(
                     GetDirectoryFromFilePath(result.outputPath));
         }
-        else if (result.status == SCALE_STATUS_CANCELLED)
+        else if (result.status == JOB_STATUS_CANCELLED)
         {
             ImGui::TextColored(warnColor, "%s", _T("Cancelled"));
         }
-        else if (result.status == SCALE_STATUS_FAILED)
+        else if (result.status == JOB_STATUS_FAILED)
         {
             ImGui::TextColored(errColor, "%s", _T("Failed"));
             ImGui::TextWrapped("%s", result.errorMessage.empty()
@@ -2973,20 +2973,20 @@ namespace Application
         {
             imgCtx->denoiseResult = denoiseDone;
             char msg[600];
-            if (denoiseDone.status == DENOISE_STATUS_SUCCESS)
+            if (denoiseDone.status == JOB_STATUS_SUCCESS)
             {
                 snprintf(msg, sizeof(msg), _T("Denoised to: %s"),
                     denoiseDone.outputPath.c_str());
                 AppNoticeMessage(_T("Success"), msg,
                     ImGuiToastType_Success, 3000);
             }
-            else if (denoiseDone.status == DENOISE_STATUS_CANCELLED)
+            else if (denoiseDone.status == JOB_STATUS_CANCELLED)
             {
                 AppNoticeMessage(_T("Cancelled"),
                     _T("Denoise cancelled"),
                     ImGuiToastType_Info, 2000);
             }
-            else if (denoiseDone.status == DENOISE_STATUS_FAILED)
+            else if (denoiseDone.status == JOB_STATUS_FAILED)
             {
                 snprintf(msg, sizeof(msg), _T("Denoise failed: %s"),
                     denoiseDone.errorMessage.empty()
@@ -3003,20 +3003,20 @@ namespace Application
         {
             imgCtx->scaleResult = scaleDone;
             char msg[600];
-            if (scaleDone.status == SCALE_STATUS_SUCCESS)
+            if (scaleDone.status == JOB_STATUS_SUCCESS)
             {
                 snprintf(msg, sizeof(msg), _T("Scaled to: %s"),
                     scaleDone.outputPath.c_str());
                 AppNoticeMessage(_T("Success"), msg,
                     ImGuiToastType_Success, 3000);
             }
-            else if (scaleDone.status == SCALE_STATUS_CANCELLED)
+            else if (scaleDone.status == JOB_STATUS_CANCELLED)
             {
                 AppNoticeMessage(_T("Cancelled"),
                     _T("Scale cancelled"),
                     ImGuiToastType_Info, 2000);
             }
-            else if (scaleDone.status == SCALE_STATUS_FAILED)
+            else if (scaleDone.status == JOB_STATUS_FAILED)
             {
                 snprintf(msg, sizeof(msg), _T("Scale failed: %s"),
                     scaleDone.errorMessage.empty()

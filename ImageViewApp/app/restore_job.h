@@ -8,26 +8,18 @@
 // panel lives in restore.cpp and only reads job state / calls Start() /
 // Cancel() / Join().
 
-#include <atomic>
-#include <mutex>
 #include <string>
-#include <thread>
 
-#include "image_job.h"   // ReadSourceImage / ConvertImageMat / WriteImageFile
 #include "glrestore.h"   // ImageGL::GlRestoreMode
+#include "image_job.h"   // ReadSourceImage / ConvertImageMat / WriteImageFile
+#include "job_base.h"
 
 namespace Application
 {
     constexpr const char* kRestoreSuffix = "_restore";
 
-    enum RestoreStatus
-    {
-        RESTORE_STATUS_IDLE = 0,
-        RESTORE_STATUS_RUNNING = 1,
-        RESTORE_STATUS_SUCCESS = 2,
-        RESTORE_STATUS_FAILED = 3,
-        RESTORE_STATUS_CANCELLED = 4
-    };
+    using RestoreStatus = JobStatus;
+    using RestoreResult = JobResult;
 
     struct RestoreSettings
     {
@@ -42,25 +34,11 @@ namespace Application
         int maxTextureMb = 0;
     };
 
-    struct RestoreResult
-    {
-        RestoreStatus status = RESTORE_STATUS_IDLE;
-        std::string outputPath;
-        std::string errorMessage;
-        // i18n key describing the current worker phase while running.
-        std::string phaseKey;
-        int srcWidth = 0;
-        int srcHeight = 0;
-        int dstWidth = 0;
-        int dstHeight = 0;
-        bool usedAnime4K = false;
-    };
-
     // Pure helper (unit-testable).
     std::string BuildRestoreOutputPath(const std::string& inputPath,
         const std::string& outputDir, int outputFormat);
 
-    struct RestoreJob
+    struct RestoreJob : ImageJobBase
     {
         RestoreJob() = default;
         ~RestoreJob()
@@ -68,28 +46,15 @@ namespace Application
             Cancel();
             Join();
         }
-        RestoreJob(const RestoreJob&) = delete;
-        RestoreJob& operator=(const RestoreJob&) = delete;
 
         RestoreSettings settings;
 
         void Start();
-        void Cancel();
-        void Join();
-        bool IsRunning() const;
-        // Thread-safe copy of the worker's result / progress state.
-        RestoreResult SnapshotResult();
 
     private:
-        std::mutex resultMutex_;
-        RestoreResult result_;
-        std::atomic<bool> running_{ false };
-        std::thread thread_;
+        RestoreSettings runSettings_;
 
-        void SetPhase(const std::string& key);
-        void Finish(RestoreStatus status, std::string outputPath,
-            std::string errorMessage, int srcW, int srcH, int dstW, int dstH);
-        static void Run(RestoreJob* job, RestoreSettings settings);
+        void Run() override;
     };
 
 } // namespace Application
