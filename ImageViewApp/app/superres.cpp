@@ -8,6 +8,7 @@
 #include "imgui.h"
 
 #include "app.h"
+#include "file_dialog_utils.h"
 #include "i18n.h"
 
 #include "glscale.h"
@@ -161,7 +162,11 @@ namespace Application
             ImGuiFileDialog::Instance()->OpenDialog(
                 "SuperResImageDlgKey", _T("Choose File"), ".*", config);
         }
-        if (ImGuiFileDialog::Instance()->Display("SuperResImageDlgKey"))
+        if (ImGuiFileDialog::Instance()->IsOpened("SuperResImageDlgKey"))
+            ImGui::SetNextWindowSize(Application::FileDialogDefaultSize(),
+                ImGuiCond_FirstUseEver);
+        if (ImGuiFileDialog::Instance()->Display("SuperResImageDlgKey",
+                ImGuiWindowFlags_NoCollapse, Application::FileDialogMinSize()))
         {
             if (ImGuiFileDialog::Instance()->IsOk())
             {
@@ -234,7 +239,11 @@ namespace Application
             ImGuiFileDialog::Instance()->OpenDialog("SuperResOutputDirDlgKey",
                 _T("Choose Directory"), nullptr, config);
         }
-        if (ImGuiFileDialog::Instance()->Display("SuperResOutputDirDlgKey"))
+        if (ImGuiFileDialog::Instance()->IsOpened("SuperResOutputDirDlgKey"))
+            ImGui::SetNextWindowSize(Application::FileDialogDefaultSize(),
+                ImGuiCond_FirstUseEver);
+        if (ImGuiFileDialog::Instance()->Display("SuperResOutputDirDlgKey",
+                ImGuiWindowFlags_NoCollapse, Application::FileDialogMinSize()))
         {
             if (ImGuiFileDialog::Instance()->IsOk())
             {

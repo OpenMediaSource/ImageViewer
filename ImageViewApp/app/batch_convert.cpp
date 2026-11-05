@@ -8,6 +8,7 @@
 #include "imgui.h"
 
 #include "app.h"
+#include "file_dialog_utils.h"
 #include "i18n.h"
 
 #include "imageformat.h"
@@ -213,7 +214,11 @@ namespace Application
             }
         }
         // ----Open Input File dialog handling ----
-        if (ImGuiFileDialog::Instance()->Display("BatchInputDirDlgKey"))
+        if (ImGuiFileDialog::Instance()->IsOpened("BatchInputDirDlgKey"))
+            ImGui::SetNextWindowSize(Application::FileDialogDefaultSize(),
+                ImGuiCond_FirstUseEver);
+        if (ImGuiFileDialog::Instance()->Display("BatchInputDirDlgKey",
+                ImGuiWindowFlags_NoCollapse, Application::FileDialogMinSize()))
         {
             if (ImGuiFileDialog::Instance()->IsOk())
                 job.inputDir = ImGuiFileDialog::Instance()->GetCurrentPath();
@@ -239,7 +244,11 @@ namespace Application
             ImGuiFileDialog::Instance()->OpenDialog("BatchOutputDirDlgKey",
                 _T("Choose Directory"), nullptr, config);
         }
-        if (ImGuiFileDialog::Instance()->Display("BatchOutputDirDlgKey"))
+        if (ImGuiFileDialog::Instance()->IsOpened("BatchOutputDirDlgKey"))
+            ImGui::SetNextWindowSize(Application::FileDialogDefaultSize(),
+                ImGuiCond_FirstUseEver);
+        if (ImGuiFileDialog::Instance()->Display("BatchOutputDirDlgKey",
+                ImGuiWindowFlags_NoCollapse, Application::FileDialogMinSize()))
         {
             if (ImGuiFileDialog::Instance()->IsOk())
                 job.outputDir = ImGuiFileDialog::Instance()->GetCurrentPath();

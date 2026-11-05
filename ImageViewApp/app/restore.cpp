@@ -8,6 +8,7 @@
 #include "imgui.h"
 
 #include "app.h"
+#include "file_dialog_utils.h"
 #include "i18n.h"
 
 #include "glrestore.h"
@@ -172,7 +173,11 @@ namespace Application
             ImGuiFileDialog::Instance()->OpenDialog(
                 "AnimeRestoreImageDlgKey", _T("Choose File"), ".*", config);
         }
-        if (ImGuiFileDialog::Instance()->Display("AnimeRestoreImageDlgKey"))
+        if (ImGuiFileDialog::Instance()->IsOpened("AnimeRestoreImageDlgKey"))
+            ImGui::SetNextWindowSize(Application::FileDialogDefaultSize(),
+                ImGuiCond_FirstUseEver);
+        if (ImGuiFileDialog::Instance()->Display("AnimeRestoreImageDlgKey",
+                ImGuiWindowFlags_NoCollapse, Application::FileDialogMinSize()))
         {
             if (ImGuiFileDialog::Instance()->IsOk())
             {
@@ -248,8 +253,13 @@ namespace Application
                 "AnimeRestoreOutputDirDlgKey",
                 _T("Choose Directory"), nullptr, config);
         }
-        if (ImGuiFileDialog::Instance()->Display(
+        if (ImGuiFileDialog::Instance()->IsOpened(
                 "AnimeRestoreOutputDirDlgKey"))
+            ImGui::SetNextWindowSize(Application::FileDialogDefaultSize(),
+                ImGuiCond_FirstUseEver);
+        if (ImGuiFileDialog::Instance()->Display(
+                "AnimeRestoreOutputDirDlgKey", ImGuiWindowFlags_NoCollapse,
+                Application::FileDialogMinSize()))
         {
             if (ImGuiFileDialog::Instance()->IsOk())
             {

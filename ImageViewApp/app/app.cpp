@@ -130,6 +130,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #define IMGUI_APP_MARKER(section)  do { ImGui::DemoMarker("app.cpp", __LINE__, section); } while (0)
 #endif
 #include "app.h"
+#include "file_dialog_utils.h"
 #include "batch_convert.h"
 #include "batch_scale.h"
 #include "superres.h"
@@ -1242,9 +1243,11 @@ namespace Application
             ImGui::EndMainMenuBar();
         }
         // display
-        ImVec2 dialogSize = ImGui::GetMainViewport()->Size * 0.65f;
-        ImGui::SetNextWindowSize(dialogSize, ImGuiCond_FirstUseEver);
-        if (ImGuiFileDialog::Instance()->Display("ChooseFileDlgKey")) {
+        if (ImGuiFileDialog::Instance()->IsOpened("ChooseFileDlgKey"))
+            ImGui::SetNextWindowSize(Application::FileDialogDefaultSize(),
+                ImGuiCond_FirstUseEver);
+        if (ImGuiFileDialog::Instance()->Display("ChooseFileDlgKey",
+                ImGuiWindowFlags_NoCollapse, Application::FileDialogMinSize())) {
             if (ImGuiFileDialog::Instance()->IsOk()) {
                 auto selection = ImGuiFileDialog::Instance()->GetSelection();
                 std::vector<std::string> paths;
@@ -1873,6 +1876,9 @@ namespace Application
 
         char dlgKey[64];
         snprintf(dlgKey, sizeof(dlgKey), "FmtTransDirDlg_%d", imgCtx->imageID);
+        if (ImGuiFileDialog::Instance()->IsOpened(dlgKey))
+            ImGui::SetNextWindowSize(Application::FileDialogDefaultSize(),
+                ImGuiCond_FirstUseEver);
         if (browseRequested)
         {
             IGFD::FileDialogConfig config;
@@ -1880,7 +1886,8 @@ namespace Application
             ImGuiFileDialog::Instance()->OpenDialog(dlgKey,
                 _T("Choose Directory"), nullptr, config);
         }
-        if (ImGuiFileDialog::Instance()->Display(dlgKey))
+        if (ImGuiFileDialog::Instance()->Display(dlgKey,
+                ImGuiWindowFlags_NoCollapse, Application::FileDialogMinSize()))
         {
             if (ImGuiFileDialog::Instance()->IsOk())
             {
@@ -2343,7 +2350,11 @@ namespace Application
 
         char dlgKey[64];
         snprintf(dlgKey, sizeof(dlgKey), "DenoiseDirDlg_%d", imgCtx->imageID);
-        if (ImGuiFileDialog::Instance()->Display(dlgKey))
+        if (ImGuiFileDialog::Instance()->IsOpened(dlgKey))
+            ImGui::SetNextWindowSize(Application::FileDialogDefaultSize(),
+                ImGuiCond_FirstUseEver);
+        if (ImGuiFileDialog::Instance()->Display(dlgKey,
+                ImGuiWindowFlags_NoCollapse, Application::FileDialogMinSize()))
         {
             if (ImGuiFileDialog::Instance()->IsOk())
             {
@@ -2788,7 +2799,11 @@ namespace Application
 
         char dlgKey[64];
         snprintf(dlgKey, sizeof(dlgKey), "ScaleDirDlg_%d", imgCtx->imageID);
-        if (ImGuiFileDialog::Instance()->Display(dlgKey))
+        if (ImGuiFileDialog::Instance()->IsOpened(dlgKey))
+            ImGui::SetNextWindowSize(Application::FileDialogDefaultSize(),
+                ImGuiCond_FirstUseEver);
+        if (ImGuiFileDialog::Instance()->Display(dlgKey,
+                ImGuiWindowFlags_NoCollapse, Application::FileDialogMinSize()))
         {
             if (ImGuiFileDialog::Instance()->IsOk())
             {

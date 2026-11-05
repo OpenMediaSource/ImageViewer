@@ -8,6 +8,7 @@
 #include "imgui.h"
 
 #include "app.h"
+#include "file_dialog_utils.h"
 #include "i18n.h"
 
 #include "glhdr.h"
@@ -137,7 +138,11 @@ namespace Application
             ImGuiFileDialog::Instance()->OpenDialog(
                 "HdrImageDlgKey", _T("Choose File"), ".*", config);
         }
-        if (ImGuiFileDialog::Instance()->Display("HdrImageDlgKey"))
+        if (ImGuiFileDialog::Instance()->IsOpened("HdrImageDlgKey"))
+            ImGui::SetNextWindowSize(Application::FileDialogDefaultSize(),
+                ImGuiCond_FirstUseEver);
+        if (ImGuiFileDialog::Instance()->Display("HdrImageDlgKey",
+                ImGuiWindowFlags_NoCollapse, Application::FileDialogMinSize()))
         {
             if (ImGuiFileDialog::Instance()->IsOk())
             {
@@ -255,7 +260,11 @@ namespace Application
                 "HdrOutputDirDlgKey",
                 _T("Choose Directory"), nullptr, config);
         }
-        if (ImGuiFileDialog::Instance()->Display("HdrOutputDirDlgKey"))
+        if (ImGuiFileDialog::Instance()->IsOpened("HdrOutputDirDlgKey"))
+            ImGui::SetNextWindowSize(Application::FileDialogDefaultSize(),
+                ImGuiCond_FirstUseEver);
+        if (ImGuiFileDialog::Instance()->Display("HdrOutputDirDlgKey",
+                ImGuiWindowFlags_NoCollapse, Application::FileDialogMinSize()))
         {
             if (ImGuiFileDialog::Instance()->IsOk())
             {

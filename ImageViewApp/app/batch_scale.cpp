@@ -8,6 +8,7 @@
 #include "imgui.h"
 
 #include "app.h"
+#include "file_dialog_utils.h"
 #include "i18n.h"
 
 #include "imageformat.h"
@@ -216,7 +217,11 @@ namespace Application
             ImGui::EndTabBar();
         }
 
-        if (ImGuiFileDialog::Instance()->Display("BatchScaleInputDirDlgKey"))
+        if (ImGuiFileDialog::Instance()->IsOpened("BatchScaleInputDirDlgKey"))
+            ImGui::SetNextWindowSize(Application::FileDialogDefaultSize(),
+                ImGuiCond_FirstUseEver);
+        if (ImGuiFileDialog::Instance()->Display("BatchScaleInputDirDlgKey",
+                ImGuiWindowFlags_NoCollapse, Application::FileDialogMinSize()))
         {
             if (ImGuiFileDialog::Instance()->IsOk())
             {
@@ -282,7 +287,11 @@ namespace Application
                 "BatchScaleOutputDirDlgKey", _T("Choose Directory"),
                 nullptr, config);
         }
-        if (ImGuiFileDialog::Instance()->Display("BatchScaleOutputDirDlgKey"))
+        if (ImGuiFileDialog::Instance()->IsOpened("BatchScaleOutputDirDlgKey"))
+            ImGui::SetNextWindowSize(Application::FileDialogDefaultSize(),
+                ImGuiCond_FirstUseEver);
+        if (ImGuiFileDialog::Instance()->Display("BatchScaleOutputDirDlgKey",
+                ImGuiWindowFlags_NoCollapse, Application::FileDialogMinSize()))
         {
             if (ImGuiFileDialog::Instance()->IsOk())
             {

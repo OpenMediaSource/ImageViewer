@@ -23,6 +23,7 @@
 #include "compare.h"
 
 #include "imgui.h"
+#include "file_dialog_utils.h"
 #include "i18n.h"
 
 #include "image.h"
@@ -509,23 +510,16 @@ namespace Application
 
     static void RenderDialogs(CompareContext* cmp)
     {
-        ImVec2 vpSize = ImGui::GetMainViewport()->Size;
-        if (vpSize.x <= 0.0f || vpSize.y <= 0.0f)
-            vpSize = ImGui::GetIO().DisplaySize;
-
-        ImVec2 dialogSize(vpSize.x * 0.65f, vpSize.y * 0.65f);
-        if (dialogSize.x < 320.0f)
-            dialogSize.x = 320.0f;
-        if (dialogSize.y < 240.0f)
-            dialogSize.y = 240.0f;
-
         for (std::unique_ptr<CompareTab>& tabPtr : cmp->tabs)
         {
             CompareTab& tab = *tabPtr;
 
             if (ImGuiFileDialog::Instance()->IsOpened(tab.dialogKeyA))
-                ImGui::SetNextWindowSize(dialogSize, ImGuiCond_FirstUseEver);
-            if (ImGuiFileDialog::Instance()->Display(tab.dialogKeyA))
+                ImGui::SetNextWindowSize(Application::FileDialogDefaultSize(),
+                    ImGuiCond_FirstUseEver);
+            if (ImGuiFileDialog::Instance()->Display(tab.dialogKeyA,
+                    ImGuiWindowFlags_NoCollapse,
+                    Application::FileDialogMinSize()))
             {
                 if (ImGuiFileDialog::Instance()->IsOk())
                     SetPaneFile(cmp, tab, tab.a,
@@ -534,8 +528,11 @@ namespace Application
             }
 
             if (ImGuiFileDialog::Instance()->IsOpened(tab.dialogKeyB))
-                ImGui::SetNextWindowSize(dialogSize, ImGuiCond_FirstUseEver);
-            if (ImGuiFileDialog::Instance()->Display(tab.dialogKeyB))
+                ImGui::SetNextWindowSize(Application::FileDialogDefaultSize(),
+                    ImGuiCond_FirstUseEver);
+            if (ImGuiFileDialog::Instance()->Display(tab.dialogKeyB,
+                    ImGuiWindowFlags_NoCollapse,
+                    Application::FileDialogMinSize()))
             {
                 if (ImGuiFileDialog::Instance()->IsOk())
                     SetPaneFile(cmp, tab, tab.b,
