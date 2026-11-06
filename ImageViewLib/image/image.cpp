@@ -157,40 +157,38 @@ namespace Image
 
         // Gray + alpha (stb_image comp==2, 2-sample TIFF) has no matching
         // Mat format.  Wrapping it as RGBA would make Clone() read 4 B/px
-        // from a 2 B/px buffer (heap over-read), so expand to RGBA instead.
+        // from a 2 B/px buffer (heap over-read), so expand to RGBA directly
+        // into the destination Mat (no intermediate vector + copy).
         if (channels == 2)
         {
             const size_t npix = static_cast<size_t>(width) * static_cast<size_t>(height);
-            std::vector<unsigned char> rgba(npix * 4);
+            Mat rgba(width, height, IMAGE_FORMAT_RGBA);
+            unsigned char* dst = rgba.Data();
             for (size_t i = 0; i < npix; ++i)
             {
                 const unsigned char g = data[i * 2 + 0];
                 const unsigned char a = data[i * 2 + 1];
-                rgba[i * 4 + 0] = g;
-                rgba[i * 4 + 1] = g;
-                rgba[i * 4 + 2] = g;
-                rgba[i * 4 + 3] = a;
+                dst[i * 4 + 0] = g;
+                dst[i * 4 + 1] = g;
+                dst[i * 4 + 2] = g;
+                dst[i * 4 + 3] = a;
             }
-            Mat view(width, height, IMAGE_FORMAT_RGBA, rgba.data());
-            return view.Clone();
+            return rgba;
         }
 
         int format = (channels == 3 ? IMAGE_FORMAT_RGB24 : IMAGE_FORMAT_RGBA);
         format = (channels == 1 ? IMAGE_FORMAT_Y8 : format);
-        // Own the pixels: wrap the reader-owned buffer as a non-owning view,
-        // then deep-copy into a self-contained Mat.  Without the clone the
-        // returned Mat would dangle as soon as the reader dies (TIFF/GIF
-        // session buffers) or the next stb decode replaces the shared buffer.
-        Mat view(width, height, format, data);
-        return view.Clone();
+        // The Mat(format, data) constructor already deep-copies the decoded
+        // pixels into Mat-owned storage, so return it directly.  Cloning here
+        // would copy the whole image a second time.
+        return Mat(width, height, format, data);
     }
     Mat ImRead(std::string path, int width, int height, int format)
     {
         unsigned char* data = NULL;
         if (ImRead(path, width, height, format, data) == IMAGE_ERROR_OK)
         {
-            Mat view(width, height, format, data);
-            return view.Clone();
+            return Mat(width, height, format, data);
         }
         return Mat(0, 0, 0);
     }
@@ -227,18 +225,18 @@ namespace Image
                 // Gray + alpha: expand to RGBA so downstream consumers (which
                 // assume 1/3/4 channels) never index a 2-channel buffer as 4.
                 const size_t npix = static_cast<size_t>(width) * static_cast<size_t>(height);
-                std::vector<unsigned char> rgba(npix * 4);
+                Mat rgba(width, height, IMAGE_FORMAT_RGBA);
+                unsigned char* dst = rgba.Data();
                 for (size_t k = 0; k < npix; ++k)
                 {
                     const unsigned char g = data[k * 2 + 0];
                     const unsigned char a = data[k * 2 + 1];
-                    rgba[k * 4 + 0] = g;
-                    rgba[k * 4 + 1] = g;
-                    rgba[k * 4 + 2] = g;
-                    rgba[k * 4 + 3] = a;
+                    dst[k * 4 + 0] = g;
+                    dst[k * 4 + 1] = g;
+                    dst[k * 4 + 2] = g;
+                    dst[k * 4 + 3] = a;
                 }
-                Mat view(width, height, IMAGE_FORMAT_RGBA, rgba.data());
-                frames.push_back(view.Clone());
+                frames.push_back(std::move(rgba));
                 continue;
             }
 

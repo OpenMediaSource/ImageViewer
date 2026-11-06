@@ -98,45 +98,42 @@ namespace Image
             Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> data;
             int rows_, cols_, channels_;
 
-            // Constructor: allocate new memory
+            // Constructor: allocate new memory (zero-initialised)
             DataImpl(int cols, int rows, int channels)
                 : rows_(rows), cols_(cols), channels_(channels),
                 data(rows, cols* channels) {
                 data.setZero();  // Initialize to zero
             }
 
-            // Constructor: wrap external data (no copy, no ownership)
-            DataImpl(int cols, int rows, int channels, T* external_data)
+            // Constructor: allocate without initialising. Delegates to the
+            // zero-initialised constructor when `init` is true.
+            DataImpl(int cols, int rows, int channels, bool init)
                 : rows_(rows), cols_(cols), channels_(channels),
-                data(Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>>(
-                    external_data, rows, cols* channels)) {
+                data(rows, cols* channels) {
+                if (init)
+                    data.setZero();
             }
+
             // Constructor: deep copy from an Eigen matrix (any storage order)
             template<typename Derived>
             DataImpl(int cols, int rows, int channels, const Eigen::MatrixBase<Derived>& eigenMat)
                 : rows_(rows), cols_(cols), channels_(channels),
                 data(rows, cols* channels) {
-                // If the input matrix is already row-major and has the right dimensions,
-                // we can copy directly; otherwise we need to reorder.
-                // Since Eigen matrices are column-major by default, we must copy element by element
-                // to ensure row-major layout.
-                for (int i = 0; i < rows; ++i) {
-                    for (int j = 0; j < cols; ++j) {
-                        for (int c = 0; c < channels; ++c) {
-                            // The input matrix is assumed to have columns = cols * channels
-                            // or be a single-channel matrix with columns = cols
-                            // For simplicity, we assume the input matrix is already in the form
-                            // (rows, cols * channels) with pixel-interleaved channels.
-                            // If the user provides a single-channel matrix, channels must be 1.
-                            data(i, j * channels + c) = eigenMat(i, j * channels + c);
-                        }
-                    }
-                }
+                // Eigen's assignment performs a vectorised copy and handles
+                // row-/column-major conversion in one pass.  The per-element
+                // loop this replaced was the dominant cost of Mat(eigenMat).
+                // Convert explicitly when the source scalar differs (Eigen
+                // rejects implicit mixed-type assignment).
+                if constexpr (std::is_same<typename Derived::Scalar, T>::value)
+                    data = eigenMat;
+                else
+                    data = eigenMat.template cast<T>();
             }
 
-            // Clone: deep copy of the entire data block
+            // Clone: deep copy of the entire data block. The destination is
+            // not zeroed first because the assignment overwrites every element.
             DataBase* Clone() const override {
-                auto* newImpl = new DataImpl<T>(cols_, rows_, channels_);
+                auto* newImpl = new DataImpl<T>(cols_, rows_, channels_, false);
                 newImpl->data = data;  // Eigen handles deep copy
                 return newImpl;
             }
@@ -206,6 +203,27 @@ namespace Image
                 static_cast<size_t>(channels) * DepthSize(depth);
         }
 
+        // Allocate an owning typed block. `init` controls whether the block
+        // is zero-filled; copy paths pass false to skip a redundant pass.
+        template<typename T>
+        static std::shared_ptr<DataBase> AllocTyped(int cols, int rows,
+                                                    int channels, bool init) {
+            return std::make_shared<DataImpl<T>>(cols, rows, channels, init);
+        }
+
+        static std::shared_ptr<DataBase> AllocOwned(int cols, int rows,
+                                                    int channels, int depth,
+                                                    bool init = true) {
+            switch (depth) {
+            case CV_8U:  return AllocTyped<uint8_t>(cols, rows, channels, init);
+            case CV_16S: return AllocTyped<int16_t>(cols, rows, channels, init);
+            case CV_32S: return AllocTyped<int32_t>(cols, rows, channels, init);
+            case CV_32F: return AllocTyped<float>(cols, rows, channels, init);
+            case CV_64F: return AllocTyped<double>(cols, rows, channels, init);
+            default:     throw std::runtime_error("Unsupported depth");
+            }
+        }
+
     public:
         // ----- Constructors -----
         // Default: empty matrix
@@ -217,29 +235,17 @@ namespace Image
         Mat(int cols, int rows, int channels, int depth = CV_8U)
             : offsetRow_(0), offsetCol_(0), rows_(rows), cols_(cols),
             depth_(depth), channels_(channels),format_(IMAGE_FORMAT_NONE) {
-            if (depth == CV_8U)
-                dataPtr_ = std::make_shared<DataImpl<uint8_t>>(cols, rows, channels);
-           else if (depth == CV_16S)
-                dataPtr_ = std::make_shared<DataImpl<int16_t>>(cols, rows, channels);
-            else if (depth == CV_32S)
-                dataPtr_ = std::make_shared<DataImpl<int32_t>>(cols, rows, channels);
-            else if (depth == CV_32F)
-                dataPtr_ = std::make_shared<DataImpl<float>>(cols, rows, channels);
-            else if (depth == CV_64F)
-                dataPtr_ = std::make_shared<DataImpl<double>>(cols, rows, channels);
-            else
-                throw std::runtime_error("Unsupported depth");
+            dataPtr_ = AllocOwned(cols, rows, channels, depth);
             step_ = static_cast<int>(cols * channels * DepthSize(depth));
         }
 
-        // Constructor using external data pointer.
+        // Constructor using an external data pointer.
         //
-        // Dense formats (actual pixel bytes == rows*cols*channels*elem)
-        // wrap the caller's buffer without copying.  Non-dense formats
-        // (NV12/I420/Y16/BAYER/... where CalculateImageSize() differs from
-        // the interleaved matrix size) copy only the exact format byte count
-        // into owned storage.  Wrapping those directly makes Eigen map a
-        // larger matrix than the source buffer and reads past its end.
+        // The caller's buffer is always deep-copied into Mat-owned storage:
+        // dense layouts map one-to-one onto the interleaved matrix, while
+        // non-dense layouts (NV12/I420/Y16/BAYER/...) copy only the exact
+        // format byte count.  Mapping the latter directly would make Eigen
+        // address more memory than the source buffer holds.
         Mat(int cols, int rows,int format, void* external_data)
             : offsetRow_(0), offsetCol_(0), rows_(rows), cols_(cols),depth_(static_cast<int>(FormatDepth(format))),
              channels_(static_cast<int>(FormatChannels(format))),format_(format) {
@@ -248,26 +254,13 @@ namespace Image
 
             const size_t actualBytes = FormatByteSize(cols_, rows_, format_);
             const size_t matrixBytes = MatrixByteSize(cols_, rows_, channels_, depth_);
-            const bool needsOwnedCopy =
+            const bool nonDense =
                 actualBytes != 0 && actualBytes != matrixBytes;
 
-            if (!needsOwnedCopy)
+            if (nonDense)
             {
-                if (depth_ == CV_8U)
-                    dataPtr_ = std::make_shared<DataImpl<uint8_t>>(cols_, rows_, channels_, static_cast<uint8_t*>(external_data));
-                else if (depth_ == CV_16S)
-                    dataPtr_ = std::make_shared<DataImpl<int16_t>>(cols_, rows_, channels_, static_cast<int16_t*>(external_data));
-                else if (depth_ == CV_32S)
-                    dataPtr_ = std::make_shared<DataImpl<int32_t>>(cols_, rows_, channels_, static_cast<int32_t*>(external_data));
-                else if (depth_ == CV_32F)
-                    dataPtr_ = std::make_shared<DataImpl<float>>(cols_, rows_, channels_, static_cast<float*>(external_data));
-                else if (depth_ == CV_64F)
-                    dataPtr_ = std::make_shared<DataImpl<double>>(cols_, rows_, channels_, static_cast<double*>(external_data));
-                else
-                    throw std::runtime_error("Unsupported depth");
-            }
-            else
-            {
+                // Flat planar/packed blob: allocate enough channels for the
+                // exact format size, then copy those bytes verbatim.
                 const size_t elemSize = DepthSize(depth_);
                 const size_t pixels = static_cast<size_t>(cols_) * static_cast<size_t>(rows_);
                 int allocChannels = channels_;
@@ -279,22 +272,20 @@ namespace Image
                         allocChannels = static_cast<int>(neededChannels);
                 }
 
-                if (depth_ == CV_8U)
-                    dataPtr_ = std::make_shared<DataImpl<uint8_t>>(cols_, rows_, allocChannels);
-                else if (depth_ == CV_16S)
-                    dataPtr_ = std::make_shared<DataImpl<int16_t>>(cols_, rows_, allocChannels);
-                else if (depth_ == CV_32S)
-                    dataPtr_ = std::make_shared<DataImpl<int32_t>>(cols_, rows_, allocChannels);
-                else if (depth_ == CV_32F)
-                    dataPtr_ = std::make_shared<DataImpl<float>>(cols_, rows_, allocChannels);
-                else if (depth_ == CV_64F)
-                    dataPtr_ = std::make_shared<DataImpl<double>>(cols_, rows_, allocChannels);
-                else
-                    throw std::runtime_error("Unsupported depth");
-
+                dataPtr_ = AllocOwned(cols_, rows_, allocChannels, depth_, false);
                 if (dataPtr_->ByteSize() < actualBytes)
                     throw std::runtime_error("External image buffer is too small");
                 std::memcpy(dataPtr_->Ptr(), external_data, actualBytes);
+            }
+            else
+            {
+                // Dense layout: the whole matrix is overwritten, so skip the
+                // zero-fill and copy in a single memcpy.
+                dataPtr_ = AllocOwned(cols_, rows_, channels_, depth_, false);
+                if (dataPtr_->ByteSize() < matrixBytes)
+                    throw std::runtime_error("External image buffer is too small");
+                if (matrixBytes != 0)
+                    std::memcpy(dataPtr_->Ptr(), external_data, matrixBytes);
             }
             step_ = static_cast<int>(cols * channels_ * DepthSize(depth_));
         }
@@ -322,20 +313,11 @@ namespace Image
             depth_(static_cast<int>(FormatDepth(format))) {
             if (Format::IsYUVFormat(format_)) {
                 int allocCh = YuvAllocChannels(cols_, rows_, format_);
-                dataPtr_ = std::make_shared<DataImpl<uint8_t>>(cols_, rows_, allocCh);
+                dataPtr_ = AllocOwned(cols_, rows_, allocCh, CV_8U);
             }
-            else if (depth_ == CV_8U)
-                dataPtr_ = std::make_shared<DataImpl<uint8_t>>(cols_, rows_, channels_);
-            else if (depth_ == CV_16S)
-                dataPtr_ = std::make_shared<DataImpl<int16_t>>(cols_, rows_, channels_);
-            else if (depth_ == CV_32S)
-                dataPtr_ = std::make_shared<DataImpl<int32_t>>(cols_, rows_, channels_);
-            else if (depth_ == CV_32F)
-                dataPtr_ = std::make_shared<DataImpl<float>>(cols_, rows_, channels_);
-            else if (depth_ == CV_64F)
-                dataPtr_ = std::make_shared<DataImpl<double>>(cols_, rows_, channels_);
-            else
-                throw std::runtime_error("Unsupported depth");
+            else {
+                dataPtr_ = AllocOwned(cols_, rows_, channels_, depth_);
+            }
             step_ = static_cast<int>(cols * channels_ * DepthSize(depth_));
         }
         // Constructor taking an Eigen matrix (deep copy)
@@ -420,7 +402,7 @@ namespace Image
                 result.format_ = format_;
                 result.depth_ = static_cast<int>(FormatDepth(format_));
                 int allocCh = YuvAllocChannels(cols_, rows_, format_);
-                result.dataPtr_ = std::make_shared<DataImpl<uint8_t>>(cols_, rows_, allocCh);
+                result.dataPtr_ = AllocOwned(cols_, rows_, allocCh, CV_8U, false);
                 result.step_ = static_cast<int>(cols_ * result.channels_ * DepthSize(result.depth_));
                 std::memcpy(result.dataPtr_->Ptr(), dataPtr_->Ptr(), actual);
                 return result;
@@ -449,13 +431,30 @@ namespace Image
                 return result;
             }
 
-            Mat result(cols_, rows_, channels_, depth_);
-            result.format_ = format_;
-            size_t rowBytes = cols_ * channels_ * DepthSize(depth_);
+            // Dense interleaved layout.  A continuous source is one memcpy;
+            // only ROI views need the per-row loop.
+            const size_t rowBytes =
+                static_cast<size_t>(cols_) * channels_ * DepthSize(depth_);
             const uint8_t* srcBase = static_cast<const uint8_t*>(dataPtr_->Ptr());
+            Mat result;
+            result.rows_ = rows_;
+            result.cols_ = cols_;
+            result.channels_ = channels_;
+            result.depth_ = depth_;
+            result.format_ = format_;
+            result.step_ = static_cast<int>(rowBytes);
+            result.dataPtr_ = AllocOwned(cols_, rows_, channels_, depth_, false);
             uint8_t* dstBase = static_cast<uint8_t*>(result.dataPtr_->Ptr());
+
+            if (IsContinuous()) {
+                std::memcpy(dstBase, srcBase, rowBytes * static_cast<size_t>(rows_));
+                return result;
+            }
+
+            const size_t elemSz = DepthSize(depth_);
             for (int i = 0; i < rows_; ++i) {
-                const uint8_t* srcRow = srcBase + (offsetRow_ + i) * step_ + offsetCol_ * channels_ * DepthSize(Depth());
+                const uint8_t* srcRow = srcBase + (offsetRow_ + i) * step_ +
+                    offsetCol_ * channels_ * elemSz;
                 uint8_t* dstRow = dstBase + i * result.step_;
                 std::memcpy(dstRow, srcRow, rowBytes);
             }
