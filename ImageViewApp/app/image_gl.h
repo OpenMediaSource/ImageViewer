@@ -29,6 +29,8 @@ namespace Application
         //   outDataPtr   - optional; receives the CPU-side decoded pixel pointer
         //                  (always points into `image`, so 1-channel gray stays
         //                  1 byte per pixel and matches ImageContext::channels).
+        // Non-contiguous Mats (ROI views) are uploaded with an explicit
+        // GL_UNPACK_ROW_LENGTH; the caller's unpack state is saved and restored.
         // Returns the texture id (unchanged when the image cannot be uploaded:
         // empty, non-8U depth, or a channel count other than 1/3/4). The
         // texture is left unbound on return.
@@ -36,7 +38,8 @@ namespace Application
             std::vector<unsigned char>* grayScratch, unsigned char** outDataPtr);
 
         // Upload the 320x240 checkerboard placeholder shown while an image is
-        // loading or after a load failure. Returns the texture id.
+        // loading or after a load failure. Returns the texture id. Reuses an
+        // existing texture instead of re-uploading it on every frame.
         GLuint UploadDefault(GLuint textureId, unsigned char** outDataPtr);
 
         // Delete a GL texture handle (no-op for 0) and reset it to 0.

@@ -278,103 +278,79 @@ namespace Image
             LOGE("ImWrite: empty image for %s", path.c_str());
             return IMAGE_ERROR_EMPTY_IMAGE;
         }
-        unsigned char* data = image.Data();
+
+        // File writers consume tightly packed rows.  ROI views carry the
+        // parent's step, so materialise a packed copy once instead of letting
+        // the writer read the wrong bytes (or past the ROI).
+        if (!image.IsContinuous())
+            image = image.Clone();
+
+        // The normal-format writers are 8-bit only; writing a float/int Mat
+        // would reinterpret its bytes as pixels.
+        if ((format == IMAGE_FORMAT_NONE || Format::IsNormalFormat(format)) &&
+            image.Depth() != CV_8U)
+        {
+            LOGE("ImWrite: format %s requires CV_8U data (depth %d)",
+                 MapFormatToString(format).c_str(), image.Depth());
+            return IMAGE_ERROR_INVALID_FORMAT;
+        }
+
+        auto writerDesc = [format]() -> const char*
+        {
+            switch (format)
+            {
+            case IMAGE_FORMAT_JPEG: return "jpeg";
+            case IMAGE_FORMAT_PPM:  return "ppm";
+            case IMAGE_FORMAT_PGM:  return "pgm";
+            case IMAGE_FORMAT_PBM:  return "pbm";
+            case IMAGE_FORMAT_BMP:  return "bmp";
+            case IMAGE_FORMAT_TIFF: return "tiff";
+            case IMAGE_FORMAT_PNG:  return "png";
+            case IMAGE_FORMAT_GIF:  return "gif";
+            case IMAGE_FORMAT_WEBP: return "webp";
+            case IMAGE_FORMAT_XBM:  return "xbm";
+            case IMAGE_FORMAT_XPM:  return "xpm";
+            case IMAGE_FORMAT_HEIF: return "heif";
+            case IMAGE_FORMAT_AVIF: return "avif";
+            default:                return nullptr;
+            }
+        };
+
         if (format == IMAGE_FORMAT_NONE)
         {
             ImageIO::ImageWriter writer;
-            writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels());
-        }
-        else if (format == IMAGE_FORMAT_JPEG)
-        {
-            ImageIO::ImageWriter writer("jpeg");
-            writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels());
-        }
-        else if (format == IMAGE_FORMAT_PPM )
-        {
-            ImageIO::ImageWriter writer("ppm");
-            writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels());
-        }
-        else if (format == IMAGE_FORMAT_PGM )
-        {
-            ImageIO::ImageWriter writer("pgm");
-            writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels());
-        }
-        else if (format == IMAGE_FORMAT_PBM )
-        {
-            ImageIO::ImageWriter writer("pbm");
-            writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels());
-        }
-        else if (format == IMAGE_FORMAT_BMP )
-        {
-            ImageIO::ImageWriter writer("bmp");
-            writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels());
-        }
-        else if (format == IMAGE_FORMAT_TIFF )
-        {
-            ImageIO::ImageWriter writer("tiff");
-            writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels());
-        }
-        else if (format == IMAGE_FORMAT_PNG )
-        {
-            ImageIO::ImageWriter writer("png");
-            writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels());
-        }
-        else if (format == IMAGE_FORMAT_GIF )
-        {
-            ImageIO::ImageWriter writer("gif");
-            writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels());
-        }
-        else if (format == IMAGE_FORMAT_WEBP )
-        {
-            ImageIO::ImageWriter writer("webp");
             if (!writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels()))
                 return IMAGE_ERROR_FILE_WRITE_FAILED;
+            return IMAGE_ERROR_OK;
         }
-        else if (format == IMAGE_FORMAT_XBM)
+
+        const char* desc = writerDesc();
+        if (desc != nullptr)
         {
-            ImageIO::ImageWriter writer("xbm");
+            ImageIO::ImageWriter writer(desc);
             if (!writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels()))
                 return IMAGE_ERROR_FILE_WRITE_FAILED;
+            return IMAGE_ERROR_OK;
         }
-        else if (format == IMAGE_FORMAT_XPM)
-        {
-            ImageIO::ImageWriter writer("xpm");
-            if (!writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels()))
-                return IMAGE_ERROR_FILE_WRITE_FAILED;
-        }
-        else if (format == IMAGE_FORMAT_HEIF)
-        {
-            ImageIO::ImageWriter writer("heif");
-            if (!writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels()))
-                return IMAGE_ERROR_FILE_WRITE_FAILED;
-        }
-        else if (format == IMAGE_FORMAT_AVIF)
-        {
-            ImageIO::ImageWriter writer("avif");
-            if (!writer.Write(path, image.Data(), image.Cols(), image.Rows(), image.Channels()))
-                return IMAGE_ERROR_FILE_WRITE_FAILED;
-        }
-        else if (!Format::IsNormalFormat(format))
-        {
-            int width = image.Cols();
-            int height = image.Rows();
-            int format = image.Format();
-            unsigned char* pImage = image.Data();
-            int requireSize = CalculateImageSize(width, height, format);
-            if (requireSize <= 0)
-            {
-                LOGE("ImWrite: format %s has no fixed raw size (%dx%d)",
-                     Format::MapFormatToString(format).c_str(), width, height);
-                return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
-            }
-            return writeMemToFile(path.c_str(), requireSize, pImage);
-        }
-        else
+
+        if (Format::IsNormalFormat(format))
         {
             LOGE("not supported format %s", MapFormatToString(format).c_str());
             return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
         }
-        return 0;
+
+        int width = image.Cols();
+        int height = image.Rows();
+        int srcFormat = image.Format();
+        unsigned char* pImage = image.Data();
+        int requireSize = CalculateImageSize(width, height, srcFormat);
+        if (requireSize <= 0)
+        {
+            LOGE("ImWrite: format %s has no fixed raw size (%dx%d)",
+                 Format::MapFormatToString(srcFormat).c_str(), width, height);
+            return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+        }
+        return writeMemToFile(path.c_str(), requireSize, pImage);
     }
     Mat ImCopy(Mat image)
     {

@@ -17,8 +17,11 @@
 #include "imagedefines.h"
 
 #include <chrono>
+#include <exception>
 #include <filesystem>
+#include <memory>
 #include <mutex>
+#include <new>
 #include <system_error>
 
 namespace Application
@@ -223,14 +226,44 @@ namespace Application
     };
 
     // Background thread procedure — CPU-only, no OpenGL, platform-independent
-    static void LoadThreadProc(LoadThreadParams* p)
+    static void LoadThreadProc(LoadThreadParams* rawParams)
     {
-        p->imgCtx->loadResult = LoadImageDataAsync(
-            p->path, p->width, p->height,
-            p->format, p->allowProbeFallback, p->fileSize);
+        std::unique_ptr<LoadThreadParams> params(rawParams);
 
-        AsyncDoneSignal(p->imgCtx->loadComplete);
-        delete p;
+        try
+        {
+            params->imgCtx->loadResult = LoadImageDataAsync(
+                params->path, params->width, params->height,
+                params->format, params->allowProbeFallback, params->fileSize);
+        }
+        catch (const std::bad_alloc&)
+        {
+            AsyncLoadResult result{};
+            result.success = false;
+            result.errorCode = IMAGE_ERROR_OUT_OF_MEMORY;
+            result.errorMessage = "Out of memory";
+            params->imgCtx->loadResult = result;
+        }
+        catch (const std::exception& e)
+        {
+            AsyncLoadResult result{};
+            result.success = false;
+            result.errorCode = IMAGE_ERROR_INTERNAL;
+            result.errorMessage = e.what();
+            params->imgCtx->loadResult = result;
+        }
+        catch (...)
+        {
+            AsyncLoadResult result{};
+            result.success = false;
+            result.errorCode = IMAGE_ERROR_INTERNAL;
+            result.errorMessage = "Unknown error";
+            params->imgCtx->loadResult = result;
+        }
+
+        // Always wake the main thread, even on failure; otherwise the window
+        // would stay in the loading state forever.
+        AsyncDoneSignal(params->imgCtx->loadComplete);
     }
 
     // ========================================================================
@@ -344,19 +377,41 @@ namespace Application
             imgCtx->cancelLoad = false;
             AsyncDoneReset(imgCtx->loadComplete);
 
-            // Build parameter block (freed by thread proc)
-            LoadThreadParams* params = new LoadThreadParams();
-            params->imgCtx = imgCtx;
-            params->path = imgCtx->path;
-            params->width = imgCtx->width;
-            params->height = imgCtx->height;
-            params->format = imgCtx->format;
-            // The viewer must use the exact probed/manual values.  A silent
-            // re-probe would override the dimensions the user just typed.
-            params->allowProbeFallback = false;
-            params->fileSize = imgCtx->fileSize;
+            // Build parameter block (owned by the worker; freed on completion)
+            try
+            {
+                auto params = std::make_unique<LoadThreadParams>();
+                params->imgCtx = imgCtx;
+                params->path = imgCtx->path;
+                params->width = imgCtx->width;
+                params->height = imgCtx->height;
+                params->format = imgCtx->format;
+                // The viewer must use the exact probed/manual values.  A silent
+                // re-probe would override the dimensions the user just typed.
+                params->allowProbeFallback = false;
+                params->fileSize = imgCtx->fileSize;
 
-            imgCtx->loadThread = std::thread(LoadThreadProc, params);
+                imgCtx->loadThread = std::thread(LoadThreadProc, params.get());
+                params.release();
+            }
+            catch (const std::bad_alloc&)
+            {
+                AsyncLoadResult result{};
+                result.success = false;
+                result.errorCode = IMAGE_ERROR_OUT_OF_MEMORY;
+                result.errorMessage = "Out of memory";
+                imgCtx->loadResult = result;
+                AsyncDoneSignal(imgCtx->loadComplete);
+            }
+            catch (const std::exception& e)
+            {
+                AsyncLoadResult result{};
+                result.success = false;
+                result.errorCode = IMAGE_ERROR_INTERNAL;
+                result.errorMessage = e.what();
+                imgCtx->loadResult = result;
+                AsyncDoneSignal(imgCtx->loadComplete);
+            }
         }
 
         return false; // No data yet — caller shows default/loading

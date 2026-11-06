@@ -228,13 +228,16 @@ namespace ImageIO
             if (!ret) { LOGE("stbi_write_jpg failed: %s", filename.c_str()); return false; }
         }
         else if (extension == "ppm" || desc_ == "ppm") {
-            PpmWrite(filename.c_str(), width, height, channels, PPMType_FMT_P6, (unsigned char*)data);
+            ret = PpmWrite(filename.c_str(), width, height, channels, PPMType_FMT_P6, (unsigned char*)data);
+            if (ret != IMAGE_ERROR_OK) { LOGE("PpmWrite failed: %s", filename.c_str()); return false; }
         }
         else if (extension == "pgm" || desc_ == "pgm") {
-            PpmWrite(filename.c_str(), width, height, channels, PPMType_FMT_P5, (unsigned char*)data);
+            ret = PpmWrite(filename.c_str(), width, height, channels, PPMType_FMT_P5, (unsigned char*)data);
+            if (ret != IMAGE_ERROR_OK) { LOGE("PpmWrite failed: %s", filename.c_str()); return false; }
         }
         else if (extension == "pbm" || desc_ == "pbm") {
-            PpmWrite(filename.c_str(), width, height, channels, PPMType_FMT_P4, (unsigned char*)data);
+            ret = PpmWrite(filename.c_str(), width, height, channels, PPMType_FMT_P4, (unsigned char*)data);
+            if (ret != IMAGE_ERROR_OK) { LOGE("PpmWrite failed: %s", filename.c_str()); return false; }
         }
         else if (extension == "bmp" || desc_ == "bmp") {
             ret = stbi_write_bmp(filename.c_str(), width, height, channels, data);
@@ -242,17 +245,23 @@ namespace ImageIO
         }
         else if (extension == "tiff" || extension == "tif" || desc_ == "tiff") {
             TiffWriteCtx w = TiffBeginWrite(filename.c_str(), width, height, channels);
-            if (w) {
-                TiffAddPage(w, (unsigned char*)data);
+            if (!w) { LOGE("TiffBeginWrite failed: %s", filename.c_str()); return false; }
+            ret = TiffAddPage(w, (unsigned char*)data);
+            if (ret == IMAGE_ERROR_OK)
+                ret = TiffEndWrite(w);
+            else
                 TiffEndWrite(w);
-            }
+            if (ret != IMAGE_ERROR_OK) { LOGE("TIFF write failed: %s", filename.c_str()); return false; }
         }
         else if (extension == "gif" || desc_ == "gif") {
             GifWriteCtx w = GifBeginWrite(filename.c_str(), width, height);
-            if (w) {
-                GifAddFrame(w, (unsigned char*)data, width, height, channels, 0);
+            if (!w) { LOGE("GifBeginWrite failed: %s", filename.c_str()); return false; }
+            ret = GifAddFrame(w, (unsigned char*)data, width, height, channels, 0);
+            if (ret == IMAGE_ERROR_OK)
+                ret = GifEndWrite(w);
+            else
                 GifEndWrite(w);
-            }
+            if (ret != IMAGE_ERROR_OK) { LOGE("GIF write failed: %s", filename.c_str()); return false; }
         }
         else if (extension == "png" || desc_ == "png") {
             ret = stbi_write_png(filename.c_str(), width, height, channels, data, width * channels);
@@ -265,13 +274,18 @@ namespace ImageIO
         }
 #endif
         else if (extension == "xbm" || desc_ == "xbm") {
-            XbmWrite(filename.c_str(), width, height, (unsigned char*)data);
+            if (!XbmWrite(filename.c_str(), width, height, (unsigned char*)data)) {
+                LOGE("XbmWrite failed: %s", filename.c_str()); return false;
+            }
         }
         else if (extension == "xpm" || desc_ == "xpm") {
-            XpmWrite(filename.c_str(), width, height, channels, (unsigned char*)data);
+            if (!XpmWrite(filename.c_str(), width, height, channels, (unsigned char*)data)) {
+                LOGE("XpmWrite failed: %s", filename.c_str()); return false;
+            }
         }
         else if (extension == "heif" || extension == "heic" || extension == "avif") {
-            HeifWrite(filename.c_str(), width, height, channels, (unsigned char*)data);
+            ret = HeifWrite(filename.c_str(), width, height, channels, (unsigned char*)data);
+            if (ret != IMAGE_ERROR_OK) { LOGE("HeifWrite failed: %s", filename.c_str()); return false; }
         }
         else {
             LOGE("unsupported format for write: %s", filename.c_str());

@@ -54,6 +54,10 @@ TEST(ImageCore, MatCloneInterleaved8U)
     EXPECT_EQ(dst.Cols(), 5);
     EXPECT_EQ(dst.Channels(), 3);
     EXPECT_EQ(dst.Depth(), CV_8U);
+    EXPECT_TRUE(src.IsContinuous());
+    EXPECT_TRUE(dst.IsContinuous());
+    EXPECT_EQ(src.Step(), 5 * 3);
+    EXPECT_EQ(dst.Step(), 5 * 3);
     for (int r = 0; r < 3; ++r)
         for (int c = 0; c < 5; ++c)
             for (int ch = 0; ch < 3; ++ch)
@@ -115,6 +119,74 @@ TEST(ImageCore, MatRoiClone)
     EXPECT_EQ(copy.Cols(), 2);
     EXPECT_EQ(copy.At<unsigned char>(0, 0), 5);
     EXPECT_EQ(copy.At<unsigned char>(1, 1), 10);
+}
+
+TEST(ImageCore, MatOwnedConstructorIsContinuous)
+{
+    Mat src(5, 3, 3, CV_8U);
+    EXPECT_EQ(src.Rows(), 3);
+    EXPECT_EQ(src.Cols(), 5);
+    EXPECT_TRUE(src.IsContinuous());
+    EXPECT_EQ(src.Step(), 5 * 3);
+
+    auto& m = src.GetEigenMatrix<uint8_t>();
+    EXPECT_EQ(m.rows(), 3);
+    EXPECT_EQ(m.cols(), 15);
+
+    Mat f(9, 2, 1, CV_32F);
+    EXPECT_TRUE(f.IsContinuous());
+    auto& fm = f.GetEigenMatrix<float>();
+    EXPECT_EQ(fm.rows(), 2);
+    EXPECT_EQ(fm.cols(), 9);
+}
+
+TEST(ImageCore, MatEigenConstructorIsContinuous)
+{
+    Eigen::Matrix<uint8_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> e(3, 15);
+    for (int r = 0; r < e.rows(); ++r)
+        for (int c = 0; c < e.cols(); ++c)
+            e(r, c) = static_cast<uint8_t>((r * 15 + c) & 0xFF);
+
+    Mat src(5, 3, 3, e);
+    EXPECT_EQ(src.Rows(), 3);
+    EXPECT_EQ(src.Cols(), 5);
+    EXPECT_TRUE(src.IsContinuous());
+    auto& m = src.GetEigenMatrix<uint8_t>();
+    EXPECT_EQ(m.rows(), 3);
+    EXPECT_EQ(m.cols(), 15);
+    for (int r = 0; r < 3; ++r)
+        for (int c = 0; c < 5; ++c)
+            for (int ch = 0; ch < 3; ++ch)
+                EXPECT_EQ(src.At<unsigned char>(r, c, ch), e(r, c * 3 + ch));
+}
+
+TEST(ImageCore, ImWriteRoiPng)
+{
+    Mat parent(6, 5, 3, CV_8U);
+    for (int r = 0; r < parent.Rows(); ++r)
+        for (int c = 0; c < parent.Cols(); ++c)
+            for (int ch = 0; ch < parent.Channels(); ++ch)
+                parent.At<unsigned char>(r, c, ch) =
+                    static_cast<unsigned char>(r * 31 + c * 7 + ch);
+
+    Mat roi(parent, 1, 4, 1, 4);
+    ASSERT_FALSE(roi.IsContinuous());
+
+    const std::string path = "test_roi_write.png";
+    EXPECT_EQ(ImWrite(path, roi, IMAGE_FORMAT_PNG), IMAGE_ERROR_OK);
+
+    Mat loaded = ImRead(path);
+    ASSERT_FALSE(loaded.Empty());
+    EXPECT_EQ(loaded.Rows(), 3);
+    EXPECT_EQ(loaded.Cols(), 3);
+    EXPECT_EQ(loaded.Channels(), 3);
+    for (int r = 0; r < 3; ++r)
+        for (int c = 0; c < 3; ++c)
+            for (int ch = 0; ch < 3; ++ch)
+                EXPECT_EQ(loaded.At<unsigned char>(r, c, ch),
+                          roi.At<unsigned char>(r, c, ch));
+
+    std::remove(path.c_str());
 }
 
 // ---------- Mat(cols, rows, ImgFormat) — YUV/YUVA allocation ----------

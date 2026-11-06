@@ -39,6 +39,23 @@ namespace Application
                 return textureId;
             if (channels != 1 && channels != 3 && channels != 4)
                 return textureId;
+            if (channels == 1 && grayScratch == nullptr)
+                return textureId;
+
+            // Save the caller's unpack state: ImGui and other users of the
+            // shared GL context may have left it non-default.  The image data
+            // is byte-packed, so upload with alignment 1 and, for ROI views,
+            // an explicit row length (in pixels).
+            GLint prevAlignment = 4;
+            GLint prevRowLength = 0;
+            glGetIntegerv(GL_UNPACK_ALIGNMENT, &prevAlignment);
+            glGetIntegerv(GL_UNPACK_ROW_LENGTH, &prevRowLength);
+
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+            glPixelStorei(GL_UNPACK_ROW_LENGTH,
+                (channels == 1 || image.IsContinuous())
+                ? 0
+                : static_cast<GLint>(image.Step() / image.ElemSize()));
 
             if (textureId == 0)
                 glGenTextures(1, &textureId);
@@ -58,12 +75,8 @@ namespace Application
             {
                 // Expand gray to RGBA so the shader path stays identical to
                 // the 4-channel case. The buffer is owned by the caller so it
-                // can outlive the upload; without one we cannot expand.
-                if (grayScratch == nullptr)
-                {
-                    glBindTexture(GL_TEXTURE_2D, 0);
-                    return textureId;
-                }
+                // can outlive the upload.  The scratch buffer is tightly
+                // packed, hence row length 0 above.
                 const size_t requiredSize = (size_t)width * (size_t)height * 4;
                 grayScratch->resize(requiredSize);
                 for (int i = 0; i < height; ++i)
@@ -85,6 +98,9 @@ namespace Application
                 (GLsizei)width, (GLsizei)height, 0,
                 format, GL_UNSIGNED_BYTE, dataPtr);
             glBindTexture(GL_TEXTURE_2D, 0);
+
+            glPixelStorei(GL_UNPACK_ROW_LENGTH, prevRowLength);
+            glPixelStorei(GL_UNPACK_ALIGNMENT, prevAlignment);
 
             if (outDataPtr)
             {
@@ -122,8 +138,15 @@ namespace Application
                 }
             }
 
-            if (textureId == 0)
-                glGenTextures(1, &textureId);
+            if (outDataPtr)
+                *outDataPtr = data.data();
+
+            // The placeholder is constant: keep using the existing texture
+            // instead of re-uploading it every frame while a load is pending.
+            if (textureId != 0)
+                return textureId;
+
+            glGenTextures(1, &textureId);
             glBindTexture(GL_TEXTURE_2D, textureId);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -132,8 +155,6 @@ namespace Application
                 GL_RGBA, GL_UNSIGNED_BYTE, data.data());
             glBindTexture(GL_TEXTURE_2D, 0);
 
-            if (outDataPtr)
-                *outDataPtr = data.data();
             return textureId;
         }
 

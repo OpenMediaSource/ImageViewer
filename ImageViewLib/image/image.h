@@ -136,7 +136,7 @@ namespace Image
 
             // Clone: deep copy of the entire data block
             DataBase* Clone() const override {
-                auto* newImpl = new DataImpl<T>(rows_, cols_, channels_);
+                auto* newImpl = new DataImpl<T>(cols_, rows_, channels_);
                 newImpl->data = data;  // Eigen handles deep copy
                 return newImpl;
             }
@@ -218,15 +218,15 @@ namespace Image
             : offsetRow_(0), offsetCol_(0), rows_(rows), cols_(cols),
             depth_(depth), channels_(channels),format_(IMAGE_FORMAT_NONE) {
             if (depth == CV_8U)
-                dataPtr_ = std::make_shared<DataImpl<uint8_t>>(rows, cols, channels);
+                dataPtr_ = std::make_shared<DataImpl<uint8_t>>(cols, rows, channels);
            else if (depth == CV_16S)
-                dataPtr_ = std::make_shared<DataImpl<int16_t>>(rows, cols, channels);
+                dataPtr_ = std::make_shared<DataImpl<int16_t>>(cols, rows, channels);
             else if (depth == CV_32S)
-                dataPtr_ = std::make_shared<DataImpl<int32_t>>(rows, cols, channels);
+                dataPtr_ = std::make_shared<DataImpl<int32_t>>(cols, rows, channels);
             else if (depth == CV_32F)
-                dataPtr_ = std::make_shared<DataImpl<float>>(rows, cols, channels);
+                dataPtr_ = std::make_shared<DataImpl<float>>(cols, rows, channels);
             else if (depth == CV_64F)
-                dataPtr_ = std::make_shared<DataImpl<double>>(rows, cols, channels);
+                dataPtr_ = std::make_shared<DataImpl<double>>(cols, rows, channels);
             else
                 throw std::runtime_error("Unsupported depth");
             step_ = static_cast<int>(cols * channels * DepthSize(depth));
@@ -358,15 +358,15 @@ namespace Image
             else depth_ = CV_64F;  // double
 
             if (depth_ == CV_8U)
-                dataPtr_ = std::make_shared<DataImpl<uint8_t>>(rows, cols, channels, eigenMat);
+                dataPtr_ = std::make_shared<DataImpl<uint8_t>>(cols, rows, channels, eigenMat);
             else if (depth_ == CV_16S)
-                dataPtr_ = std::make_shared<DataImpl<int16_t>>(rows, cols, channels, eigenMat);
+                dataPtr_ = std::make_shared<DataImpl<int16_t>>(cols, rows, channels, eigenMat);
             else if (depth_ == CV_32S)
-                dataPtr_ = std::make_shared<DataImpl<int32_t>>(rows, cols, channels, eigenMat);
+                dataPtr_ = std::make_shared<DataImpl<int32_t>>(cols, rows, channels, eigenMat);
             else if (depth_ == CV_32F)
-                dataPtr_ = std::make_shared<DataImpl<float>>(rows, cols, channels, eigenMat);
+                dataPtr_ = std::make_shared<DataImpl<float>>(cols, rows, channels, eigenMat);
             else
-                dataPtr_ = std::make_shared<DataImpl<double>>(rows, cols, channels, eigenMat);
+                dataPtr_ = std::make_shared<DataImpl<double>>(cols, rows, channels, eigenMat);
 
             step_ = static_cast<int>(cols * channels * DepthSize(depth_));
         }
