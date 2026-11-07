@@ -3286,7 +3286,7 @@ namespace Application
                     sprintf(display, _T("ImageID %d Controls"), imgCtx->imageID);
                     snprintf(windowTile, sizeof(windowTile), "%s##imgCtrls", display);
                 }
-                ImGui::Begin(windowTile);
+                ImGui::Begin(windowTile, &imgCtx->ctrlWindowOpen);
                 ImGui::SameLine();
                 ImGui::Checkbox(_T("Enable Zoom/Pan"), &zoomState.zoomPanEnabled);
                 ImGui::SameLine();
@@ -3315,19 +3315,29 @@ namespace Application
         if (imgCtx->hexWindowOpen)
         {
             static MemoryEditor memEditor;
+            char windowTile[256] = {};
+            {
+                char display[128];
+                sprintf(display, _T("ImageID %d Memory Editor"), imgCtx->imageID);
+                snprintf(windowTile, sizeof(windowTile), "%s##imgMemEd", display);
+            }
             // Only inspect the decoded image. While loading or after a failed
             // load dataPtr points at the 320x240 checkerboard, which does not
             // match width/height, so using it would read out of bounds.
             if (!imgCtx->image.Empty() && dataPtr != nullptr)
             {
                 size_t dataSize = width * height * channels;
-                char windowTile[256] = {};
-                {
-                    char display[128];
-                    sprintf(display, _T("ImageID %d Memory Editor"), imgCtx->imageID);
-                    snprintf(windowTile, sizeof(windowTile), "%s##imgMemEd", display);
-                }
                 memEditor.DrawWindow(windowTile, dataPtr, dataSize);
+                // DrawWindow's own close button only clears its internal flag;
+                // mirror it so the window hides and the View menu unchecks.
+                imgCtx->hexWindowOpen = memEditor.Open;
+            }
+            else
+            {
+                // No decoded data yet: still show a window so it stays closeable.
+                if (ImGui::Begin(windowTile, &imgCtx->hexWindowOpen))
+                    ImGui::TextUnformatted(_T("No image data"));
+                ImGui::End();
             }
         }
         if (imgCtx->formatTransOpen) {
