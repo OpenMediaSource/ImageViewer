@@ -1,4 +1,4 @@
-#include <cstdio>
+﻿#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <cctype>
@@ -9,7 +9,7 @@
 #include "imageheif.h"
 
 // ============================================================================
-// HEIF / AVIF I/O — libheif wrapper (optional, guarded by HAS_LIBHEIF).
+// HEIF / AVIF I/O 鈥?libheif wrapper (optional, guarded by HAS_LIBHEIF).
 // ============================================================================
 
 #ifdef HAS_LIBHEIF
@@ -20,9 +20,9 @@
 #include <libheif/heif.h>
 #endif
 
-int HeifRead(const char* filename, int& width, int& height,
-             int& channels, unsigned char*& image)
+int HeifRead(const char* filename, Image::ImageBuffer& out)
 {
+    out.Reset();
     if (!filename) {
         LOGE("HeifRead: null filename");
         return IMAGE_ERROR_NULL_POINTER;
@@ -37,7 +37,7 @@ int HeifRead(const char* filename, int& width, int& height,
 
     struct heif_error err = heif_context_read_from_file(ctx, filename, nullptr);
     if (err.code != heif_error_Ok) {
-        LOGE("HeifRead: cannot open %s — %s", filename, err.message);
+        LOGE("HeifRead: cannot open %s 鈥?%s", filename, err.message);
         heif_context_free(ctx);
         return IMAGE_ERROR_FILE_OPEN_FAILED;
     }
@@ -51,8 +51,8 @@ int HeifRead(const char* filename, int& width, int& height,
         return IMAGE_ERROR_FILE_READ_FAILED;
     }
 
-    width  = heif_image_handle_get_width(handle);
-    height = heif_image_handle_get_height(handle);
+    const int width  = heif_image_handle_get_width(handle);
+    const int height = heif_image_handle_get_height(handle);
 
     if (width <= 0 || height <= 0) {
         LOGE("HeifRead: invalid dimensions %dx%d", width, height);
@@ -66,7 +66,7 @@ int HeifRead(const char* filename, int& width, int& height,
     err = heif_decode_image(handle, &heifImg, heif_colorspace_RGB,
                              heif_chroma_interleaved_RGBA, nullptr);
     if (err.code != heif_error_Ok) {
-        LOGE("HeifRead: decode failed for %s — %s", filename, err.message);
+        LOGE("HeifRead: decode failed for %s 鈥?%s", filename, err.message);
         heif_image_handle_release(handle);
         heif_context_free(ctx);
         return IMAGE_ERROR_FILE_READ_FAILED;
@@ -76,37 +76,31 @@ int HeifRead(const char* filename, int& width, int& height,
     const uint8_t* srcData = heif_image_get_plane_readonly(heifImg,
         heif_channel_interleaved, &stride);
 
-    channels = 4;
-
-    // Buffer management: PpmRead pattern
-    bool localBufOwner = (image == nullptr);
-    if (localBufOwner) {
-        image = (unsigned char*)malloc(width * height * 4);
-        if (!image) {
-            LOGE("HeifRead: malloc failed");
-            heif_image_release(heifImg);
-            heif_image_handle_release(handle);
-            heif_context_free(ctx);
-            return IMAGE_ERROR_OUT_OF_MEMORY;
-        }
+    if (!srcData || stride < width * 4) {
+        LOGE("HeifRead: invalid decoded plane");
+        heif_image_release(heifImg);
+        heif_image_handle_release(handle);
+        heif_context_free(ctx);
+        return IMAGE_ERROR_FILE_READ_FAILED;
     }
 
-    // Copy row by row (handles stride mismatch)
-    int rowBytes = width * 4;
-    if (stride == rowBytes) {
-        memcpy(image, srcData, rowBytes * height);
-    } else {
-        for (int y = 0; y < height; ++y)
-            memcpy(image + y * rowBytes, srcData + y * stride, rowBytes);
-    }
+    // Keep the heif_image alive through the caller's buffer.  This avoids a
+    // full-frame copy even when libheif's stride differs from width * 4.
+    std::shared_ptr<void> owner(heifImg, [](void* p) {
+        heif_image_release(static_cast<struct heif_image*>(p));
+    });
+    Image::ImageBuffer buf = Image::ImageBuffer::Wrap(
+        const_cast<uint8_t*>(srcData),
+        static_cast<size_t>(stride) * static_cast<size_t>(height),
+        width, height, 4, static_cast<size_t>(stride), std::move(owner));
 
-    heif_image_release(heifImg);
     heif_image_handle_release(handle);
     heif_context_free(ctx);
 
-    static std::shared_ptr<unsigned char> heifBuf = nullptr;
-    if (localBufOwner)
-        heifBuf = std::shared_ptr<unsigned char>(image, free);
+    if (!buf.Valid())
+        return IMAGE_ERROR_INVALID_SIZE;
+
+    out = std::move(buf);
     return IMAGE_ERROR_OK;
 }
 
@@ -176,7 +170,7 @@ int HeifWrite(const char* filename, int width, int height,
 
     err = heif_context_encode_image(ctx, heifImg, encoder, nullptr, nullptr);
     if (err.code != heif_error_Ok) {
-        LOGE("HeifWrite: encode failed — %s", err.message);
+        LOGE("HeifWrite: encode failed 鈥?%s", err.message);
         heif_encoder_release(encoder);
         heif_image_release(heifImg);
         heif_context_free(ctx);
@@ -189,16 +183,16 @@ int HeifWrite(const char* filename, int width, int height,
     heif_context_free(ctx);
 
     if (err.code != heif_error_Ok) {
-        LOGE("HeifWrite: write failed — %s", err.message);
+        LOGE("HeifWrite: write failed 鈥?%s", err.message);
         return IMAGE_ERROR_FILE_WRITE_FAILED;
     }
 
     return IMAGE_ERROR_OK;
 }
 
-#else  // !HAS_LIBHEIF — stub implementations
+#else  // !HAS_LIBHEIF 鈥?stub implementations
 
-int HeifRead(const char*, int&, int&, int&, unsigned char*&)
+int HeifRead(const char*, Image::ImageBuffer&)
 {
     LOGE("HeifRead: libheif not available (rebuild with HAS_LIBHEIF)");
     return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;

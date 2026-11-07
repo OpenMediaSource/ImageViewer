@@ -328,18 +328,16 @@ TEST(ImageCore, PpmP4RoundTrip)
     ASSERT_EQ(PpmWrite("test_p4.pbm", w, h, 1, PPMType_FMT_P4, src.data()),
               IMAGE_ERROR_OK);
 
-    int rw = 0, rh = 0, rch = 0, rtype = PPMType_FMT_P4;
-    unsigned char* out = nullptr;
-    ASSERT_EQ(PpmRead("test_p4.pbm", rw, rh, rch, rtype, out), IMAGE_ERROR_OK);
-    EXPECT_EQ(rw, w);
-    EXPECT_EQ(rh, h);
-    EXPECT_EQ(rch, 1);
+    int rtype = PPMType_FMT_P4;
+    ImageBuffer out;
+    ASSERT_EQ(PpmRead("test_p4.pbm", out, rtype), IMAGE_ERROR_OK);
+    EXPECT_EQ(out.width, w);
+    EXPECT_EQ(out.height, h);
+    EXPECT_EQ(out.channels, 1);
     EXPECT_EQ(rtype, static_cast<int>(PPMType_FMT_P4));
-    ASSERT_NE(out, nullptr);
+    ASSERT_TRUE(out.Valid());
     for (int i = 0; i < w * h; ++i)
-        ASSERT_EQ(out[i], src[i]) << "pixel " << i;
-    // Buffer is owned by PpmRead's holder (valid until the next PpmRead) —
-    // do NOT free it here.
+        ASSERT_EQ(out.data[i], src[i]) << "pixel " << i;
     remove("test_p4.pbm");
 }
 
@@ -352,16 +350,16 @@ TEST(ImageCore, PpmP6RoundTrip)
     ASSERT_EQ(PpmWrite("test_p6.ppm", w, h, 3, PPMType_FMT_P6, src.data()),
               IMAGE_ERROR_OK);
 
-    int rw = 0, rh = 0, rch = 0, rtype = 0;
-    unsigned char* out = nullptr;
-    ASSERT_EQ(PpmRead("test_p6.ppm", rw, rh, rch, rtype, out), IMAGE_ERROR_OK);
-    EXPECT_EQ(rw, w);
-    EXPECT_EQ(rh, h);
-    EXPECT_EQ(rch, 3);
+    int rtype = 0;
+    ImageBuffer out;
+    ASSERT_EQ(PpmRead("test_p6.ppm", out, rtype), IMAGE_ERROR_OK);
+    EXPECT_EQ(out.width, w);
+    EXPECT_EQ(out.height, h);
+    EXPECT_EQ(out.channels, 3);
     EXPECT_EQ(rtype, static_cast<int>(PPMType_FMT_P6));
-    ASSERT_NE(out, nullptr);
+    ASSERT_TRUE(out.Valid());
     for (size_t i = 0; i < src.size(); ++i)
-        ASSERT_EQ(out[i], src[i]) << "byte " << i;
+        ASSERT_EQ(out.data[i], src[i]) << "byte " << i;
     remove("test_p6.ppm");
 }
 
@@ -483,15 +481,14 @@ TEST(ImageCore, TiffRgbInterleavedDecode)
     EXPECT_EQ(TiffGetHeight(hnd), h);
     EXPECT_EQ(TiffGetChannels(hnd), ch);
 
-    unsigned char* out = nullptr;
-    int dw = 0, dh = 0, dch = 0;
-    ASSERT_EQ(TiffDecode(hnd, 0, out, dw, dh, dch), IMAGE_ERROR_OK);
-    EXPECT_EQ(dw, w);
-    EXPECT_EQ(dh, h);
-    EXPECT_EQ(dch, ch);
-    ASSERT_NE(out, nullptr);
+    ImageBuffer out;
+    ASSERT_EQ(TiffDecode(hnd, 0, out), IMAGE_ERROR_OK);
+    EXPECT_EQ(out.width, w);
+    EXPECT_EQ(out.height, h);
+    EXPECT_EQ(out.channels, ch);
+    ASSERT_TRUE(out.Valid());
     for (size_t i = 0; i < src.size(); ++i)
-        ASSERT_EQ(out[i], src[i]) << "byte " << i;
+        ASSERT_EQ(out.data[i], src[i]) << "byte " << i;
     TiffUnload(hnd);
     remove("test_rgb.tiff");
 }

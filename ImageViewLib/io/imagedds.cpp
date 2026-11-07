@@ -169,9 +169,9 @@ namespace {
 
 } // namespace
 
-int DdsRead(const char* filename, int& width, int& height,
-            int& channels, unsigned char*& image)
+int DdsRead(const char* filename, Image::ImageBuffer& out)
 {
+    out.Reset();
     if (!filename) {
         LOGE("DdsRead: null filename");
         return IMAGE_ERROR_NULL_POINTER;
@@ -209,20 +209,14 @@ int DdsRead(const char* filename, int& width, int& height,
     const unsigned char* src = data.data() + 128;
     const size_t avail = data.size() - 128;
     const size_t stride = static_cast<size_t>(w) * 4;
-    const size_t outBytes = stride * h;
 
-    bool localBufOwner = (image == nullptr);
-    if (localBufOwner) {
-        image = static_cast<unsigned char*>(malloc(outBytes));
-        if (!image) return IMAGE_ERROR_OUT_OF_MEMORY;
-    }
-    memset(image, 0, outBytes);
-    channels = 4;
+    Image::ImageBuffer buf = Image::ImageBuffer::Alloc(
+        static_cast<int>(w), static_cast<int>(h), 4, stride, true);
+    if (!buf.Valid())
+        return IMAGE_ERROR_OUT_OF_MEMORY;
+    unsigned char* image = buf.data;
 
-    auto fail = [&](int code) -> int {
-        if (localBufOwner) { free(image); image = nullptr; }
-        return code;
-    };
+    auto fail = [](int code) -> int { return code; };
 
     bool dxt1 = memcmp(ddspf + 8, "DXT1", 4) == 0;
     bool dxt3 = memcmp(ddspf + 8, "DXT3", 4) == 0;
@@ -252,7 +246,7 @@ int DdsRead(const char* filename, int& width, int& height,
         // Uncompressed: derive bytes-per-pixel from the masks/bit count.
         size_t bpp = bitCount / 8;
         if (bpp == 0 || bpp > 4) return fail(IMAGE_ERROR_FORMAT_NOT_SUPPORTED);
-        if (w * h * bpp > avail) return fail(IMAGE_ERROR_FILE_READ_FAILED);
+        if (static_cast<size_t>(w) * h * bpp > avail) return fail(IMAGE_ERROR_FILE_READ_FAILED);
 
         uint32_t bShift = static_cast<uint32_t>(MaskShift(bmask));
         uint32_t gShift = static_cast<uint32_t>(MaskShift(gmask));
@@ -280,11 +274,6 @@ int DdsRead(const char* filename, int& width, int& height,
         }
     }
 
-    width = static_cast<int>(w);
-    height = static_cast<int>(h);
-
-    static std::shared_ptr<unsigned char> ddsBuf = nullptr;
-    if (localBufOwner)
-        ddsBuf = std::shared_ptr<unsigned char>(image, free);
+    out = std::move(buf);
     return IMAGE_ERROR_OK;
 }

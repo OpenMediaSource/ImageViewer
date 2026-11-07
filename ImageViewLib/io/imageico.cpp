@@ -137,9 +137,9 @@ namespace {
 
 } // namespace
 
-int IcoRead(const char* filename, int& width, int& height,
-            int& channels, unsigned char*& image)
+int IcoRead(const char* filename, Image::ImageBuffer& out)
 {
+    out.Reset();
     if (!filename) {
         LOGE("IcoRead: null filename");
         return IMAGE_ERROR_NULL_POINTER;
@@ -191,10 +191,10 @@ int IcoRead(const char* filename, int& width, int& height,
         return IMAGE_ERROR_FILE_READ_FAILED;
 
     const unsigned char* entry = data.data() + offset;
-    std::vector<unsigned char> rgba;
     int outW = 0, outH = 0;
 
-    // PNG-compressed entry (signature 0x89 'P' 'N' 'G').
+    // PNG-compressed entry (signature 0x89 'P' 'N' 'G').  Hand stb's buffer
+    // to ImageBuffer directly so the decoded pixels are not copied.
     if (bytesInRes >= 8 && entry[0] == 0x89 && entry[1] == 'P' && entry[2] == 'N' && entry[3] == 'G') {
         int sw = 0, sh = 0, sc = 0;
         stbi_uc* decoded = stbi_load_from_memory(entry, static_cast<int>(bytesInRes), &sw, &sh, &sc, 4);
@@ -202,29 +202,28 @@ int IcoRead(const char* filename, int& width, int& height,
             LOGE("IcoRead: PNG entry decode failed in %s", filename);
             return IMAGE_ERROR_FILE_READ_FAILED;
         }
-        outW = sw; outH = sh;
-        rgba.assign(decoded, decoded + static_cast<size_t>(sw) * sh * 4);
-        stbi_image_free(decoded);
-    } else {
-        if (!DecodeDib(entry, bytesInRes, outW, outH, rgba)) {
-            LOGE("IcoRead: unsupported DIB entry in %s", filename);
-            return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
-        }
+        std::shared_ptr<void> owner(decoded, [](void* p) {
+            stbi_image_free(p);
+        });
+        Image::ImageBuffer buf = Image::ImageBuffer::Wrap(
+            decoded, static_cast<size_t>(sw) * sh * 4, sw, sh, 4, 0, std::move(owner));
+        if (!buf.Valid())
+            return IMAGE_ERROR_INVALID_SIZE;
+        out = std::move(buf);
+        return IMAGE_ERROR_OK;
     }
 
-    const size_t outBytes = static_cast<size_t>(outW) * outH * 4;
-    bool localBufOwner = (image == nullptr);
-    if (localBufOwner) {
-        image = static_cast<unsigned char*>(malloc(outBytes));
-        if (!image) return IMAGE_ERROR_OUT_OF_MEMORY;
+    std::vector<unsigned char> rgba;
+    if (!DecodeDib(entry, bytesInRes, outW, outH, rgba)) {
+        LOGE("IcoRead: unsupported DIB entry in %s", filename);
+        return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
     }
-    memcpy(image, rgba.data(), outBytes);
-    width = outW;
-    height = outH;
-    channels = 4;
 
-    static std::shared_ptr<unsigned char> icoBuf = nullptr;
-    if (localBufOwner)
-        icoBuf = std::shared_ptr<unsigned char>(image, free);
+    Image::ImageBuffer buf = Image::ImageBuffer::Alloc(outW, outH, 4);
+    if (!buf.Valid())
+        return IMAGE_ERROR_OUT_OF_MEMORY;
+    memcpy(buf.data, rgba.data(), buf.size);
+
+    out = std::move(buf);
     return IMAGE_ERROR_OK;
 }

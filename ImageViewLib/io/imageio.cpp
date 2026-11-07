@@ -1,3 +1,5 @@
+#include <cstring>
+#include <vector>
 #include "imageio.h"
 #include "imageutils.h"
 #include "imageinfo.h"
@@ -17,10 +19,7 @@
 #include "stb_image_write.h"
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
-// nanosvg implementations are compiled exactly once, in this TU.
-// (This nanosvg revision names the rasterizer macro NANOSVGRAST_*.)
-#define NANOSVG_IMPLEMENTATION
-#define NANOSVGRAST_IMPLEMENTATION
+// nanosvg implementations live in imagesvg.cpp.
 #include "imagesvg.h"
 #include "log.h"
 #include "imagedefines.h"
@@ -50,155 +49,158 @@ namespace ImageIO
 
     int ImageReader::ReadFrame(int index, unsigned char*& buffer)
     {
-        if (index < 0) {
-            buffer = NULL;
+        const int result = ReadFrame(index, lastFrame_);
+        buffer = (result == IMAGE_ERROR_OK) ? lastFrame_.data : nullptr;
+        return result;
+    }
+
+    int ImageReader::ReadFrame(int index, Image::ImageBuffer& out)
+    {
+        out.Reset();
+        if (index < 0)
             return IMAGE_ERROR_INVALID_SIZE;
-        }
 
         // --- Multi-frame: dispatch non-zero frames to specialized readers ---
         if (index > 0) {
-            int w = width_, h = height_, ch = channels_;
+            int channels = channels_;
+            int ret = IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
 
-            if (desc_ == "gif" || format_ == imageinfo::kFormatGif) {
-                int ret = GifDecodeFrame(gifHandle_, index, buffer, w, h, ch);
-                if (ret == IMAGE_ERROR_OK)
-                    { width_ = w; height_ = h; channels_ = ch; }
-                return ret;
-            }
-            if (desc_ == "tiff" || desc_ == "tif" || format_ == imageinfo::kFormatTiff) {
-                int ret = TiffDecode(tiffHandle_, index, buffer, w, h, ch);
-                if (ret == IMAGE_ERROR_OK)
-                    { width_ = w; height_ = h; channels_ = ch; }
-                return ret;
-            }
+            if (desc_ == "gif" || format_ == imageinfo::kFormatGif)
+                ret = GifDecodeFrame(gifHandle_, index, out, channels);
+            else if (desc_ == "tiff" || desc_ == "tif" || format_ == imageinfo::kFormatTiff)
+                ret = TiffDecode(tiffHandle_, index, out);
 
-            buffer = NULL;
-            return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+            if (ret == IMAGE_ERROR_OK) {
+                width_ = out.width;
+                height_ = out.height;
+                channels_ = out.channels;
+            }
+            return ret;
         }
 
         // --- index == 0: unified format dispatch (all formats) ---
-        unsigned char* img = NULL;
+        Image::ImageBuffer buf;
         int result = IMAGE_ERROR_OK;
 
         // PpmRead re-derives the actual type from the file magic; the passed
         // type is only a hint for the expected family (P4/P5/P6).
         if (desc_ == "pbm" || format_ == imageinfo::kFormatPbm) {
             int type = PPMType_FMT_P4;
-            result = PpmRead(fileName_.c_str(), width_, height_, channels_, type, img);
+            result = PpmRead(fileName_.c_str(), buf, type);
         }
         else if (desc_ == "pgm" || format_ == imageinfo::kFormatPgm) {
             int type = PPMType_FMT_P5;
-            result = PpmRead(fileName_.c_str(), width_, height_, channels_, type, img);
+            result = PpmRead(fileName_.c_str(), buf, type);
         }
         else if (desc_ == "ppm" || format_ == imageinfo::kFormatPpm) {
             int type = PPMType_FMT_P6;
-            result = PpmRead(fileName_.c_str(), width_, height_, channels_, type, img);
+            result = PpmRead(fileName_.c_str(), buf, type);
         }
 #ifdef HAS_LIBRAW
         else if (desc_ == "cr2" || desc_ == "nef" || desc_ == "arw" ||
                  desc_ == "dng" || desc_ == "orf" || desc_ == "rw2" ||
                  desc_ == "pef" || desc_ == "raf" || desc_ == "srw" ||
                  desc_ == "crw" || format_ == imageinfo::kFormatRaw) {
-            result = RawRead(fileName_.c_str(), width_, height_, channels_, img);
+            result = RawRead(fileName_.c_str(), buf);
         }
 #endif
         else if (desc_ == "tiff" || desc_ == "tif" || format_ == imageinfo::kFormatTiff) {
-            // Close previous handle if re-reading
             if (tiffHandle_) { TiffUnload(tiffHandle_); tiffHandle_ = nullptr; }
             tiffHandle_ = TiffLoad(fileName_.c_str());
-            if (!tiffHandle_) {
+            if (!tiffHandle_)
                 result = IMAGE_ERROR_FILE_OPEN_FAILED;
-            } else {
-                width_  = TiffGetWidth(tiffHandle_);
-                height_ = TiffGetHeight(tiffHandle_);
-                channels_ = TiffGetChannels(tiffHandle_);
-                result = TiffDecode(tiffHandle_, 0, img,
-                                    width_, height_, channels_);
-            }
+            else
+                result = TiffDecode(tiffHandle_, 0, buf);
         }
         else if (desc_ == "gif" || format_ == imageinfo::kFormatGif) {
-            // Close previous handle if re-reading
             if (gifHandle_) { GifUnload(gifHandle_); gifHandle_ = nullptr; }
             gifHandle_ = GifLoad(fileName_.c_str());
             if (!gifHandle_) {
                 result = IMAGE_ERROR_FILE_READ_FAILED;
             } else {
-                width_  = GifGetWidth(gifHandle_);
-                height_ = GifGetHeight(gifHandle_);
-                result = GifDecodeFrame(gifHandle_, 0, img,
-                                        width_, height_, channels_);
+                int channels = 0;
+                result = GifDecodeFrame(gifHandle_, 0, buf, channels);
             }
         }
         else if (desc_ == "xbm") {
-            bool ok = XbmRead(fileName_.c_str(), width_, height_, channels_, img);
-            result = ok ? IMAGE_ERROR_OK : IMAGE_ERROR_FILE_READ_FAILED;
+            result = XbmRead(fileName_.c_str(), buf)
+                ? IMAGE_ERROR_OK : IMAGE_ERROR_FILE_READ_FAILED;
         }
         else if (desc_ == "xpm") {
-            bool ok = XpmRead(fileName_.c_str(), width_, height_, channels_, img);
-            result = ok ? IMAGE_ERROR_OK : IMAGE_ERROR_FILE_READ_FAILED;
+            result = XpmRead(fileName_.c_str(), buf)
+                ? IMAGE_ERROR_OK : IMAGE_ERROR_FILE_READ_FAILED;
         }
         else if (desc_ == "svg" || format_ == imageinfo::kFormatSvg) {
-            bool ok = SvgRead(fileName_.c_str(), width_, height_, channels_, img);
-            result = ok ? IMAGE_ERROR_OK : IMAGE_ERROR_FILE_READ_FAILED;
+            result = SvgRead(fileName_.c_str(), buf)
+                ? IMAGE_ERROR_OK : IMAGE_ERROR_FILE_READ_FAILED;
         }
 #ifdef HAS_LIBWEBP
         else if (desc_ == "webp" || format_ == imageinfo::kFormatWebp) {
-            result = WebpRead(fileName_.c_str(), width_, height_, channels_, img);
+            result = WebpRead(fileName_.c_str(), buf);
         }
 #endif
         else if (desc_ == "heif" || desc_ == "heic" || format_ == imageinfo::kFormatHeic ||
                  desc_ == "avif" || format_ == imageinfo::kFormatAvif) {
-            result = HeifRead(fileName_.c_str(), width_, height_, channels_, img);
+            result = HeifRead(fileName_.c_str(), buf);
         }
         else if (desc_ == "qoi" || format_ == imageinfo::kFormatQoi) {
-            result = QoiRead(fileName_.c_str(), width_, height_, channels_, img);
+            result = QoiRead(fileName_.c_str(), buf);
         }
         else if (desc_ == "ico" || desc_ == "cur" ||
                  format_ == imageinfo::kFormatIco || format_ == imageinfo::kFormatCur) {
-            result = IcoRead(fileName_.c_str(), width_, height_, channels_, img);
+            result = IcoRead(fileName_.c_str(), buf);
         }
         else if (desc_ == "icns" || format_ == imageinfo::kFormatIcns) {
-            result = IcnsRead(fileName_.c_str(), width_, height_, channels_, img);
+            result = IcnsRead(fileName_.c_str(), buf);
         }
         else if (desc_ == "dds" || format_ == imageinfo::kFormatDds) {
-            result = DdsRead(fileName_.c_str(), width_, height_, channels_, img);
+            result = DdsRead(fileName_.c_str(), buf);
         }
         else if (desc_ == "ktx" || format_ == imageinfo::kFormatKtx) {
-            result = KtxRead(fileName_.c_str(), width_, height_, channels_, img);
+            result = KtxRead(fileName_.c_str(), buf);
         }
-        else
-        {
-            // no specialized reader matched — fall through to stb_image
+        else {
             result = IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
-            LOGW("Failed to load image: %s (code %d),change to stb_image as backend", fileName_.c_str(), result);
+            LOGW("Failed to load image: %s (code %d),change to stb_image as backend",
+                 fileName_.c_str(), result);
         }
 
         // stb_image fallback: JPEG, PNG, BMP, TGA, PSD, HDR — also retries
-        // files the specialized readers failed to decode
-        if (result != IMAGE_ERROR_OK)
-        {
-            // Owns the decoded pixel buffer (stb_image) for this reader
-            // instance; freed on re-decode or when the reader is destroyed.
-            img = stbi_load(fileName_.c_str(), &width_, &height_, &channels_, 0);
+        // files the specialized readers failed to decode.
+        if (result != IMAGE_ERROR_OK) {
+            int width = 0, height = 0, channels = 0;
+            unsigned char* img = stbi_load(fileName_.c_str(), &width, &height,
+                                           &channels, 0);
             if (img) {
-                ownBuf_ = std::shared_ptr<unsigned char>(img, stbi_image_free);
-                LOGI("load image: %s with %d x %d,channels is %d", fileName_.c_str(), width_, height_, channels_);
-                result = IMAGE_ERROR_OK;
+                const size_t bytes = static_cast<size_t>(width) * height * channels;
+                std::shared_ptr<void> owner(img, [](void* p) { stbi_image_free(p); });
+                buf = Image::ImageBuffer::Wrap(img, bytes, width, height,
+                                               channels, 0, std::move(owner));
+                if (buf.Valid()) {
+                    LOGI("load image: %s with %d x %d,channels is %d",
+                         fileName_.c_str(), width, height, channels);
+                    result = IMAGE_ERROR_OK;
+                } else {
+                    result = IMAGE_ERROR_INVALID_SIZE;
+                }
             } else {
                 result = IMAGE_ERROR_FILE_READ_FAILED;
-                LOGE("load image: %s err with code %d",fileName_.c_str(),result);
+                LOGE("load image: %s err with code %d", fileName_.c_str(), result);
             }
         }
 
-        if (result == IMAGE_ERROR_OK && img != NULL) {
-            buffer = img;
+        if (result == IMAGE_ERROR_OK && buf.Valid()) {
+            width_ = buf.width;
+            height_ = buf.height;
+            channels_ = buf.channels;
+            out = std::move(buf);
             return IMAGE_ERROR_OK;
-        } else {
-            buffer = NULL;
-            if (result == IMAGE_ERROR_OK) result = IMAGE_ERROR_INTERNAL;
-            LOGE("Failed to load image: %s (code %d)", fileName_.c_str(), result);
-            return result;
         }
+
+        if (result == IMAGE_ERROR_OK)
+            result = IMAGE_ERROR_INTERNAL;
+        LOGE("Failed to load image: %s (code %d)", fileName_.c_str(), result);
+        return result;
     }
 
     int ImageReader::GetFrameCount() const
@@ -292,5 +294,28 @@ namespace ImageIO
             return false;
         }
         return true;
+    }
+
+    bool ImageWriter::Write(const std::string& filename,
+                            const Image::ImageBuffer& image)
+    {
+        if (!image.Valid())
+            return false;
+
+        const size_t rowBytes = Image::ImageBuffer::TightStride(
+            image.width, image.channels);
+        const size_t stride = image.stride ? image.stride : rowBytes;
+
+        if (stride == rowBytes)
+            return Write(filename, image.data, image.width, image.height,
+                         image.channels);
+
+        std::vector<unsigned char> tight(rowBytes * static_cast<size_t>(image.height));
+        for (int y = 0; y < image.height; ++y)
+            memcpy(tight.data() + static_cast<size_t>(y) * rowBytes,
+                   image.Row(y), rowBytes);
+
+        return Write(filename, tight.data(), image.width, image.height,
+                     image.channels);
     }
 }

@@ -101,9 +101,9 @@ static void UnpackPbmBits(const unsigned char* packed, unsigned char* dst,
     }
 }
 
-int PpmRead(const char* filename, int& width, int& height,
-    int& channels, int& type, unsigned char*& image)
+int PpmRead(const char* filename, Image::ImageBuffer& out, int& type)
 {
+    out.Reset();
     FILE* fp = fopen(filename, "rb");
     if (!fp) { LOGE("cannot open PPM: %s", filename); return IMAGE_ERROR_FILE_OPEN_FAILED; }
 
@@ -128,14 +128,13 @@ int PpmRead(const char* filename, int& width, int& height,
         fclose(fp); return IMAGE_ERROR_INVALID_FORMAT;
     }
 
-    width = w; height = h;
+    int width = w, height = h, channels = 0;
     // 64-bit guards: crafted headers may declare dimensions up to INT32_MAX;
     // compute all byte counts in int64 and reject overflows before malloc.
     const int64_t pixelCount = static_cast<int64_t>(w) * static_cast<int64_t>(h);
     int bytesPerPixel = 1;
     bool isAscii = false;
     bool isPackedBits = false;   // P4: bitmap rows, (w+7)/8 bytes per row
-    bool localBufOwner = (image == nullptr ? true : false);
 
     if (magic == "P1") { type = PPMType_FMT_P1; channels = 1; bytesPerPixel = 1; isAscii = true; }
     else if (magic == "P2") { type = PPMType_FMT_P2; channels = 1; bytesPerPixel = 1; isAscii = true; }
@@ -156,15 +155,14 @@ int PpmRead(const char* filename, int& width, int& height,
         fclose(fp); return IMAGE_ERROR_INVALID_SIZE;
     }
 
-    if (localBufOwner)
+    Image::ImageBuffer buf = Image::ImageBuffer::Alloc(width, height, channels);
+    if (!buf.Valid() || buf.size < static_cast<size_t>(allocBytes))
     {
-        image = (unsigned char*)malloc(static_cast<size_t>(allocBytes));
+        fclose(fp);
+        return IMAGE_ERROR_OUT_OF_MEMORY;
     }
-    if (!image) { fclose(fp); return IMAGE_ERROR_OUT_OF_MEMORY; }
+    unsigned char* image = buf.data;
 
-    // Read data BEFORE transferring ownership.  If the read fails we must
-    // free the buffer ourselves; leaving it in the static shared_ptr would
-    // cause heap corruption on program shutdown.
     ImageError err;
     if (isPackedBits)
     {
@@ -181,17 +179,10 @@ int PpmRead(const char* filename, int& width, int& height,
 
     fclose(fp);
 
-    if (err != IMAGE_ERROR_OK) {
-        if (localBufOwner) { free(image); }
-        image = nullptr;
+    if (err != IMAGE_ERROR_OK)
         return err;
-    }
 
-    // Transfer ownership on success — the caller gets a raw pointer while
-    // bufHolder guarantees lifetime until the next PpmRead or exit.
-    static std::shared_ptr<unsigned char> bufHolder = nullptr;
-    if (localBufOwner)
-        bufHolder = std::shared_ptr<unsigned char>(image, free);
+    out = std::move(buf);
     return IMAGE_ERROR_OK;
 }
 

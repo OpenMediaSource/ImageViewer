@@ -2,6 +2,7 @@
 #define __IMAGE_PPM_H__
 #include <stdint.h>
 #include "imagedefines.h"
+#include "imagebuffer.h"
 
 // ============================================================================
 // PBM / PGM / PPM image I/O (Netpbm format family).
@@ -32,16 +33,11 @@ enum PPMType
 /**
  * @brief Read a PNM (PBM/PGM/PPM) file and decode to raw 8-bit pixels.
  * @param filename  Path to the PNM file.
- * @param width     [out] Image width in pixels.
- * @param height    [out] Image height in pixels.
- * @param channels  [out] Number of channels: 1 for PBM/PGM, 3 for PPM.
+ * @param out       [out] Decoded pixels (1-channel for PBM/PGM, 3 for PPM).
  * @param type      [out] Detected PPMType (P1..P6).
- * @param image     [out] Pointer to decoded pixel buffer (malloc'd).
- *                        Lifetime shared via the owner parameter.
  * @return IMAGE_ERROR_OK on success, negative error code on failure.
  */
-int PpmRead(const char* filename, int& width, int& height,
-            int& channels, int& type, unsigned char*& image);
+int PpmRead(const char* filename, Image::ImageBuffer& out, int& type);
 
 /**
  * @brief Write raw 8-bit pixel data to a PNM file.

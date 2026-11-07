@@ -1,4 +1,4 @@
-#include <cstdio>
+﻿#include <cstdio>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -12,7 +12,7 @@
 #include "tinytiff_tools.hxx"
 
 // ============================================================================
-// TiffSession — Read handle (bundles reader + buffer ownership)
+// TiffSession 鈥?Read handle (bundles reader + buffer ownership)
 // ============================================================================
 
 struct TiffSession {
@@ -24,13 +24,13 @@ struct TiffSession {
     // For TinyTIFFReader we can't easily seek, so we re-open and skip.
     // We keep fileName to re-open for each TiffDecode call.
 
-    std::vector<std::shared_ptr<unsigned char>> frameBufs;  // per-page buffers
+    std::vector<std::shared_ptr<void>> frameBufs;  // per-page buffers
 
     ~TiffSession() { frameBufs.clear(); }
 };
 
 // ============================================================================
-// TiffWriteCtxImpl — Write context
+// TiffWriteCtxImpl 鈥?Write context
 // ============================================================================
 
 struct TiffWriteCtxImpl {
@@ -39,7 +39,7 @@ struct TiffWriteCtxImpl {
 };
 
 // ============================================================================
-// Public API — Read
+// Public API 鈥?Read
 // ============================================================================
 
 TiffHandle TiffLoad(const char* path)
@@ -89,9 +89,9 @@ void TiffUnload(TiffHandle handle)
     }
 }
 
-int TiffDecode(TiffHandle handle, int index, unsigned char*& data,
-               int& width, int& height, int& channels)
+int TiffDecode(TiffHandle handle, int index, Image::ImageBuffer& out)
 {
+    out.Reset();
     if (!handle) {
         LOGE("TiffDecode: null handle");
         return IMAGE_ERROR_NULL_POINTER;
@@ -113,9 +113,9 @@ int TiffDecode(TiffHandle handle, int index, unsigned char*& data,
         }
     }
 
-    width    = (int)TinyTIFFReader_getWidth(tiffr);
-    height   = (int)TinyTIFFReader_getHeight(tiffr);
-    channels = (int)TinyTIFFReader_getSamplesPerPixel(tiffr);
+    const int width  = (int)TinyTIFFReader_getWidth(tiffr);
+    const int height = (int)TinyTIFFReader_getHeight(tiffr);
+    const int channels = (int)TinyTIFFReader_getSamplesPerPixel(tiffr);
 
     if (width <= 0 || height <= 0 || channels <= 0 || channels > 4) {
         LOGE("TiffDecode: invalid dimensions %dx%d, ch=%d", width, height, channels);
@@ -131,24 +131,23 @@ int TiffDecode(TiffHandle handle, int index, unsigned char*& data,
     }
 
     // 64-bit size math: width*height*channels can wrap in 32-bit int.
-    size_t planeSize = static_cast<size_t>(width) * static_cast<size_t>(height);
-    size_t dataSize = planeSize * static_cast<size_t>(channels);
-    unsigned char* buf = static_cast<unsigned char*>(malloc(dataSize));
-    if (!buf) {
+    const size_t planeSize = static_cast<size_t>(width) * static_cast<size_t>(height);
+    Image::ImageBuffer pixelBuf = Image::ImageBuffer::Alloc(width, height, channels);
+    if (!pixelBuf.Valid() || pixelBuf.size < planeSize * static_cast<size_t>(channels)) {
         TinyTIFFReader_close(tiffr);
         return IMAGE_ERROR_OUT_OF_MEMORY;
     }
+    unsigned char* buf = pixelBuf.data;
 
     // TinyTIFF hands out one sample plane (w*h bytes) per getSampleData call,
-    // regardless of the file's chunky/planar storage — interleave the planes
+    // regardless of the file's chunky/planar storage 鈥?interleave the planes
     // ourselves so RGB/RGBA pages are truly interleaved as the header promises.
     std::vector<unsigned char> plane(planeSize);
     for (int s = 0; s < channels; ++s) {
         if (!TinyTIFFReader_getSampleData(tiffr, plane.data(), s) ||
             TinyTIFFReader_wasError(tiffr)) {
-            LOGE("TiffDecode: read error (sample %d) — %s", s,
+            LOGE("TiffDecode: read error (sample %d) 鈥?%s", s,
                  TinyTIFFReader_getLastError(tiffr));
-            free(buf);
             TinyTIFFReader_close(tiffr);
             return IMAGE_ERROR_FILE_READ_FAILED;
         }
@@ -158,12 +157,12 @@ int TiffDecode(TiffHandle handle, int index, unsigned char*& data,
 
     TinyTIFFReader_close(tiffr);
 
-    // Track buffer ownership — auto-frees old buffer for same index
+    // Track buffer ownership 鈥?auto-frees old buffer for same index
     if (static_cast<size_t>(index) >= session->frameBufs.size())
         session->frameBufs.resize(index + 1);
-    session->frameBufs[index] = std::shared_ptr<unsigned char>(buf, free);
+    session->frameBufs[index] = pixelBuf.owner;
 
-    data = buf;
+    out = std::move(pixelBuf);
     return IMAGE_ERROR_OK;
 }
 
@@ -196,7 +195,7 @@ int TiffGetChannels(TiffHandle handle)
 }
 
 // ============================================================================
-// Public API — Write
+// Public API 鈥?Write
 // ============================================================================
 
 TiffWriteCtx TiffBeginWrite(const char* path, int width, int height, int channels)
@@ -246,7 +245,7 @@ int TiffAddPage(TiffWriteCtx handle, unsigned char* data)
 
     int ok = TinyTIFFWriter_writeImage(ctx->tif, data);
     if (!ok || TinyTIFFWriter_wasError(ctx->tif)) {
-        LOGE("TiffAddPage: write error — %s", TinyTIFFWriter_getLastError(ctx->tif));
+        LOGE("TiffAddPage: write error 鈥?%s", TinyTIFFWriter_getLastError(ctx->tif));
         return IMAGE_ERROR_FILE_WRITE_FAILED;
     }
     return IMAGE_ERROR_OK;

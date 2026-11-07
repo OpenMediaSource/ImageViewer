@@ -44,9 +44,9 @@ namespace {
 
 } // namespace
 
-int KtxRead(const char* filename, int& width, int& height,
-            int& channels, unsigned char*& image)
+int KtxRead(const char* filename, Image::ImageBuffer& out)
 {
+    out.Reset();
     if (!filename) {
         LOGE("KtxRead: null filename");
         return IMAGE_ERROR_NULL_POINTER;
@@ -120,15 +120,14 @@ int KtxRead(const char* filename, int& width, int& height,
     const unsigned char* src = data.data() + off;
 
     // Normalize output to 1, 3 or 4 channels (expand LUMINANCE_ALPHA to RGBA).
-    bool localBufOwner = (image == nullptr);
+    const int outChannels = (srcChannels == 2) ? 4 : srcChannels;
+    Image::ImageBuffer buf = Image::ImageBuffer::Alloc(
+        static_cast<int>(w), static_cast<int>(h), outChannels);
+    if (!buf.Valid())
+        return IMAGE_ERROR_OUT_OF_MEMORY;
+    unsigned char* image = buf.data;
 
     if (srcChannels == 2) {
-        channels = 4;
-        const size_t outBytes = pixelCount * 4;
-        if (localBufOwner) {
-            image = static_cast<unsigned char*>(malloc(outBytes));
-            if (!image) return IMAGE_ERROR_OUT_OF_MEMORY;
-        }
         for (size_t i = 0; i < pixelCount; ++i) {
             unsigned char l = src[i * 2 + 0];
             unsigned char a = src[i * 2 + 1];
@@ -138,12 +137,7 @@ int KtxRead(const char* filename, int& width, int& height,
             image[i * 4 + 3] = a;
         }
     } else {
-        channels = srcChannels;
         const size_t outBytes = pixelCount * static_cast<size_t>(srcChannels);
-        if (localBufOwner) {
-            image = static_cast<unsigned char*>(malloc(outBytes));
-            if (!image) return IMAGE_ERROR_OUT_OF_MEMORY;
-        }
         if (glFormat == GL_BGRA) {
             for (size_t i = 0; i < pixelCount; ++i) {
                 image[i * 4 + 0] = src[i * 4 + 2];
@@ -156,11 +150,6 @@ int KtxRead(const char* filename, int& width, int& height,
         }
     }
 
-    width = static_cast<int>(w);
-    height = static_cast<int>(h);
-
-    static std::shared_ptr<unsigned char> ktxBuf = nullptr;
-    if (localBufOwner)
-        ktxBuf = std::shared_ptr<unsigned char>(image, free);
+    out = std::move(buf);
     return IMAGE_ERROR_OK;
 }

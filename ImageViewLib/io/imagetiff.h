@@ -1,6 +1,8 @@
 #ifndef _IMAGE_TIFF_H_
 #define _IMAGE_TIFF_H_
 
+#include "imagebuffer.h"
+
 // ============================================================================
 // TIFF Image I/O — Public API (redesigned)
 // ============================================================================
@@ -22,10 +24,9 @@
 //   Example:
 //     TiffHandle h = TiffLoad("multi.tif");
 //     for (int i = 0; i < TiffGetFrameCount(h); ++i) {
-//         unsigned char* data;
-//         int w, h, ch = 0;
-//         TiffDecode(h, i, data, w, h, ch);
-//         // ... use data (valid until next TiffDecode or TiffUnload)
+//         Image::ImageBuffer page;
+//         TiffDecode(h, i, page);
+//         // ... use page (its owner keeps the pixels alive independently)
 //     }
 //     TiffUnload(h);
 //
@@ -71,19 +72,15 @@ void TiffUnload(TiffHandle handle);
 /**
  * @brief Decode a specific page into raw 8-bit interleaved pixel data.
  *
- * The returned buffer is owned by the handle and valid until the next
- * TiffDecode() call on the same handle, or until TiffUnload().
+ * The returned ImageBuffer owns its pixels through the handle's per-page
+ * holder, so it remains valid even after the handle is unloaded.
  *
  * @param handle    From TiffLoad().
  * @param index     0-based page index.
- * @param data      [out] Decoded pixel buffer. Do NOT free.
- * @param width     [out] Page width.
- * @param height    [out] Page height.
- * @param channels  [out] Number of channels (1, 3, or 4).
+ * @param out       [out] Decoded page (1, 3, or 4 interleaved channels).
  * @return IMAGE_ERROR_OK on success.
  */
-int TiffDecode(TiffHandle handle, int index, unsigned char*& data,
-               int& width, int& height, int& channels);
+int TiffDecode(TiffHandle handle, int index, Image::ImageBuffer& out);
 
 /** @brief Number of pages. Returns 0 if handle is NULL. */
 int TiffGetFrameCount(TiffHandle handle);

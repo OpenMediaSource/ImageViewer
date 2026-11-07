@@ -136,8 +136,8 @@ namespace Image
             return Mat(0, 0, 0);
         }
 
-        unsigned char* data = NULL;
-        int ret = reader.ReadFrame(data);
+        Image::ImageBuffer buffer;
+        int ret = reader.ReadFrame(0, buffer);
         if (ret != IMAGE_ERROR_OK)
         {
             LOGE("ImRead: failed to decode %s (error %d: %s)",
@@ -148,7 +148,7 @@ namespace Image
         int width = reader.getWidth();
         int height = reader.getHeight();
         int channels = reader.getChannels();
-        if (width <= 0 || height <= 0 || channels <= 0 || data == NULL)
+        if (width <= 0 || height <= 0 || channels <= 0 || !buffer.Valid())
         {
             LOGE("ImRead: invalid decode result for %s (%dx%d, %d ch)",
                  path.c_str(), width, height, channels);
@@ -156,18 +156,17 @@ namespace Image
         }
 
         // Gray + alpha (stb_image comp==2, 2-sample TIFF) has no matching
-        // Mat format.  Wrapping it as RGBA would make Clone() read 4 B/px
-        // from a 2 B/px buffer (heap over-read), so expand to RGBA directly
-        // into the destination Mat (no intermediate vector + copy).
+        // Mat format.  Expand to RGBA directly into destination Mat storage.
         if (channels == 2)
         {
             const size_t npix = static_cast<size_t>(width) * static_cast<size_t>(height);
             Mat rgba(width, height, IMAGE_FORMAT_RGBA);
             unsigned char* dst = rgba.Data();
+            const unsigned char* src = buffer.data;
             for (size_t i = 0; i < npix; ++i)
             {
-                const unsigned char g = data[i * 2 + 0];
-                const unsigned char a = data[i * 2 + 1];
+                const unsigned char g = src[i * 2 + 0];
+                const unsigned char a = src[i * 2 + 1];
                 dst[i * 4 + 0] = g;
                 dst[i * 4 + 1] = g;
                 dst[i * 4 + 2] = g;
@@ -176,12 +175,9 @@ namespace Image
             return rgba;
         }
 
-        int format = (channels == 3 ? IMAGE_FORMAT_RGB24 : IMAGE_FORMAT_RGBA);
-        format = (channels == 1 ? IMAGE_FORMAT_Y8 : format);
-        // The Mat(format, data) constructor already deep-copies the decoded
-        // pixels into Mat-owned storage, so return it directly.  Cloning here
-        // would copy the whole image a second time.
-        return Mat(width, height, format, data);
+        // Adopt the decoder's buffer instead of deep-copying it.  The Mat
+        // keeps ImageBuffer::owner alive, so no extra full-frame copy occurs.
+        return Mat::Adopt(std::move(buffer));
     }
     Mat ImRead(std::string path, int width, int height, int format)
     {
@@ -205,8 +201,8 @@ namespace Image
         int count = reader.GetFrameCount();
         for (int i = 0; i < count; ++i)
         {
-            unsigned char* data = NULL;
-            int ret = reader.ReadFrame(i, data);
+            Image::ImageBuffer buffer;
+            int ret = reader.ReadFrame(i, buffer);
             if (ret != IMAGE_ERROR_OK)
             {
                 LOGE("ImReadAll: failed to decode frame %d of %s (error %d)",
@@ -218,8 +214,6 @@ namespace Image
             int height = reader.getHeight();
             int channels = reader.getChannels();
 
-            // Deep-copy: data from ReadFrame is owned by reader (freed when
-            // reader goes out of scope).  We must copy into Mat-owned memory.
             if (channels == 2)
             {
                 // Gray + alpha: expand to RGBA so downstream consumers (which
@@ -227,10 +221,11 @@ namespace Image
                 const size_t npix = static_cast<size_t>(width) * static_cast<size_t>(height);
                 Mat rgba(width, height, IMAGE_FORMAT_RGBA);
                 unsigned char* dst = rgba.Data();
+                const unsigned char* src = buffer.data;
                 for (size_t k = 0; k < npix; ++k)
                 {
-                    const unsigned char g = data[k * 2 + 0];
-                    const unsigned char a = data[k * 2 + 1];
+                    const unsigned char g = src[k * 2 + 0];
+                    const unsigned char a = src[k * 2 + 1];
                     dst[k * 4 + 0] = g;
                     dst[k * 4 + 1] = g;
                     dst[k * 4 + 2] = g;
@@ -240,10 +235,8 @@ namespace Image
                 continue;
             }
 
-            size_t dataSize = static_cast<size_t>(width) * height * channels;
-            Mat frame(width, height, channels);
-            memcpy(frame.Data(), data, dataSize);
-            frames.push_back(std::move(frame));
+            // Adopt the per-frame owner directly; no memcpy.
+            frames.push_back(Mat::Adopt(std::move(buffer)));
         }
         return frames;
     }

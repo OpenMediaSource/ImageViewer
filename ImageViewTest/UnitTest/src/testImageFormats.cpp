@@ -258,12 +258,11 @@ TEST(ImageFormats, QoiDecode)
     auto src = makePattern(w, h, 4);
     writeFile("test_fmt.qoi", makeQoi(src, w, h, 4));
 
-    unsigned char* buf = nullptr;
-    int dw = 0, dh = 0, dch = 0;
-    ASSERT_EQ(QoiRead("test_fmt.qoi", dw, dh, dch, buf), IMAGE_ERROR_OK);
-    ASSERT_NE(buf, nullptr);
-    EXPECT_EQ(dw, w); EXPECT_EQ(dh, h); EXPECT_EQ(dch, 4);
-    EXPECT_EQ(std::memcmp(buf, src.data(), src.size()), 0);
+    Image::ImageBuffer buf;
+    ASSERT_EQ(QoiRead("test_fmt.qoi", buf), IMAGE_ERROR_OK);
+    ASSERT_TRUE(buf.Valid());
+    EXPECT_EQ(buf.width, w); EXPECT_EQ(buf.height, h); EXPECT_EQ(buf.channels, 4);
+    EXPECT_EQ(std::memcmp(buf.data, src.data(), src.size()), 0);
 
     expectReaderDecodes("test_fmt.qoi", src, w, h, 4);
     remove("test_fmt.qoi");
@@ -275,12 +274,11 @@ TEST(ImageFormats, IcoDib32Decode)
     auto src = makePattern(w, h, 4);
     writeFile("test_fmt.ico", makeIco32(src, w, h));
 
-    unsigned char* buf = nullptr;
-    int dw = 0, dh = 0, dch = 0;
-    ASSERT_EQ(IcoRead("test_fmt.ico", dw, dh, dch, buf), IMAGE_ERROR_OK);
-    ASSERT_NE(buf, nullptr);
-    EXPECT_EQ(dw, w); EXPECT_EQ(dh, h); EXPECT_EQ(dch, 4);
-    EXPECT_EQ(std::memcmp(buf, src.data(), src.size()), 0);
+    Image::ImageBuffer buf;
+    ASSERT_EQ(IcoRead("test_fmt.ico", buf), IMAGE_ERROR_OK);
+    ASSERT_TRUE(buf.Valid());
+    EXPECT_EQ(buf.width, w); EXPECT_EQ(buf.height, h); EXPECT_EQ(buf.channels, 4);
+    EXPECT_EQ(std::memcmp(buf.data, src.data(), src.size()), 0);
 
     expectReaderDecodes("test_fmt.ico", src, w, h, 4);
     remove("test_fmt.ico");
@@ -294,12 +292,11 @@ TEST(ImageFormats, IcnsPngDecode)
     ASSERT_FALSE(icns.empty()) << "PNG encoder unavailable";
     writeFile("test_fmt.icns", icns);
 
-    unsigned char* buf = nullptr;
-    int dw = 0, dh = 0, dch = 0;
-    ASSERT_EQ(IcnsRead("test_fmt.icns", dw, dh, dch, buf), IMAGE_ERROR_OK);
-    ASSERT_NE(buf, nullptr);
-    EXPECT_EQ(dw, w); EXPECT_EQ(dh, h); EXPECT_EQ(dch, 4);
-    EXPECT_EQ(std::memcmp(buf, src.data(), src.size()), 0);
+    Image::ImageBuffer buf;
+    ASSERT_EQ(IcnsRead("test_fmt.icns", buf), IMAGE_ERROR_OK);
+    ASSERT_TRUE(buf.Valid());
+    EXPECT_EQ(buf.width, w); EXPECT_EQ(buf.height, h); EXPECT_EQ(buf.channels, 4);
+    EXPECT_EQ(std::memcmp(buf.data, src.data(), src.size()), 0);
 
     expectReaderDecodes("test_fmt.icns", src, w, h, 4);
     remove("test_fmt.icns");
@@ -311,12 +308,11 @@ TEST(ImageFormats, DdsRgbaDecode)
     auto src = makePattern(w, h, 4);
     writeFile("test_fmt.dds", makeDdsRgba(src, w, h));
 
-    unsigned char* buf = nullptr;
-    int dw = 0, dh = 0, dch = 0;
-    ASSERT_EQ(DdsRead("test_fmt.dds", dw, dh, dch, buf), IMAGE_ERROR_OK);
-    ASSERT_NE(buf, nullptr);
-    EXPECT_EQ(dw, w); EXPECT_EQ(dh, h); EXPECT_EQ(dch, 4);
-    EXPECT_EQ(std::memcmp(buf, src.data(), src.size()), 0);
+    Image::ImageBuffer buf;
+    ASSERT_EQ(DdsRead("test_fmt.dds", buf), IMAGE_ERROR_OK);
+    ASSERT_TRUE(buf.Valid());
+    EXPECT_EQ(buf.width, w); EXPECT_EQ(buf.height, h); EXPECT_EQ(buf.channels, 4);
+    EXPECT_EQ(std::memcmp(buf.data, src.data(), src.size()), 0);
 
     expectReaderDecodes("test_fmt.dds", src, w, h, 4);
     remove("test_fmt.dds");
@@ -330,16 +326,15 @@ TEST(ImageFormats, DdsDxt1Decode)
                                 (static_cast<unsigned int>('T') << 16) | (static_cast<unsigned int>('1') << 24);
     writeFile("test_fmt_dxt1.dds", makeDdsFourCC(fourCC, 4, 4, payload));
 
-    unsigned char* buf = nullptr;
-    int dw = 0, dh = 0, dch = 0;
-    ASSERT_EQ(DdsRead("test_fmt_dxt1.dds", dw, dh, dch, buf), IMAGE_ERROR_OK);
-    ASSERT_NE(buf, nullptr);
-    EXPECT_EQ(dw, 4); EXPECT_EQ(dh, 4); EXPECT_EQ(dch, 4);
+    Image::ImageBuffer buf;
+    ASSERT_EQ(DdsRead("test_fmt_dxt1.dds", buf), IMAGE_ERROR_OK);
+    ASSERT_TRUE(buf.Valid());
+    EXPECT_EQ(buf.width, 4); EXPECT_EQ(buf.height, 4); EXPECT_EQ(buf.channels, 4);
     for (int i = 0; i < 16; ++i) {
-        EXPECT_EQ(buf[i * 4 + 0], 255) << i;
-        EXPECT_EQ(buf[i * 4 + 1], 0) << i;
-        EXPECT_EQ(buf[i * 4 + 2], 0) << i;
-        EXPECT_EQ(buf[i * 4 + 3], 255) << i;
+        EXPECT_EQ(buf.data[i * 4 + 0], 255) << i;
+        EXPECT_EQ(buf.data[i * 4 + 1], 0) << i;
+        EXPECT_EQ(buf.data[i * 4 + 2], 0) << i;
+        EXPECT_EQ(buf.data[i * 4 + 3], 255) << i;
     }
     remove("test_fmt_dxt1.dds");
 }
@@ -357,16 +352,15 @@ TEST(ImageFormats, DdsDxt5Decode)
                                 (static_cast<unsigned int>('T') << 16) | (static_cast<unsigned int>('5') << 24);
     writeFile("test_fmt_dxt5.dds", makeDdsFourCC(fourCC, 4, 4, payload));
 
-    unsigned char* buf = nullptr;
-    int dw = 0, dh = 0, dch = 0;
-    ASSERT_EQ(DdsRead("test_fmt_dxt5.dds", dw, dh, dch, buf), IMAGE_ERROR_OK);
-    ASSERT_NE(buf, nullptr);
-    EXPECT_EQ(dw, 4); EXPECT_EQ(dh, 4); EXPECT_EQ(dch, 4);
+    Image::ImageBuffer buf;
+    ASSERT_EQ(DdsRead("test_fmt_dxt5.dds", buf), IMAGE_ERROR_OK);
+    ASSERT_TRUE(buf.Valid());
+    EXPECT_EQ(buf.width, 4); EXPECT_EQ(buf.height, 4); EXPECT_EQ(buf.channels, 4);
     for (int i = 0; i < 16; ++i) {
-        EXPECT_EQ(buf[i * 4 + 0], 255) << i;
-        EXPECT_EQ(buf[i * 4 + 1], 0) << i;
-        EXPECT_EQ(buf[i * 4 + 2], 0) << i;
-        EXPECT_EQ(buf[i * 4 + 3], 255) << i;
+        EXPECT_EQ(buf.data[i * 4 + 0], 255) << i;
+        EXPECT_EQ(buf.data[i * 4 + 1], 0) << i;
+        EXPECT_EQ(buf.data[i * 4 + 2], 0) << i;
+        EXPECT_EQ(buf.data[i * 4 + 3], 255) << i;
     }
     remove("test_fmt_dxt5.dds");
 }
@@ -377,12 +371,11 @@ TEST(ImageFormats, KtxRgbaDecode)
     auto src = makePattern(w, h, 4);
     writeFile("test_fmt.ktx", makeKtxRgba(src, w, h));
 
-    unsigned char* buf = nullptr;
-    int dw = 0, dh = 0, dch = 0;
-    ASSERT_EQ(KtxRead("test_fmt.ktx", dw, dh, dch, buf), IMAGE_ERROR_OK);
-    ASSERT_NE(buf, nullptr);
-    EXPECT_EQ(dw, w); EXPECT_EQ(dh, h); EXPECT_EQ(dch, 4);
-    EXPECT_EQ(std::memcmp(buf, src.data(), src.size()), 0);
+    Image::ImageBuffer buf;
+    ASSERT_EQ(KtxRead("test_fmt.ktx", buf), IMAGE_ERROR_OK);
+    ASSERT_TRUE(buf.Valid());
+    EXPECT_EQ(buf.width, w); EXPECT_EQ(buf.height, h); EXPECT_EQ(buf.channels, 4);
+    EXPECT_EQ(std::memcmp(buf.data, src.data(), src.size()), 0);
 
     expectReaderDecodes("test_fmt.ktx", src, w, h, 4);
     remove("test_fmt.ktx");

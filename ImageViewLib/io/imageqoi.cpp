@@ -1,4 +1,4 @@
-#include <cstdio>
+﻿#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <cstdint>
@@ -9,7 +9,7 @@
 #include "imageqoi.h"
 
 // ============================================================================
-// QOI (Quite OK Image) decoder — native implementation.
+// QOI (Quite OK Image) decoder 鈥?native implementation.
 //
 // Spec: https://qoiformat.org/qoi-specification.pdf
 //   header: "qoif" | width (u32 BE) | height (u32 BE) | channels (u8) | colorspace (u8)
@@ -36,9 +36,9 @@ namespace {
 
 } // namespace
 
-int QoiRead(const char* filename, int& width, int& height,
-            int& channels, unsigned char*& image)
+int QoiRead(const char* filename, Image::ImageBuffer& out)
 {
+    out.Reset();
     if (!filename) {
         LOGE("QoiRead: null filename");
         return IMAGE_ERROR_NULL_POINTER;
@@ -82,15 +82,14 @@ int QoiRead(const char* filename, int& width, int& height,
         return IMAGE_ERROR_INVALID_SIZE;
     }
 
-    width = static_cast<int>(w);
-    height = static_cast<int>(h);
-    channels = static_cast<int>(hdrChannels);
+    const int width = static_cast<int>(w);
+    const int height = static_cast<int>(h);
+    const int channels = static_cast<int>(hdrChannels);
 
-    bool localBufOwner = (image == nullptr);
-    if (localBufOwner) {
-        image = static_cast<unsigned char*>(malloc(static_cast<size_t>(outBytes)));
-        if (!image) return IMAGE_ERROR_OUT_OF_MEMORY;
-    }
+    Image::ImageBuffer buf = Image::ImageBuffer::Alloc(width, height, channels);
+    if (!buf.Valid())
+        return IMAGE_ERROR_OUT_OF_MEMORY;
+    unsigned char* image = buf.data;
 
     unsigned char index[64][4];
     memset(index, 0, sizeof(index));
@@ -105,13 +104,13 @@ int QoiRead(const char* filename, int& width, int& height,
         if (run > 0) {
             --run;
         } else {
-            if (off >= data.size()) { if (localBufOwner) { free(image); image = nullptr; } return IMAGE_ERROR_FILE_READ_FAILED; }
+            if (off >= data.size()) return IMAGE_ERROR_FILE_READ_FAILED;
             unsigned char tag = data[off++];
             if (tag == 0xFE) {                       // QOI_OP_RGB
-                if (off + 3 > data.size()) { if (localBufOwner) { free(image); image = nullptr; } return IMAGE_ERROR_FILE_READ_FAILED; }
+                if (off + 3 > data.size()) return IMAGE_ERROR_FILE_READ_FAILED;
                 px[0] = data[off++]; px[1] = data[off++]; px[2] = data[off++];
             } else if (tag == 0xFF) {                // QOI_OP_RGBA
-                if (off + 4 > data.size()) { if (localBufOwner) { free(image); image = nullptr; } return IMAGE_ERROR_FILE_READ_FAILED; }
+                if (off + 4 > data.size()) return IMAGE_ERROR_FILE_READ_FAILED;
                 px[0] = data[off++]; px[1] = data[off++]; px[2] = data[off++]; px[3] = data[off++];
             } else if ((tag & 0xC0) == 0x00) {       // QOI_OP_INDEX
                 const unsigned char* ip = index[tag];
@@ -121,7 +120,7 @@ int QoiRead(const char* filename, int& width, int& height,
                 px[1] = static_cast<unsigned char>(px[1] + ((tag >> 2) & 0x03) - 2);
                 px[2] = static_cast<unsigned char>(px[2] + (tag & 0x03) - 2);
             } else if ((tag & 0xC0) == 0x80) {       // QOI_OP_LUMA
-                if (off >= data.size()) { if (localBufOwner) { free(image); image = nullptr; } return IMAGE_ERROR_FILE_READ_FAILED; }
+                if (off >= data.size()) return IMAGE_ERROR_FILE_READ_FAILED;
                 unsigned char b2 = data[off++];
                 int dg = (tag & 0x3F) - 32;
                 px[0] = static_cast<unsigned char>(px[0] + dg + ((b2 >> 4) & 0x0F) - 8);
@@ -143,8 +142,6 @@ int QoiRead(const char* filename, int& width, int& height,
         ++pos;
     }
 
-    static std::shared_ptr<unsigned char> qoiBuf = nullptr;
-    if (localBufOwner)
-        qoiBuf = std::shared_ptr<unsigned char>(image, free);
+    out = std::move(buf);
     return IMAGE_ERROR_OK;
 }

@@ -285,17 +285,12 @@ TEST_F(HdrAvifTest, WritesReadableHdr10Avif)
                                graph.data(), &options),
               IMAGE_ERROR_OK) << HeifHdrLastError();
 
-    int readWidth = 0;
-    int readHeight = 0;
-    int channels = 0;
-    unsigned char* decoded = nullptr;
-    ASSERT_EQ(HeifRead(filename_.c_str(), readWidth, readHeight,
-                       channels, decoded),
-              IMAGE_ERROR_OK);
-    EXPECT_EQ(readWidth, width);
-    EXPECT_EQ(readHeight, height);
-    EXPECT_EQ(channels, 4);
-    EXPECT_NE(decoded, nullptr);
+    Image::ImageBuffer decoded;
+    ASSERT_EQ(HeifRead(filename_.c_str(), decoded), IMAGE_ERROR_OK);
+    EXPECT_EQ(decoded.width, width);
+    EXPECT_EQ(decoded.height, height);
+    EXPECT_EQ(decoded.channels, 4);
+    EXPECT_TRUE(decoded.Valid());
 
 #ifdef HAS_LIBHEIF
     heif_context* ctx = heif_context_alloc();

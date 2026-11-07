@@ -33,9 +33,9 @@ namespace {
 
 } // namespace
 
-int IcnsRead(const char* filename, int& width, int& height,
-             int& channels, unsigned char*& image)
+int IcnsRead(const char* filename, Image::ImageBuffer& out)
 {
+    out.Reset();
     if (!filename) {
         LOGE("IcnsRead: null filename");
         return IMAGE_ERROR_NULL_POINTER;
@@ -59,7 +59,7 @@ int IcnsRead(const char* filename, int& width, int& height,
 
     if (memcmp(data.data(), "icns", 4) != 0) return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
 
-    std::vector<unsigned char> best;
+    stbi_uc* best = nullptr;
     int bestW = 0, bestH = 0;
 
     size_t off = 8;
@@ -76,33 +76,32 @@ int IcnsRead(const char* filename, int& width, int& height,
                                                      &sw, &sh, &sc, 4);
             if (decoded) {
                 if (static_cast<long long>(sw) * sh > static_cast<long long>(bestW) * bestH) {
-                    best.assign(decoded, decoded + static_cast<size_t>(sw) * sh * 4);
+                    if (best)
+                        stbi_image_free(best);
+                    best = decoded;
                     bestW = sw; bestH = sh;
+                } else {
+                    stbi_image_free(decoded);
                 }
-                stbi_image_free(decoded);
             }
         }
         off += entryLen;
     }
 
-    if (best.empty() || bestW <= 0 || bestH <= 0) {
+    if (!best || bestW <= 0 || bestH <= 0) {
         LOGE("IcnsRead: no decodable PNG entry in %s", filename);
         return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
     }
 
-    const size_t outBytes = static_cast<size_t>(bestW) * bestH * 4;
-    bool localBufOwner = (image == nullptr);
-    if (localBufOwner) {
-        image = static_cast<unsigned char*>(malloc(outBytes));
-        if (!image) return IMAGE_ERROR_OUT_OF_MEMORY;
-    }
-    memcpy(image, best.data(), outBytes);
-    width = bestW;
-    height = bestH;
-    channels = 4;
+    std::shared_ptr<void> owner(best, [](void* p) {
+        stbi_image_free(p);
+    });
+    Image::ImageBuffer buf = Image::ImageBuffer::Wrap(
+        best, static_cast<size_t>(bestW) * bestH * 4,
+        bestW, bestH, 4, 0, std::move(owner));
+    if (!buf.Valid())
+        return IMAGE_ERROR_INVALID_SIZE;
 
-    static std::shared_ptr<unsigned char> icnsBuf = nullptr;
-    if (localBufOwner)
-        icnsBuf = std::shared_ptr<unsigned char>(image, free);
+    out = std::move(buf);
     return IMAGE_ERROR_OK;
 }

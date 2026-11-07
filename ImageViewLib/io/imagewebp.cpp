@@ -1,4 +1,4 @@
-#include <cstdio>
+﻿#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -17,9 +17,9 @@
 #include <webp/decode.h>
 #include <webp/encode.h>
 
-int WebpRead(const char* filename, int& width, int& height,
-             int& channels, unsigned char*& image)
+int WebpRead(const char* filename, Image::ImageBuffer& out)
 {
+    out.Reset();
     if (!filename) {
         LOGE("WebpRead: null filename");
         return IMAGE_ERROR_NULL_POINTER;
@@ -41,29 +41,24 @@ int WebpRead(const char* filename, int& width, int& height,
     }
     fclose(fp);
 
+    int width = 0, height = 0;
     if (!WebPGetInfo(fileData.data(), fileSize, &width, &height)) {
         LOGE("WebpRead: invalid WebP data in %s", filename);
         return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
     }
-    channels = 4;
 
-    bool localBufOwner = (image == nullptr);
-    if (localBufOwner) {
-        image = (unsigned char*)malloc(width * height * 4);
-        if (!image) return IMAGE_ERROR_OUT_OF_MEMORY;
-    }
+    const int channels = 4;
+    Image::ImageBuffer buf = Image::ImageBuffer::Alloc(width, height, channels);
+    if (!buf.Valid())
+        return IMAGE_ERROR_OUT_OF_MEMORY;
 
-    int stride = width * 4;
     uint8_t* result = WebPDecodeRGBAInto(fileData.data(), fileSize,
-                                          image, width * height * 4, stride);
-    if (!result) {
-        if (localBufOwner) { free(image); image = nullptr; }
+                                         buf.data, buf.size,
+                                         static_cast<int>(buf.stride));
+    if (!result)
         return IMAGE_ERROR_FILE_READ_FAILED;
-    }
 
-    static std::shared_ptr<unsigned char> webpBuf = nullptr;
-    if (localBufOwner)
-        webpBuf = std::shared_ptr<unsigned char>(image, free);
+    out = std::move(buf);
     return IMAGE_ERROR_OK;
 }
 
@@ -96,9 +91,9 @@ int WebpWrite(const char* filename, int width, int height,
     return (written == outSize) ? IMAGE_ERROR_OK : IMAGE_ERROR_FILE_WRITE_FAILED;
 }
 
-#else  // !HAS_LIBWEBP — stubs
+#else  // !HAS_LIBWEBP 鈥?stubs
 
-int WebpRead(const char*, int&, int&, int&, unsigned char*&)
+int WebpRead(const char*, Image::ImageBuffer&)
 {
     LOGE("WebpRead: libwebp not available");
     return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;

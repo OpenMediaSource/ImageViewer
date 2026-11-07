@@ -1,4 +1,4 @@
-
+﻿
 #ifndef IMAGE_DEF_H
 #define IMAGE_DEF_H
 
@@ -10,7 +10,10 @@
 #include <iostream>
 #include <algorithm>
 #include <cstdint>
+#include <limits>
+#include <type_traits>
 #include "imageformat.h"
+#include "imagebuffer.h"
 #pragma once
 namespace Image
 {
@@ -90,6 +93,7 @@ namespace Image
             virtual int Channels() const = 0;
             virtual size_t ElemSize() const = 0;          // Bytes per pixel = channels * DepthSize
             virtual size_t ByteSize() const = 0;          // Total bytes held by the matrix storage
+            virtual bool IsEigenBacked() const = 0;       // True only for DataImpl
         };
 
         // Templated implementation holding an Eigen matrix (row-major)
@@ -158,6 +162,62 @@ namespace Image
             {
                 return static_cast<size_t>(data.size()) * sizeof(T);
             }
+            bool IsEigenBacked() const override { return true; }
+        };
+
+        // Non-Eigen storage backed by an externally owned pixel buffer.
+        // Used by Mat::Adopt so decoded image data can be attached without a
+        // memcpy.  Clone() performs a real deep copy for callers that need it.
+        template<typename T>
+        struct DataExternal : public DataBase {
+            T* ptr_;
+            std::shared_ptr<void> owner_;
+            size_t bytes_;
+            size_t stride_;
+            int rows_, cols_, channels_;
+
+            DataExternal(T* ptr, size_t bytes, size_t stride,
+                         int cols, int rows, int channels,
+                         std::shared_ptr<void> owner)
+                : ptr_(ptr), owner_(std::move(owner)), bytes_(bytes),
+                  stride_(stride), rows_(rows), cols_(cols), channels_(channels) {
+            }
+
+            DataBase* Clone() const override {
+                auto* newImpl = new DataImpl<T>(cols_, rows_, channels_, false);
+                const size_t rowBytes =
+                    static_cast<size_t>(cols_) * channels_ * sizeof(T);
+                uint8_t* dst = static_cast<uint8_t*>(newImpl->Ptr());
+                const uint8_t* src = reinterpret_cast<const uint8_t*>(ptr_);
+                if (stride_ == rowBytes) {
+                    std::memcpy(dst, src, rowBytes * static_cast<size_t>(rows_));
+                } else {
+                    for (int y = 0; y < rows_; ++y)
+                        std::memcpy(dst + static_cast<size_t>(y) * rowBytes,
+                                    src + static_cast<size_t>(y) * stride_,
+                                    rowBytes);
+                }
+                return newImpl;
+            }
+
+            void* Ptr() override { return ptr_; }
+            const void* Ptr() const override { return ptr_; }
+
+            int Depth() const override {
+                if (std::is_same<T, uint8_t>::value) return CV_8U;
+                if (std::is_same<T, int16_t>::value) return CV_16S;
+                if (std::is_same<T, int32_t>::value) return CV_32S;
+                if (std::is_same<T, float>::value)   return CV_32F;
+                if (std::is_same<T, double>::value)  return CV_64F;
+                return -1;
+            }
+
+            int Rows() const override { return rows_; }
+            int Cols() const override { return cols_; }
+            int Channels() const override { return channels_; }
+            size_t ElemSize() const override { return sizeof(T) * channels_; }
+            size_t ByteSize() const override { return bytes_; }
+            bool IsEigenBacked() const override { return false; }
         };
 
         // ----- Member variables -----
@@ -301,7 +361,7 @@ namespace Image
         //
         // YUV semantics: the buffer is a flat blob of CalculateImageSize()
         // bytes.  Interleaved pixel addressing (At<T>/Ptr<T>) is not
-        // meaningful for planar layouts — it stays in bounds but does not
+        // meaningful for planar layouts 鈥?it stays in bounds but does not
         // address planes.  Access YUV pixels through
         // Pixel::GetPixValueByFormat / SetPixValueByFormat on Data().
         // Channels()/Step() report the format-derived values, not the
@@ -353,6 +413,49 @@ namespace Image
             step_ = static_cast<int>(cols * channels * DepthSize(depth_));
         }
 
+        // Adopt an externally owned 8-bit interleaved buffer without copying.
+        // Accepted channel counts match the formats Mat can represent:
+        // 1 (Y8), 3 (RGB24) and 4 (RGBA).  The buffer's owner is moved into
+        // the Mat, so the pixels stay alive for as long as any Mat view does.
+        static Mat Adopt(ImageBuffer&& buf) {
+            Mat result;
+            if (!buf.Valid())
+                return result;
+            if (buf.channels != 1 && buf.channels != 3 && buf.channels != 4)
+                return result;
+
+            const size_t rowBytes = ImageBuffer::TightStride(buf.width, buf.channels);
+            const size_t stride = buf.stride ? buf.stride : rowBytes;
+            if (stride > static_cast<size_t>(std::numeric_limits<int>::max()))
+                return result;
+
+            int format = IMAGE_FORMAT_RGBA;
+            if (buf.channels == 1)
+                format = IMAGE_FORMAT_Y8;
+            else if (buf.channels == 3)
+                format = IMAGE_FORMAT_RGB24;
+
+            result.offsetRow_ = 0;
+            result.offsetCol_ = 0;
+            result.rows_ = buf.height;
+            result.cols_ = buf.width;
+            result.channels_ = buf.channels;
+            result.depth_ = CV_8U;
+            result.format_ = format;
+            result.step_ = static_cast<int>(stride);
+            result.dataPtr_ = std::make_shared<DataExternal<uint8_t>>(
+                buf.data, buf.size, stride, buf.width, buf.height, buf.channels,
+                std::move(buf.owner));
+
+            buf.data = nullptr;
+            buf.size = 0;
+            buf.stride = 0;
+            buf.width = 0;
+            buf.height = 0;
+            buf.channels = 0;
+            return result;
+        }
+
         // Shallow copy constructor (shares data)
         Mat(const Mat& other) = default;
 
@@ -384,7 +487,7 @@ namespace Image
                 // of an ROI view has no meaningful byte layout).
                 // Error policy (image.h must stay free of custom includes):
                 // trap in debug via assert, degrade to an empty Mat in
-                // release — callers must check Empty() after Clone().
+                // release 鈥?callers must check Empty() after Clone().
                 if (offsetRow_ != 0 || offsetCol_ != 0) {
                     assert(false && "Mat::clone: YUV clone requires a continuous source");
                     return Mat();
@@ -515,8 +618,10 @@ namespace Image
         int Total() const { return rows_ * cols_; }
         bool IsContinuous() const {
             return offsetRow_ == 0 && offsetCol_ == 0 &&
-                rows_ == (dataPtr_ ? dataPtr_->Rows() : 0) &&
-                cols_ == (dataPtr_ ? dataPtr_->Cols() : 0);
+                dataPtr_ != nullptr &&
+                step_ == static_cast<int>(cols_ * channels_ * DepthSize(depth_)) &&
+                rows_ == dataPtr_->Rows() &&
+                cols_ == dataPtr_->Cols();
         }
         size_t ElemSize() const { return dataPtr_ ? dataPtr_->ElemSize() : 0; }
 
@@ -529,14 +634,15 @@ namespace Image
                    (std::is_same<T, int16_t>::value && depth_ == CV_16S) ||
                    (std::is_same<T, int32_t>::value && depth_ == CV_32S) ||
                    (std::is_same<T, float>::value && depth_ == CV_32F) ||
-                   (std::is_same<T, double>::value && depth_ == CV_64F));
+                    (std::is_same<T, double>::value && depth_ == CV_64F));
             assert(IsContinuous());
+            assert(dataPtr_->IsEigenBacked());
             return static_cast<DataImpl<T> *>(dataPtr_.get())->data;
         }
     };
 
     // ========================================================================
-    // Image I/O — high-level read / write / probe
+    // Image I/O 鈥?high-level read / write / probe
     // ========================================================================
 
     /**
@@ -630,7 +736,7 @@ namespace Image
     int ImConvertColorSpace(Mat src, Mat dst, MatCsTransFlags flags);
 
     // ========================================================================
-    // Low-level I/O — raw buffers (for YUV, RAW, and other non-RGB formats)
+    // Low-level I/O 鈥?raw buffers (for YUV, RAW, and other non-RGB formats)
     // ========================================================================
 
     /**

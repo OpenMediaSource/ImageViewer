@@ -1,6 +1,8 @@
 #ifndef __IMAGE_GIF_H__
 #define __IMAGE_GIF_H__
 
+#include "imagebuffer.h"
+
 // ============================================================================
 // GIF Image I/O — Public API (giflib-based)
 // ============================================================================
@@ -17,10 +19,10 @@
 //   Example:
 //     GifHandle h = GifLoad("anim.gif");
 //     for (int i = 0; i < GifGetFrameCount(h); ++i) {
-//         unsigned char* data;
-//         int w, h, ch = 3;
-//         GifDecodeFrame(h, i, data, w, h, ch);
-//         // ... use data (valid until next GifDecodeFrame or GifUnload)
+//         Image::ImageBuffer frame;
+//         int ch = 3;
+//         GifDecodeFrame(h, i, frame, ch);
+//         // ... use frame (its owner keeps the pixels alive independently)
 //     }
 //     GifUnload(h);
 //
@@ -66,19 +68,17 @@ void GifUnload(GifHandle handle);
 /**
  * @brief Decode a specific frame into interleaved RGB/RGBA.
  *
- * The returned buffer is owned by the handle and valid until the next
- * GifDecodeFrame() call on the same handle, or until GifUnload().
+ * The returned ImageBuffer owns its pixels through the handle's per-frame
+ * holder, so it remains valid even after the handle is unloaded.
  *
  * @param handle    From GifLoad().
  * @param index     0-based frame index.
- * @param data      [out] Decoded pixel buffer. Do NOT free.
- * @param width     [out] Frame width (may differ from canvas for sub-frames).
- * @param height    [out] Frame height.
+ * @param out       [out] Decoded frame (width/height may differ from canvas).
  * @param channels  [in/out] 3 for RGB, 4 for RGBA, 0 for auto (RGB).
  * @return IMAGE_ERROR_OK on success.
  */
-int GifDecodeFrame(GifHandle handle, int index, unsigned char*& data,
-                   int& width, int& height, int& channels);
+int GifDecodeFrame(GifHandle handle, int index, Image::ImageBuffer& out,
+                   int& channels);
 
 /** @brief Number of frames. Returns 0 if handle is NULL. */
 int GifGetFrameCount(GifHandle handle);

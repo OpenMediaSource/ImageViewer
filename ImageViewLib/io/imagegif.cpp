@@ -1,5 +1,5 @@
-// ============================================================================
-// imagegif.cpp — GIF89a Reader & Writer (giflib-based)
+﻿// ============================================================================
+// imagegif.cpp 鈥?GIF89a Reader & Writer (giflib-based)
 // ============================================================================
 //
 // Thin wrapper around the bundled giflib 5.2.1.  All LZW codec and
@@ -41,13 +41,13 @@ int GifQuantizeBuffer(unsigned int Width, unsigned int Height, int* ColorMapSize
 }
 
 // ============================================================================
-// GifSession — Read handle (bundles giflib file type + buffer ownership)
+// GifSession 鈥?Read handle (bundles giflib file type + buffer ownership)
 // ============================================================================
 
 struct GifSession {
     GifFileType* gif = nullptr;
     // Buffers produced by GifDecodeFrame; owned per-frame for reuse-free API.
-    std::vector<std::shared_ptr<unsigned char>> frameBufs;
+    std::vector<std::shared_ptr<void>> frameBufs;
 
     ~GifSession() {
         if (gif) {
@@ -60,7 +60,7 @@ struct GifSession {
 };
 
 // ============================================================================
-// GifWriteCtxImpl — Write context (bundles giflib file type + canvas)
+// GifWriteCtxImpl 鈥?Write context (bundles giflib file type + canvas)
 // ============================================================================
 
 struct GifWriteCtxImpl {
@@ -70,7 +70,7 @@ struct GifWriteCtxImpl {
 };
 
 // ============================================================================
-// Public API — Read
+// Public API 鈥?Read
 // ============================================================================
 
 GifHandle GifLoad(const char* path)
@@ -114,9 +114,10 @@ void GifUnload(GifHandle handle)
     }
 }
 
-int GifDecodeFrame(GifHandle handle, int index, unsigned char*& data,
-                   int& width, int& height, int& channels)
+int GifDecodeFrame(GifHandle handle, int index, Image::ImageBuffer& out,
+                   int& channels)
 {
+    out.Reset();
     if (!handle) {
         LOGE("GifDecodeFrame: null handle");
         return IMAGE_ERROR_NULL_POINTER;
@@ -152,9 +153,10 @@ int GifDecodeFrame(GifHandle handle, int index, unsigned char*& data,
         static_cast<uint64_t>(dataSize64) > static_cast<uint64_t>(SIZE_MAX))
         return IMAGE_ERROR_OUT_OF_MEMORY;
 
-    size_t dataSize = static_cast<size_t>(dataSize64);
-    unsigned char* buf = static_cast<unsigned char*>(malloc(dataSize));
-    if (!buf) return IMAGE_ERROR_OUT_OF_MEMORY;
+    Image::ImageBuffer pixelBuf = Image::ImageBuffer::Alloc(fw, fh, channels);
+    if (!pixelBuf.Valid() || pixelBuf.size < static_cast<size_t>(dataSize64))
+        return IMAGE_ERROR_OUT_OF_MEMORY;
+    unsigned char* buf = pixelBuf.data;
 
     // Resolve the color map: local first, fall back to global.
     const ColorMapObject* cmap = img.ImageDesc.ColorMap;
@@ -200,14 +202,10 @@ int GifDecodeFrame(GifHandle handle, int index, unsigned char*& data,
         }
     }
 
-    width  = fw;
-    height = fh;
-
     if (static_cast<size_t>(index) >= session->frameBufs.size())
         session->frameBufs.resize(index + 1);
-    session->frameBufs[index] = std::shared_ptr<unsigned char>(buf, free);
-
-    data = buf;
+    session->frameBufs[index] = pixelBuf.owner;
+    out = std::move(pixelBuf);
     return IMAGE_ERROR_OK;
 }
 
@@ -244,7 +242,7 @@ int GifGetHeight(GifHandle handle)
 }
 
 // ============================================================================
-// Public API — Write
+// Public API 鈥?Write
 // ============================================================================
 
 GifWriteCtx GifBeginWrite(const char* path, int width, int height)

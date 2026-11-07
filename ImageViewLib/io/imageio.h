@@ -2,6 +2,7 @@
 #include <string>
 #include <cstddef>
 #include <memory>
+#include "imagebuffer.h"
 #include "imagegif.h"
 #include "imagetiff.h"
 
@@ -67,10 +68,18 @@ namespace ImageIO
         virtual int ReadFrame(unsigned char*& buffer);
 
         /**
-         * @brief Unified frame decoder — reads frame 0 for all formats,
-         *        and additional frames for GIF / multi-page TIFF.
-         * @param index   0-based frame index (0 to GetFrameCount()-1).
-         * @param buffer  [out] Decoded pixel data.
+         * @brief Zero-copy frame decoder into an ImageBuffer.
+         * @param index  0-based frame index (0 to GetFrameCount()-1).
+         * @param out    [out] Decoded pixels plus their lifetime owner.
+         * @return IMAGE_ERROR_OK on success.
+         */
+        virtual int ReadFrame(int index, Image::ImageBuffer& out);
+
+        /**
+         * @brief Compatibility overload returning a borrowed pointer.
+         *        The pixels stay valid until the next ReadFrame() on this reader.
+         * @param index   0-based frame index.
+         * @param buffer  [out] Borrowed pixel data (do not free).
          * @return IMAGE_ERROR_OK on success.
          */
         virtual int ReadFrame(int index, unsigned char*& buffer);
@@ -98,11 +107,9 @@ namespace ImageIO
         std::string desc_ = "unknown";
         GifHandle  gifHandle_  = nullptr;  // GIF session handle
         TiffHandle tiffHandle_ = nullptr;  // TIFF session handle
-        // Owns the last stb_image-decoded buffer for THIS reader instance.
-        // Per-instance (not function-local static): two readers decoding via
-        // the stb fallback no longer free each other's buffers, and the
-        // buffer dies with the reader.
-        std::shared_ptr<unsigned char> ownBuf_ = nullptr;
+        // Keeps the last decoded frame alive for the compatibility pointer
+        // overload.  Per-instance so readers never free each other's pixels.
+        Image::ImageBuffer lastFrame_;
     };
 
     /**
@@ -139,6 +146,16 @@ namespace ImageIO
          */
         virtual bool Write(const std::string& filename,
             const unsigned char* data, int width, int height, int channels);
+
+        /**
+         * @brief Encode an ImageBuffer.  Non-tightly-packed buffers are
+         *        copied row by row into a temporary tight buffer first.
+         * @param filename  Output file path.
+         * @param image     Pixels plus dimensions/stride/owner.
+         * @return true on success, false on failure.
+         */
+        virtual bool Write(const std::string& filename,
+            const Image::ImageBuffer& image);
     private:
         std::string desc_ = "unknown";
     };
