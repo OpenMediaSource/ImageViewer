@@ -2,7 +2,7 @@
 
 ## 概述
 
-ImageViewer 是一款基于 OpenGL 和 Dear ImGui 的跨平台图像查看与格式转换工具。支持 50 余种图像格式的查看、像素数据分析和格式互转，提供图像查看、对比分析、批量格式转换、批量缩放、超分与修复（Anime4K）六种工作模式。
+ImageViewer 是一款基于 OpenGL 和 Dear ImGui 的跨平台图像查看与格式转换工具。支持 50 余种图像格式的查看、像素数据分析和格式互转，提供图像查看、对比分析、批量格式转换、批量缩放、超分、修复（Anime4K）和 SDR 转 HDR 七种工作模式。
 
 ## 快速开始
 
@@ -44,18 +44,19 @@ ImageViewer 是一款基于 OpenGL 和 Dear ImGui 的跨平台图像查看与格
 | **Settings** | 界面主题（暗色/亮色/经典）、字体大小、语言(English/中文) |
 | **View** | 显示/隐藏性能统计窗口 |
 | **Mode** | 切换 Viewer Mode（查看模式）和 Compare Mode（对比模式） |
-| **Batch** | 批量格式转换（Batch Format Trans）、批量缩放（Batch Scale） |
-| **Image Accelerate** | 超分（Upscale to 4K，Anime4K 放大到 4K）、修复（Restore，同尺寸修复增强） |
+| **Batch** | 批量格式转换（Batch Format Trans）、批量缩放（Batch Scale）；基础版置灰，并显示 Upgrade to Pro... |
+| **Image Accelerate** | 超分（Upscale to 4K）、修复（Restore）、SDR 转 HDR；基础版置灰，并显示 Upgrade to Pro... |
 | **Debug** | 显示 FPS、日志输出（仅 Debug 构建）；性能统计/跟踪在 Perf Stats 窗口内操作 |
-| **Help** | 关于 ImageViewer |
+| **Help** | 关于 ImageViewer、License / Activate Pro 激活窗口 |
 
 ### 图像窗口（Viewer Mode）
 
 每个打开的图像文件独立显示在一个窗口中，包含：
 
 **菜单栏：**
-- **View** → CtrlPanel（控制面板）、HexPanel（十六进制数据查看器）、Maximize（全屏 F11/Ctrl+F）
-- **Operation** → Format Trans（格式转换窗口）
+- **View** → CtrlPanel（控制面板）、HexPanel（十六进制数据查看器）
+- **Window** → MaxView（全屏 F11/Ctrl+F）
+- **Operation** → Format Trans（格式转换）、Denoise（去噪）、Scale（缩放）
 
 **图像操作：**
 - **滚轮缩放**：鼠标滚轮放大/缩小图像
@@ -78,9 +79,11 @@ ImageViewer 是一款基于 OpenGL 和 Dear ImGui 的跨平台图像查看与格
 - 重置缩放/平移
 - 纹理尺寸、显示尺寸、缩放比例、平移偏移量、鼠标坐标
 
+可直接点击窗口标题栏关闭按钮隐藏；关闭后 View 菜单的勾选状态同步取消。
+
 ### 十六进制数据查看器（HexPanel）
 
-勾选 **View** → **HexPanel** 打开，以十六进制和 ASCII 方式查看图像的二进制数据，支持数据搜索。
+勾选 **View** → **HexPanel** 打开，以十六进制和 ASCII 方式查看图像的二进制数据，支持数据搜索。也可通过窗口标题栏关闭按钮隐藏，View 菜单勾选状态会同步取消。
 
 ### 格式转换窗口（Format Trans）
 
@@ -88,6 +91,33 @@ ImageViewer 是一款基于 OpenGL 和 Dear ImGui 的跨平台图像查看与格
 1. 选择目标格式
 2. 设置输出路径和文件名
 3. 点击 **Image Trans** 按钮执行转换
+
+### 去噪窗口（Denoise）
+
+勾选 **Operation** → **Denoise** 打开：
+
+- **Algorithm**：Average（均值）/ Median（中值）/ Gaussian（高斯）
+- **Output Format**：目标格式，默认与源图相同
+- **Directory**：输出目录，默认为源图目录
+- 点击 **Start Denoise** 开始，运行中可 **Cancel**
+- 输出文件名为 `<名称>_denoise.<扩展名>`
+
+专业版下，均值/中值在大尺寸 RGBA 图像上会优先尝试 GPU，失败回退 CPU；高斯始终使用
+CPU，基础版强制使用 CPU。关闭窗口不会中断已经开始的任务。
+
+### 缩放窗口（Scale）
+
+勾选 **Operation** → **Scale** 打开：
+
+- **Factor**：2x / 4x / 1/2x / 1/4x
+- **Target Size**：按倍率计算的目标尺寸，超限时禁用开始按钮
+- **Output Format**：目标格式，默认与源图相同
+- **Directory**：输出目录，默认为源图目录
+- 点击 **Start Scale** 开始，运行中可 **Cancel**
+- 输出后缀：`_x2` / `_x4` / `_half` / `_quarter`
+
+底层调用 `Image::ImScale`；专业版下由库决定 GPU/CPU 路径，基础版强制使用 CPU。
+关闭窗口不会中断任务。
 
 ---
 

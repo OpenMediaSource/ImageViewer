@@ -14,7 +14,7 @@
 - [5. 对比模式](#5-对比模式)
 - [6. 批量格式转换](#6-批量格式转换)
 - [7. 批量缩放](#7-批量缩放)
-- [8. Anime4K 模式（超分与修复）](#8-anime4k-模式超分与修复)
+- [8. 图像加速模式（超分、修复与 HDR）](#8-图像加速模式image-accelerate超分修复与-hdr)
 - [9. 设置、语言、日志与性能](#9-设置语言日志与性能)
 - [10. 快捷键与鼠标操作](#10-快捷键与鼠标操作)
 - [11. 常见问题与注意事项](#11-常见问题与注意事项)
@@ -112,7 +112,7 @@ cmake --build build --target ImageViewApp --parallel 8
 
 主界面由以下部分组成：
 
-1. **主菜单栏**：位于窗口顶部，包含 File、Settings、View、Mode、Batch、Anime4K、Debug、Help；批量、对比和 Anime4K 模式下固定可见。
+1. **主菜单栏**：位于窗口顶部，包含 File、Settings、View、Mode、Batch、Image Accelerate、Debug、Help；批量、对比和图像加速模式下固定可见。
 2. **工作区**：查看模式下显示多个图像窗口；对比/批量/超分模式下显示对应面板。
 3. **通知提示（Toast）**：加载失败、转换完成等信息会以浮层提示显示。
 4. **状态信息**：开启 FPS 显示后，菜单栏右侧显示帧率和帧耗时；开启性能统计后还会显示
@@ -136,13 +136,17 @@ cmake --build build --target ImageViewApp --parallel 8
 | View | Perf Stats Window | 显示或隐藏性能统计窗口 |
 | Mode | Viewer Mode | 切换到查看模式 |
 | Mode | Compare Mode | 切换到对比模式 |
-| Batch | Batch Format Trans | 切换到批量格式转换 |
-| Batch | Batch Scale | 切换到批量缩放 |
-| Image Accelerate | Upscale to 4K | 切换到超分模式（Anime4K 放大到 4K） |
-| Image Accelerate | Restore | 切换到修复模式（Anime4K Restore 同尺寸修复增强） |
+| Batch | Batch Format Trans | 切换到批量格式转换；基础版置灰 |
+| Batch | Batch Scale | 切换到批量缩放；基础版置灰 |
+| Batch | Upgrade to Pro... | 基础版显示，打开离线激活窗口 |
+| Image Accelerate | Upscale to 4K | 切换到超分模式（Anime4K 放大到 4K）；基础版置灰 |
+| Image Accelerate | Restore | 切换到修复模式（Anime4K Restore 同尺寸修复增强）；基础版置灰 |
+| Image Accelerate | SDR to HDR | 切换到 HDR 转换模式（SDR → 10-bit HDR10 AVIF）；基础版置灰 |
+| Image Accelerate | Upgrade to Pro... | 基础版显示，打开离线激活窗口 |
 | Debug | Show FPS | 在菜单栏右侧显示 FPS 和帧耗时 |
 | Debug | Log to File | 仅调试构建可见，开启后写 `app_debug.log` |
 | Help | About ImageViewer | 显示 Dear ImGui 版本、链接及配置/构建信息，可复制到剪贴板 |
+| Help | License / Activate Pro | 打开版本信息与离线激活窗口 |
 
 注意事项：
 
@@ -151,6 +155,7 @@ cmake --build build --target ImageViewApp --parallel 8
 - 图像窗口内真正可用的全局快捷键是 `F11` 和 `Ctrl+F`（最大化/还原），详见第 10 节。
 - `Log to File` 只在 Debug 构建中出现；Release 构建没有该菜单项。
 - 性能统计开关与 trace 导出开关位于 `View > Perf Stats Window` 打开的窗口内。
+- 基础版下 `Batch` 与 `Image Accelerate` 的功能项会置灰，只保留 `Upgrade to Pro...`；激活后立即解锁，无需重启。
 
 ### 3.2 关于窗口
 
@@ -163,7 +168,7 @@ cmake --build build --target ImageViewApp --parallel 8
 ## 4. 查看模式
 
 查看模式是默认模式，可同时打开多个图像窗口。每个窗口独立管理自己的图像、缩放状态、
-控制面板和格式转换任务。
+控制面板、格式转换、去噪和缩放任务。
 
 ### 4.1 打开图像
 
@@ -217,6 +222,8 @@ cmake --build build --target ImageViewApp --parallel 8
 | View | HexPanel | 显示/隐藏十六进制内存查看器 |
 | Window | MaxView（F11） | 最大化/还原当前窗口 |
 | Operation | Format Trans | 打开该图像的格式转换窗口 |
+| Operation | Denoise | 打开该图像的去噪窗口（均值/中值/高斯） |
+| Operation | Scale | 打开该图像的缩放窗口（2x/4x/1/2x/1/4x） |
 
 最大化行为：
 
@@ -248,6 +255,9 @@ cmake --build build --target ImageViewApp --parallel 8
 - `Reset Zoom/Pan`：恢复 100% 缩放并清除平移。
 - 查看纹理尺寸、显示尺寸、缩放百分比、平移偏移和鼠标位置。
 
+控制面板是独立 ImGui 窗口，可直接点击标题栏关闭按钮隐藏；关闭后
+`View > CtrlPanel` 的勾选状态会同步取消，再次勾选即可重新显示。
+
 ### 4.5 十六进制查看（HexPanel）
 
 `View > HexPanel` 打开该图像解码后像素数据的内存编辑器。
@@ -255,6 +265,7 @@ cmake --build build --target ImageViewApp --parallel 8
 - 显示的是解码后的像素缓冲区，不是原始压缩文件字节。
 - 只有在图像成功解码后才会显示内容；加载中或加载失败时不显示。
 - 可用于检查像素排列、通道顺序和原始数值。
+- 可直接点击标题栏关闭按钮隐藏；关闭后 `View > HexPanel` 的勾选状态会同步取消。
 
 ### 4.6 单张图像格式转换（Format Trans）
 
@@ -294,6 +305,58 @@ cmake --build build --target ImageViewApp --parallel 8
   `Settings changed since last conversion`，表示当前结果已过期。
 
 ![格式转换窗口](../resource/res/image-fmttrans.JPG)
+
+### 4.7 单张图像去噪（Denoise）
+
+在图像窗口菜单中选择 `Operation > Denoise`，打开该图像专属的去噪窗口。
+
+窗口内容：
+
+1. **Source（源信息）**：文件名、尺寸、格式、通道数。
+2. **Denoise Settings（去噪设置）**：
+   - `Algorithm`：`Average`（均值）、`Median`（中值）、`Gaussian`（高斯）；
+   - `Output Format`：目标格式，默认 `Same as source`；
+   - `Directory`：输出目录，默认为源文件所在目录；
+   - `Output`：最终输出路径预览。
+3. **Result（结果）**：进度、成功/失败状态、输出路径以及复制/打开操作。
+
+操作步骤：
+
+1. 选择去噪算法和目标格式。
+2. 确认输出目录。
+3. 点击 `Start Denoise` 开始；运行中可点击 `Cancel` 取消。
+4. 完成后输出文件名为 `<名称>_denoise.<扩展名>`。
+
+说明：专业版下，均值/中值在大尺寸 RGBA 图像上会优先尝试 GPU（Anime4K 双边降噪），
+失败自动回退 CPU；高斯始终使用 CPU。基础版强制使用 CPU。关闭窗口不会中断已经开始的
+去噪任务，完成时仍会弹出通知。
+
+### 4.8 单张图像缩放（Scale）
+
+在图像窗口菜单中选择 `Operation > Scale`，打开该图像专属的缩放窗口。
+
+窗口内容：
+
+1. **Source（源信息）**：文件名、尺寸、格式、通道数。
+2. **Scale Settings（缩放设置）**：
+   - `Factor`：`2x`、`4x`、`1/2x`、`1/4x`；
+   - `Target Size`：按倍率计算出的目标宽高，超过上限时提示
+     `Output size exceeds the limit`；
+   - `Output Format`：目标格式，默认 `Same as source`；
+   - `Directory`：输出目录，默认为源文件所在目录；
+   - `Output`：最终输出路径预览。
+3. **Result（结果）**：进度、成功/失败状态、输出路径以及复制/打开操作。
+
+操作步骤：
+
+1. 选择缩放倍率，确认 `Target Size` 有效。
+2. 选择目标格式和输出目录。
+3. 点击 `Start Scale` 开始；运行中可点击 `Cancel` 取消。
+4. 输出文件后缀：`2x` → `_x2`、`4x` → `_x4`、`1/2x` → `_half`、
+   `1/4x` → `_quarter`，例如 `<名称>_x2.<扩展名>`。
+
+说明：底层调用 `Image::ImScale`；专业版下由库决定 GPU/CPU 路径，基础版强制使用 CPU。
+关闭窗口不会中断任务。
 
 ---
 
@@ -858,19 +921,23 @@ Mode
 └── Compare Mode
 
 Batch
-├── Batch Format Trans
-└── Batch Scale
+├── Batch Format Trans       （基础版置灰）
+├── Batch Scale              （基础版置灰）
+└── Upgrade to Pro...        （仅基础版）
 
 Image Accelerate
-├── Upscale to 4K
-└── Restore
+├── Upscale to 4K            （基础版置灰）
+├── Restore                  （基础版置灰）
+├── SDR to HDR               （基础版置灰）
+└── Upgrade to Pro...        （仅基础版）
 
 Debug
 ├── Show FPS
 └── Log to File       （仅 Debug 构建）
 
 Help
-└── About ImageViewer
+├── About ImageViewer
+└── License / Activate Pro
 ```
 
 `View > Perf Stats Window` 打开的窗口内含 `Enable Perf Stats`、`Export to File`、
@@ -887,7 +954,9 @@ Window
 └── MaxView (F11)
 
 Operation
-└── Format Trans
+├── Format Trans
+├── Denoise
+└── Scale
 
 （菜单栏右侧：width / height / format）
 ```

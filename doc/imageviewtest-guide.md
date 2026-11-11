@@ -31,7 +31,7 @@ ImageViewTest/
         ├── test.h
         ├── testdef.h           # 测试数据结构
         ├── testdata.h          # 原始像素测试样本与路径宏
-        ├── testImageCore.cpp   # Mat、PPM/TIFF/RAW/SVG/HDR、ImRead/ImWrite
+        ├── testImageCore.cpp   # Mat、PNM 按通道写入、TIFF/RAW/SVG/HDR、ImRead/ImWrite
         ├── testImageFormats.cpp# QOI/ICO/ICNS/DDS/KTX 解码与格式能力
         ├── testImageEval.cpp   # 直方图、PSNR
         ├── testTransferFunc.cpp# 格式转换、GPU 转换、YUV 色彩矩阵
@@ -164,7 +164,7 @@ Remove-Item Env:IMAGE_YUV_COLOR_MATRIX
 - 测试输出写入 `resource/outImage/`；
 - `testdata.h` 默认使用相对路径 `../../../resource/testImage/`，因此从 `ImageViewTest/UnitTest/src` 运行最稳妥；
 - `testImageCore.cpp` 通过 `__FILE__` 定位资源目录，不依赖当前工作目录；
-- 部分测试会在当前目录生成临时文件（如 `test_p6.ppm`、`test.hdr`、`test.svg`），结束后自行删除。
+- 部分测试会在当前目录生成临时文件（如 `test_p6.ppm`、`test_p6_rgba.ppm`、`test_p5_rgb.pgm`、`test.hdr`、`test.svg`），结束后自行删除。
 
 ---
 
@@ -172,12 +172,12 @@ Remove-Item Env:IMAGE_YUV_COLOR_MATRIX
 
 | 测试文件 | 主要套件 | 覆盖内容 |
 |----------|----------|----------|
-| `testImageCore.cpp` | `ImageCore` | `Mat` 构造/克隆/ROI/YUV 外部内存、PPM 往返、TIFF/XBM/HDR/SVG/RAW 读取、`ImProbe`、`ImRead` 所有权、`ImWrite` 错误处理 |
+| `testImageCore.cpp` | `ImageCore` | `Mat` 构造/克隆/ROI/YUV 外部内存、PPM 往返、PNM 按通道写入（RGBA→PPM 丢弃 Alpha、灰度→PPM 扩展、RGB→PGM 转灰度）、TIFF/XBM/HDR/SVG/RAW 读取、`ImProbe`、`ImRead` 所有权、`ImWrite` 错误处理 |
 | `testImageFormats.cpp` | `ImageFormats` | QOI/ICO/ICNS/DDS(DXT1/3/5)/KTX 解码、格式能力查询、`ImProbe` 映射 |
 | `testImageEval.cpp` | `ImageHistogram`、`PSNR` | 直方图统计与重置、PSNR 已知值/对称性/参数校验 |
 | `testTransferFunc.cpp` | `Nv12TiledSwizzle`、`Nv21PixelOrder`、`GlFormatTrans`、`YuvMatrix*` | NV12 tile 重排、NV21 通道顺序、RGBA/RGB24→YUV 编码、P010/YUY2、YUV 往返、奇数尺寸拒绝、三种色彩矩阵 |
 | `testAnime4K.cpp` | `Anime4K`、`FormatConverter`、`Denoise`、`VideoPost`、`Restore`、`Deblur` | GPU 缩放预设/回退/状态恢复、格式转换器与 Bayer 插值、降噪/修复/后处理、自定义 shader 链 |
-| `testPerfStat.cpp` | `PerfStat`、`PerfTrace` | 计时记录/聚合/重置/快照、作用域计时、trace 启停与非法路径 |
+| `testPerfStat.cpp` | `PerfStat`、`PerfTrace` | 计时记录/聚合/重置/快照、逐条事件的时间戳顺序与 4096 上限、作用域计时、trace 启停与非法路径 |
 
 GPU 相关测试在无可用 OpenGL 环境时会自行跳过，CPU 测试不受影响。
 

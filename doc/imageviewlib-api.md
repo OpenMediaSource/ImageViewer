@@ -4,6 +4,7 @@
 
 ```cpp
 #include "image.h"          // Image::Mat 与 Im* 高层 API
+#include "imagebuffer.h"    // Image::ImageBuffer（零拷贝像素缓冲区）
 #include "imageformat.h"    // Format::ImgFormat 与格式工具
 #include "imagedefines.h"   // ImageError 错误码
 ```
@@ -15,6 +16,7 @@
 | 头文件 | 命名空间 | 主要内容 |
 | --- | --- | --- |
 | `common/imagedefines.h` | 全局 | `ImageError` 错误码、`ImageErrorToString()` |
+| `common/imagebuffer.h` | `Image` | `ImageBuffer` 零拷贝 8 位交织像素缓冲区 |
 | `image/image.h` | `Image` | `Mat`、`Rect`、`MatDepth`、`MatCsTransFlags`、`Im*` 高层 API |
 | `image/imageformat.h` | `Format` | `ImgFormat` 枚举、格式分类/尺寸/能力查询 |
 | `image/imagepixel.h` | `Pixel` | `PixValue`/`PixPos`、逐像素读写 |
@@ -27,7 +29,7 @@
 | `utils/imageutils.h` | `ImageUtils` | 路径/文件大小/MD5/时间 |
 | `utils/log.h` | 全局 | 日志级别、输出模式、`LOGI` 等宏 |
 | `utils/perfstat.h` | `ImageUtils` | 计时统计、Perfetto/Chrome trace |
-| `io/imageio.h` | `ImageIO` | 底层 `ImageReader` / `ImageWriter` |
+| `io/imageio.h` | `ImageIO` | 底层 `ImageReader` / `ImageWriter`，支持 `ImageBuffer` 零拷贝读写 |
 | `opengl/glheadless.h` | `ImageGL` | 无窗口 OpenGL 上下文 |
 | `opengl/glformattrans.h` | `ImageGL` | `GlFormatConvert()`（通用 src→dst）、`GlFormatConvertOutputSize()`、`GlFormatConvertSupported()` |
 | `opengl/glscale.h`、`gldenoise.h`、`glrestore.h`、`gldeblur.h`、`glpostprocess.h` | `ImageGL` | GPU 缩放、降噪、修复（Anime4K Restore）、锐化/去模糊（Anime4K Deblur）、视频后处理 |
@@ -149,12 +151,13 @@ BAYER 系列：BAYER8/10/12/16 的 RGGB/GRBG/BGGR/GBRG
 Mat();                                              // 空矩阵
 Mat(int cols, int rows, int channels, int depth = CV_8U); // 按通道数分配，format = NONE
 Mat(int cols, int rows, ImgFormat format);          // 按像素格式分配
-Mat(int cols, int rows, int format, void* external); // 包装/拷贝外部缓冲区
+Mat(int cols, int rows, int format, void* external); // 深拷贝外部缓冲区
+static Mat Adopt(ImageBuffer&& buffer);             // 接管解码缓冲区，不拷贝
 Mat(int cols, int rows, int channels, const Eigen::MatrixBase<Derived>&);
 Mat(const Mat& parent, int rowStart, int rowEnd, int colStart, int colEnd); // ROI 视图
 ```
 
-注意参数顺序是 **`cols, rows`**，即宽在前、高在后。
+注意参数顺序是 **`cols, rows`**，即宽在前、高在后。`Adopt` 只接受 1/3/4 通道、8 位交织缓冲区，失败时返回空 `Mat`。
 
 不同的 `depth` 对应元素类型：
 
@@ -170,7 +173,8 @@ Mat(const Mat& parent, int rowStart, int rowEnd, int colStart, int colEnd); // R
 
 - `Mat` 内部数据由 `std::shared_ptr` 管理，**拷贝构造函数和 `operator=` 是浅拷贝**，多个 `Mat` 共享同一块像素。
 - `Clone()` / `ImCopy()` 才是深拷贝；`CopyTo(dst)` 等价于 `dst = Clone()`。
-- 用外部指针构造时：紧密格式（`CalculateImageSize()` 等于矩阵字节数）直接包装、不拷贝；非紧密格式（NV12/I420/Y16/Bayer 等）会拷贝精确字节数到自有内存。**外部缓冲区必须在其生命周期内有效**，`Mat` 不负责释放调用方的内存。
+- **用外部指针构造 `Mat(cols, rows, format, external)` 时总是深拷贝**：紧密格式拷贝整块矩阵字节，非紧密格式（NV12/I420/Y16/Bayer 等）只拷贝精确的格式字节数。构造完成后 `Mat` 拥有独立内存，调用方可以立即释放原缓冲区。
+- 需要避免这次拷贝时，使用 `Mat::Adopt(ImageBuffer&&)` 接管带 `owner` 的 `ImageBuffer`；像素生命周期由 `shared_ptr` 保证（见 5.7）。
 - `Data()` 在空矩阵上会触发断言，使用前先判断 `Empty()`。
 
 ### 5.3 元素访问
@@ -229,30 +233,82 @@ Image::Mat good(cols, rows, static_cast<Format::ImgFormat>(fmt));
 - YUV 的 `Clone()` 要求源是连续缓冲区（不能是 ROI 子视图），否则断言并在 Release 下返回空 `Mat`；
 - 文件格式（PNG/JPEG…）**不能**用于 `Mat` 的格式构造，`FormatChannels()` 会得到 0。
 
+### 5.7 零拷贝像素缓冲区 `Image::ImageBuffer`
+
+`ImageBuffer` 是 `ImageViewLib` 解码器的统一输出容器，也是 `Mat::Adopt` 的输入：
+
+```cpp
+namespace Image {
+struct ImageBuffer
+{
+    uint8_t* data = nullptr;      // 首像素地址
+    size_t   size = 0;            // data 中有效字节数
+    size_t   stride = 0;          // 行字节数；0 表示 width * channels
+    int      width = 0;
+    int      height = 0;
+    int      channels = 0;        // 1/3/4 为 Mat 可接管格式
+    std::shared_ptr<void> owner;  // 非空时负责保活像素内存
+
+    bool Valid() const;
+    bool Owned() const;
+    uint8_t* Row(int y) const;
+    void Reset();
+
+    static ImageBuffer Alloc(int w, int h, int ch,
+                             size_t rowStride = 0, bool zero = false);
+    static ImageBuffer Wrap(void* ptr, size_t bytes, int w, int h, int ch,
+                            size_t rowStride = 0,
+                            std::shared_ptr<void> owner = {});
+};
+}
+```
+
+- `ImageBuffer` **只能移动、不能拷贝**；移动后源对象被清空。
+- `owner` 非空表示拥有（或共享）像素内存；为空则是纯借用视图，只能在调用期间使用，例如直接把栈缓冲区交给编码器。
+- `stride != 0` 时允许行间有 padding；`Mat::Adopt`、`ImageWriter::Write` 和 `ImageBuffer::Row()` 都按该步长寻址。
+- `ImageBuffer::Alloc` 使用 `malloc` 分配，并把 `free` 包进 `owner`；`Wrap` 不接管外部内存，除非传入自定义 `owner`。
+
+```cpp
+ImageIO::ImageReader reader;
+if (reader.Load("photo.jpg"))
+{
+    Image::ImageBuffer buf;
+    if (reader.ReadFrame(0, buf) == IMAGE_ERROR_OK)
+    {
+        // 不复制像素：Mat 接管 buf.owner，缓存在所有 Mat 视图销毁后释放
+        Image::Mat mat = Image::Mat::Adopt(std::move(buf));
+        // 使用 mat ...
+    }
+}
+```
+
 ## 6. 高层 API（`Image` 命名空间）
 
 ### 6.1 读取、探测、写入
 
 | API | 说明 |
 | --- | --- |
-| `Mat ImRead(std::string path)` | 自动识别格式并解码第一帧；失败返回空 `Mat`。返回的图像归 `Mat` 所有（内部深拷贝） |
-| `Mat ImRead(std::string path, int w, int h, int format)` | 按已知尺寸/格式读取原始像素；失败返回空 `Mat` |
-| `std::vector<Mat> ImReadAll(std::string path)` | 读取 GIF/多页 TIFF 的所有帧；单帧图返回 1 个元素 |
+| `Mat ImRead(std::string path)` | 自动识别格式并解码第一帧；失败返回空 `Mat`。解码缓冲区由 `ImageBuffer` 直接交给 `Mat::Adopt` **接管，不再整帧深拷贝**；灰度+Alpha 会展开为 RGBA |
+| `Mat ImRead(std::string path, int w, int h, int format)` | 按已知尺寸/格式读取原始像素；失败返回空 `Mat`。该重载仍通过外部指针构造函数深拷贝 |
+| `std::vector<Mat> ImReadAll(std::string path)` | 读取 GIF/多页 TIFF 的所有帧；单帧图返回 1 个元素。每帧同样通过 `Mat::Adopt` 接管缓冲区 |
 | `int ImRead(path, w, h, format, unsigned char*& image)` | 底层原始读取。`image == nullptr` 时库内 `malloc` 并缓存，调用方不要 `free`；指针在下一次调用本重载前有效 |
 | `int ImProbe(path, w, h, channels, format, size)` | 只解析文件头，不解码像素；未识别格式返回 -1 |
 | `int ImWrite(path, Mat image, int format)` | 编码写文件；`format` 传 `IMAGE_FORMAT_NONE` 时按扩展名选择 |
 | `int ImWrite(path, w, h, format, unsigned char* image)` | 原始像素落盘，仅接受 YUV/RGB/GRAY/BAYER，文件格式会返回 `IMAGE_ERROR_FORMAT_NOT_SUPPORTED` |
 
-`ImReadAll` 返回的非"灰度+Alpha"帧使用 `Mat(w, h, channels)` 构造，因此 `Format()` 为 `IMAGE_FORMAT_NONE`，需要格式信息时请使用 `Channels()`（1/3/4）或调用 `ImProbe`。
+`ImRead` / `ImReadAll` 通过 `Mat::Adopt` 返回的帧已经带上格式：1 通道为 `IMAGE_FORMAT_Y8`、3 通道为 `IMAGE_FORMAT_RGB24`、4 通道为 `IMAGE_FORMAT_RGBA`。灰度+Alpha 的源数据会被展开为 RGBA。
 
 `ImWrite(path, Mat, format)` 的行为：
 
 - `format == IMAGE_FORMAT_NONE`：由 `ImageIO::ImageWriter` 按扩展名编码；
 - 显式 PNG/JPEG/BMP/GIF/PPM/PGM/PBM/TIFF/WEBP/XBM/XPM/HEIF/AVIF：使用对应编码器；
 - 显式原始格式（NV12/RGB24/…）：按 `CalculateImageSize()` 写裸数据；
+- PNM（PPM/PGM/PBM）：按源 `channels` 转换。1/2 通道按灰度处理，3/4 通道按 RGB(A) 处理；Alpha 一律丢弃。灰度写 PPM 时复制到 RGB，彩色写 PGM/PBM 时用 Rec.601 亮度转灰度；
+- 普通文件格式写入前，ROI 等不连续 `Mat` 会先 `Clone()` 成连续缓冲区再编码，避免按父图步长读错行；
+- 普通文件格式（NONE/PNG/JPEG/…）只接受 `CV_8U` 数据，其他深度返回 `IMAGE_ERROR_INVALID_FORMAT`；
 - 空 `Mat` 返回 `IMAGE_ERROR_EMPTY_IMAGE`。
 
-注意：多数编码分支未检查编码器返回值，函数返回 0 并不绝对代表文件已正确写出；对可靠性敏感的场景建议写完后校验文件存在与大小。
+普通格式编码失败时统一返回 `IMAGE_ERROR_FILE_WRITE_FAILED`；原始格式落盘失败由底层 `writeMemToFile` 返回对应错误。对可靠性敏感的场景仍建议写完后校验文件存在与大小。
 
 ### 6.2 复制、裁剪、翻转、拆分、合并
 
@@ -469,22 +525,29 @@ if (reader.Load("anim.gif"))
     int frames = reader.GetFrameCount();
     for (int i = 0; i < frames; ++i)
     {
-        unsigned char* data = nullptr;
-        if (reader.ReadFrame(i, data) != IMAGE_ERROR_OK)
+        Image::ImageBuffer buf;                 // 零拷贝：owner 持有本帧内存
+        if (reader.ReadFrame(i, buf) != IMAGE_ERROR_OK)
             continue;
-        // data 由 reader 持有，不能 free；下一帧可能覆盖
         int w = reader.getWidth();
         int h = reader.getHeight();
         int c = reader.getChannels();
         int delay = reader.GetFrameDelay(i);
+
+        // 需要长期持有时交给 Mat；否则 buf 在循环结束时即可释放
+        Image::Mat frame = Image::Mat::Adopt(std::move(buf));
     }
 }
 
 ImageIO::ImageWriter writer("png");
-bool ok = writer.Write("out.png", pixels, width, height, 4);
+Image::ImageBuffer out = Image::ImageBuffer::Wrap(
+    pixels, pixelBytes, width, height, 4);
+bool ok = writer.Write("out.png", out);
 ```
 
-- `ImageReader::Load()` 只解析文件头；`ReadFrame()` 解码。解码缓冲区由 reader 管理，reader 销毁即失效。
+- `ImageReader::Load()` 只解析文件头；`ReadFrame()` 解码。
+- 推荐使用 `ReadFrame(int, Image::ImageBuffer&)`：返回的 `ImageBuffer` 自带 `owner`，可与 `Mat::Adopt` 共享所有权，不复制像素。
+- `ReadFrame(int, unsigned char*&)` 为兼容重载，返回借用指针，仅在该 reader 下一次 `ReadFrame()` 前有效；`ReadFrame(unsigned char*&)` 等价于第 0 帧。
+- `ImageWriter::Write(filename, const ImageBuffer&)` 会按 `stride` 读取；非紧密缓冲区会先逐行复制到临时紧密缓冲区再编码。
 - 支持格式随编译选项（stb / TinyTIFF / giflib / libwebp / libheif / LibRaw）变化。
 - `ImageWriter` 按构造参数或扩展名选择编码器，输入必须是 8 位、1/3/4 通道的行主序数据。
 
@@ -665,5 +728,6 @@ int  PerfInitFromEnv();             // PERF_STAT=1、PERF_TRACE=<path>
 5. **缓冲区大小**：`ImConvertFormat`/`ImScale`/`ImRotate`/`ImDenoise` 不校验缓冲区，调用方必须按 `CalculateImageSize()` 预分配。
 6. **灰度**：`ImConvertFormat` 不支持灰度源；`ImRead` 的灰度结果需要先扩展。
 7. **平面 YUV**：不要用 `At`/`ptr`，改用 `Pixel` 接口；YUV 的 `Clone()` 要求连续缓冲区。
-8. **GPU 路径**：GPU 失败会自动回退 CPU；`GlScale`/`GlDenoise`/`GlVideoPostProcess` 在未配置时返回 -1，属正常行为。
-9. **线程**：无窗口 GL 上下文的获取是进程内串行的；`ImRead` 的裸指针重载使用函数内静态缓冲区，不适合多线程并发调用。
+8. **零拷贝生命周期**：`Mat::Adopt` 会接管 `ImageBuffer::owner`；不要手动释放已交给 `Adopt` 的内存，也不要在借用型 `ImageBuffer`（`owner == nullptr`）失效后继续使用对应 `Mat`。
+9. **GPU 路径**：GPU 失败会自动回退 CPU；`GlScale`/`GlDenoise`/`GlVideoPostProcess` 在未配置时返回 -1，属正常行为。
+10. **线程**：无窗口 GL 上下文的获取是进程内串行的；`ImRead` 的裸指针重载使用函数内静态缓冲区，不适合多线程并发调用。
