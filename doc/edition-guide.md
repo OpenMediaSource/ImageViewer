@@ -46,7 +46,7 @@ ImageViewer 采用单一安装包，通过离线激活码在运行时切换 **�
 
 ### 3.2 供应方（离线签发）
 
-使用构建产物中的 `ImageViewLicenseTool`（不随应用包发布）：
+使用构建产物中的 `ImageViewLicenseTool`（源码位于 `ImageViewUtils/licensetool/`）。该工具仅供内部签发使用，已从便携包打包列表中排除，不会随应用发布：
 
 ```bash
 # 永久授权（不绑定设备）
