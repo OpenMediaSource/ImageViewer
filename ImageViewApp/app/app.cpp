@@ -165,6 +165,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include <fstream>
 #include <algorithm>
 #include <cctype>
+#include <ctime>
 #include <string.h>         // strcmp/strlen (perf window)
 #ifdef _WIN32
 #include <windows.h>
@@ -1043,6 +1044,22 @@ namespace Application
         ImGui::End();
     }
 
+    // Format wall-clock microseconds (Unix epoch) as local HH:MM:SS.mmm.
+    static void FormatWallClockUs(long long us, char* buf, size_t bufSize)
+    {
+        time_t seconds = static_cast<time_t>(us / 1000000LL);
+        int millis = static_cast<int>((us % 1000000LL) / 1000LL);
+        if (millis < 0) millis = 0;
+        struct tm localTm = {};
+#ifdef _WIN32
+        localtime_s(&localTm, &seconds);
+#else
+        localtime_r(&seconds, &localTm);
+#endif
+        snprintf(buf, bufSize, "%02d:%02d:%02d.%03d",
+                 localTm.tm_hour, localTm.tm_min, localTm.tm_sec, millis);
+    }
+
     static void RenderPerfWindow(bool* openFlag)
     {
         if (!ImGui::Begin(_T("Perf Stats"), openFlag))
@@ -1083,43 +1100,42 @@ namespace Application
         if (ImGui::SmallButton(_T("Reset")))
             ImageUtils::PerfReset();
 
-        const int kMaxSlots = 128;
-        static ImageUtils::PerfStatItem items[kMaxSlots];
-        int count = ImageUtils::PerfGetStats(items, kMaxSlots);
-        std::sort(items, items + count, [](const ImageUtils::PerfStatItem& a, const ImageUtils::PerfStatItem& b) {
-            return strcmp(a.name, b.name) < 0;
-        });
+        const int kMaxRows = 512;
+        static ImageUtils::PerfEvent events[kMaxRows];
+        int count = ImageUtils::PerfGetEvents(events, kMaxRows);
 
-        if (ImGui::BeginTable("perfTable", 6,
+        if (ImGui::BeginTable("perfEvents", 5,
                               ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
                               ImGuiTableFlags_ScrollY,
                               ImVec2(0, 0)))
         {
             ImGui::TableSetupScrollFreeze(0, 1);
-            ImGui::TableSetupColumn(_T("Slot"), ImGuiTableColumnFlags_WidthStretch);
-            ImGui::TableSetupColumn(_T("Count"), ImGuiTableColumnFlags_WidthFixed, 50.0f);
-            ImGui::TableSetupColumn(_T("Last ms"), ImGuiTableColumnFlags_WidthFixed, 70.0f);
-            ImGui::TableSetupColumn(_T("Avg ms"), ImGuiTableColumnFlags_WidthFixed, 70.0f);
-            ImGui::TableSetupColumn(_T("Min ms"), ImGuiTableColumnFlags_WidthFixed, 70.0f);
-            ImGui::TableSetupColumn(_T("Max ms"), ImGuiTableColumnFlags_WidthFixed, 70.0f);
+            ImGui::TableSetupColumn(_T("Index"), ImGuiTableColumnFlags_WidthFixed, 60.0f);
+            ImGui::TableSetupColumn(_T("Name"), ImGuiTableColumnFlags_WidthStretch);
+            ImGui::TableSetupColumn(_T("Start"), ImGuiTableColumnFlags_WidthFixed, 110.0f);
+            ImGui::TableSetupColumn(_T("End"), ImGuiTableColumnFlags_WidthFixed, 110.0f);
+            ImGui::TableSetupColumn(_T("Duration (ms)"), ImGuiTableColumnFlags_WidthFixed, 90.0f);
             ImGui::TableHeadersRow();
             for (int i = 0; i < count; ++i)
             {
-                const ImageUtils::PerfStat& s = items[i].stat;
-                const double avg = s.count ? s.totalMs / (double)s.count : 0.0;
+                char startBuf[32];
+                char endBuf[32];
+                FormatWallClockUs(events[i].startUs, startBuf, sizeof(startBuf));
+                FormatWallClockUs(events[i].endUs, endBuf, sizeof(endBuf));
+                const double durationMs =
+                    (events[i].endUs - events[i].startUs) / 1000.0;
                 ImGui::TableNextRow();
-                ImGui::TableSetColumnIndex(0); ImGui::TextUnformatted(items[i].name);
-                ImGui::TableSetColumnIndex(1); ImGui::Text("%llu", (unsigned long long)s.count);
-                ImGui::TableSetColumnIndex(2); ImGui::Text("%.3f", s.lastMs);
-                ImGui::TableSetColumnIndex(3); ImGui::Text("%.3f", avg);
-                ImGui::TableSetColumnIndex(4); ImGui::Text("%.3f", s.minMs);
-                ImGui::TableSetColumnIndex(5); ImGui::Text("%.3f", s.maxMs);
+                ImGui::TableSetColumnIndex(0); ImGui::Text("%llu", (unsigned long long)events[i].index);
+                ImGui::TableSetColumnIndex(1); ImGui::TextUnformatted(events[i].name);
+                ImGui::TableSetColumnIndex(2); ImGui::TextUnformatted(startBuf);
+                ImGui::TableSetColumnIndex(3); ImGui::TextUnformatted(endBuf);
+                ImGui::TableSetColumnIndex(4); ImGui::Text("%.3f", durationMs);
             }
             if (count == 0)
             {
                 ImGui::TableNextRow();
                 ImGui::TableSetColumnIndex(0);
-                ImGui::TextDisabled(_T("no samples yet - enable Perf Stats and operate"));
+                ImGui::TextDisabled(_T("no events yet - operate with Perf Stats or Export to File on"));
             }
             ImGui::EndTable();
         }

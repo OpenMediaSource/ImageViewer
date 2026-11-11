@@ -259,7 +259,11 @@ BAYER8_RGGB、BAYER8_GRBG、BAYER8_BGGR、BAYER8_GBRG、BAYER10_RGGB、BAYER10_G
 菜单 **View** → **Perf Stats Window** 打开性能窗口：
 - 勾选 **Enable Perf Stats** 开启/关闭统计采集；
 - 勾选 **Export to File** 开始/停止记录 `perf_trace.json`（可在 ui.perfetto.dev 打开）；
-- **Reset** 清空当前统计表。
+- **Reset** 清空事件列表并重置序号。
+
+任一开关开启后，每次计时都会记录一条事件。窗口表格按时间顺序显示
+`Index / Name / Start / End / Duration (ms)`，起止时间为本地墙钟 `HH:MM:SS.mmm`。
+事件缓冲保留最近 4096 条，窗口展示最近 512 条。
 
 ### 日志输出到文件
 菜单 **Debug** → **Log to File**（仅 Debug 构建可见），将日志输出到 `app_debug.log`。

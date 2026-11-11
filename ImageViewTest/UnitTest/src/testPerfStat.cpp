@@ -171,6 +171,102 @@ TEST(PerfStat, ScopedTimerNoopWhenDisabled)
 }
 
 // ----------------------------------------------------------------------------
+// Event history
+// ----------------------------------------------------------------------------
+
+TEST(PerfEvent, RecordAndSnapshot)
+{
+    PerfReset();
+    PerfSetEnabled(1);
+    PerfRecord("event.a", 1.5);
+    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    PerfRecord("event.b", 2.5);
+
+    EXPECT_EQ(2, PerfEventCount());
+
+    PerfEvent events[8];
+    int n = PerfGetEvents(events, 8);
+    ASSERT_EQ(2, n);
+    EXPECT_EQ(1u, events[0].index);
+    EXPECT_EQ(2u, events[1].index);
+    EXPECT_STREQ("event.a", events[0].name);
+    EXPECT_STREQ("event.b", events[1].name);
+    EXPECT_LE(events[0].startUs, events[0].endUs);
+    EXPECT_LE(events[1].startUs, events[1].endUs);
+    EXPECT_LE(events[0].endUs, events[1].endUs);
+    EXPECT_LE(events[0].endUs - events[0].startUs, 1000000LL);
+    PerfSetEnabled(0);
+}
+
+TEST(PerfEvent, LatestWindowAndBounds)
+{
+    PerfReset();
+    PerfSetEnabled(1);
+    for (int i = 0; i < 5; ++i)
+        PerfRecord("event.n", 1.0);
+
+    PerfEvent two[2];
+    int n = PerfGetEvents(two, 2);
+    ASSERT_EQ(2, n);
+    EXPECT_EQ(4u, two[0].index);
+    EXPECT_EQ(5u, two[1].index);
+
+    EXPECT_EQ(0, PerfGetEvents(nullptr, 2));
+    EXPECT_EQ(0, PerfGetEvents(two, 0));
+    PerfSetEnabled(0);
+}
+
+TEST(PerfEvent, TraceOnlyStillRecords)
+{
+    PerfReset();
+    PerfSetEnabled(0);
+    const char* path = "perf_event_trace_only.json";
+    ASSERT_EQ(0, PerfTraceStart(path));
+    {
+        ScopedTimer t("event.trace.only");
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    PerfTraceStop();
+    remove(path);
+
+    EXPECT_EQ(nullptr, PerfQuery("event.trace.only"));
+    EXPECT_EQ(1, PerfEventCount());
+    PerfEvent e[1];
+    ASSERT_EQ(1, PerfGetEvents(e, 1));
+    EXPECT_STREQ("event.trace.only", e[0].name);
+    EXPECT_GE(e[0].endUs - e[0].startUs, 1000LL);
+}
+
+TEST(PerfEvent, DisabledDoesNotRecord)
+{
+    PerfReset();
+    PerfSetEnabled(0);
+    PerfRecord("event.off", 1.0);
+    EXPECT_EQ(0, PerfEventCount());
+}
+
+TEST(PerfEvent, ClearAndReset)
+{
+    PerfReset();
+    PerfSetEnabled(1);
+    PerfRecord("event.r", 1.0);
+    PerfRecord("event.r", 1.0);
+    EXPECT_EQ(2, PerfEventCount());
+
+    PerfClearEvents();
+    EXPECT_EQ(0, PerfEventCount());
+
+    PerfRecord("event.r", 1.0);
+    PerfEvent e[2];
+    ASSERT_EQ(1, PerfGetEvents(e, 2));
+    EXPECT_EQ(1u, e[0].index);
+
+    PerfReset();
+    EXPECT_EQ(0, PerfEventCount());
+    PerfSetEnabled(0);
+}
+
+// ----------------------------------------------------------------------------
 // Chrome JSON trace output
 // ----------------------------------------------------------------------------
 

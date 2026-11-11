@@ -24,6 +24,17 @@ typedef struct PerfStatItem {
     PerfStat stat;
 } PerfStatItem;
 
+/**
+ * One recorded timing sample (a completed ScopedTimer / PerfRecord call).
+ * startUs/endUs are wall-clock microseconds since the Unix epoch.
+ */
+typedef struct PerfEvent {
+    uint64_t index;   // 1-based, monotonically increasing per session
+    char name[64];
+    long long startUs;
+    long long endUs;
+} PerfEvent;
+
 /** Enable/disable statistics collection. Default: disabled (zero overhead). */
 void PerfSetEnabled(int on);
 int PerfIsEnabled(void);
@@ -42,6 +53,19 @@ int PerfGetStats(PerfStatItem* items, int max);
 
 /** Reset all statistics. */
 void PerfReset(void);
+
+/**
+ * Copy the most recent @p max samples in chronological (ascending index)
+ * order. Returns the number copied (0 when @p out is null, @p max <= 0, or
+ * no events have been recorded).
+ */
+int PerfGetEvents(PerfEvent* out, int max);
+
+/** Number of currently retained samples. */
+int PerfEventCount(void);
+
+/** Clear retained samples and restart the index at 1. */
+void PerfClearEvents(void);
 
 /** Log the full statistics table via LOGI. */
 void PerfReport(void);
@@ -62,7 +86,9 @@ public:
 private:
     const char* name_;
     long long startUs_;   // trace clock origin, -1 when trace inactive
+    long long wallStartUs_; // wall-clock start (epoch us), -1 when inactive
     bool record_;         // statistics active at construction
+    bool event_;          // any monitoring active at construction
     double startMs_;
 };
 

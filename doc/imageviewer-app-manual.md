@@ -663,13 +663,25 @@ HDR 转换规则：
 
 | 控件 | 作用 |
 |------|------|
-| Enable Perf Stats | 开启/关闭性能统计；开启后采集各槽位耗时 |
+| Enable Perf Stats | 开启/关闭性能统计 |
 | Export to File | 开始/停止记录 Chrome/Perfetto trace，输出当前工作目录下的 `perf_trace.json` |
-| Reset | 清空当前统计表（不影响 trace 记录） |
+| Reset | 清空已记录的事件并重置序号（不影响 trace 记录） |
 
-窗口下方的表格按槽位展示 Count / Last / Avg / Min / Max（单位 ms）。关闭窗口不会停止
-已开启的统计或 trace；重新打开窗口即可关闭。窗口内容由当前构建的性能统计模块提供，
-主要用于开发排查。
+只要 `Enable Perf Stats` 或 `Export to File` 任一开启，每次计时都会记录为一条事件。
+窗口下方的表格按时间顺序展示最近的事件：
+
+| 列 | 含义 |
+|----|------|
+| Index | 事件序号，从 1 开始递增，`Reset` 后归零 |
+| Name | 计时槽位名称 |
+| Start | 开始时间（本地墙钟 `HH:MM:SS.mmm`） |
+| End | 结束时间（本地墙钟 `HH:MM:SS.mmm`） |
+| Duration (ms) | 耗时（毫秒） |
+
+事件缓冲最多保留最近 4096 条，窗口展示其中最近 512 条；超出容量时丢弃最旧的记录。
+手动 `PerfTraceBegin/End/X` 标记只写入 trace 文件，不会出现在事件列表中。关闭窗口
+不会停止已开启的统计或 trace；重新打开窗口即可关闭。窗口内容由当前构建的性能统计
+模块提供，主要用于开发排查。
 
 ### 9.5 日志
 
@@ -862,7 +874,7 @@ Help
 ```
 
 `View > Perf Stats Window` 打开的窗口内含 `Enable Perf Stats`、`Export to File`、
-`Reset` 以及统计表。
+`Reset` 以及事件列表。
 
 图像窗口菜单：
 

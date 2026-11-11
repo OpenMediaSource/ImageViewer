@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -33,6 +34,44 @@ namespace {
 std::mutex g_mutex;
 std::atomic<bool> g_enabled{false};
 std::unordered_map<std::string, PerfStat> g_stats;
+
+// ---- sample (event) history ----
+const size_t kMaxEvents = 4096;
+std::deque<PerfEvent> g_events;
+uint64_t g_eventSeq = 0;
+
+long long SystemNowUs() {
+    return std::chrono::duration_cast<std::chrono::microseconds>(
+               std::chrono::system_clock::now().time_since_epoch())
+        .count();
+}
+
+// Caller must hold g_mutex.
+void UpdateStatsLocked(const char* name, double ms) {
+    PerfStat& s = g_stats[name];
+    if (s.count == 0) {
+        s.minMs = ms;
+        s.maxMs = ms;
+    } else {
+        if (ms < s.minMs) s.minMs = ms;
+        if (ms > s.maxMs) s.maxMs = ms;
+    }
+    s.count++;
+    s.lastMs = ms;
+    s.totalMs += ms;
+}
+
+// Caller must hold g_mutex.
+void AppendEventLocked(const char* name, long long startUs, long long endUs) {
+    if (g_events.size() >= kMaxEvents)
+        g_events.pop_front();
+    PerfEvent e{};
+    e.index = ++g_eventSeq;
+    snprintf(e.name, sizeof(e.name), "%s", name);
+    e.startUs = startUs;
+    e.endUs = endUs;
+    g_events.push_back(e);
+}
 
 // ---- trace state ----
 FILE* g_traceFile = nullptr;
@@ -132,20 +171,14 @@ int PerfAnyActive(void) {
 }
 
 void PerfRecord(const char* name, double ms) {
-    if (name == nullptr || !g_enabled.load()) return;
+    if (name == nullptr) return;
+    if (!g_enabled.load() && !g_traceActive.load()) return;
+    long long endUs = SystemNowUs();
+    long long startUs = endUs - static_cast<long long>(ms * 1000.0);
     std::lock_guard<std::mutex> lock(g_mutex);
-    if (!g_enabled.load()) return;
-    PerfStat& s = g_stats[name];
-    if (s.count == 0) {
-        s.minMs = ms;
-        s.maxMs = ms;
-    } else {
-        if (ms < s.minMs) s.minMs = ms;
-        if (ms > s.maxMs) s.maxMs = ms;
-    }
-    s.count++;
-    s.lastMs = ms;
-    s.totalMs += ms;
+    if (g_enabled.load())
+        UpdateStatsLocked(name, ms);
+    AppendEventLocked(name, startUs, endUs);
 }
 
 const PerfStat* PerfQuery(const char* name) {
@@ -171,6 +204,30 @@ int PerfGetStats(PerfStatItem* items, int max) {
 void PerfReset(void) {
     std::lock_guard<std::mutex> lock(g_mutex);
     g_stats.clear();
+    g_events.clear();
+    g_eventSeq = 0;
+}
+
+int PerfGetEvents(PerfEvent* out, int max) {
+    if (out == nullptr || max <= 0) return 0;
+    std::lock_guard<std::mutex> lock(g_mutex);
+    int n = static_cast<int>(g_events.size());
+    if (n > max) n = max;
+    int start = static_cast<int>(g_events.size()) - n;
+    for (int i = 0; i < n; ++i)
+        out[i] = g_events[start + i];
+    return n;
+}
+
+int PerfEventCount(void) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return static_cast<int>(g_events.size());
+}
+
+void PerfClearEvents(void) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_events.clear();
+    g_eventSeq = 0;
 }
 
 void PerfReport(void) {
@@ -336,11 +393,14 @@ int PerfInitFromEnv(void) {
 /* -------------------------------- timer -------------------------------- */
 
 ScopedTimer::ScopedTimer(const char* name)
-    : name_(name), startUs_(-1), record_(false), startMs_(0.0) {
+    : name_(name), startUs_(-1), wallStartUs_(-1), record_(false),
+      event_(false), startMs_(0.0) {
     bool statsActive = PerfIsEnabled() != 0;
     bool traceActive = PerfTraceIsActive() != 0;
     if (!statsActive && !traceActive) return;
     Clock::time_point now = Clock::now();
+    event_ = true;
+    wallStartUs_ = SystemNowUs();
     if (statsActive) {
         record_ = true;
         startMs_ = EpochMs(now);
@@ -357,9 +417,12 @@ ScopedTimer::ScopedTimer(const char* name)
 
 ScopedTimer::~ScopedTimer() {
     Clock::time_point now = Clock::now();
-    if (record_) {
-        double ms = EpochMs(now) - startMs_;
-        PerfRecord(name_, ms);
+    if (event_) {
+        long long endUs = SystemNowUs();
+        std::lock_guard<std::mutex> lock(g_mutex);
+        if (record_)
+            UpdateStatsLocked(name_, EpochMs(now) - startMs_);
+        AppendEventLocked(name_, wallStartUs_, endUs);
     }
     if (startUs_ >= 0) {
         std::lock_guard<std::mutex> lock(g_traceMutex);

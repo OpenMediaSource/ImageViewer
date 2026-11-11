@@ -626,8 +626,19 @@ void PerfSetEnabled(int on);        // 默认关闭，零开销
 void PerfRecord(const char* name, double ms);
 const PerfStat* PerfQuery(const char* name);
 int  PerfGetStats(PerfStatItem* items, int max);
-void PerfReset();
+void PerfReset();                   // 同时清空统计与事件
 void PerfReport();                  // 通过 LOGI 打印
+
+// 逐条事件（ScopedTimer / PerfRecord 的每次样本）
+struct PerfEvent {
+    uint64_t index;      // 从 1 开始递增
+    char name[64];
+    long long startUs;   // 墙钟微秒（Unix epoch）
+    long long endUs;
+};
+int  PerfGetEvents(PerfEvent* out, int max); // 取最近 max 条，时间升序
+int  PerfEventCount();
+void PerfClearEvents();             // 清空事件并将序号重置为 1
 
 class ScopedTimer { explicit ScopedTimer(const char* name); };  // 作用域计时
 
@@ -640,6 +651,10 @@ int  PerfInitFromEnv();             // PERF_STAT=1、PERF_TRACE=<path>
 
 } // namespace ImageUtils
 ```
+
+`PerfGetEvents`/`PerfEventCount`/`PerfClearEvents` 的事件缓冲最多保留最近 4096 条。
+只要 `PerfIsEnabled()` 或 `PerfTraceIsActive()` 任一为真，`ScopedTimer` 与
+`PerfRecord` 就会追加事件；`PerfTraceBegin/End/X` 仅写入 trace 文件，不进入事件列表。
 
 ## 15. 使用注意事项
 
