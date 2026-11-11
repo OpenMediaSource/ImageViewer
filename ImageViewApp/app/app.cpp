@@ -1311,33 +1311,29 @@ namespace Application
                 }
                 ImGui::EndMenu();
             }
-            if (ImGui::BeginMenu(_T("Tools")))
+            if (ImGui::BeginMenu(_T("Debug")))
             {
-                IMGUI_APP_MARKER("Help");
-                if (ImGui::BeginMenu(_T("DebugLog")))
+                IMGUI_APP_MARKER("Menu/Debug");
+                ImGui::MenuItem(_T("Show FPS"), "", &appCtx->showFps);
+                if (ImGui::MenuItem(_T("Perf Stats"), "", &appCtx->perfStats))
+                    ImageUtils::PerfSetEnabled(appCtx->perfStats ? 1 : 0);
+                if (ImGui::MenuItem(_T("Record Perf Trace"), "", &appCtx->perfTraceRec))
                 {
-                    ImGui::MenuItem(_T("Show FPS"), "", &appCtx->showFps);
-                    if (ImGui::MenuItem(_T("Perf Stats"), "", &appCtx->perfStats))
-                        ImageUtils::PerfSetEnabled(appCtx->perfStats ? 1 : 0);
-                    if (ImGui::MenuItem(_T("Record Perf Trace"), "", &appCtx->perfTraceRec))
+                    if (appCtx->perfTraceRec)
                     {
-                        if (appCtx->perfTraceRec)
-                        {
-                            if (ImageUtils::PerfTraceStart("perf_trace.json") != 0)
-                                appCtx->perfTraceRec = false;
-                        }
-                        else
-                        {
-                            ImageUtils::PerfTraceStop();
-                        }
+                        if (ImageUtils::PerfTraceStart("perf_trace.json") != 0)
+                            appCtx->perfTraceRec = false;
                     }
-#ifndef NDEBUG
-                    if (ImGui::MenuItem(_T("Log to File"), "", &appCtx->enableLogToFile)) {
-                        SetLogOutputMode(appCtx->enableLogToFile ? LOG_OUTPUT_FILE : LOG_OUTPUT_NONE);
+                    else
+                    {
+                        ImageUtils::PerfTraceStop();
                     }
-#endif
-                    ImGui::EndMenu();
                 }
+#ifndef NDEBUG
+                if (ImGui::MenuItem(_T("Log to File"), "", &appCtx->enableLogToFile)) {
+                    SetLogOutputMode(appCtx->enableLogToFile ? LOG_OUTPUT_FILE : LOG_OUTPUT_NONE);
+                }
+#endif
                 //ImGui::MenuItem(_T("ColorPicker"), "", &appCtx->showAppColorPicker);
                 ImGui::EndMenu();
             }

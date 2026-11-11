@@ -112,7 +112,7 @@ cmake --build build --target ImageViewApp --parallel 8
 
 主界面由以下部分组成：
 
-1. **主菜单栏**：位于窗口顶部，包含 File、Settings、View、Mode、Batch、Anime4K、Tools、Help；批量、对比和 Anime4K 模式下固定可见。
+1. **主菜单栏**：位于窗口顶部，包含 File、Settings、View、Mode、Batch、Anime4K、Debug、Help；批量、对比和 Anime4K 模式下固定可见。
 2. **工作区**：查看模式下显示多个图像窗口；对比/批量/超分模式下显示对应面板。
 3. **通知提示（Toast）**：加载失败、转换完成等信息会以浮层提示显示。
 4. **状态信息**：开启 FPS 显示后，菜单栏右侧显示帧率和帧耗时；开启性能统计后还会显示
@@ -140,10 +140,10 @@ cmake --build build --target ImageViewApp --parallel 8
 | Batch | Batch Scale | 切换到批量缩放 |
 | Image Accelerate | Upscale to 4K | 切换到超分模式（Anime4K 放大到 4K） |
 | Image Accelerate | Restore | 切换到修复模式（Anime4K Restore 同尺寸修复增强） |
-| Tools | DebugLog > Show FPS | 在菜单栏右侧显示 FPS 和帧耗时 |
-| Tools | DebugLog > Perf Stats | 开启/关闭性能统计 |
-| Tools | DebugLog > Record Perf Trace | 开始/停止记录性能跟踪，输出 `perf_trace.json` |
-| Tools | DebugLog > Log to File | 仅调试构建可见，开启后写 `app_debug.log` |
+| Debug | Show FPS | 在菜单栏右侧显示 FPS 和帧耗时 |
+| Debug | Perf Stats | 开启/关闭性能统计 |
+| Debug | Record Perf Trace | 开始/停止记录性能跟踪，输出 `perf_trace.json` |
+| Debug | Log to File | 仅调试构建可见，开启后写 `app_debug.log` |
 | Help | About ImageViewer | 显示 Dear ImGui 版本、链接及配置/构建信息，可复制到剪贴板 |
 
 注意事项：
@@ -658,7 +658,7 @@ HDR 转换规则：
 
 ### 9.4 FPS 与性能统计
 
-`Tools > DebugLog` 下提供：
+`Debug` 下提供：
 
 | 菜单项 | 作用 |
 |--------|------|
@@ -673,7 +673,7 @@ HDR 转换规则：
 ### 9.5 日志
 
 - 库内部日志默认被设置为不输出（`LOG_OUTPUT_NONE`）。
-- Debug 构建中勾选 `Tools > DebugLog > Log to File` 后，日志写入当前工作目录的
+- Debug 构建中勾选 `Debug > Log to File` 后，日志写入当前工作目录的
   `app_debug.log`。
 - Release 构建不显示 `Log to File`，因此不会生成该日志。
 - 性能跟踪文件 `perf_trace.json` 也写入当前工作目录。
@@ -800,7 +800,7 @@ HDR 转换规则：
 ### 11.12 日志文件不存在
 
 - Release 构建没有 `Log to File` 菜单，不会写 `app_debug.log`。
-- Debug 构建需要手动勾选 `Tools > DebugLog > Log to File`。
+- Debug 构建需要手动勾选 `Debug > Log to File`。
 - 日志写入程序当前工作目录，而不是图像所在目录。
 
 ### 11.13 超分模式没有走 Anime4K
@@ -852,12 +852,11 @@ Image Accelerate
 ├── Upscale to 4K
 └── Restore
 
-Tools
-└── DebugLog
-    ├── Show FPS
-    ├── Perf Stats
-    ├── Record Perf Trace
-    └── Log to File       （仅 Debug 构建）
+Debug
+├── Show FPS
+├── Perf Stats
+├── Record Perf Trace
+└── Log to File       （仅 Debug 构建）
 
 Help
 └── About ImageViewer

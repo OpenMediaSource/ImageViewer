@@ -46,7 +46,7 @@ ImageViewer 是一款基于 OpenGL 和 Dear ImGui 的跨平台图像查看与格
 | **Mode** | 切换 Viewer Mode（查看模式）和 Compare Mode（对比模式） |
 | **Batch** | 批量格式转换（Batch Format Trans）、批量缩放（Batch Scale） |
 | **Image Accelerate** | 超分（Upscale to 4K，Anime4K 放大到 4K）、修复（Restore，同尺寸修复增强） |
-| **Tools** | 显示 FPS、性能统计、性能跟踪、日志输出（仅 Debug 构建） |
+| **Debug** | 显示 FPS、性能统计、性能跟踪、日志输出（仅 Debug 构建） |
 | **Help** | 关于 ImageViewer |
 
 ### 图像窗口（Viewer Mode）
@@ -253,10 +253,10 @@ BAYER8_RGGB、BAYER8_GRBG、BAYER8_BGGR、BAYER8_GBRG、BAYER10_RGGB、BAYER10_G
 ## 调试与日志
 
 ### 显示 FPS
-菜单 **Tools** → **DebugLog** → **Show FPS**，在菜单栏右侧显示帧率。
+菜单 **Debug** → **Show FPS**，在菜单栏右侧显示帧率。
 
 ### 日志输出到文件
-菜单 **Tools** → **DebugLog** → **Log to File**（仅 Debug 构建可见），将日志输出到 `app_debug.log`。
+菜单 **Debug** → **Log to File**（仅 Debug 构建可见），将日志输出到 `app_debug.log`。
 
 ---
 
