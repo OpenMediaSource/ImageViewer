@@ -363,6 +363,80 @@ TEST(ImageCore, PpmP6RoundTrip)
     remove("test_p6.ppm");
 }
 
+// Regression: writing a PPM from an RGBA buffer used to dump the first 3*N
+// bytes of the RGBA data, shifting every row by one byte (visible stripes).
+TEST(ImageCore, PpmP6WriteFromRgbaDropsAlpha)
+{
+    const int w = 4, h = 3;
+    std::vector<unsigned char> rgba(static_cast<size_t>(w) * h * 4);
+    for (int i = 0; i < w * h; ++i)
+    {
+        rgba[i * 4 + 0] = static_cast<unsigned char>(i * 7 + 1);
+        rgba[i * 4 + 1] = static_cast<unsigned char>(i * 11 + 2);
+        rgba[i * 4 + 2] = static_cast<unsigned char>(i * 13 + 3);
+        rgba[i * 4 + 3] = 0xEE; // alpha must be ignored
+    }
+
+    ASSERT_EQ(PpmWrite("test_p6_rgba.ppm", w, h, 4, PPMType_FMT_P6, rgba.data()),
+              IMAGE_ERROR_OK);
+
+    int rtype = 0;
+    ImageBuffer out;
+    ASSERT_EQ(PpmRead("test_p6_rgba.ppm", out, rtype), IMAGE_ERROR_OK);
+    ASSERT_TRUE(out.Valid());
+    EXPECT_EQ(out.channels, 3);
+    for (int i = 0; i < w * h; ++i)
+    {
+        EXPECT_EQ(out.data[i * 3 + 0], rgba[i * 4 + 0]) << "pixel " << i;
+        EXPECT_EQ(out.data[i * 3 + 1], rgba[i * 4 + 1]) << "pixel " << i;
+        EXPECT_EQ(out.data[i * 3 + 2], rgba[i * 4 + 2]) << "pixel " << i;
+    }
+    remove("test_p6_rgba.ppm");
+}
+
+TEST(ImageCore, PpmP6WriteExpandsGray)
+{
+    const int w = 4, h = 1;
+    const unsigned char gray[w] = {0, 64, 128, 255};
+
+    ASSERT_EQ(PpmWrite("test_p6_gray.ppm", w, h, 1, PPMType_FMT_P6, (unsigned char*)gray),
+              IMAGE_ERROR_OK);
+
+    int rtype = 0;
+    ImageBuffer out;
+    ASSERT_EQ(PpmRead("test_p6_gray.ppm", out, rtype), IMAGE_ERROR_OK);
+    ASSERT_TRUE(out.Valid());
+    EXPECT_EQ(out.channels, 3);
+    for (int i = 0; i < w; ++i)
+        for (int c = 0; c < 3; ++c)
+            EXPECT_EQ(out.data[i * 3 + c], gray[i]) << "pixel " << i << " channel " << c;
+    remove("test_p6_gray.ppm");
+}
+
+TEST(ImageCore, PpmP5WriteConvertsRgbToGray)
+{
+    const int w = 4, h = 1;
+    const unsigned char rgb[w * 3] = {
+        255, 0, 0,
+        0, 255, 0,
+        0, 0, 255,
+        10, 20, 30,
+    };
+    const unsigned char expected[w] = {76, 149, 28, 18};
+
+    ASSERT_EQ(PpmWrite("test_p5_rgb.pgm", w, h, 3, PPMType_FMT_P5, (unsigned char*)rgb),
+              IMAGE_ERROR_OK);
+
+    int rtype = 0;
+    ImageBuffer out;
+    ASSERT_EQ(PpmRead("test_p5_rgb.pgm", out, rtype), IMAGE_ERROR_OK);
+    ASSERT_TRUE(out.Valid());
+    EXPECT_EQ(out.channels, 1);
+    for (int i = 0; i < w; ++i)
+        EXPECT_EQ(out.data[i], expected[i]) << "pixel " << i;
+    remove("test_p5_rgb.pgm");
+}
+
 // ---------- ImRead dispatch + ownership ----------
 
 TEST(ImageCore, ImReadOwnsBuffer)

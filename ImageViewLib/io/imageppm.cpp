@@ -186,10 +186,27 @@ int PpmRead(const char* filename, Image::ImageBuffer& out, int& type)
     return IMAGE_ERROR_OK;
 }
 
+// Convert one source pixel to an 8-bit gray value.  channels 1/2 are treated
+// as (gray[, alpha]); 3/4 as RGB(A) with Rec.601 luma weights.
+static unsigned char PnmGrayFromPixel(const unsigned char* p, int channels) {
+    if (channels <= 2) return p[0];
+    return static_cast<unsigned char>((77u * p[0] + 150u * p[1] + 29u * p[2]) >> 8);
+}
+
+// Expand one source pixel to RGB.  channels 1/2 replicate gray; alpha is dropped.
+static void PnmRgbFromPixel(const unsigned char* p, int channels, unsigned char rgb[3]) {
+    if (channels <= 2) {
+        rgb[0] = rgb[1] = rgb[2] = p[0];
+    } else {
+        rgb[0] = p[0]; rgb[1] = p[1]; rgb[2] = p[2];
+    }
+}
+
 int PpmWrite(const char* filename, int width, int height,
              int channels, int type, unsigned char* image)
 {
     if (!image) return IMAGE_ERROR_NULL_POINTER;
+    if (channels < 1 || channels > 4) return IMAGE_ERROR_INVALID_FORMAT;
     FILE* fp = fopen(filename, "wb");
     if (!fp) { LOGE("cannot create PPM: %s", filename); return IMAGE_ERROR_FILE_OPEN_FAILED; }
 
@@ -201,21 +218,33 @@ int PpmWrite(const char* filename, int width, int height,
         fclose(fp); return IMAGE_ERROR_INVALID_SIZE;
     }
     int pixelCount = width * height;
+    const unsigned char* src = image;
     switch (type) {
     case PPMType_FMT_P1: // ASCII PBM
         fprintf(fp, "P1\n%d %d\n", width, height);
-        for (int i = 0; i < pixelCount; i++)
-            fprintf(fp, "%d%s", image[i] ? 1 : 0, ((i + 1) % width == 0) ? "\n" : " ");
+        for (int i = 0; i < pixelCount; i++) {
+            const unsigned char* p = src + static_cast<size_t>(i) * channels;
+            int black = (channels <= 2) ? (p[0] != 0)
+                                        : (PnmGrayFromPixel(p, channels) < 128);
+            fprintf(fp, "%d%s", black ? 1 : 0, ((i + 1) % width == 0) ? "\n" : " ");
+        }
         break;
     case PPMType_FMT_P2: // ASCII PGM
         fprintf(fp, "P2\n%d %d\n255\n", width, height);
-        for (int i = 0; i < pixelCount; i++)
-            fprintf(fp, "%d%s", image[i], ((i + 1) % width == 0) ? "\n" : " ");
+        for (int i = 0; i < pixelCount; i++) {
+            const unsigned char* p = src + static_cast<size_t>(i) * channels;
+            fprintf(fp, "%d%s", PnmGrayFromPixel(p, channels),
+                    ((i + 1) % width == 0) ? "\n" : " ");
+        }
         break;
     case PPMType_FMT_P3: // ASCII PPM
         fprintf(fp, "P3\n%d %d\n255\n", width, height);
-        for (int i = 0; i < pixelCount * 3; i++)
-            fprintf(fp, "%d%s", image[i], ((i + 1) % (width * 3) == 0) ? "\n" : " ");
+        for (int i = 0; i < pixelCount; i++) {
+            unsigned char rgb[3];
+            PnmRgbFromPixel(src + static_cast<size_t>(i) * channels, channels, rgb);
+            fprintf(fp, "%d %d %d%s", rgb[0], rgb[1], rgb[2],
+                    ((i + 1) % width == 0) ? "\n" : " ");
+        }
         break;
     case PPMType_FMT_P4: {
         // Netpbm packs each row MSB-first, (width+7)/8 bytes per row;
@@ -225,16 +254,53 @@ int PpmWrite(const char* filename, int width, int height,
         std::vector<unsigned char> row(static_cast<size_t>(stride));
         for (int y = 0; y < height; ++y) {
             std::fill(row.begin(), row.end(), 0);
-            const unsigned char* srcRow = image + static_cast<size_t>(y) * width;
-            for (int x = 0; x < width; ++x)
-                if (srcRow[x])
+            const unsigned char* srcRow = src + static_cast<size_t>(y) * width * channels;
+            for (int x = 0; x < width; ++x) {
+                const unsigned char* p = srcRow + static_cast<size_t>(x) * channels;
+                int black = (channels <= 2) ? (p[0] != 0)
+                                            : (PnmGrayFromPixel(p, channels) < 128);
+                if (black)
                     row[x >> 3] |= static_cast<unsigned char>(0x80 >> (x & 7));
+            }
             fwrite(row.data(), 1, static_cast<size_t>(stride), fp);
         }
         break;
     }
-    case PPMType_FMT_P5: fprintf(fp, "P5\n%d %d\n255\n", width, height); fwrite(image, 1, static_cast<size_t>(pixelCount), fp); break;
-    case PPMType_FMT_P6: fprintf(fp, "P6\n%d %d\n255\n", width, height); fwrite(image, 1, static_cast<size_t>(pixelCount) * 3, fp); break;
+    case PPMType_FMT_P5: {
+        fprintf(fp, "P5\n%d %d\n255\n", width, height);
+        if (channels == 1) {
+            fwrite(src, 1, static_cast<size_t>(pixelCount), fp);
+        } else {
+            std::vector<unsigned char> line(static_cast<size_t>(width));
+            for (int y = 0; y < height; ++y) {
+                const unsigned char* srcRow = src + static_cast<size_t>(y) * width * channels;
+                for (int x = 0; x < width; ++x)
+                    line[x] = PnmGrayFromPixel(srcRow + static_cast<size_t>(x) * channels, channels);
+                fwrite(line.data(), 1, line.size(), fp);
+            }
+        }
+        break;
+    }
+    case PPMType_FMT_P6: {
+        fprintf(fp, "P6\n%d %d\n255\n", width, height);
+        if (channels == 3) {
+            fwrite(src, 1, static_cast<size_t>(pixelCount) * 3, fp);
+        } else {
+            std::vector<unsigned char> line(static_cast<size_t>(width) * 3);
+            unsigned char rgb[3];
+            for (int y = 0; y < height; ++y) {
+                const unsigned char* srcRow = src + static_cast<size_t>(y) * width * channels;
+                for (int x = 0; x < width; ++x) {
+                    PnmRgbFromPixel(srcRow + static_cast<size_t>(x) * channels, channels, rgb);
+                    line[x * 3 + 0] = rgb[0];
+                    line[x * 3 + 1] = rgb[1];
+                    line[x * 3 + 2] = rgb[2];
+                }
+                fwrite(line.data(), 1, line.size(), fp);
+            }
+        }
+        break;
+    }
     default: fclose(fp); return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
     }
 

@@ -44,7 +44,9 @@ int PpmRead(const char* filename, Image::ImageBuffer& out, int& type);
  * @param filename  Output file path.
  * @param width     Image width in pixels.
  * @param height    Image height in pixels.
- * @param channels  Number of channels (1 for PBM/PGM, 3 for PPM).
+ * @param channels  Source channels per pixel: 1 = gray, 2 = gray+alpha,
+ *                  3 = RGB, 4 = RGBA.  Color -> PGM/PBM converts to gray;
+ *                  gray -> PPM replicates to RGB; alpha is dropped.
  * @param type      PPMType specifying the output format (P1..P6).
  * @param image     Row-major interleaved pixel data.
  * @return IMAGE_ERROR_OK on success, negative error code on failure.
