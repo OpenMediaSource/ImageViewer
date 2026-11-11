@@ -1050,6 +1050,31 @@ namespace Application
             ImGui::End();
             return;
         }
+
+        // Collection and trace export are controlled here so the window is
+        // the single place to manage performance monitoring.
+        bool statsOn = ImageUtils::PerfIsEnabled() != 0;
+        if (ImGui::Checkbox(_T("Enable Perf Stats"), &statsOn))
+        {
+            ImageUtils::PerfSetEnabled(statsOn ? 1 : 0);
+            appContext.perfStats = statsOn;
+        }
+        ImGui::SameLine();
+        bool traceOn = ImageUtils::PerfTraceIsActive() != 0;
+        if (ImGui::Checkbox(_T("Export to File"), &traceOn))
+        {
+            if (traceOn)
+            {
+                if (ImageUtils::PerfTraceStart("perf_trace.json") != 0)
+                    traceOn = false;
+            }
+            else
+            {
+                ImageUtils::PerfTraceStop();
+            }
+            appContext.perfTraceRec = traceOn;
+        }
+
         ImGui::Text("Stats: %s | Trace: %s%s",
                     ImageUtils::PerfIsEnabled() ? "ON" : "OFF",
                     ImageUtils::PerfTraceIsActive() ? "recording -> perf_trace.json" : "off",
@@ -1315,20 +1340,6 @@ namespace Application
             {
                 IMGUI_APP_MARKER("Menu/Debug");
                 ImGui::MenuItem(_T("Show FPS"), "", &appCtx->showFps);
-                if (ImGui::MenuItem(_T("Perf Stats"), "", &appCtx->perfStats))
-                    ImageUtils::PerfSetEnabled(appCtx->perfStats ? 1 : 0);
-                if (ImGui::MenuItem(_T("Record Perf Trace"), "", &appCtx->perfTraceRec))
-                {
-                    if (appCtx->perfTraceRec)
-                    {
-                        if (ImageUtils::PerfTraceStart("perf_trace.json") != 0)
-                            appCtx->perfTraceRec = false;
-                    }
-                    else
-                    {
-                        ImageUtils::PerfTraceStop();
-                    }
-                }
 #ifndef NDEBUG
                 if (ImGui::MenuItem(_T("Log to File"), "", &appCtx->enableLogToFile)) {
                     SetLogOutputMode(appCtx->enableLogToFile ? LOG_OUTPUT_FILE : LOG_OUTPUT_NONE);

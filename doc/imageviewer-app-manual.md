@@ -141,8 +141,6 @@ cmake --build build --target ImageViewApp --parallel 8
 | Image Accelerate | Upscale to 4K | 切换到超分模式（Anime4K 放大到 4K） |
 | Image Accelerate | Restore | 切换到修复模式（Anime4K Restore 同尺寸修复增强） |
 | Debug | Show FPS | 在菜单栏右侧显示 FPS 和帧耗时 |
-| Debug | Perf Stats | 开启/关闭性能统计 |
-| Debug | Record Perf Trace | 开始/停止记录性能跟踪，输出 `perf_trace.json` |
 | Debug | Log to File | 仅调试构建可见，开启后写 `app_debug.log` |
 | Help | About ImageViewer | 显示 Dear ImGui 版本、链接及配置/构建信息，可复制到剪贴板 |
 
@@ -152,6 +150,7 @@ cmake --build build --target ImageViewApp --parallel 8
   `Ctrl+O` / `Ctrl+S` 快捷键；`Alt+F4` 由操作系统负责关闭窗口。
 - 图像窗口内真正可用的全局快捷键是 `F11` 和 `Ctrl+F`（最大化/还原），详见第 10 节。
 - `Log to File` 只在 Debug 构建中出现；Release 构建没有该菜单项。
+- 性能统计开关与 trace 导出开关位于 `View > Perf Stats Window` 打开的窗口内。
 
 ### 3.2 关于窗口
 
@@ -658,17 +657,19 @@ HDR 转换规则：
 
 ### 9.4 FPS 与性能统计
 
-`Debug` 下提供：
+`Debug` 菜单提供 `Show FPS` 与 `Log to File`（仅 Debug 构建）。
 
-| 菜单项 | 作用 |
-|--------|------|
-| Show FPS | 在顶部菜单栏右侧显示 `FPS: xx.x (x.xxx ms)` |
-| Perf Stats | 开启/关闭性能统计；配合 `View > Perf Stats Window` 查看详情 |
-| Record Perf Trace | 开始/停止记录性能跟踪，输出当前工作目录下的 `perf_trace.json` |
-| Log to File | 仅 Debug 构建可见，开启后写 `app_debug.log` |
+性能统计与 trace 导出在 `View > Perf Stats Window` 打开的窗口中操作：
 
-性能统计窗口可通过 `View > Perf Stats Window` 打开或关闭。窗口内容由当前构建的性能
-统计模块提供，主要用于开发排查。
+| 控件 | 作用 |
+|------|------|
+| Enable Perf Stats | 开启/关闭性能统计；开启后采集各槽位耗时 |
+| Export to File | 开始/停止记录 Chrome/Perfetto trace，输出当前工作目录下的 `perf_trace.json` |
+| Reset | 清空当前统计表（不影响 trace 记录） |
+
+窗口下方的表格按槽位展示 Count / Last / Avg / Min / Max（单位 ms）。关闭窗口不会停止
+已开启的统计或 trace；重新打开窗口即可关闭。窗口内容由当前构建的性能统计模块提供，
+主要用于开发排查。
 
 ### 9.5 日志
 
@@ -854,13 +855,14 @@ Image Accelerate
 
 Debug
 ├── Show FPS
-├── Perf Stats
-├── Record Perf Trace
 └── Log to File       （仅 Debug 构建）
 
 Help
 └── About ImageViewer
 ```
+
+`View > Perf Stats Window` 打开的窗口内含 `Enable Perf Stats`、`Export to File`、
+`Reset` 以及统计表。
 
 图像窗口菜单：
 
@@ -884,7 +886,7 @@ Operation
 |------|------|------|
 | `appConfig.txt` | 当前工作目录 | 界面主题（`theme=dark/light/classic`）与最近文件列表（`recent=`），退出时保存；首次启动自动从旧 `recentFiles.txt` 迁移并删除旧文件 |
 | `app_debug.log` | 当前工作目录 | 仅 Debug 构建且开启 Log to File 时生成 |
-| `perf_trace.json` | 当前工作目录 | 开启 Record Perf Trace 后生成 |
+| `perf_trace.json` | 当前工作目录 | 在 Perf Stats 窗口勾选 `Export to File` 后生成 |
 | `imgui.ini` | 当前工作目录 | ImGui 窗口布局缓存（由 ImGui 自动维护） |
 
 ## 附录 C. 截图清单
