@@ -42,6 +42,7 @@ file(GLOB SRC_FILE CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/process/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/stb/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/utils/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/license/*.cpp
     )
 
 include_directories(
@@ -50,6 +51,7 @@ include_directories(
     ${CMAKE_CURRENT_SOURCE_DIR}/process
     ${CMAKE_CURRENT_SOURCE_DIR}/utils
     ${CMAKE_CURRENT_SOURCE_DIR}/common
+    ${CMAKE_CURRENT_SOURCE_DIR}/license
     ${CMAKE_CURRENT_SOURCE_DIR}/Eigen
     ${CMAKE_CURRENT_SOURCE_DIR}/io
     )

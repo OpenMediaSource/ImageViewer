@@ -185,6 +185,8 @@ void GlRestoreResetConfig(void)
 
 bool GlRestoreIsAvailable(void)
 {
+    if (!GlGpuEnabled())
+        return false;
     const char* const required[] = {
         kClampShader,
         kCnnMShader, kCnnLShader, kCnnVlShader,
@@ -208,6 +210,10 @@ const char* GlRestoreLastError(void)
 int GlRestore(const unsigned char* src, int width, int height,
               unsigned char* dst)
 {
+    if (!GlGpuEnabled()) {
+        SetError("GPU acceleration is disabled");
+        return -1;
+    }
     if (src == nullptr || dst == nullptr || width <= 0 || height <= 0) {
         SetError("invalid restore arguments");
         return -1;

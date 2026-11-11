@@ -39,6 +39,7 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/common)
 include_directories(${ImageViewLibDir}/image)
 include_directories(${ImageViewLibDir}/utils)
 include_directories(${ImageViewLibDir}/common)
+include_directories(${ImageViewLibDir}/license)
 include_directories(${ImageViewLibDir})
 link_directories(${ImageViewLibDir})
 

@@ -241,6 +241,7 @@ outfile=output.rgb
 - `scale` / `rotate`：先由 GPU 把源格式转成 RGBA，再在 RGBA 上执行缩放/旋转，最后转回原格式；失败同样自动回退 CPU。
 - GPU 路径使用无头 OpenGL 上下文（`GlInitHeadless`），不需要可见窗口；在无 GPU/驱动不可用的环境会打印提示并回退。
 - `imgproc` 没有 `--hw`，始终走 CPU。
+- 版本限制：`--hw` 仅专业版生效。基础版会打印「GPU acceleration requires the Pro edition; falling back to CPU.」并自动回退 CPU，不会报错退出。详见 [基础版/专业版与离线授权说明](edition-guide.md)。
 
 ---
 

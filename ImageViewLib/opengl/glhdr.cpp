@@ -1,4 +1,5 @@
 #include "glhdr.h"
+#include "glbackend.h"
 #include "glformattrans.h"
 #include "glheadless.h"
 #include "glrender.h"
@@ -165,6 +166,8 @@ void GlHdrResetConfig(void)
 
 bool GlHdrIsAvailable(void)
 {
+    if (!GlGpuEnabled())
+        return false;
     if (!EnsureAvailable()) {
         return false;
     }
@@ -190,6 +193,10 @@ size_t GlHdrConvertOutputSize(int width, int height)
 int GlHdrConvert(const unsigned char* src, int srcFormat,
                  int width, int height, unsigned char* dst)
 {
+    if (!GlGpuEnabled()) {
+        SetError("GPU acceleration is disabled");
+        return -1;
+    }
     if (src == nullptr || dst == nullptr || width <= 0 || height <= 0) {
         SetError("invalid HDR conversion arguments");
         return -1;

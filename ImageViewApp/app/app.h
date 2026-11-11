@@ -65,6 +65,10 @@ namespace Application
         AppTheme theme = THEME_DARK;
         bool showStyleEditor = false;
         bool showAbout = false;
+        // Edition state (Basic by default). Set during Initialize() from the
+        // offline license and refreshed after activation.
+        bool isPro = false;
+        bool showActivation = false;
         // Other data
         float showFontSize;
         bool disableSections = false;

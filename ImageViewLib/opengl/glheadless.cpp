@@ -1,4 +1,5 @@
 #include "glheadless.h"
+#include "glbackend.h"
 #include "gl_debug.h"
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
@@ -25,6 +26,8 @@ static void glfw_error_callback(int error, const char* description) {
 }
 
 int GlInitHeadless() {
+    if (!GlGpuEnabled())
+        return 1;
     std::lock_guard<std::mutex> lock(g_contextMutex);
     if (g_initialized)
         return 0;
@@ -126,6 +129,8 @@ bool GlHasHeadlessContext() {
 }
 
 bool GlMakeHeadlessCurrent() {
+    if (!GlGpuEnabled())
+        return false;
     g_contextUseMutex.lock();
     std::lock_guard<std::mutex> lock(g_contextMutex);
     if (!g_initialized || !g_window) {

@@ -12,6 +12,7 @@ include_directories(${ImageViewLibDir}/process)
 include_directories(${ImageViewLibDir}/io)
 include_directories(${ImageViewLibDir}/io/stb)
 include_directories(${ImageViewLibDir}/common)
+include_directories(${ImageViewLibDir}/license)
 include_directories(${ImageViewLibDir})
 link_directories(${ImageViewLibDir})
 

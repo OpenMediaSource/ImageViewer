@@ -141,6 +141,8 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "image_gl.h"
 #include "image_loader.h"
 #include "glheadless.h"
+#include "glbackend.h"
+#include "edition.h"
 
 #include "image.h"
 #include "imageformat.h"
@@ -739,6 +741,25 @@ namespace Application
             IMGUI_APP_MARKER("Tools/About Dear ImGui");
             ImGui::Text("Dear ImGui %s (%d)", IMGUI_VERSION, IMGUI_VERSION_NUM);
 
+            {
+                const Edition::Info& editionInfo = Edition::Get();
+                ImGui::Separator();
+                ImGui::Text(_T("ImageViewer Edition: %s"),
+                            editionInfo.level == Edition::Level::Pro
+                                ? _T("Pro") : _T("Basic"));
+                if (editionInfo.level == Edition::Level::Pro)
+                {
+                    if (!editionInfo.licensee.empty())
+                        ImGui::Text(_T("Licensed to: %s"), editionInfo.licensee.c_str());
+                    if (!editionInfo.expires.empty())
+                        ImGui::Text(_T("License expires: %s"), editionInfo.expires.c_str());
+                }
+                else if (!editionInfo.error.empty())
+                {
+                    ImGui::TextDisabled(_T("License: %s"), editionInfo.error.c_str());
+                }
+                ImGui::Separator();
+            }
             ImGui::TextLinkOpenURL("Homepage", "https://github.com/ocornut/imgui");
             ImGui::SameLine();
             ImGui::TextLinkOpenURL("FAQ", "https://github.com/ocornut/imgui/blob/master/docs/FAQ.md");
@@ -948,6 +969,80 @@ namespace Application
         }
     }
 
+    static void RenderActivationWindow(AppContext* appCtx)
+    {
+        if (!appCtx->showActivation)
+            return;
+        if (!ImGui::Begin(_T("License / Activate Pro"), &appCtx->showActivation,
+                          ImGuiWindowFlags_AlwaysAutoResize))
+        {
+            ImGui::End();
+            return;
+        }
+
+        const Edition::Info& info = Edition::Get();
+        ImGui::Text(_T("Edition: %s"), appCtx->isPro ? _T("Pro") : _T("Basic"));
+        if (appCtx->isPro)
+        {
+            if (!info.licensee.empty())
+                ImGui::Text(_T("Licensed to: %s"), info.licensee.c_str());
+            if (!info.expires.empty())
+                ImGui::Text(_T("Expires: %s"), info.expires.c_str());
+            ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f),
+                               _T("Pro features are unlocked."));
+        }
+        else
+        {
+            if (!info.error.empty())
+                ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.2f, 1.0f),
+                                   _T("License: %s"), info.error.c_str());
+            else
+                ImGui::TextDisabled(_T("No Pro license installed."));
+        }
+
+        ImGui::Separator();
+        ImGui::TextWrapped(_T("Paste your activation code below. Activation is offline and does not require a network connection."));
+        static char codeBuf[2048] = {};
+        ImGui::InputTextMultiline("##activationCode", codeBuf, sizeof(codeBuf),
+                                  ImVec2(-1.0f, ImGui::GetTextLineHeight() * 5.0f));
+        if (ImGui::Button(_T("Activate"), ImVec2(140.0f, 0.0f)))
+        {
+            if (Edition::Activate(codeBuf))
+            {
+                appCtx->isPro = true;
+                ImageGL::SetGpuEnabled(true);
+                // The headless context is created on the main thread at
+                // startup only for Pro. When a Basic session is upgraded in
+                // place, create it here (still on the UI thread) so the GPU
+                // workers can bind to it.
+                if (ImageGL::GlInitHeadless() != 0)
+                {
+                    LOGE("headless OpenGL context init failed after activation; "
+                         "GPU operations will be unavailable\n");
+                }
+                AppNoticeMessage(_T("Activated"),
+                    _T("Pro edition activated. GPU acceleration is now available."),
+                    ImGuiToastType_Success, 4000);
+            }
+            else
+            {
+                const std::string error = Edition::Get().error;
+                char message[512];
+                snprintf(message, sizeof(message), _T("Activation failed: %s"),
+                         error.empty() ? _T("invalid license") : error.c_str());
+                AppNoticeMessage(_T("Activation Failed"), message,
+                    ImGuiToastType_Error, 5000);
+            }
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(_T("Copy Machine ID"), ImVec2(160.0f, 0.0f)))
+            ImGui::SetClipboardText(Edition::CurrentMachineId().c_str());
+        ImGui::SameLine();
+        ImGui::TextDisabled(_T("Machine ID: %s"),
+                            Edition::CurrentMachineId().c_str());
+        ImGui::End();
+    }
+
     static void RenderPerfWindow(bool* openFlag)
     {
         if (!ImGui::Begin(_T("Perf Stats"), openFlag))
@@ -1004,6 +1099,40 @@ namespace Application
             ImGui::EndTable();
         }
         ImGui::End();
+    }
+
+    // ---- Edition / license helpers ----
+    static bool ModeRequiresPro(AppMode mode)
+    {
+        switch (mode)
+        {
+        case MODE_BATCH_FMTTRANS:
+        case MODE_BATCH_SCALE:
+        case MODE_SUPER_RES:
+        case MODE_RESTORE:
+        case MODE_HDR:
+            return true;
+        default:
+            return false;
+        }
+    }
+
+    static void ShowProUpgradeNotice()
+    {
+        AppNoticeMessage(_T("Pro Edition Required"),
+            _T("This feature is available in the Pro edition. Open Help > License / Activate Pro to upgrade."),
+            ImGuiToastType_Warning, 4000);
+    }
+
+    static bool TrySetMode(AppContext* appCtx, AppMode mode)
+    {
+        if (ModeRequiresPro(mode) && !appCtx->isPro)
+        {
+            ShowProUpgradeNotice();
+            return false;
+        }
+        appCtx->currentMode = mode;
+        return true;
     }
 
     static void RenderWindowMenuBar(AppContext* appCtx)
@@ -1136,34 +1265,50 @@ namespace Application
                 bool isViewer = (appCtx->currentMode == MODE_VIEWER);
                 bool isCompare = (appCtx->currentMode == MODE_COMPARE);
                 if (ImGui::MenuItem(_T("Viewer Mode"), "", &isViewer))
-                    appCtx->currentMode = MODE_VIEWER;
+                    TrySetMode(appCtx, MODE_VIEWER);
                 if (ImGui::MenuItem(_T("Compare Mode"), "", &isCompare))
-                    appCtx->currentMode = MODE_COMPARE;
+                    TrySetMode(appCtx, MODE_COMPARE);
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu(_T("Batch")))
             {
                 IMGUI_APP_MARKER("Menu/Batch");
+                ImGui::BeginDisabled(!appCtx->isPro);
                 bool isFmt = (appCtx->currentMode == MODE_BATCH_FMTTRANS);
                 bool isScale = (appCtx->currentMode == MODE_BATCH_SCALE);
                 if (ImGui::MenuItem(_T("Batch Format Trans"), "", &isFmt))
-                    appCtx->currentMode = MODE_BATCH_FMTTRANS;
+                    TrySetMode(appCtx, MODE_BATCH_FMTTRANS);
                 if (ImGui::MenuItem(_T("Batch Scale"), "", &isScale))
-                    appCtx->currentMode = MODE_BATCH_SCALE;
+                    TrySetMode(appCtx, MODE_BATCH_SCALE);
+                ImGui::EndDisabled();
+                if (!appCtx->isPro)
+                {
+                    ImGui::Separator();
+                    if (ImGui::MenuItem(_T("Upgrade to Pro...")))
+                        appCtx->showActivation = true;
+                }
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu(_T("Image Accelerate")))
             {
                 IMGUI_APP_MARKER("Menu/Image Accelerate");
+                ImGui::BeginDisabled(!appCtx->isPro);
                 bool isSuperRes = (appCtx->currentMode == MODE_SUPER_RES);
                 if (ImGui::MenuItem(_T("Upscale to 4K"), "", &isSuperRes))
-                    appCtx->currentMode = MODE_SUPER_RES;
+                    TrySetMode(appCtx, MODE_SUPER_RES);
                 bool isRestore = (appCtx->currentMode == MODE_RESTORE);
                 if (ImGui::MenuItem(_T("Restore"), "", &isRestore))
-                    appCtx->currentMode = MODE_RESTORE;
+                    TrySetMode(appCtx, MODE_RESTORE);
                 bool isHdr = (appCtx->currentMode == MODE_HDR);
                 if (ImGui::MenuItem(_T("SDR to HDR"), "", &isHdr))
-                    appCtx->currentMode = MODE_HDR;
+                    TrySetMode(appCtx, MODE_HDR);
+                ImGui::EndDisabled();
+                if (!appCtx->isPro)
+                {
+                    ImGui::Separator();
+                    if (ImGui::MenuItem(_T("Upgrade to Pro...")))
+                        appCtx->showActivation = true;
+                }
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu(_T("Tools")))
@@ -1200,6 +1345,8 @@ namespace Application
             {
                 IMGUI_APP_MARKER("Help");
                 ImGui::MenuItem(_T("About ImageViewer"), NULL, &appCtx->showAbout);
+                if (ImGui::MenuItem(_T("License / Activate Pro")))
+                    appCtx->showActivation = true;
                 ImGui::EndMenu();
             }
 
@@ -3451,6 +3598,14 @@ namespace Application
         appContext.showFontSize = DEFAULT_FONT_SIZE;
         LoadConfig(&appContext);
         ApplyTheme(appContext.theme);
+
+        // Resolve the edition from the offline license before touching the
+        // GPU. Basic mode keeps the GPU switch off so every acceleration path
+        // (including the implicit >1080p conversion) stays on the CPU.
+        Edition::Initialize();
+        appContext.isPro = Edition::IsPro();
+        ImageGL::SetGpuEnabled(appContext.isPro);
+
         appContext.imageBits.reset();
         memset(appContext.imageContext, 0, sizeof(appContext.imageContext));
         appContext.supportedFormats.reserve(256);
@@ -3463,7 +3618,7 @@ namespace Application
         // created lazily on such a short-lived thread makes every later
         // wglMakeCurrent fail with WGL error 200. The main thread outlives
         // the app, so the headless window must live here.
-        if (ImageGL::GlInitHeadless() != 0)
+        if (appContext.isPro && ImageGL::GlInitHeadless() != 0)
         {
             LOGE("headless OpenGL context init failed; GPU image "
                  "operations (Anime4K restore/upscale, GPU convert) will be "
@@ -3496,9 +3651,19 @@ namespace Application
         }
 
         RenderWindowMenuBar(&appContext);
+
+        // Defense in depth: the menu already blocks Pro modes, but a stale
+        // mode restored from state must never enter a Pro-only panel.
+        if (!appContext.isPro && ModeRequiresPro(appContext.currentMode))
+        {
+            appContext.currentMode = MODE_VIEWER;
+            ShowProUpgradeNotice();
+        }
+
         if (appContext.showAbout) { RenderAboutWindow(&appContext.showAbout); }
         if (appContext.showPerf) { RenderPerfWindow(&appContext.showPerf); }
         if (appContext.showAppColorPicker) { RenderColorPicker(&appContext.showAppColorPicker); }
+        RenderActivationWindow(&appContext);
 
         if (appContext.currentMode == MODE_BATCH_FMTTRANS)
         {

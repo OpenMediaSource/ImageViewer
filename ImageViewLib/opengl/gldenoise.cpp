@@ -166,6 +166,8 @@ void GlDenoiseResetConfig(void)
 
 bool GlDenoiseIsAvailable(void)
 {
+    if (!GlGpuEnabled())
+        return false;
     const char* const required[] = { kMedianShader, kMeanShader, kModeShader };
     for (const char* shader : required) {
         if (!Anime4KPipeline::HasShader(shader)) {
@@ -185,6 +187,10 @@ const char* GlDenoiseLastError(void)
 int GlDenoise(const unsigned char* src, int width, int height,
               unsigned char* dst)
 {
+    if (!GlGpuEnabled()) {
+        SetError("GPU acceleration is disabled");
+        return -1;
+    }
     if (src == nullptr || dst == nullptr || width <= 0 || height <= 0) {
         SetError("invalid denoise arguments");
         return -1;

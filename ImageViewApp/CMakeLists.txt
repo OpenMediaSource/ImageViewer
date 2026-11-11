@@ -45,6 +45,7 @@ include_directories(${ImageViewLibDir}/utils)
 include_directories(${ImageViewLibDir}/process)
 include_directories(${ImageViewLibDir}/io)
 include_directories(${ImageViewLibDir}/common)
+include_directories(${ImageViewLibDir}/license)
 include_directories(${ImageViewLibDir})
 # Public ImageGL headers (glscale.h etc.) for the Super Resolution mode
 include_directories(${ImageViewLibDir}/opengl)

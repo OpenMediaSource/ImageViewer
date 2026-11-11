@@ -1,4 +1,5 @@
 #include "glformattrans.h"
+#include "glbackend.h"
 #include "glheadless.h"
 #include "glrender.h"
 #include "gputimer.h"
@@ -924,6 +925,8 @@ size_t GlFormatConvertOutputSize(int width, int height, int dstFormat)
 
 bool GlFormatConvertSupported(int srcFormat, int dstFormat)
 {
+    if (!GlGpuEnabled())
+        return false;
     if (dstFormat == IMAGE_FORMAT_NV12 || dstFormat == IMAGE_FORMAT_P010 ||
         dstFormat == IMAGE_FORMAT_YUY2) {
         return srcFormat == IMAGE_FORMAT_RGBA ||
@@ -938,6 +941,10 @@ int GlFormatConvert(const unsigned char* src, int srcFormat,
                     int width, int height,
                     unsigned char* dst, int dstFormat)
 {
+    if (!GlGpuEnabled()) {
+        g_formatLastError = "GPU acceleration is disabled";
+        return -1;
+    }
     if (src == nullptr || dst == nullptr || width <= 0 || height <= 0) {
         g_formatLastError = "invalid format conversion arguments";
         return -1;

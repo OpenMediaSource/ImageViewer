@@ -209,6 +209,8 @@ void GlScaleResetConfig(void)
 
 bool GlScaleIsAvailable(void)
 {
+    if (!GlGpuEnabled())
+        return false;
     EnsureShutdownHook();
     if (!Anime4KPipeline::IsAvailable()) {
         CopyPipelineError();
@@ -226,6 +228,10 @@ const char* GlScaleLastError(void)
 int GlScale(const unsigned char* src, int srcW, int srcH,
             unsigned char* dst, int dstW, int dstH)
 {
+    if (!GlGpuEnabled()) {
+        SetError("GPU acceleration is disabled");
+        return -1;
+    }
     EnsureShutdownHook();
     GlLog("[Scale] GlScale src=%p %dx%d dst=%p %dx%d\n",
           static_cast<const void*>(src), srcW, srcH,

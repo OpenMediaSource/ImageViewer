@@ -463,7 +463,8 @@ namespace Image
         // it has a shader for into RGBA/RGB24, plus RGBA/RGB24 encoders for
         // NV12/P010/YUY2 destinations.
         static constexpr long long k1080pThreshold = 1920LL * 1080;
-        if (static_cast<long long>(width) * height > k1080pThreshold &&
+        if (ImageGL::GlGpuEnabled() &&
+            static_cast<long long>(width) * height > k1080pThreshold &&
             ImageGL::GlFormatConvertSupported(srcFormat, dstFormat))
         {
             ImageUtils::ScopedTimer gpu("convert.gpu");
@@ -544,7 +545,7 @@ namespace Image
     int ImScale(int srcW, int srcH, unsigned char* src, int dstW, int dstH, int format, unsigned char* dst)
     {
         ImageUtils::ScopedTimer total("scale.total");
-        if (format == IMAGE_FORMAT_RGBA)
+        if (format == IMAGE_FORMAT_RGBA && ImageGL::GlGpuEnabled())
         {
             ImageUtils::ScopedTimer gpu("scale.gpu");
             if (ImageGL::GlScale(src, srcW, srcH, dst, dstW, dstH) == 0)
@@ -605,7 +606,8 @@ namespace Image
         // equivalent, so legacy gaussian stays CPU-only.
         static constexpr long long k1080pThreshold = 1920LL * 1080;
         ImageGL::GlDenoiseMode gpuMode = ImageGL::GL_DENOISE_OFF;
-        if (format == IMAGE_FORMAT_RGBA &&
+        if (ImageGL::GlGpuEnabled() &&
+            format == IMAGE_FORMAT_RGBA &&
             static_cast<long long>(width) * height > k1080pThreshold)
         {
             if (options.algorithm == ImageProcess::DenoiseAlgorithm::Average)

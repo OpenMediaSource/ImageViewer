@@ -16,6 +16,7 @@
 #include "glheadless.h"
 #include "glformattrans.h"
 #include "perfstat.h"
+#include "edition_cli.h"
 
 using namespace std;
 
@@ -146,7 +147,14 @@ static MainContext* processCmdline(int argc, char* argv[])
 int main(int argc, char** argv)
 {
     ImageUtils::PerfInitFromEnv();
+    EditionCli::Initialize();
     MainContext* ctx = processCmdline(argc, argv);
+
+    if (ctx->hw && !EditionCli::IsPro())
+    {
+        printf("GPU acceleration requires the Pro edition; falling back to CPU.\n");
+        ctx->hw = false;
+    }
 
     if (ctx->perf)
         ImageUtils::PerfSetEnabled(1);

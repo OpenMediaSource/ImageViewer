@@ -258,6 +258,8 @@ void GlVideoPostProcessResetConfig(void)
 
 bool GlVideoPostProcessIsAvailable(void)
 {
+    if (!GlGpuEnabled())
+        return false;
     for (const char* shader : kDenoiseShaders) {
         if (!Anime4KPipeline::HasShader(shader)) {
             SetError(std::string("missing denoise shader: ") + shader);
@@ -289,6 +291,10 @@ const char* GlVideoPostProcessLastError(void)
 int GlVideoPostProcess(const unsigned char* src, int width, int height,
                        unsigned char* dst)
 {
+    if (!GlGpuEnabled()) {
+        SetError("GPU acceleration is disabled");
+        return -1;
+    }
     if (src == nullptr || dst == nullptr || width <= 0 || height <= 0) {
         SetError("invalid video post-process arguments");
         return -1;
