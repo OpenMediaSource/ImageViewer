@@ -1,6 +1,8 @@
 # ImageViewUtils 命令行工具使用说明
 
-ImageViewUtils 是基于 ImageViewLib 的命令行工具集，用于在无 GUI 环境下完成图像格式转换、缩放、旋转和常见图片处理，适合脚本与自动化流水线。
+ImageViewUtils 是基于 ImageViewLib 的命令行工具集，用于在无 GUI 环境下完成图像格式转换、缩放、旋转和常见图片处理，适合脚本与自动化流水线。它不是交互式图像查看器。
+
+支持格式取决于 ImageViewLib 的构建配置。ImageViewLib 覆盖 YUV、RGB、GRAY、BAYER 系列原始像素格式，以及 PNG、JPEG、BMP、TIFF 等常规图片格式；具体子命令可接受的输入以本文参数说明和各工具帮助为准。
 
 ---
 

@@ -40,7 +40,7 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 
 基于 **Dear ImGui** + **OpenGL**（GLAD + GLFW）的跨平台桌面图像查看器，提供查看、对比、批量格式转换、批量缩放、超分（Anime4K 4K）、修复（Anime4K Restore）和 SDR 转 HDR 七种模式，支持多窗口、异步加载、缩放/平移、像素探针、十六进制查看和中英文界面。
 
-完整菜单、操作流程、快捷键和常见问题见 [ImageViewer 用户使用说明书](doc/imageviewer-app-manual.md)。
+完整安装、操作流程、快捷键和常见问题见 [ImageViewer 用户手册](doc/imageviewer-user-manual.md)。
 
 ### ImageViewLib — 图像处理核心库
 
@@ -82,9 +82,10 @@ ImageViewer 使用单一安装包，通过离线激活码切换版本。基础�
 
 | 文档 | 内容 |
 |------|------|
+| [ImageViewer 用户手册（GUI + 命令行）](doc/imageviewer-user-manual.md) | 安装启动、查看/对比/单图/批量/图像加速、授权、CLI、快捷键、FAQ |
 | [编译指南](doc/build-guide.md) | 构建系统概览、各平台编译、可选功能、单元测试与绿色包打包 |
 | [基础版/专业版与离线授权说明](doc/edition-guide.md) | 版本功能对照、离线激活、许可证格式、GPU 策略 |
-| [ImageViewer 用户使用说明书](doc/imageviewer-app-manual.md) | GUI 七种模式、菜单、查看/对比/批量/图像加速、快捷键、FAQ |
+| [ImageViewer GUI 功能说明](doc/imageviewer-app-manual.md) | GUI 七种模式、菜单、查看/对比/批量/图像加速、快捷键（部分内容可能滞后） |
 | [ImageViewLib 公开 API 使用说明](doc/imageviewlib-api.md) | `Mat`、格式体系、读写、转换、处理、GPU、日志与性能统计 |
 | [ImageViewUtils 命令行工具使用说明](doc/imageviewutils-guide.md) | formattrans/scale/rotate/imgproc 参数、示例、INI 配置与色彩矩阵 |
 | [ImageViewTest 单元测试说明](doc/imageviewtest-guide.md) | 测试结构、构建、CTest、过滤与覆盖范围 |
@@ -98,7 +99,7 @@ ImageViewer 使用单一安装包，通过离线激活码切换版本。基础�
 
 支持 PNG、JPEG、BMP、GIF、TIFF、WebP、PPM/PGM/PBM、XBM/XPM、QOI、ICO/CUR、ICNS、DDS、KTX、HEIF/AVIF（可选）、Camera RAW（可选）等文件格式，以及 RGB、YUV、GRAY、BAYER 系列原始像素格式。实际可读/可写能力取决于编译时启用的第三方库。
 
-格式枚举、读写能力查询、转换接口和完整格式说明请参见 [ImageViewLib 公开 API 使用说明](doc/imageviewlib-api.md)；GUI 中的格式选择、原始像素手动设置和批量处理请参见 [ImageViewer 用户使用说明书](doc/imageviewer-app-manual.md)。
+格式枚举、读写能力查询、转换接口和完整格式说明请参见 [ImageViewLib 公开 API 使用说明](doc/imageviewlib-api.md)；GUI 中的格式选择、原始像素手动设置和批量处理请参见 [ImageViewer 用户手册](doc/imageviewer-user-manual.md)。
 
 ---
 
@@ -280,7 +281,7 @@ cmake --build build --parallel 8
 
 ## 使用说明
 
-- GUI 图像查看器：菜单、查看/对比/批量转换/批量缩放/超分与快捷键见 [ImageViewer 用户使用说明书](doc/imageviewer-app-manual.md)。
+- GUI 与命令行：查看/对比/单图/批量/图像加速、授权、CLI 参数与快捷键见 [ImageViewer 用户手册](doc/imageviewer-user-manual.md)。
 - 命令行工具：`formattrans`、`scale`、`rotate`、`imgproc` 的参数与示例见 [ImageViewUtils 命令行工具使用说明](doc/imageviewutils-guide.md)。
 - 单元测试：构建、CTest、过滤与覆盖范围见 [ImageViewTest 单元测试说明](doc/imageviewtest-guide.md)。
 

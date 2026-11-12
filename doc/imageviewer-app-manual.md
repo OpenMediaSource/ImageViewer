@@ -1,5 +1,7 @@
 # ImageViewer 用户使用说明书
 
+> 提示：完整且与当前版本同步的用户手册见 [imageviewer-user-manual.md](imageviewer-user-manual.md)。本文部分内容可能尚未覆盖最新功能。
+
 > 适用程序：ImageViewApp（ImageViewer 图形界面）
 > 适用版本：1.0.0（master 分支当前实现）
 > 文档性质：面向最终用户的操作说明，内容以源码实际行为为准。
