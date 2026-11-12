@@ -31,9 +31,16 @@ namespace Format
 #define CAP_WEBP (FORMAT_CAP_NONE)
 #endif
 #ifdef HAS_LIBHEIF
-#define CAP_HEIF (FORMAT_CAP_READ | FORMAT_CAP_WRITE)
+#define CAP_HEIF_READ (FORMAT_CAP_READ)
 #else
-#define CAP_HEIF (FORMAT_CAP_NONE)
+#define CAP_HEIF_READ (FORMAT_CAP_NONE)
+#endif
+// HEIC writing needs an HEVC encoder; the bundled libheif only decodes HEVC.
+#define CAP_HEIF (CAP_HEIF_READ)
+#if defined(HAS_LIBHEIF) && defined(HAS_AVIF_ENCODER)
+#define CAP_AVIF (CAP_HEIF_READ | FORMAT_CAP_WRITE)
+#else
+#define CAP_AVIF (CAP_HEIF_READ)
 #endif
 #ifdef HAS_LIBRAW
 #define CAP_RAW (FORMAT_CAP_READ)
@@ -54,10 +61,9 @@ namespace Format
 		{"TIFF", {IMAGE_FORMAT_TIFF,-1,8,1, {"tif", "tiff"}}},
 		{"WEBP", {IMAGE_FORMAT_WEBP,-1,8,1, {"webp"}, CAP_WEBP}},
 		{"HEIF", {IMAGE_FORMAT_HEIF,-1,8,1, {"heif", "heic", "hif"}, CAP_HEIF}},
-		{"AVIF", {IMAGE_FORMAT_AVIF,-1,8,1, {"avif"}, CAP_HEIF}},
+		{"AVIF", {IMAGE_FORMAT_AVIF,-1,8,1, {"avif"}, CAP_AVIF}},
 		{"RAW", {IMAGE_FORMAT_RAW,-1,8,1, {"raw", "arw", "cr2", "cr3", "dng", "nef", "orf", "rw2", "srw", "pef", "raf", "crw"}, CAP_RAW}},
-		// Decode-only formats (no encoder in the library yet).
-		{"QOI", {IMAGE_FORMAT_QOI,-1,8,1, {"qoi"}, FORMAT_CAP_READ}},
+		{"QOI", {IMAGE_FORMAT_QOI,-1,8,1, {"qoi"}, FORMAT_CAP_READ | FORMAT_CAP_WRITE}},
 		{"ICO", {IMAGE_FORMAT_ICO,-1,8,1, {"ico", "cur"}, FORMAT_CAP_READ}},
 		{"ICNS", {IMAGE_FORMAT_ICNS,-1,8,1, {"icns"}, FORMAT_CAP_READ}},
 		{"DDS", {IMAGE_FORMAT_DDS,-1,8,1, {"dds"}, FORMAT_CAP_READ}},
@@ -66,6 +72,9 @@ namespace Format
 		{"HDR", {IMAGE_FORMAT_HDR,-1,8,1, {"hdr"}, FORMAT_CAP_READ}},
 		// XML vector graphics, rasterized by nanosvg at decode time.
 		{"SVG", {IMAGE_FORMAT_SVG,-1,8,1, {"svg"}, FORMAT_CAP_READ}},
+		{"TGA", {IMAGE_FORMAT_TGA,-1,8,1, {"tga"}}},
+		// Photoshop composite view only; layers/masks are not preserved.
+		{"PSD", {IMAGE_FORMAT_PSD,-1,8,1, {"psd"}, FORMAT_CAP_READ}},
 		// YUV series
 		/*
 		YUV,AYUV,444P,YV24,YV32,Y410,Y416,YUY2

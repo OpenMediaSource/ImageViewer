@@ -5,10 +5,9 @@
 #include "imagebuffer.h"
 
 // ============================================================================
-// QOI (Quite OK Image) I/O 鈥?native decoder.
+// QOI (Quite OK Image) I/O �?native decoder and encoder.
 //
 // QOI is a lossless 8-bit RGB/RGBA format (https://qoiformat.org/).
-// This module implements the decoder; encoding is not exposed yet.
 // ============================================================================
 
 /**
@@ -22,5 +21,18 @@
  * @return IMAGE_ERROR_OK on success, negative error code on failure.
  */
 int QoiRead(const char* filename, Image::ImageBuffer& out);
+
+/**
+ * @brief Encode 8-bit RGB/RGBA pixels to a QOI file.
+ *
+ * @param filename  Path to the output QOI file.
+ * @param width     Image width in pixels.
+ * @param height    Image height in pixels.
+ * @param channels  3 for RGB, 4 for RGBA.
+ * @param data      Tightly packed row-major interleaved pixels.
+ * @return IMAGE_ERROR_OK on success, negative error code on failure.
+ */
+int QoiWrite(const char* filename, int width, int height,
+             int channels, const unsigned char* data);
 
 #endif

@@ -43,6 +43,8 @@ namespace Format
         IMAGE_FORMAT_KTX,
         IMAGE_FORMAT_HDR,
         IMAGE_FORMAT_SVG,
+        IMAGE_FORMAT_TGA,
+        IMAGE_FORMAT_PSD,
         IMAGE_FORMAT_NORMAL_MAX,
         // YUV444 series
         IMAGE_FORMAT_YUV,

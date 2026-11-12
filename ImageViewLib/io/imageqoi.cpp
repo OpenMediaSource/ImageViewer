@@ -145,3 +145,126 @@ int QoiRead(const char* filename, Image::ImageBuffer& out)
     out = std::move(buf);
     return IMAGE_ERROR_OK;
 }
+
+int QoiWrite(const char* filename, int width, int height,
+             int channels, const unsigned char* data)
+{
+    if (!filename || !data) {
+        LOGE("QoiWrite: null parameter");
+        return IMAGE_ERROR_NULL_POINTER;
+    }
+    if (width <= 0 || height <= 0) {
+        LOGE("QoiWrite: invalid size %dx%d", width, height);
+        return IMAGE_ERROR_INVALID_SIZE;
+    }
+    if (channels != 3 && channels != 4) {
+        LOGE("QoiWrite: unsupported channel count %d", channels);
+        return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+    }
+
+    const uint64_t pixelCount =
+        static_cast<uint64_t>(width) * static_cast<uint64_t>(height);
+    if (pixelCount == 0 ||
+        pixelCount > (static_cast<uint64_t>(SIZE_MAX) - 64) /
+                     static_cast<uint64_t>(channels + 1)) {
+        LOGE("QoiWrite: image too large %dx%d", width, height);
+        return IMAGE_ERROR_INVALID_SIZE;
+    }
+
+    std::vector<unsigned char> out;
+    out.reserve(kQoiHeaderSize +
+                static_cast<size_t>(pixelCount) * (channels + 1) + 8);
+
+    out.push_back('q'); out.push_back('o'); out.push_back('i'); out.push_back('f');
+    const auto pushU32BE = [&out](uint32_t value) {
+        out.push_back(static_cast<unsigned char>((value >> 24) & 0xFF));
+        out.push_back(static_cast<unsigned char>((value >> 16) & 0xFF));
+        out.push_back(static_cast<unsigned char>((value >> 8) & 0xFF));
+        out.push_back(static_cast<unsigned char>(value & 0xFF));
+    };
+    pushU32BE(static_cast<uint32_t>(width));
+    pushU32BE(static_cast<uint32_t>(height));
+    out.push_back(static_cast<unsigned char>(channels));
+    out.push_back(0); // sRGB with linear alpha
+
+    unsigned char index[64][4];
+    memset(index, 0, sizeof(index));
+    unsigned char prev[4] = { 0, 0, 0, 255 };
+    int run = 0;
+
+    const unsigned char* p = data;
+    for (uint64_t i = 0; i < pixelCount; ++i, p += channels) {
+        unsigned char px[4] = { p[0], p[1], p[2], 255 };
+        if (channels == 4)
+            px[3] = p[3];
+
+        if (memcmp(px, prev, 4) == 0) {
+            ++run;
+            if (run == 62 || i + 1 == pixelCount) {
+                out.push_back(static_cast<unsigned char>(0xC0 | (run - 1)));
+                run = 0;
+            }
+            const int hi = QoiHash(px[0], px[1], px[2], px[3]);
+            memcpy(index[hi], px, 4);
+            continue;
+        }
+
+        if (run > 0) {
+            out.push_back(static_cast<unsigned char>(0xC0 | (run - 1)));
+            run = 0;
+        }
+
+        const int hi = QoiHash(px[0], px[1], px[2], px[3]);
+        if (memcmp(index[hi], px, 4) == 0) {
+            out.push_back(static_cast<unsigned char>(hi));
+        } else {
+            const int dr = static_cast<int>(px[0]) - static_cast<int>(prev[0]);
+            const int dg = static_cast<int>(px[1]) - static_cast<int>(prev[1]);
+            const int db = static_cast<int>(px[2]) - static_cast<int>(prev[2]);
+            const bool sameAlpha = (px[3] == prev[3]);
+
+            if (sameAlpha && dr >= -2 && dr <= 1 &&
+                dg >= -2 && dg <= 1 && db >= -2 && db <= 1) {
+                out.push_back(static_cast<unsigned char>(
+                    0x40 | ((dr + 2) << 4) | ((dg + 2) << 2) | (db + 2)));
+            } else if (sameAlpha && dg >= -32 && dg <= 31 &&
+                       dr - dg >= -8 && dr - dg <= 7 &&
+                       db - dg >= -8 && db - dg <= 7) {
+                out.push_back(static_cast<unsigned char>(0x80 | (dg + 32)));
+                out.push_back(static_cast<unsigned char>(
+                    ((dr - dg + 8) << 4) | (db - dg + 8)));
+            } else if (channels == 4) {
+                out.push_back(0xFF);
+                out.push_back(px[0]);
+                out.push_back(px[1]);
+                out.push_back(px[2]);
+                out.push_back(px[3]);
+            } else {
+                out.push_back(0xFE);
+                out.push_back(px[0]);
+                out.push_back(px[1]);
+                out.push_back(px[2]);
+            }
+        }
+
+        memcpy(index[hi], px, 4);
+        memcpy(prev, px, 4);
+    }
+
+    for (int i = 0; i < 7; ++i)
+        out.push_back(0);
+    out.push_back(1);
+
+    FILE* fp = fopen(filename, "wb");
+    if (!fp) {
+        LOGE("QoiWrite: cannot open %s", filename);
+        return IMAGE_ERROR_FILE_OPEN_FAILED;
+    }
+    const size_t written = fwrite(out.data(), 1, out.size(), fp);
+    const int closeRet = fclose(fp);
+    if (written != out.size() || closeRet != 0) {
+        LOGE("QoiWrite: write failed for %s", filename);
+        return IMAGE_ERROR_FILE_WRITE_FAILED;
+    }
+    return IMAGE_ERROR_OK;
+}

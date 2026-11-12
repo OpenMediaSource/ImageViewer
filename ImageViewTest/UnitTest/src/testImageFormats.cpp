@@ -60,6 +60,11 @@ namespace {
         v.push_back(static_cast<unsigned char>(x & 0xFF));
         v.push_back(static_cast<unsigned char>((x >> 8) & 0xFF));
     }
+    void pushU16BE(std::vector<unsigned char>& v, unsigned int x)
+    {
+        v.push_back(static_cast<unsigned char>((x >> 8) & 0xFF));
+        v.push_back(static_cast<unsigned char>(x & 0xFF));
+    }
 
     // 4x3 RGBA test pattern.
     std::vector<unsigned char> makePattern(int w, int h, int ch)
@@ -98,6 +103,53 @@ namespace {
         }
         for (int i = 0; i < 7; ++i) out.push_back(0x00);
         out.push_back(0x01);
+        return out;
+    }
+
+    // Minimal uncompressed true-color TGA (top-left origin, BGR/BGRA payload).
+    std::vector<unsigned char> makeTga(const std::vector<unsigned char>& px,
+                                       int w, int h, int ch)
+    {
+        std::vector<unsigned char> out;
+        out.push_back(0);                       // ID length
+        out.push_back(0);                       // color map type
+        out.push_back(2);                       // uncompressed true-color
+        for (int i = 0; i < 5; ++i) out.push_back(0); // color map spec
+        pushU16LE(out, 0);                      // x origin
+        pushU16LE(out, 0);                      // y origin
+        pushU16LE(out, static_cast<unsigned int>(w));
+        pushU16LE(out, static_cast<unsigned int>(h));
+        out.push_back(static_cast<unsigned char>(ch * 8));
+        out.push_back(static_cast<unsigned char>(ch == 4 ? 0x28 : 0x20));
+        for (int i = 0; i < w * h; ++i) {
+            const unsigned char* p = px.data() + static_cast<size_t>(i) * ch;
+            out.push_back(p[2]); out.push_back(p[1]); out.push_back(p[0]);
+            if (ch == 4) out.push_back(p[3]);
+        }
+        return out;
+    }
+
+    // Minimal 8-bit RGB/RGBA PSD with a raw (uncompressed) composite image.
+    std::vector<unsigned char> makePsd(const std::vector<unsigned char>& px,
+                                       int w, int h, int ch)
+    {
+        std::vector<unsigned char> out;
+        out.push_back('8'); out.push_back('B'); out.push_back('P'); out.push_back('S');
+        pushU16BE(out, 1);                      // version
+        for (int i = 0; i < 6; ++i) out.push_back(0);
+        pushU16BE(out, static_cast<unsigned int>(ch));
+        pushU32BE(out, static_cast<unsigned int>(h));
+        pushU32BE(out, static_cast<unsigned int>(w));
+        pushU16BE(out, 8);                      // bits per channel
+        pushU16BE(out, 3);                      // RGB color mode
+        pushU32BE(out, 0);                      // color mode data length
+        pushU32BE(out, 0);                      // image resources length
+        pushU32BE(out, 0);                      // layer/mask info length
+        pushU16BE(out, 0);                      // raw image data
+        for (int c = 0; c < ch; ++c) {
+            for (int i = 0; i < w * h; ++i)
+                out.push_back(px[static_cast<size_t>(i) * ch + c]);
+        }
         return out;
     }
 
@@ -268,6 +320,65 @@ TEST(ImageFormats, QoiDecode)
     remove("test_fmt.qoi");
 }
 
+TEST(ImageFormats, TgaWriteReadRoundTrip)
+{
+    const int w = 4, h = 3;
+    auto src = makePattern(w, h, 4);
+
+    Image::Mat mat(w, h, Format::IMAGE_FORMAT_RGBA);
+    std::memcpy(mat.Data(), src.data(), src.size());
+    ASSERT_EQ(Image::ImWrite("test_fmt.tga", mat, Format::IMAGE_FORMAT_TGA),
+              IMAGE_ERROR_OK);
+
+    expectReaderDecodes("test_fmt.tga", src, w, h, 4);
+    remove("test_fmt.tga");
+}
+
+TEST(ImageFormats, PsdCompositeDecode)
+{
+    const int w = 4, h = 3;
+    auto src = makePattern(w, h, 4);
+    for (int i = 0; i < w * h; ++i)
+        src[i * 4 + 3] = 255; // stb's PSD loader always returns RGBA
+    writeFile("test_fmt.psd", makePsd(src, w, h, 4));
+
+    expectReaderDecodes("test_fmt.psd", src, w, h, 4);
+    remove("test_fmt.psd");
+}
+
+TEST(ImageFormats, QoiWriteReadRoundTrip)
+{
+    const int w = 4, h = 3;
+    auto src = makePattern(w, h, 4);
+
+    Image::Mat mat(w, h, Format::IMAGE_FORMAT_RGBA);
+    std::memcpy(mat.Data(), src.data(), src.size());
+    ASSERT_EQ(Image::ImWrite("test_fmt_qoi_write.qoi", mat,
+                             Format::IMAGE_FORMAT_QOI),
+              IMAGE_ERROR_OK);
+
+    expectReaderDecodes("test_fmt_qoi_write.qoi", src, w, h, 4);
+    remove("test_fmt_qoi_write.qoi");
+}
+
+TEST(ImageFormats, QoiWriteRgbAndInvalidChannels)
+{
+    const int w = 4, h = 3;
+    auto rgb = makePattern(w, h, 3);
+    ASSERT_EQ(QoiWrite("test_fmt_qoi_rgb.qoi", w, h, 3, rgb.data()),
+              IMAGE_ERROR_OK);
+
+    Image::ImageBuffer buf;
+    ASSERT_EQ(QoiRead("test_fmt_qoi_rgb.qoi", buf), IMAGE_ERROR_OK);
+    ASSERT_TRUE(buf.Valid());
+    EXPECT_EQ(buf.channels, 3);
+    EXPECT_EQ(std::memcmp(buf.data, rgb.data(), rgb.size()), 0);
+    remove("test_fmt_qoi_rgb.qoi");
+
+    EXPECT_EQ(QoiWrite("test_fmt_qoi_bad.qoi", w, h, 1, rgb.data()),
+              IMAGE_ERROR_FORMAT_NOT_SUPPORTED);
+}
+
 TEST(ImageFormats, IcoDib32Decode)
 {
     const int w = 2, h = 2;
@@ -388,7 +499,12 @@ TEST(ImageFormats, FormatCapabilityQuery)
     EXPECT_TRUE(Format::IsFormatWritable(Format::IMAGE_FORMAT_PNG));
 
     EXPECT_TRUE(Format::IsFormatReadable(Format::IMAGE_FORMAT_QOI));
-    EXPECT_FALSE(Format::IsFormatWritable(Format::IMAGE_FORMAT_QOI));
+    EXPECT_TRUE(Format::IsFormatWritable(Format::IMAGE_FORMAT_QOI));
+    EXPECT_TRUE(Format::IsFormatReadable(Format::IMAGE_FORMAT_TGA));
+    EXPECT_TRUE(Format::IsFormatWritable(Format::IMAGE_FORMAT_TGA));
+    EXPECT_TRUE(Format::IsFormatReadable(Format::IMAGE_FORMAT_PSD));
+    EXPECT_FALSE(Format::IsFormatWritable(Format::IMAGE_FORMAT_PSD));
+    EXPECT_FALSE(Format::IsFormatWritable(Format::IMAGE_FORMAT_HEIF));
     EXPECT_TRUE(Format::IsFormatReadable(Format::IMAGE_FORMAT_ICO));
     EXPECT_FALSE(Format::IsFormatWritable(Format::IMAGE_FORMAT_ICO));
     EXPECT_TRUE(Format::IsFormatReadable(Format::IMAGE_FORMAT_ICNS));
@@ -406,12 +522,17 @@ TEST(ImageFormats, FormatCapabilityQuery)
     std::vector<int> writable = Format::QueryWritableFormats();
     std::vector<int> readable = Format::QueryReadableFormats();
 
-    EXPECT_EQ(Format::GetFormatIndexIn(writable, Format::IMAGE_FORMAT_QOI), -1);
+    EXPECT_NE(Format::GetFormatIndexIn(writable, Format::IMAGE_FORMAT_QOI), -1);
+    EXPECT_NE(Format::GetFormatIndexIn(writable, Format::IMAGE_FORMAT_TGA), -1);
+    EXPECT_EQ(Format::GetFormatIndexIn(writable, Format::IMAGE_FORMAT_PSD), -1);
+    EXPECT_EQ(Format::GetFormatIndexIn(writable, Format::IMAGE_FORMAT_HEIF), -1);
     EXPECT_EQ(Format::GetFormatIndexIn(writable, Format::IMAGE_FORMAT_ICO), -1);
     EXPECT_EQ(Format::GetFormatIndexIn(writable, Format::IMAGE_FORMAT_KTX), -1);
     EXPECT_EQ(Format::GetFormatIndexIn(writable, Format::IMAGE_FORMAT_RAW), -1);
     EXPECT_NE(Format::GetFormatIndexIn(writable, Format::IMAGE_FORMAT_PNG), -1);
     EXPECT_NE(Format::GetFormatIndexIn(readable, Format::IMAGE_FORMAT_QOI), -1);
+    EXPECT_NE(Format::GetFormatIndexIn(readable, Format::IMAGE_FORMAT_TGA), -1);
+    EXPECT_NE(Format::GetFormatIndexIn(readable, Format::IMAGE_FORMAT_PSD), -1);
     EXPECT_EQ(Format::GetFormatIndexIn(readable, Format::IMAGE_FORMAT_NONE), -1);
 
     // Every listed format must report the corresponding capability.
@@ -426,12 +547,14 @@ TEST(ImageFormats, ImProbeMapsNewFormats)
 
     struct { const char* path; std::vector<unsigned char> bytes; int expect; bool checkDims; } cases[] = {
         { "probe.qoi", makeQoi(src, w, h, 4), Format::IMAGE_FORMAT_QOI, true },
+        { "probe.tga", makeTga(src, w, h, 4), Format::IMAGE_FORMAT_TGA, true },
+        { "probe.psd", makePsd(makePattern(w, h, 3), w, h, 3), Format::IMAGE_FORMAT_PSD, true },
         { "probe.ico", makeIco32(src, w, h), Format::IMAGE_FORMAT_ICO, true },
         { "probe.icns", std::vector<unsigned char>{}, Format::IMAGE_FORMAT_ICNS, false },
         { "probe.dds", makeDdsRgba(src, w, h), Format::IMAGE_FORMAT_DDS, true },
         { "probe.ktx", makeKtxRgba(src, w, h), Format::IMAGE_FORMAT_KTX, true },
     };
-    cases[2].bytes = makeIcns(src, w, h);
+    cases[4].bytes = makeIcns(src, w, h);
 
     for (auto& c : cases) {
         ASSERT_FALSE(c.bytes.empty()) << c.path;

@@ -399,6 +399,9 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
             target_link_libraries(heif INTERFACE heif_static)
             add_dependencies(heif heif_build)
             target_compile_definitions(heif INTERFACE HAS_LIBHEIF)
+            if(TARGET aom_build)
+                target_compile_definitions(heif INTERFACE HAS_AVIF_ENCODER)
+            endif()
 
             # heif.lib is a static archive that only *references* the decoder
             # symbols — the codec archives themselves must be linked by the

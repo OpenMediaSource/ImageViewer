@@ -245,6 +245,10 @@ namespace ImageIO
             ret = stbi_write_bmp(filename.c_str(), width, height, channels, data);
             if (!ret) { LOGE("stbi_write_bmp failed: %s", filename.c_str()); return false; }
         }
+        else if (extension == "tga" || desc_ == "tga") {
+            ret = stbi_write_tga(filename.c_str(), width, height, channels, data);
+            if (!ret) { LOGE("stbi_write_tga failed: %s", filename.c_str()); return false; }
+        }
         else if (extension == "tiff" || extension == "tif" || desc_ == "tiff") {
             TiffWriteCtx w = TiffBeginWrite(filename.c_str(), width, height, channels);
             if (!w) { LOGE("TiffBeginWrite failed: %s", filename.c_str()); return false; }
@@ -269,6 +273,10 @@ namespace ImageIO
             ret = stbi_write_png(filename.c_str(), width, height, channels, data, width * channels);
             if (!ret) { LOGE("stbi_write_png failed: %s", filename.c_str()); return false; }
         }
+        else if (extension == "qoi" || desc_ == "qoi") {
+            ret = QoiWrite(filename.c_str(), width, height, channels, data);
+            if (ret != IMAGE_ERROR_OK) { LOGE("QoiWrite failed: %s", filename.c_str()); return false; }
+        }
 #ifdef HAS_LIBWEBP
         else if (extension == "webp" || desc_ == "webp") {
             ret = WebpWrite(filename.c_str(), width, height, channels, (unsigned char*)data);
@@ -285,7 +293,12 @@ namespace ImageIO
                 LOGE("XpmWrite failed: %s", filename.c_str()); return false;
             }
         }
-        else if (extension == "heif" || extension == "heic" || extension == "avif") {
+        else if (extension == "heif" || extension == "heic" || desc_ == "heif") {
+            LOGE("HEIC/HEIF write is not supported: HEVC encoder is not bundled: %s",
+                 filename.c_str());
+            return false;
+        }
+        else if (extension == "avif" || desc_ == "avif") {
             ret = HeifWrite(filename.c_str(), width, height, channels, (unsigned char*)data);
             if (ret != IMAGE_ERROR_OK) { LOGE("HeifWrite failed: %s", filename.c_str()); return false; }
         }

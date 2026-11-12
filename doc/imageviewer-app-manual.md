@@ -68,9 +68,10 @@ ImageViewer 是一个基于 Dear ImGui + OpenGL 的桌面图像查看与处理�
 
 ### 1.2 支持的图像格式
 
-可读取的常规格式包括 jpg、JPEG、BMP、GIF、TIFF、WebP、PPM/PGM/PBM、XBM/XPM、
-QOI、ICO/CUR、ICNS、DDS、KTX、HDR、SVG 等；HEIF/AVIF、RAW 相机格式是否可用
-取决于编译时启用的第三方库。此外还支持 YUV、RGB、Bayer 等原始像素格式。
+可读取的常规格式包括 jpg、JPEG、BMP、GIF、TIFF、TGA、PSD、WebP、PPM/PGM/PBM、
+XBM/XPM、QOI、ICO/CUR、ICNS、DDS、KTX、HDR、SVG 等；HEIF/AVIF、RAW 相机格式是否
+可用取决于编译时启用的第三方库。HEIC 当前仅支持读取，PSD 仅解码合成图。此外还支持
+YUV、RGB、Bayer 等原始像素格式。
 
 可写格式由构建配置决定，具体以“输出格式”下拉列表为准。常规格式通常可以直接
 再次打开；YUV/RGB/Bayer 等原始格式没有文件头，再次打开时需要手动填写宽、高和格式。

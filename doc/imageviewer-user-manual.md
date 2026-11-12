@@ -890,15 +890,18 @@ photo.png  --SDR to HDR-->   photo_hdr.avif
 | BMP | 是 | 是 | 扩展名 bmp/dib |
 | GIF | 是 | 是 | - |
 | TIFF | 是 | 是 | 扩展名 tif/tiff |
+| TGA | 是 | 是 | 8-bit RGB/RGBA |
+| PSD | 是 | 否 | 仅合成图，不保留图层/蒙版 |
 | PPM/PGM/PBM | 是 | 是 | PNM 系列 |
 | XBM/XPM | 是 | 是 | - |
 | WebP | 视构建 | 视构建 | 需要启用 libwebp |
-| HEIF/AVIF | 视构建 | 视构建 | 需要启用 libheif；HDR 输出固定为 AVIF |
+| HEIF/HEIC | 视构建 | 否 | 需要启用 libheif；HEVC 编码器未捆绑，仅读取 |
+| AVIF | 视构建 | 视构建 | 需要启用 libheif+aom；HDR 输出固定为 AVIF |
 | Camera RAW | 视构建 | 否 | 需要启用 libraw；仅读取 |
 
 ### C.2 只读格式
 
-QOI、ICO/CUR、ICNS、DDS、KTX、HDR、SVG 等通常只支持读取，不支持写入。SVG 在解码时栅格化为位图。
+PSD、HEIC、ICO/CUR、ICNS、DDS、KTX、HDR、SVG 等只支持读取，不支持写入。PSD 仅解码合成图，不保留图层和蒙版；HEIC 写入需要 HEVC 编码器，当前构建未捆绑。QOI 支持读写。SVG 在解码时栅格化为位图。
 
 ### C.3 原始像素格式
 

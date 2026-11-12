@@ -97,7 +97,7 @@ ImageViewer 使用单一安装包，通过离线激活码切换版本。基础�
 
 ## 图像格式支持
 
-支持 PNG、JPEG、BMP、GIF、TIFF、WebP、PPM/PGM/PBM、XBM/XPM、QOI、ICO/CUR、ICNS、DDS、KTX、HEIF/AVIF（可选）、Camera RAW（可选）等文件格式，以及 RGB、YUV、GRAY、BAYER 系列原始像素格式。实际可读/可写能力取决于编译时启用的第三方库。
+支持 PNG、JPEG、BMP、GIF、TIFF、TGA、PSD、WebP、PPM/PGM/PBM、XBM/XPM、QOI、ICO/CUR、ICNS、DDS、KTX、HEIF/AVIF（可选）、Camera RAW（可选）等文件格式，以及 RGB、YUV、GRAY、BAYER 系列原始像素格式。实际可读/可写能力取决于编译时启用的第三方库。HEIC 当前仅支持读取；PSD 仅解码合成图，不保留图层。
 
 格式枚举、读写能力查询、转换接口和完整格式说明请参见 [ImageViewLib 公开 API 使用说明](doc/imageviewlib-api.md)；GUI 中的格式选择、原始像素手动设置和批量处理请参见 [ImageViewer 用户手册](doc/imageviewer-user-manual.md)。
 
@@ -158,9 +158,9 @@ ImageViewer/
 │   │   ├── imagetiff.h / .cpp      # TIFF 编解码（多页支持）
 │   │   ├── imagexpm.h              # XBM/XPM 编解码
 │   │   ├── imagewebp.h / .cpp      # WebP 编解码 (libwebp)
-│   │   ├── imageheif.h / .cpp      # HEIF/AVIF 编解码 (libheif, 可选)
+│   │   ├── imageheif.h / .cpp      # HEIF/AVIF 解码、AVIF 编码 (libheif, 可选)
 │   │   ├── imageraw.h / .cpp       # Camera RAW 解码 (LibRaw, 可选)
-│   │   ├── imageqoi.h / .cpp       # QOI 解码（原生）
+│   │   ├── imageqoi.h / .cpp       # QOI 编解码（原生）
 │   │   ├── imageico.h / .cpp       # ICO/CUR 解码（原生）
 │   │   ├── imageicns.h / .cpp      # ICNS 解码（原生）
 │   │   ├── imagedds.h / .cpp       # DDS 解码（未压缩 + DXT1/3/5）
@@ -219,7 +219,7 @@ ImageViewer/
 │           ├── main.cpp
 │           ├── testTransferFunc.cpp
 │           ├── testImageCore.cpp   # Mat 所有权 / PPM / TIFF / ImRead 回归
-│           ├── testImageFormats.cpp # QOI/ICO/ICNS/DDS/KTX 解码
+│           ├── testImageFormats.cpp # TGA/QOI/PSD/ICO/ICNS/DDS/KTX
 │           ├── testImageEval.cpp   # 直方图 / PSNR
 │           ├── testAnime4K.cpp     # GPU 缩放/降噪/修复/后处理
 │           ├── testPerfStat.cpp    # 性能统计 / Perfetto trace

@@ -295,13 +295,14 @@ namespace Image
             case IMAGE_FORMAT_PGM:  return "pgm";
             case IMAGE_FORMAT_PBM:  return "pbm";
             case IMAGE_FORMAT_BMP:  return "bmp";
+            case IMAGE_FORMAT_TGA:  return "tga";
             case IMAGE_FORMAT_TIFF: return "tiff";
             case IMAGE_FORMAT_PNG:  return "png";
             case IMAGE_FORMAT_GIF:  return "gif";
+            case IMAGE_FORMAT_QOI:  return "qoi";
             case IMAGE_FORMAT_WEBP: return "webp";
             case IMAGE_FORMAT_XBM:  return "xbm";
             case IMAGE_FORMAT_XPM:  return "xpm";
-            case IMAGE_FORMAT_HEIF: return "heif";
             case IMAGE_FORMAT_AVIF: return "avif";
             default:                return nullptr;
             }
@@ -654,14 +655,14 @@ namespace Image
         switch (kformat)
         {
         case imageinfo::kFormatUnknown: { format = IMAGE_FORMAT_NONE; }break;
-        case imageinfo::kFormatAvif: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatAvif: { format = IMAGE_FORMAT_AVIF; }break;
         case imageinfo::kFormatBmp: { format = IMAGE_FORMAT_BMP; }break;
         case imageinfo::kFormatCur: { format = IMAGE_FORMAT_ICO; }break;
         case imageinfo::kFormatDds: { format = IMAGE_FORMAT_DDS; }break;
         case imageinfo::kFormatGif: { format = IMAGE_FORMAT_GIF; }break;
         case imageinfo::kFormatHdr: { format = IMAGE_FORMAT_HDR; }break;
         case imageinfo::kFormatSvg: { format = IMAGE_FORMAT_SVG; }break;
-        case imageinfo::kFormatHeic: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatHeic: { format = IMAGE_FORMAT_HEIF; }break;
         case imageinfo::kFormatIcns: { format = IMAGE_FORMAT_ICNS; }break;
         case imageinfo::kFormatIco: { format = IMAGE_FORMAT_ICO; }break;
         case imageinfo::kFormatJ2k: { format = IMAGE_FORMAT_NONE; }break;
@@ -671,11 +672,11 @@ namespace Image
         case imageinfo::kFormatJpeg: { format = IMAGE_FORMAT_JPEG; }break;
         case imageinfo::kFormatKtx: { format = IMAGE_FORMAT_KTX; }break;
         case imageinfo::kFormatPng: { format = IMAGE_FORMAT_PNG; }break;
-        case imageinfo::kFormatPsd: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatPsd: { format = IMAGE_FORMAT_PSD; }break;
         case imageinfo::kFormatQoi: { format = IMAGE_FORMAT_QOI; }break;
         case imageinfo::kFormatTiff: { format = IMAGE_FORMAT_TIFF; }break;
         case imageinfo::kFormatWebp: { format = IMAGE_FORMAT_WEBP; }break;
-        case imageinfo::kFormatTga: { format = IMAGE_FORMAT_NONE; }break;
+        case imageinfo::kFormatTga: { format = IMAGE_FORMAT_TGA; }break;
         case imageinfo::kFormatPpm: { format = IMAGE_FORMAT_PPM; }break;
         case imageinfo::kFormatPgm: { format = IMAGE_FORMAT_PGM; }break;
         case imageinfo::kFormatPbm: { format = IMAGE_FORMAT_PBM; }break;
