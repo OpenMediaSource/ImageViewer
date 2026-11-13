@@ -2,9 +2,12 @@
 
 > - 适用版本：1.0.0
 > - 适用程序：ImageViewApp（图形界面）与 ImageViewUtils（命令行工具）
-> - 适用平台：Windows 10/11；源码构建也支持 Linux（以构建文档为准）
-> - 文档性质：面向最终用户的操作手册，参数、菜单路径和输出命名以当前源码行为为准。
-> - 相关文档：另一份 GUI 功能说明见 [`imageviewer-app-manual.md`](imageviewer-app-manual.md)；若两份文档不一致，以本手册和程序实际界面为准。
+> - 适用平台：Windows 10/11（64 位）；Linux（x64 / ARM64）
+> - 最后更新：2026 年 11 月 13 日
+
+ImageViewer 是一款完全离线运行的图像查看与处理工具。本手册介绍如何启动程序、查看与对比图像、进行单张和批量处理，以及如何激活专业版。
+
+---
 
 ## 目录
 
@@ -17,7 +20,7 @@
 - [7. 批量处理（专业版）](#7-批量处理专业版)
 - [8. 图像加速（专业版）](#8-图像加速专业版)
 - [9. 命令行工具](#9-命令行工具)
-- [10. 设置、快捷键与运行时文件](#10-设置快捷键与运行时文件)
+- [10. 设置、快捷键与本地文件](#10-设置快捷键与本地文件)
 - [11. 常见问题](#11-常见问题)
 - [附录 A. 菜单结构](#附录-a-菜单结构)
 - [附录 B. 输出文件命名](#附录-b-输出文件命名)
@@ -28,15 +31,28 @@
 
 ## 1. 快速开始
 
-### 1.1 启动程序
+### 1.1 安装与启动
 
-1. 解压发行包到任意目录（无需安装）。
-2. 双击 `ImageViewApp.exe`。
-3. 程序默认以 1280 × 800 窗口启动，首次打开时工作区为空。
-4. 界面语言根据系统语言自动选择中文或英文；可在 `Settings > Language` 中切换。
-5. Linux 下从构建输出目录运行 `./ImageViewApp`；编译步骤见[编译指南](build-guide.md)。
+ImageViewer 是绿色软件，无需安装：
 
-ImageViewApp 不接受命令行参数。需要批量或脚本处理时，请使用第 9 节的命令行工具。
+1. 将发行包解压到任意目录（路径中建议不要包含特殊字符）。
+2. 双击 `ImageViewApp.exe` 启动程序；Linux 下运行同目录中的 `ImageViewApp`。
+3. 程序默认以 1280 × 800 窗口启动。首次打开时工作区为空。
+4. 界面语言会根据系统语言自动选择中文或英文，可在 `Settings > Language` 中切换。
+
+发行包中通常包含：
+
+| 文件 | 用途 |
+|------|------|
+| `ImageViewApp`（Windows 下为 `.exe`） | 图形界面主程序 |
+| `formattrans`、`scale`、`rotate`、`imgproc` | 命令行工具，见第 9 节 |
+| `i18n_zh_CN.lang` | 中文界面语言文件 |
+
+激活专业版后，程序目录中还会生成 `license.lic` 许可证文件。
+
+程序不会修改系统设置，也不会在系统中留下安装信息。卸载时直接删除整个程序目录即可。
+
+需要批量或脚本处理时，可以使用图形界面的批量功能，或第 9 节的命令行工具。
 
 ### 1.2 打开图像
 
@@ -49,7 +65,7 @@ ImageViewApp 不接受命令行参数。需要批量或脚本处理时，请使�
 
 拖入目录时，程序只扫描该目录第一层的图像文件，不会递归扫描子目录。
 
-普通图片（PNG、JPEG、BMP、TIFF 等；WebP 需构建时启用）会自动识别格式。原始像素文件（YUV、RGB、GRAY、BAYER 等）没有文件头，打开时会弹出 “Image settings required”，需要在图像窗口顶部手动填写宽、高和格式，填写正确后会自动加载。
+普通图片（PNG、JPEG、BMP、TIFF 等；WebP 是否可用取决于发行版本）会自动识别格式。原始像素文件（YUV、RGB、GRAY、BAYER 等）没有文件头，打开时会提示 “Image settings required”，需要在图像窗口顶部手动填写宽、高和格式，填写正确后会自动加载。
 
 ### 1.3 基本查看
 
@@ -112,11 +128,11 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 ### 2.2 激活专业版
 
 1. 打开 `Help > License / Activate Pro`。
-2. 在窗口底部查看 `Machine ID`。如供应方要求设备绑定，点击 `Copy Machine ID` 复制后提供给对方。
+2. 在窗口底部查看 `Machine ID`。如果供应方要求设备绑定，点击 `Copy Machine ID` 复制后提供给对方。
 3. 把收到的激活码粘贴到窗口中部的多行输入框。
 4. 点击 `Activate`。
 5. 成功后立即生效，窗口会显示 `Edition: Pro`、授权对象和到期时间（如有）。
-6. 许可证写入可执行文件同目录的 `license.lic`，下次启动自动加载。
+6. 许可证会保存在程序目录的 `license.lic` 中，下次启动自动加载。
 
 激活失败时，窗口会提示失败原因；常见原因包括激活码无效、已过期、与当前 Machine ID 不匹配。许可证无效不会阻止程序启动，程序会回退到基础版。
 
@@ -136,8 +152,8 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 
 1. **主菜单栏**：File、Settings、View、Mode、Batch、Image Accelerate、Debug、Help。
 2. **工作区**：查看模式下显示多个图像窗口；对比、批量、图像加速模式下显示对应的全区域面板。
-3. **通知提示（Toast）**：加载失败、转换完成、激活结果等信息以浮层提示显示。
-4. **状态信息**：开启 `Debug > Show FPS` 后，菜单栏右侧显示 FPS 和帧耗时；开启性能统计后还会显示简要性能摘要。
+3. **通知提示**：加载失败、转换完成、激活结果等信息以浮层提示显示。
+4. **状态信息**：开启 `Debug > Show FPS` 后，菜单栏右侧显示 FPS 和帧耗时。
 
 ### 3.2 工作模式
 
@@ -164,7 +180,7 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 - 每个图像窗口的标题栏显示 `Image ID n : 文件路径`。
 - 图像加载中时，标题会显示 `[Loading...]`。
 - 关闭图像窗口会释放对应的窗口位置，之后可以继续打开新图像。
-- 达到窗口上限时会弹出提示；提示文案中的数字可能是旧版本遗留，实际限制为 32 个。
+- 达到窗口上限时程序会给出提示，关闭不需要的窗口后即可继续打开。
 
 ---
 
@@ -204,7 +220,7 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 
 ### 4.4 原始像素文件
 
-打开无法自动识别格式的文件时，会弹出 “Image settings required”：
+打开无法自动识别格式的文件时，会提示 “Image settings required”：
 
 1. 点击 `OK` 关闭提示。
 2. 在图像窗口顶部填写 `width`、`height`。
@@ -267,10 +283,10 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 ### 6.1 共同规则
 
 - 输出目录留空或保持默认时，输出到源文件所在目录。
-- 输出格式下拉框只列出当前构建支持的写入格式，标签后缀含义：
-  - `(RW)`：可读可写。
-  - `(W)`：只写。
-  - `(R)`：只读（不会出现在输出格式列表中）。
+- 输出格式下拉框只列出当前版本支持的写入格式。格式名称后的标记含义：
+  - `(RW)`：可读取，也可写入。
+  - `(W)`：只能写入。
+  - `(R)`：只能读取（不会出现在输出格式列表中）。
 - 大多数处理都提供 `Same as source`（与源格式相同）选项；选择后输出扩展名跟随源文件。
 - 去噪和缩放会使用“源文件名 + 固定后缀”；格式转换默认保留原文件名，可在 `File name` 中修改。固定后缀见附录 B。
 - 处理完成后通常会显示结果信息，并提供 `Copy Path`、`Open Result`、`Open Folder`：
@@ -303,7 +319,7 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 默认行为：
 
 - 首次打开时，如果源格式本身可写，默认目标格式为源格式；否则回退到 PNG。
-- 原始像素格式不会被隐式选为目标格式，避免生成无法直接重新打开的文件。
+- 原始像素格式不会被自动选为目标格式，避免生成无法直接重新打开的文件。
 - 如果修改了设置但没有重新转换，界面会提示 `Settings changed since last conversion`，这不是错误，只是提醒当前结果对应旧设置。
 
 常见错误：
@@ -338,7 +354,7 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 
 - 去噪没有强度参数，只能选择算法。
 - 输出文件名后缀为 `_denoise`，例如 `photo.png` → `photo_denoise.png`。
-- 基础版强制使用 CPU。专业版下，`Average`/`Median` 对大于 1080p 的 RGBA 图像会优先尝试 GPU（Anime4K 双边降噪），失败自动回退 CPU；`Gaussian` 始终使用 CPU。
+- 基础版强制使用 CPU。专业版下，`Average`/`Median` 对大于 1080p 的 RGBA 图像会优先尝试 GPU，失败时自动回退 CPU；`Gaussian` 始终使用 CPU。
 
 ### 6.4 单图缩放（Scale）
 
@@ -374,14 +390,14 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 - 单图格式转换、去噪、缩放都作用于当前图像窗口，不处理目录中的其他文件。
 - 如果图像仍在加载（标题显示 `[Loading...]`），操作按钮会禁用，等待加载完成即可。
 - 原始像素输入可以转换为普通图片格式，便于后续直接重新打开；反向转换为原始格式时，需要记录宽高和格式。
-- 输出格式列表取决于构建时启用的编解码器。如果下拉框缺少某个格式，说明当前构建未启用它。
+- 如果输出格式下拉框中没有某个格式，说明当前版本未包含该格式支持。
 - 关闭图像窗口不会中断已经开始的去噪或缩放任务；任务完成时仍会显示结果通知。
 
 ---
 
 ## 7. 批量处理（专业版）
 
-批量处理必须先有专业版授权。基础版中 `Batch` 菜单项置灰，并显示 `Upgrade to Pro...`。
+批量处理必须先激活专业版。基础版中 `Batch` 菜单项置灰，并显示 `Upgrade to Pro...`。
 
 ### 7.1 批量格式转换（Batch Format Trans）
 
@@ -409,10 +425,10 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 
 - 输入目录只扫描第一层，不递归子目录。
 - 扫描会按当前输入格式的扩展名过滤文件。
-- **批量格式转换没有“设置已变更”的强制校验。** 如果在 `Scan Files` 之后修改了输入格式、输入目录、输出目录或输出格式，必须再次点击 `Scan Files`，否则结果表可能仍是旧列表，输出路径/扩展名也可能与当前设置不一致。
+- 如果在 `Scan Files` 之后修改了输入格式、输入目录、输出目录或输出格式，请再次点击 `Scan Files`，否则结果表可能仍是旧列表，输出路径或扩展名也可能与当前设置不一致。
 - 输出文件名保持源文件主名，扩展名改为目标格式；不添加额外后缀。
 - 如果输出目录等于输入目录且目标格式与源格式相同，输出会覆盖源文件。建议使用独立输出目录。
-- 输出格式列表包含原始像素格式时，生成的文件没有文件头，需要记录宽高和格式才能重新打开。
+- 如果输出格式列表包含原始像素格式，生成的文件没有文件头，需要记录宽高和格式才能重新打开。
 
 ### 7.2 批量缩放（Batch Scale）
 
@@ -449,7 +465,7 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 
 - 批量面板没有关闭按钮；离开时使用 `Mode > Viewer Mode` 或 `Mode > Compare Mode`。
 - 批量任务运行期间可以取消，但已经写出的文件不会自动删除。
-- 批量缩放的结果表会在 `Message` 列显示失败原因；批量格式转换只显示 `Failed`，可检查输入/输出目录，或在调试构建中开启 `Debug > Log to File` 后查看 `app_debug.log`。
+- 批量缩放的结果表会在 `Message` 列显示失败原因；批量格式转换只显示 `Failed`，可检查输入/输出目录是否正确、文件是否被其他程序占用。
 - 批量格式转换的按钮是 `Start Convert`，批量缩放的按钮是 `Start Scale`，两者不要混淆。
 
 ---
@@ -458,7 +474,7 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 
 图像加速处理单张图像，入口在 `Image Accelerate` 菜单。基础版中菜单项置灰。
 
-三个功能都只支持**带文件头的常规图片格式**（如 PNG、JPEG、BMP、TIFF，以及构建启用的 WebP、HEIF、AVIF）。原始像素格式（YUV、RGB、GRAY、BAYER）没有文件头，无法自动探测宽高，不能作为图像加速的输入。
+三个功能都只支持**带文件头的常规图片格式**（如 PNG、JPEG、BMP、TIFF，以及当前版本支持的 WebP、HEIF、AVIF）。原始像素格式（YUV、RGB、GRAY、BAYER）没有文件头，无法自动探测宽高，不能作为图像加速的输入。
 
 ### 8.1 Upscale to 4K
 
@@ -481,7 +497,7 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 操作步骤：
 
 1. 选择输入图像。
-2. 选择 `Preset`。`hq-*` 和 `fast-*` 各四档，默认 `hq-a`；不同档位在速度与效果上不同，建议先用小图试跑。`hq-c` / `fast-c` 与 `hq-d` / `fast-d` 的首级使用 Upscale+Denoise CNN 模型，其中 `hq-d` / `fast-d` 是专门的“放大 + 降噪”档。
+2. 选择 `Preset`。`hq-*` 和 `fast-*` 各四档，默认 `hq-a`；不同档位在速度与效果上不同，建议先用小图试跑。`hq-c` / `fast-c` 与 `hq-d` / `fast-d` 的首级使用放大加降噪模型，其中 `hq-d` / `fast-d` 更偏向“放大 + 降噪”。
 3. 设置 `Output Directory` 和 `Output Format`。
 4. 点击 `Start Upscale`。
 5. 运行中可点击 `Cancel`；完成后结果显示 `Scaled: 宽 x 高 (Anime4K)` 或 `Scaled: 宽 x 高 (CPU bicubic fallback)`。
@@ -490,8 +506,8 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 
 - 输出后缀为 `_4k`，例如 `photo.png` → `photo_4k.png`。
 - 输出格式默认跟随源格式；也可以选择其他可写格式。
-- 小图会使用 Anime4K 放大。若源图任一边超过 1920 或 1080（即超过 4K 框的一半），无法在 4K 范围内再放大 2 倍，程序会自动改用 CPU 双三次插值，结果会明确标注 `CPU bicubic fallback`。
-- 需要 Anime4K 的源图在 GPU 不可用时无法开始；可以改用更小的源图或修复显卡/驱动环境。
+- 小图会使用 Anime4K 放大。如果源图宽度超过 1920 或高度超过 1080，就无法在 4K 范围内再放大 2 倍，程序会自动改用 CPU 双三次插值，结果会明确标注 `CPU bicubic fallback`。
+- 需要 Anime4K 的源图在 GPU 不可用时无法开始；可以改用更小的源图，或检查显卡驱动是否正常。
 - 纹理预算用于限制 GPU 中间纹理占用；不确定时保持默认 0。
 
 ### 8.2 Restore
@@ -532,7 +548,7 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 说明：
 
 - 输出后缀为 `_restore`，例如 `photo.png` → `photo_restore.png`。
-- Restore 只支持 GPU 路径，没有 CPU 回退，需要 OpenGL 3.3 及以上环境。如果界面提示 `Anime4K is not available`，`Start Restore` 会保持禁用。
+- Restore 只支持 GPU 路径，没有 CPU 回退，需要显卡支持 OpenGL 3.3 及以上版本。如果界面提示 `Anime4K is not available`，`Start Restore` 会保持禁用。
 - 输出尺寸与源图一致，不要把它当作放大工具；需要放大请使用 Upscale to 4K。
 
 ### 8.3 SDR to HDR
@@ -569,10 +585,10 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 说明：
 
 - 输出后缀为 `_hdr`，扩展名固定为 `.avif`，例如 `photo.png` → `photo_hdr.avif`。
-- 转换在 GPU 上完成：BT.709 → BT.2020 色彩转换、PQ（ST 2084）编码，输出 10-bit HDR10（PQ10）AVIF，并写入 BT.2020/PQ 全范围 NCLX 信息和 ST 2086 母版显示信息。
-- 需要播放器/查看器支持 HDR AVIF 才能正确显示亮度效果。
-- 需要 OpenGL 3.3 及以上环境，且构建时启用 libheif 与 AV1 编码器。如果界面提示 `HDR conversion is not available` 或 `HDR AVIF output is not available`，说明对应环境或编解码器不可用，`Start SDR to HDR` 会保持禁用。
-- SDR White、Diffuse White、Peak Brightness 的单位都是 nits（cd/m²）。不确定时不要随意把 Peak Brightness 调到很高，否则高光可能过曝或与目标显示器不匹配。
+- 输出为 10-bit HDR10（PQ10）AVIF，包含 BT.2020 色域、PQ 亮度曲线和母版显示信息。
+- 需要播放器或查看器支持 HDR AVIF 才能正确显示亮度效果。
+- 需要显卡支持 OpenGL 3.3 及以上版本，并且当前版本包含 HDR 编码支持。如果界面提示 `HDR conversion is not available` 或 `HDR AVIF output is not available`，说明当前环境不支持，`Start SDR to HDR` 会保持禁用。
+- SDR White、Diffuse White、Peak Brightness 的单位都是 nits（cd/m²）。不确定时不要随意把 Peak Brightness 调得很高，否则高光可能过曝或与目标显示器不匹配。
 - Highlight Knee 越小，高光压缩开始得越早；Highlight Gamma 控制滚降曲线形状。
 - 输出尺寸不变，不会放大图像。
 
@@ -580,20 +596,30 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 
 ## 9. 命令行工具
 
-ImageViewUtils 提供四个命令行工具，适合脚本和自动化处理。它们与 GUI 共用同一套图像库，但参数风格不同。
+ImageViewUtils 提供四个命令行工具，适合脚本和自动化处理。它们与图形界面使用同一套图像处理能力，但参数风格不同。
 
 ### 9.1 可执行文件位置
 
-MSVC 构建：
+命令行工具与图形界面位于同一目录：
 
 ```text
-build/ImageViewUtils/Release/formattrans.exe
-build/ImageViewUtils/Release/scale.exe
-build/ImageViewUtils/Release/rotate.exe
-build/ImageViewUtils/Release/imgproc.exe
+ImageViewer/
+├── ImageViewApp.exe
+├── formattrans.exe
+├── scale.exe
+├── rotate.exe
+└── imgproc.exe
 ```
 
-MinGW 构建位于 `build/ImageViewUtils/`（没有 `Release/` 子目录）；Linux 下没有 `.exe` 后缀。
+Linux 下没有 `.exe` 后缀。
+
+在 Windows 上使用命令行工具：
+
+1. 打开 `ImageViewer` 目录。
+2. 在地址栏输入 `powershell` 并回车，或在目录空白处按住 `Shift` 右键选择“在此处打开 PowerShell 窗口”。
+3. 输入 `.\formattrans.exe --help` 查看帮助。
+
+在 Linux 上打开终端，切换到程序目录后运行 `./formattrans --help`。
 
 ### 9.2 工具总览
 
@@ -644,7 +670,7 @@ imgproc -i photo.jpg -o thumb.jpg --width 320
 | `--hw` | 启用 GPU 加速（专业版） |
 | `--cfg <file>` | 从 INI 文件读取参数 |
 | `--perf` | 结束后打印性能统计 |
-| `--perf-trace <file>` | 记录 Perfetto/Chrome JSON trace |
+| `--perf-trace <file>` | 记录性能跟踪文件，可用 Chrome 浏览器打开查看 |
 | `-h, --help` | 显示帮助 |
 
 `scale` 额外使用 `--os WxH` 指定输出尺寸。`rotate` 使用 `-a, --angle <度>`，正值为顺时针，90°/270° 时输出宽高自动交换。
@@ -655,7 +681,7 @@ imgproc -i photo.jpg -o thumb.jpg --width 320
 |------|------|
 | `-i, --in <file>` | 输入图片文件，自动识别格式 |
 | `-o, --out <file>` | 输出文件，扩展名决定格式 |
-| `-f, --format <name>` | 目标格式：`jpeg`、`png`、`bmp`、`tiff`、`ppm`、`gif`，以及构建时启用的 `webp`、`heif` |
+| `-f, --format <name>` | 目标格式：`jpeg`、`png`、`bmp`、`tiff`、`ppm`、`gif`，以及当前版本支持的 `webp`、`heif` |
 | `-r, --rotate <度>` | 旋转角度 |
 | `-w, --width <px>` | 目标宽度；只给宽度时保持宽高比 |
 | `-h, --height <px>` | 目标高度；只给高度时保持宽高比 |
@@ -669,41 +695,33 @@ imgproc -i photo.jpg -o thumb.jpg --width 320
 
 - 专业版传入 `--hw` 时使用 GPU；基础版会打印提示并回退 CPU，不会报错退出。
 - `imgproc` 没有 `--hw` 参数，始终使用 CPU。
-- 也可以通过环境变量启用性能统计：
-  - `PERF_STAT=1`：打印统计。
-  - `PERF_TRACE=<file>`：记录 trace；设为 `1` 时输出 `perf_trace.json`。
-- INI 配置、YUV 色彩矩阵（BT.601/709/2020）等高级用法见 [`imageviewutils-guide.md`](imageviewutils-guide.md)。
+- 使用 `--perf` 可以打印本次运行的性能统计，使用 `--perf-trace <file>` 可以记录性能跟踪文件。
+- 如果在处理 YUV 或 RGB 原始像素时颜色异常，可以通过 `imageConfig.txt` 调整色彩矩阵（见 10.4 节）。
 
 ---
 
-## 10. 设置、快捷键与运行时文件
+## 10. 设置、快捷键与本地文件
 
 ### 10.1 Settings 菜单
 
-| 菜单项 | 作用 | 是否持久化 |
-|--------|------|------------|
-| `Background > Dark/Light/Classic` | 切换界面主题 | 是，保存到 `appConfig.txt` |
+| 菜单项 | 作用 | 是否保存 |
+|--------|------|----------|
+| `Background > Dark/Light/Classic` | 切换界面主题 | 是，下次启动恢复 |
 | `FontSize` | 选择界面字号，10–21 | 否，重启恢复默认 |
-| `Language > English/中文` | 切换界面语言 | 否，重启按系统语言重新选择 |
+| `Language > English/中文` | 切换界面语言 | 否，重启后按系统语言重新选择 |
 
 ### 10.2 View / Debug 菜单
 
-- `View > Perf Stats Window`：打开 `Perf Stats` 窗口，集中控制性能监控：
-  - `Enable Perf Stats`：开启/关闭统计采集。
-  - `Export to File`：开始/停止记录 `perf_trace.json`，可在 `ui.perfetto.dev` 中打开。
-  - `Reset`：清空事件列表并重置序号。
-  - 表格按时间顺序显示 `Index / Name / Start / End / Duration (ms)`；事件缓冲保留最近 4096 条，窗口展示最近 512 条。
-- `Debug > Show FPS`：在菜单栏右侧显示 FPS 和帧耗时。
-- `Debug > Log to File`：仅调试构建可见；开启后日志写入 `app_debug.log`。发行版通常没有该项。
-- `Help > About ImageViewer`：打开 Dear ImGui 关于窗口，显示 ImGui 版本、ImageViewer Edition 和授权信息。
+- `View > Perf Stats Window`：打开 `Perf Stats` 窗口，查看程序运行时的性能统计信息。普通使用无需关注。
+- `Debug > Show FPS`：在菜单栏右侧显示 FPS 和帧耗时，用于了解刷新性能。
+- `Help > About ImageViewer`：查看程序版本、当前版本（基础版/专业版）和授权信息。
 
 ### 10.3 快捷键与鼠标
 
 | 操作 | 快捷键/鼠标 |
 |------|-------------|
-| 打开文件 | `File > Open`（菜单显示的 `Ctrl+O` 目前未绑定） |
-| 保存 | `File > Save` / `Save As..` 目前是占位项，不会保存 |
-| 退出 | `File > Quit`，或系统窗口关闭按钮 / `Alt+F4` |
+| 打开文件 | `File > Open`，或直接拖入文件/目录 |
+| 退出 | `File > Quit`，或窗口关闭按钮 / `Alt+F4` |
 | 最大化/还原图像窗口 | `F11` 或 `Ctrl+F`（全局，影响所有图像窗口） |
 | 缩放 | 鼠标滚轮 |
 | 平移 | 按住鼠标左键拖动 |
@@ -711,20 +729,24 @@ imgproc -i photo.jpg -o thumb.jpg --width 320
 | 像素检查 | `Shift` + 鼠标左键点击图像 |
 | 同步对比滚动 | 对比模式勾选 `Sync scroll` |
 
-> `File` 菜单里的 `Ctrl+O`、`Ctrl+S` 只是菜单提示文本，程序没有绑定这两个快捷键。请使用菜单操作或拖拽打开文件。
+> `File` 菜单中的 `Ctrl+O`、`Ctrl+S` 只是菜单提示文字，当前版本没有绑定这两个快捷键。请使用菜单操作或拖拽打开文件。
 
-### 10.4 运行时生成的文件
+### 10.4 本地文件
 
-| 文件 | 位置 | 说明 |
-|------|------|------|
-| `appConfig.txt` | 当前工作目录 | 保存主题和最近文件列表；退出时写入 |
-| `license.lic` | 可执行文件同目录 | 专业版许可证；可用环境变量 `IV_LICENSE_PATH` 覆盖路径 |
-| `app_debug.log` | 当前工作目录 | 仅调试构建开启 `Log to File` 后生成 |
-| `i18n_zh_CN.lang` | 可执行文件同目录，或当前工作目录 | 中文翻译文件；缺失时中文界面可能显示英文键名或方块 |
-| `imageConfig.txt` | 当前工作目录 | 可选，控制原始像素转换的 YUV 色彩矩阵；默认 BT.601 |
-| `perf_trace.json` | 当前工作目录 | 开启 `PERF_TRACE=1` 时生成的性能 trace |
+ImageViewer 只在程序目录或当前工作目录中保存少量配置，不会写入系统目录：
 
-旧版本的 `recentFiles.txt` 会在首次成功保存配置时自动合并到 `appConfig.txt`，然后删除。
+| 文件 | 说明 |
+|------|------|
+| `appConfig.txt` | 保存界面主题和最近打开的文件列表；退出时写入 |
+| `imgui.ini` | 保存窗口布局、大小和位置，由界面框架自动维护 |
+| `license.lic` | 专业版许可证；激活后生成，删除后回到基础版 |
+| `i18n_zh_CN.lang` | 中文界面语言文件；缺失时中文界面可能显示英文键名或方块 |
+| `imageConfig.txt` | 可选。用于设置 YUV/RGB 转换的色彩矩阵，默认 BT.601；普通用户无需创建 |
+| 处理结果 | 由用户选择的输出目录决定 |
+
+如果需要恢复默认界面布局，可以关闭程序后删除 `imgui.ini`。删除 `appConfig.txt` 会同时清除主题设置和最近文件列表。
+
+如果处理 YUV/RGB 原始像素时颜色异常，可以在程序目录（通常是启动程序时的工作目录）创建 `imageConfig.txt`，写入 `yuvColorMatrix=bt709`（可选 `bt601`、`bt709`、`bt2020`），然后重启程序。普通图片处理不需要此文件。
 
 ---
 
@@ -738,19 +760,19 @@ imgproc -i photo.jpg -o thumb.jpg --width 320
 
 可能原因：
 
-- 显卡或驱动不支持程序需要的 OpenGL 环境。
-- 程序启动时创建 GPU 上下文失败（日志中会有相关记录）。
-- 当前使用的是基础版激活码，或激活码已过期/设备不匹配。
+- 显卡或驱动不支持程序需要的 OpenGL 3.3 环境。
+- 程序启动时创建 GPU 环境失败。
+- 当前使用的是基础版激活码，或激活码已过期、设备不匹配。
 
 可以先重启程序；仍不可用则更新显卡驱动。部分功能会回退 CPU，但 Restore 和 SDR to HDR 没有 CPU 回退。
 
 ### 11.3 为什么 Upscale to 4K 显示 “CPU bicubic fallback”？
 
-这通常不是错误。源图如果任一边超过 1920 或 1080（即超过 4K 框的一半），无法在 4K 范围内再放大 2 倍，Anime4K 不适用，程序会自动使用 CPU 双三次插值把图像适配到 4K 范围。结果信息会明确标注。
+这通常不是错误。源图如果宽度超过 1920 或高度超过 1080，就无法在 4K 范围内再放大 2 倍，Anime4K 不适用，程序会自动使用 CPU 双三次插值把图像适配到 4K 范围。结果信息会明确标注。
 
 ### 11.4 为什么 Restore 的 Start 按钮是灰的？
 
-Restore 只支持 GPU。如果界面显示 `Anime4K is not available`，说明 GPU 环境不可用，按钮会保持禁用。先确认专业版已激活、显卡驱动正常，再重启程序。
+Restore 只支持 GPU。如果界面显示 `Anime4K is not available`，说明当前显卡环境不可用，按钮会保持禁用。先确认专业版已激活、显卡驱动正常，再重启程序。
 
 ### 11.5 激活失败怎么办？
 
@@ -771,8 +793,6 @@ Restore 只支持 GPU。如果界面显示 `Anime4K is not available`，说明 G
 - 输入目录和输出目录是否存在。
 - 输入格式标签页是否与目录中的文件扩展名匹配。
 - 是否在扫描后修改了设置；如果修改了，请重新 `Scan Files`。
-
-批量格式转换没有“设置已变更”的强制校验，所以修改设置后不重新扫描，可能会继续使用旧列表。
 
 ### 11.7 批量缩放提示 “Settings changed. Scan Files again before starting.”？
 
@@ -796,21 +816,17 @@ Restore 只支持 GPU。如果界面显示 `Anime4K is not available`，说明 G
 
 ### 11.12 中文界面显示为英文或方块？
 
-确认 `i18n_zh_CN.lang` 位于可执行文件同目录或当前工作目录。如果系统缺少中文字体，界面文字可能显示为方块；安装中文字体后重启程序。
+确认 `i18n_zh_CN.lang` 位于程序目录或当前工作目录。如果系统缺少中文字体，界面文字可能显示为方块；安装中文字体后重启程序。
 
-### 11.13 窗口数量提示中的数字为什么和实际不符？
+### 11.13 主题、字号和语言会保存吗？
 
-当前实际最多同时打开 32 个图像窗口。历史上提示文案中的数字可能不同，以实际能打开的窗口数为准。关闭不需要的图像窗口即可继续打开新文件。
-
-### 11.14 主题、字号和语言会保存吗？
-
-- 主题会保存到 `appConfig.txt`，下次启动恢复。
+- 主题会保存，下次启动恢复。
 - 字号和语言只在当前运行期间生效，重启后恢复默认（语言按系统语言重新选择）。
 - 最近文件列表会保存，最多 10 个。
 
-### 11.15 SDR to HDR 的输出为什么是 AVIF？
+### 11.14 SDR to HDR 的输出为什么是 AVIF？
 
-HDR 模式固定输出 10-bit HDR10（PQ10）AVIF，文件扩展名为 `.avif`。输出尺寸与源图相同，文件名添加 `_hdr` 后缀。需要支持 HDR AVIF 的查看器/播放器才能正确显示亮度效果。
+HDR 模式固定输出 10-bit HDR10（PQ10）AVIF，文件扩展名为 `.avif`。输出尺寸与源图相同，文件名添加 `_hdr` 后缀。需要支持 HDR AVIF 的查看器或播放器才能正确显示亮度效果。
 
 ---
 
@@ -826,7 +842,7 @@ HDR 模式固定输出 10-bit HDR10（PQ10）AVIF，文件扩展名为 `.avif`�
 | Mode | Viewer Mode、Compare Mode |
 | Batch | Batch Format Trans、Batch Scale；基础版额外显示 Upgrade to Pro... |
 | Image Accelerate | Upscale to 4K、Restore、SDR to HDR；基础版额外显示 Upgrade to Pro... |
-| Debug | Show FPS；调试构建额外显示 Log to File |
+| Debug | Show FPS |
 | Help | About ImageViewer、License / Activate Pro |
 
 ### A.2 图像窗口菜单
@@ -842,8 +858,8 @@ HDR 模式固定输出 10-bit HDR10（PQ10）AVIF，文件扩展名为 `.avif`�
 ### A.3 其他窗口
 
 - `License / Activate Pro`：版本信息、激活码输入、Activate、Copy Machine ID。
-- `About ImageViewer`：Dear ImGui 版本、ImageViewer Edition、授权信息和 ImGui 相关链接。
-- `Perf Stats Window`：性能统计和 trace 开关。
+- `About ImageViewer`：ImageViewer 版本、当前版本、授权信息和相关链接。
+- `Perf Stats Window`：性能统计信息。
 
 ---
 
@@ -879,7 +895,7 @@ photo.png  --SDR to HDR-->   photo_hdr.avif
 
 ## 附录 C. 格式支持
 
-实际可读/可写能力取决于构建时启用的第三方编解码器。界面中的格式下拉框会显示 `(RW)`、`(R)`、`(W)` 标记，以下为常见情况。
+实际可读/可写能力取决于发行版本包含的编解码器。界面中的格式下拉框会显示 `(RW)`、`(R)`、`(W)` 标记，以下为常见情况。
 
 ### C.1 常规图片格式
 
@@ -894,14 +910,14 @@ photo.png  --SDR to HDR-->   photo_hdr.avif
 | PSD | 是 | 否 | 仅合成图，不保留图层/蒙版 |
 | PPM/PGM/PBM | 是 | 是 | PNM 系列 |
 | XBM/XPM | 是 | 是 | - |
-| WebP | 视构建 | 视构建 | 需要启用 libwebp |
-| HEIF/HEIC | 视构建 | 否 | 需要启用 libheif；HEVC 编码器未捆绑，仅读取 |
-| AVIF | 视构建 | 视构建 | 需要启用 libheif+aom；HDR 输出固定为 AVIF |
-| Camera RAW | 视构建 | 否 | 需要启用 libraw；仅读取 |
+| WebP | 视版本 | 视版本 | 需要发行版本包含 WebP 支持 |
+| HEIF/HEIC | 视版本 | 否 | 需要发行版本包含 HEIF 支持；仅读取 |
+| AVIF | 视版本 | 视版本 | 需要发行版本包含 AVIF 支持；HDR 输出固定为 AVIF |
+| Camera RAW | 视版本 | 否 | 需要发行版本包含 RAW 支持；仅读取 |
 
 ### C.2 只读格式
 
-PSD、HEIC、ICO/CUR、ICNS、DDS、KTX、HDR、SVG 等只支持读取，不支持写入。PSD 仅解码合成图，不保留图层和蒙版；HEIC 写入需要 HEVC 编码器，当前构建未捆绑。QOI 支持读写。SVG 在解码时栅格化为位图。
+PSD、HEIC、ICO/CUR、ICNS、DDS、KTX、HDR、SVG 等只支持读取，不支持写入。PSD 仅解码合成图，不保留图层和蒙版；HEIC 当前仅支持读取。QOI 支持读写。SVG 在解码时栅格化为位图。
 
 ### C.3 原始像素格式
 
@@ -911,17 +927,10 @@ PSD、HEIC、ICO/CUR、ICNS、DDS、KTX、HDR、SVG 等只支持读取，不支�
 - 作为输出格式时，生成的文件也没有文件头，需要记录宽高和格式才能再次打开。
 - 批量转换/批量缩放的 `YUV/RGB` 标签页需要手动填写宽、高并选择格式。
 
-完整的格式列表、位宽和平面布局见 [`imageviewlib-api.md`](imageviewlib-api.md) 和 [`ImageViewLib/README.md`](../ImageViewLib/README.md)。
-
 ---
 
 ## 附录 D. 相关文档
 
-- [ImageViewer GUI 功能说明](imageviewer-app-manual.md)
 - [基础版/专业版与离线授权说明](edition-guide.md)
-- [ImageViewUtils 命令行工具使用说明](imageviewutils-guide.md)
-- [ImageViewLib 公开 API 使用说明](imageviewlib-api.md)
-- [ImageViewLib 格式说明](../ImageViewLib/README.md)
-- [编译指南](build-guide.md)
-- [ImageViewTest 单元测试说明](imageviewtest-guide.md)
 - [隐私策略](privacy-policy.md)
+- [ImageViewUtils 命令行工具使用说明](imageviewutils-guide.md)
