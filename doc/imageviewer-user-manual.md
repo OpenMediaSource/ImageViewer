@@ -741,12 +741,14 @@ ImageViewer 只在程序目录或当前工作目录中保存少量配置，不�
 | `imgui.ini` | 保存窗口布局、大小和位置，由界面框架自动维护 |
 | `license.lic` | 专业版许可证；激活后生成，删除后回到基础版 |
 | `i18n_zh_CN.lang` | 中文界面语言文件；缺失时中文界面可能显示英文键名或方块 |
-| `imageConfig.txt` | 可选。用于设置 YUV/RGB 转换的色彩矩阵，默认 BT.601；普通用户无需创建 |
+| `imageConfig.txt` | 可选。用于设置 YUV/RGB 色彩矩阵和 HDR 色调映射；普通用户无需创建 |
 | 处理结果 | 由用户选择的输出目录决定 |
 
 如果需要恢复默认界面布局，可以关闭程序后删除 `imgui.ini`。删除 `appConfig.txt` 会同时清除主题设置和最近文件列表。
 
 如果处理 YUV/RGB 原始像素时颜色异常，可以在程序目录（通常是启动程序时的工作目录）创建 `imageConfig.txt`，写入 `yuvColorMatrix=bt709`（可选 `bt601`、`bt709`、`bt2020`），然后重启程序。普通图片处理不需要此文件。
+
+HDR 图片（Radiance `.hdr` 和 10/12 位 PQ/HLG 的 HEIF/AVIF）会自动转为 SDR 显示，默认目标亮度 100 nit。若觉得画面过暗或过亮，可添加 `hdrtargetnits=120`、`hdrexposure=0.5`（单位 EV）或 `hdrsourcepeaknits=1000` 调整；`hdrtonemap=off` 可关闭转换（不推荐，画面可能出现严重过曝）。修改后需重启程序。
 
 ---
 

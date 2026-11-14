@@ -7,6 +7,7 @@
 #include "log.h"
 #include "imagedefines.h"
 #include "imageheif.h"
+#include "imagehdrtonemap.h"
 
 // ============================================================================
 // HEIF / AVIF I/O 鈥?libheif wrapper (optional, guarded by HAS_LIBHEIF).
@@ -59,6 +60,99 @@ int HeifRead(const char* filename, Image::ImageBuffer& out)
         heif_image_handle_release(handle);
         heif_context_free(ctx);
         return IMAGE_ERROR_INVALID_SIZE;
+    }
+
+    // ---- Color profile / bit depth: HDR detection -------------------------
+    const int lumaBits = heif_image_handle_get_luma_bits_per_pixel(handle);
+    int transferCode = 0;
+    bool bt2020Primaries = false;
+    heif_color_profile_nclx* nclx = nullptr;
+    if (heif_image_handle_get_nclx_color_profile(handle, &nclx).code == heif_error_Ok &&
+        nclx != nullptr) {
+        transferCode = static_cast<int>(nclx->transfer_characteristics);
+        bt2020Primaries =
+            (nclx->color_primaries == heif_color_primaries_ITU_R_BT_2020_2_and_2100_0);
+        heif_nclx_color_profile_free(nclx);
+    }
+
+    ImageHdr::ToneMapOptions toneOptions = ImageHdr::ResolveToneMapOptions();
+    const bool isHdrTransfer =
+        transferCode == heif_transfer_characteristic_ITU_R_BT_2100_0_PQ ||
+        transferCode == heif_transfer_characteristic_ITU_R_BT_2100_0_HLG;
+    const bool useHdr = (lumaBits > 8) && isHdrTransfer && (toneOptions.enabled != 0);
+
+    if (useHdr) {
+        // Decode to 16-bit interleaved RGBA.  libheif keeps the source bit
+        // depth (>= 10) because RRGGBBAA is a high-bit-depth chroma format.
+        struct heif_image* hdrImg = nullptr;
+        err = heif_decode_image(handle, &hdrImg, heif_colorspace_RGB,
+                                heif_chroma_interleaved_RRGGBBAA_LE, nullptr);
+        if (err.code != heif_error_Ok) {
+            LOGE("HeifRead: HDR decode failed for %s - %s", filename, err.message);
+            heif_image_handle_release(handle);
+            heif_context_free(ctx);
+            return IMAGE_ERROR_FILE_READ_FAILED;
+        }
+
+        int stride = 0;
+        const uint8_t* plane = heif_image_get_plane_readonly(
+            hdrImg, heif_channel_interleaved, &stride);
+        int bits = heif_image_get_bits_per_pixel_range(
+            hdrImg, heif_channel_interleaved);
+        if (bits < 9 || bits > 16)
+            bits = lumaBits;
+        if (bits < 9 || bits > 16)
+            bits = 10;
+
+        if (!plane || stride < width * 4 * 2) {
+            LOGE("HeifRead: invalid HDR plane for %s", filename);
+            heif_image_release(hdrImg);
+            heif_image_handle_release(handle);
+            heif_context_free(ctx);
+            return IMAGE_ERROR_FILE_READ_FAILED;
+        }
+
+        // Prefer CLL (MaxCLL) over the ST 2086 mastering peak when present.
+        heif_content_light_level cll = {};
+        heif_mastering_display_colour_volume mdcv = {};
+        if (heif_image_handle_get_content_light_level(handle, &cll) &&
+            cll.max_content_light_level > 0) {
+            toneOptions.sourcePeakNits = static_cast<float>(cll.max_content_light_level);
+        } else if (heif_image_handle_get_mastering_display_colour_volume(handle, &mdcv) &&
+                   mdcv.max_display_mastering_luminance > 0) {
+            toneOptions.sourcePeakNits =
+                static_cast<float>(mdcv.max_display_mastering_luminance) / 10000.0f;
+        }
+
+        const ImageHdr::TransferFunction transfer =
+            (transferCode == heif_transfer_characteristic_ITU_R_BT_2100_0_PQ)
+                ? ImageHdr::TRANSFER_PQ : ImageHdr::TRANSFER_HLG;
+
+        Image::ImageBuffer toneMapped = Image::ImageBuffer::Alloc(width, height, 4);
+        int toneResult = IMAGE_ERROR_OUT_OF_MEMORY;
+        if (toneMapped.Valid()) {
+            toneResult = ImageHdr::ToneMapHdrToSdr(
+                reinterpret_cast<const uint16_t*>(plane), width, height, 4,
+                stride, bits, bt2020Primaries, transfer, toneOptions,
+                toneMapped.data, 4);
+        }
+
+        heif_image_release(hdrImg);
+        heif_image_handle_release(handle);
+        heif_context_free(ctx);
+
+        if (toneResult != IMAGE_ERROR_OK) {
+            LOGE("HeifRead: tone mapping failed for %s (code %d)",
+                 filename, toneResult);
+            return toneResult;
+        }
+        if (!toneMapped.Valid())
+            return IMAGE_ERROR_INVALID_SIZE;
+
+        LOGI("load HDR image: %s with %d x %d, %d-bit %s", filename, width,
+             height, bits, transfer == ImageHdr::TRANSFER_PQ ? "PQ" : "HLG");
+        out = std::move(toneMapped);
+        return IMAGE_ERROR_OK;
     }
 
     // Decode to RGBA (interleaved)

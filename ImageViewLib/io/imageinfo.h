@@ -822,11 +822,13 @@ namespace imageinfo {
         off_t offset = 0;
         while (offset < length) {
             buffer = ri.ReadBuffer(offset, std::min<size_t>(length - offset, piece));
-            size_t startPos = buffer.Size() - 1;
+            if (buffer.Size() == 0) {
+                break;
+            }
             offset += (off_t)buffer.Size();
             header += buffer.ToString();
             if (resolutionStart == 0) {
-                auto pos = header.find("\n\n", startPos);
+                auto pos = header.find("\n\n");
                 if (pos == std::string::npos) {
                     continue;
                 }
@@ -1734,6 +1736,9 @@ namespace imageinfo {
             ext == "dng" || ext == "nef" || ext == "orf" || ext == "rw2" ||
             ext == "srw" || ext == "pef" || ext == "raf" || ext == "crw") {
             return kFormatRaw;
+        }
+        if (ext == "hdr") {
+            return kFormatHdr;
         }
         return kFormatUnknown;
     }

@@ -378,6 +378,34 @@ BT.2020 三种矩阵。矩阵在进程内首次转换时解析一次，CPU 查�
 yuvColorMatrix=bt709
 ```
 
+#### HDR 到 SDR 色调映射
+
+Radiance `.hdr` 以及 10/12 位带 PQ/HLG 传输特性的 HEIF/AVIF 在读取时会自动
+转为 8 位 sRGB，输出 RGB24（`.hdr`）或 RGBA（HEIF/AVIF）。转换包括
+PQ/HLG EOTF、BT.2020→BT.709 色域映射、BT.2390（默认）或 Reinhard 色调映射，
+并带 4×4 Bayer 抖动。SDR 输入（8 位 HEIF/AVIF）不走该路径。
+
+解析优先级（进程内首次读取时解析一次）：
+
+1. 环境变量 `IMAGE_HDR_TONEMAP`（`on`/`off`）、`IMAGE_HDR_TARGET_NITS`、
+   `IMAGE_HDR_SOURCE_PEAK_NITS`、`IMAGE_HDR_EXPOSURE`；
+2. 当前工作目录 `imageConfig.txt` 中的 `hdrtonemap`、`hdrtargetnits`、
+   `hdrsourcepeaknits`、`hdrexposure`；
+3. 默认 `hdrtonemap=on`、目标亮度 100 nit、源峰值自动（取画面最大亮度）、
+   曝光 0 EV。
+
+```ini
+hdrtonemap=on
+hdrtargetnits=100
+# 留空或 auto 表示自动检测
+hdrsourcepeaknits=auto
+hdrexposure=0
+```
+
+`IMAGE_HDR_EXPOSURE` 单位为 stops，取值范围 [-20, 20]。Radiance 约定
+`1.0 = 100 nit`；HLG 参考峰值固定 1000 nit。`IMAGE_HDR_SOURCE_PEAK_NITS`
+可覆盖容器/画面推导出的峰值，用于修复元数据缺失的材料。库同样不提供 setter。
+
 ### 6.4 缩放、旋转、降噪
 
 ```cpp

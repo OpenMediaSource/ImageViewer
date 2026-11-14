@@ -9,6 +9,7 @@
 #include "imagexpm.h"
 #include "imagewebp.h"
 #include "imageheif.h"
+#include "imagehdr.h"
 #include "imageraw.h"
 #include "imageqoi.h"
 #include "imageico.h"
@@ -142,6 +143,9 @@ namespace ImageIO
         else if (desc_ == "heif" || desc_ == "heic" || format_ == imageinfo::kFormatHeic ||
                  desc_ == "avif" || format_ == imageinfo::kFormatAvif) {
             result = HeifRead(fileName_.c_str(), buf);
+        }
+        else if (desc_ == "hdr" || format_ == imageinfo::kFormatHdr) {
+            result = HdrRead(fileName_.c_str(), buf);
         }
         else if (desc_ == "qoi" || format_ == imageinfo::kFormatQoi) {
             result = QoiRead(fileName_.c_str(), buf);

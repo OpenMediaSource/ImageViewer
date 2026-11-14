@@ -292,6 +292,26 @@ TEST_F(HdrAvifTest, WritesReadableHdr10Avif)
     EXPECT_EQ(decoded.channels, 4);
     EXPECT_TRUE(decoded.Valid());
 
+    // The read path must tone map PQ instead of bit-truncating it: low PQ
+    // codes stay near black while the highlight reaches near white.
+    unsigned char minValue = 255;
+    unsigned char maxValue = 0;
+    for (int y = 0; y < decoded.height; ++y) {
+        const unsigned char* row =
+            decoded.data + static_cast<size_t>(y) * decoded.stride;
+        for (int x = 0; x < decoded.width; ++x) {
+            for (int channel = 0; channel < 3; ++channel) {
+                const unsigned char value =
+                    row[static_cast<size_t>(x) * decoded.channels + channel];
+                minValue = std::min(minValue, value);
+                maxValue = std::max(maxValue, value);
+            }
+        }
+    }
+    EXPECT_LT(minValue, 16);
+    EXPECT_GT(maxValue, 200);
+    EXPECT_GT(static_cast<int>(maxValue) - static_cast<int>(minValue), 150);
+
 #ifdef HAS_LIBHEIF
     heif_context* ctx = heif_context_alloc();
     ASSERT_NE(ctx, nullptr);
