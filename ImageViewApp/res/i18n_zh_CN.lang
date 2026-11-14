@@ -323,3 +323,22 @@ Peak: %.0f nits=峰值: %.0f nits
 Converting to HDR...=正在转换为 HDR...
 Browse##hdrInput=浏览
 Browse##hdrOutput=浏览
+
+# ---- HDR to SDR ----
+HDR to SDR=HDR 转 SDR
+Tone Mapping=色调映射
+Tone Mapping Operator=色调映射算子
+BT.2390=BT.2390
+Reinhard=Reinhard
+None=无
+Target Nits=目标亮度（nits）
+Source Peak (0 = auto)=源峰值亮度（0 = 自动）
+Exposure (EV)=曝光补偿（EV）
+HDR to SDR conversion is not available=HDR 转 SDR 转换不可用
+HDR to SDR conversion failed=HDR 转 SDR 转换失败
+Source is not a PQ/HLG HDR image=源文件不是 PQ/HLG HDR 图像
+Failed to read HDR source image=读取 HDR 源图像失败
+Start HDR to SDR=开始 HDR 转 SDR
+Converting to SDR...=正在转换为 SDR...
+SDR Result=SDR 结果
+SDR: %d x %d=SDR: %d x %d

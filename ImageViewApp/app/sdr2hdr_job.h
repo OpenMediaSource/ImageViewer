@@ -1,11 +1,11 @@
-#ifndef IMAGEVIEW_APP_HDR_JOB_H
-#define IMAGEVIEW_APP_HDR_JOB_H
+#ifndef IMAGEVIEW_APP_SDR2HDR_JOB_H
+#define IMAGEVIEW_APP_SDR2HDR_JOB_H
 
 // Single-image SDR to HDR10 (PQ10) worker.
 //
-// Runs the public ImageGL::GlHdr API to convert an SDR source to packed
+// Runs the public ImageGL::GlSdr2Hdr API to convert an SDR source to packed
 // RGB10, then writes a 10-bit HDR10 AVIF with HeifWriteHdrAvif(). The ImGui
-// panel lives in hdr.cpp and only reads job state / calls Start() / Cancel()
+// panel lives in sdr2hdr.cpp and only reads job state / calls Start() / Cancel()
 // / Join().
 
 #include <string>
@@ -15,17 +15,17 @@
 
 namespace Application
 {
-    constexpr const char* kHdrSuffix = "_hdr";
+    constexpr const char* kSdr2HdrSuffix = "_hdr";
 
-    using HdrStatus = JobStatus;
-    using HdrResult = JobResult;
+    using Sdr2HdrStatus = JobStatus;
+    using Sdr2HdrResult = JobResult;
 
-    struct HdrSettings
+    struct Sdr2HdrSettings
     {
         std::string inputPath;
         // Empty output directory writes next to the source image.
         std::string outputDir;
-        // ImageGL::GlHdrConfig tone-mapping parameters.
+        // ImageGL::GlSdr2HdrConfig tone-mapping parameters.
         float sdrWhiteNits = 100.0f;
         float diffuseWhiteNits = 203.0f;
         float peakNits = 1000.0f;
@@ -38,28 +38,28 @@ namespace Application
 
     // Pure helper (unit-testable). HDR output is always RGB10 inside an
     // AVIF container, so the extension ignores the source format.
-    std::string BuildHdrOutputPath(const std::string& inputPath,
+    std::string BuildSdr2HdrOutputPath(const std::string& inputPath,
         const std::string& outputDir);
 
-    struct HdrJob : ImageJobBase
+    struct Sdr2HdrJob : ImageJobBase
     {
-        HdrJob() = default;
-        ~HdrJob()
+        Sdr2HdrJob() = default;
+        ~Sdr2HdrJob()
         {
             Cancel();
             Join();
         }
 
-        HdrSettings settings;
+        Sdr2HdrSettings settings;
 
         void Start();
 
     private:
-        HdrSettings runSettings_;
+        Sdr2HdrSettings runSettings_;
 
         void Run() override;
     };
 
 } // namespace Application
 
-#endif // IMAGEVIEW_APP_HDR_JOB_H
+#endif // IMAGEVIEW_APP_SDR2HDR_JOB_H

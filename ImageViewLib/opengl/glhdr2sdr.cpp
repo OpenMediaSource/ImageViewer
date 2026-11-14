@@ -1,4 +1,4 @@
-#include "gltonemap.h"
+#include "glhdr2sdr.h"
 #include "glbackend.h"
 #include "glheadless.h"
 #include "glrender.h"
@@ -23,7 +23,7 @@ namespace ImageGL
 namespace
 {
 
-// PQ (SMPTE ST 2084) constants.  Keep in sync with imagehdrtonemap.cpp.
+// PQ (SMPTE ST 2084) constants.  Keep in sync with imagehdr.cpp.
 const float kPqM1 = 2610.0f / 16384.0f;
 const float kPqM2 = 2523.0f / 32.0f;
 const float kPqC1 = 3424.0f / 4096.0f;
@@ -45,19 +45,19 @@ const float kMaxNits = 10000.0f;
 std::mutex g_configMutex;
 thread_local std::string g_lastError;
 
-GlToneMapConfig MakeDefaultConfig()
+GlHdr2SdrConfig MakeDefaultConfig()
 {
-    GlToneMapConfig config{};
-    config.struct_size = static_cast<int>(sizeof(GlToneMapConfig));
+    GlHdr2SdrConfig config{};
+    config.struct_size = static_cast<int>(sizeof(GlHdr2SdrConfig));
     config.enabled = 1;
-    config.op = GL_TONEMAP_BT2390;
+    config.op = GL_HDR2SDR_BT2390;
     config.target_nits = 100.0f;
     config.source_peak_nits = 0.0f;
     config.exposure = 0.0f;
     return config;
 }
 
-GlToneMapConfig g_config = MakeDefaultConfig();
+GlHdr2SdrConfig g_config = MakeDefaultConfig();
 
 void SetError(const std::string& error)
 {
@@ -65,10 +65,10 @@ void SetError(const std::string& error)
     GlLog("[ToneMap] %s\n", error.c_str());
 }
 
-bool ValidateConfig(const GlToneMapConfig& config, std::string& error)
+bool ValidateConfig(const GlHdr2SdrConfig& config, std::string& error)
 {
     if (config.struct_size != 0 &&
-        config.struct_size < static_cast<int>(sizeof(GlToneMapConfig))) {
+        config.struct_size < static_cast<int>(sizeof(GlHdr2SdrConfig))) {
         error = "unsupported tone map config struct size";
         return false;
     }
@@ -82,7 +82,7 @@ bool ValidateConfig(const GlToneMapConfig& config, std::string& error)
         error = "enabled must be 0 or 1";
         return false;
     }
-    if (config.op < GL_TONEMAP_BT2390 || config.op > GL_TONEMAP_NONE) {
+    if (config.op < GL_HDR2SDR_BT2390 || config.op > GL_HDR2SDR_NONE) {
         error = "unknown tone map operator";
         return false;
     }
@@ -102,7 +102,7 @@ bool ValidateConfig(const GlToneMapConfig& config, std::string& error)
     return true;
 }
 
-GlToneMapConfig GetConfig()
+GlHdr2SdrConfig GetConfig()
 {
     std::lock_guard<std::mutex> lock(g_configMutex);
     return g_config;
@@ -131,7 +131,7 @@ float PixelLuma(float r, float g, float b, bool bt2020)
     return kLuma709R * r + kLuma709G * g + kLuma709B * b;
 }
 
-// Mirrors the automatic PQ peak scan in ImageHdr::ToneMapHdrToSdr(), using a
+// Mirrors the automatic PQ peak scan in ImageHdr::ToneMapHdr2Sdr(), using a
 // LUT so the scan does not call pow() for every component.
 float ComputePqPeak(const uint16_t* src, int width, int height, int channels,
                     size_t rowSamples, int maxSample, bool bt2020)
@@ -193,7 +193,7 @@ struct ToneMapPass
     float peakNits;
     float exposureGain;
     float hlgPeak;
-    GlToneMapOperator op;
+    GlHdr2SdrOperator op;
     int dstChannels;
 };
 
@@ -233,7 +233,7 @@ int DrawToneMap(const ToneMapPass& pass, int width, int height,
         return -1;
     }
 
-    ShaderLoader shader(default_content, hdr_tonemap_to_sdr_content);
+    ShaderLoader shader(default_content, hdr2sdr_tonemap_content);
     if (!shader.IsValid()) {
         SetError("failed to compile tone map shader");
         return -1;
@@ -309,21 +309,21 @@ int DrawToneMap(const ToneMapPass& pass, int width, int height,
 
 } // namespace
 
-int GlToneMapConfigure(const GlToneMapConfig* config)
+int GlHdr2SdrConfigure(const GlHdr2SdrConfig* config)
 {
     if (config == nullptr) {
         SetError("invalid tone map config");
         return -1;
     }
 
-    GlToneMapConfig next = *config;
+    GlHdr2SdrConfig next = *config;
     std::string error;
     if (!ValidateConfig(next, error)) {
         SetError(error);
         return -1;
     }
 
-    next.struct_size = static_cast<int>(sizeof(GlToneMapConfig));
+    next.struct_size = static_cast<int>(sizeof(GlHdr2SdrConfig));
     {
         std::lock_guard<std::mutex> lock(g_configMutex);
         g_config = next;
@@ -332,17 +332,17 @@ int GlToneMapConfigure(const GlToneMapConfig* config)
     return 0;
 }
 
-int GlToneMapGetConfig(GlToneMapConfig* out)
+int GlHdr2SdrGetConfig(GlHdr2SdrConfig* out)
 {
     if (out == nullptr ||
         (out->struct_size != 0 &&
-         out->struct_size < static_cast<int>(sizeof(GlToneMapConfig)))) {
+         out->struct_size < static_cast<int>(sizeof(GlHdr2SdrConfig)))) {
         SetError("invalid tone map config output");
         return -1;
     }
 
-    const GlToneMapConfig config = GetConfig();
-    out->struct_size = static_cast<int>(sizeof(GlToneMapConfig));
+    const GlHdr2SdrConfig config = GetConfig();
+    out->struct_size = static_cast<int>(sizeof(GlHdr2SdrConfig));
     out->enabled = config.enabled;
     out->op = config.op;
     out->target_nits = config.target_nits;
@@ -352,7 +352,7 @@ int GlToneMapGetConfig(GlToneMapConfig* out)
     return 0;
 }
 
-void GlToneMapResetConfig(void)
+void GlHdr2SdrResetConfig(void)
 {
     {
         std::lock_guard<std::mutex> lock(g_configMutex);
@@ -361,7 +361,7 @@ void GlToneMapResetConfig(void)
     g_lastError.clear();
 }
 
-bool GlToneMapIsAvailable(void)
+bool GlHdr2SdrIsAvailable(void)
 {
     if (!GlGpuEnabled())
         return false;
@@ -377,7 +377,7 @@ bool GlToneMapIsAvailable(void)
     }
 
     GlStateGuard state(1);
-    ShaderLoader shader(default_content, hdr_tonemap_to_sdr_content);
+    ShaderLoader shader(default_content, hdr2sdr_tonemap_content);
     if (!shader.IsValid()) {
         SetError("failed to compile tone map shader");
         return false;
@@ -387,12 +387,12 @@ bool GlToneMapIsAvailable(void)
     return true;
 }
 
-const char* GlToneMapLastError(void)
+const char* GlHdr2SdrLastError(void)
 {
     return g_lastError.c_str();
 }
 
-size_t GlToneMapOutputSize(int width, int height, int dstChannels)
+size_t GlHdr2SdrOutputSize(int width, int height, int dstChannels)
 {
     if (width <= 0 || height <= 0 ||
         (dstChannels != 3 && dstChannels != 4)) {
@@ -402,9 +402,9 @@ size_t GlToneMapOutputSize(int width, int height, int dstChannels)
            static_cast<size_t>(dstChannels);
 }
 
-int GlToneMapHdrToSdr(const uint16_t* src, int width, int height,
+int GlToneMapHdr2Sdr(const uint16_t* src, int width, int height,
                       int srcChannels, int srcStride, int bitsPerChannel,
-                      bool bt2020Primaries, GlToneMapTransfer transfer,
+                      bool bt2020Primaries, GlHdr2SdrTransfer transfer,
                       unsigned char* dst, int dstChannels)
 {
     if (!GlGpuEnabled()) {
@@ -427,8 +427,8 @@ int GlToneMapHdrToSdr(const uint16_t* src, int width, int height,
         SetError("bitsPerChannel must be within [9, 16]");
         return -1;
     }
-    if (transfer != GL_TONEMAP_TRANSFER_PQ &&
-        transfer != GL_TONEMAP_TRANSFER_HLG) {
+    if (transfer != GL_HDR2SDR_TRANSFER_PQ &&
+        transfer != GL_HDR2SDR_TRANSFER_HLG) {
         SetError("PQ or HLG transfer is required");
         return -1;
     }
@@ -439,7 +439,7 @@ int GlToneMapHdrToSdr(const uint16_t* src, int width, int height,
         return -1;
     }
 
-    const GlToneMapConfig config = GetConfig();
+    const GlHdr2SdrConfig config = GetConfig();
     if (config.enabled == 0) {
         SetError("tone mapping is disabled");
         return -1;
@@ -469,13 +469,13 @@ int GlToneMapHdrToSdr(const uint16_t* src, int width, int height,
 
     const float exposureGain = std::pow(2.0f, config.exposure);
     const float hlgPeak =
-        (transfer == GL_TONEMAP_TRANSFER_HLG && config.source_peak_nits > 0.0f)
+        (transfer == GL_HDR2SDR_TRANSFER_HLG && config.source_peak_nits > 0.0f)
             ? config.source_peak_nits
             : kHlgReferencePeak;
 
     float peak = config.source_peak_nits;
     if (peak <= 0.0f) {
-        if (transfer == GL_TONEMAP_TRANSFER_HLG) {
+        if (transfer == GL_HDR2SDR_TRANSFER_HLG) {
             // Match the CPU path: HLG auto peak is the 1000-nit reference
             // display and is not scaled by exposure.
             peak = kHlgReferencePeak;
@@ -500,7 +500,7 @@ int GlToneMapHdrToSdr(const uint16_t* src, int width, int height,
     pass.data = upload;
     pass.sampleScale = sampleScale;
     pass.alphaScale = sampleScale;
-    pass.transfer = (transfer == GL_TONEMAP_TRANSFER_PQ) ? 0 : 1;
+    pass.transfer = (transfer == GL_HDR2SDR_TRANSFER_PQ) ? 0 : 1;
     pass.srcChannels = srcChannels;
     pass.bt2020 = bt2020Primaries;
     pass.targetNits = config.target_nits;
@@ -512,7 +512,7 @@ int GlToneMapHdrToSdr(const uint16_t* src, int width, int height,
     return DrawToneMap(pass, width, height, dst);
 }
 
-int GlToneMapRadianceToSdr(const float* src, int width, int height,
+int GlToneMapRadiance2Sdr(const float* src, int width, int height,
                            int srcChannels, unsigned char* dst,
                            int dstChannels)
 {
@@ -533,7 +533,7 @@ int GlToneMapRadianceToSdr(const float* src, int width, int height,
         return -1;
     }
 
-    const GlToneMapConfig config = GetConfig();
+    const GlHdr2SdrConfig config = GetConfig();
     if (config.enabled == 0) {
         SetError("tone mapping is disabled");
         return -1;

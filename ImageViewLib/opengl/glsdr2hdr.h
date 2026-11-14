@@ -1,5 +1,5 @@
-#ifndef GLHDR_H
-#define GLHDR_H
+#ifndef GLSDR2HDR_H
+#define GLSDR2HDR_H
 
 #include <cstddef>
 
@@ -10,10 +10,10 @@ namespace ImageGL
  * @brief HDR10 (PQ10) conversion parameters.
  *
  * The structure is versioned by @ref struct_size. A caller may pass 0 for
- * struct_size when configuring, and should pass sizeof(GlHdrConfig) when
+ * struct_size when configuring, and should pass sizeof(GlSdr2HdrConfig) when
  * reading the current configuration.
  */
-typedef struct GlHdrConfig
+typedef struct GlSdr2HdrConfig
 {
     int struct_size;
     int enabled;
@@ -22,28 +22,28 @@ typedef struct GlHdrConfig
     float peak_nits;
     float highlight_knee;
     float highlight_gamma;
-} GlHdrConfig;
+} GlSdr2HdrConfig;
 
 /**
- * @brief Set the parameters used by GlHdrConvert().
+ * @brief Set the parameters used by GlSdr2HdrConvert().
  *
  * Invalid values leave the previous configuration unchanged.
  *
- * @return 0 on success, -1 on failure (see GlHdrLastError()).
+ * @return 0 on success, -1 on failure (see GlSdr2HdrLastError()).
  */
-int GlHdrConfigure(const GlHdrConfig* config);
+int GlSdr2HdrConfigure(const GlSdr2HdrConfig* config);
 
 /**
  * @brief Read the current HDR conversion parameters.
  *
- * @return 0 on success, -1 on failure (see GlHdrLastError()).
+ * @return 0 on success, -1 on failure (see GlSdr2HdrLastError()).
  */
-int GlHdrGetConfig(GlHdrConfig* out);
+int GlSdr2HdrGetConfig(GlSdr2HdrConfig* out);
 
 /**
  * @brief Restore the default HDR conversion parameters.
  */
-void GlHdrResetConfig(void);
+void GlSdr2HdrResetConfig(void);
 
 /**
  * @brief Whether this build can run the GPU HDR conversion.
@@ -51,19 +51,19 @@ void GlHdrResetConfig(void);
  * This checks for a headless OpenGL 3.3+ context and compiles the HDR
  * shader. It does not check whether an AV1 encoder is available.
  */
-bool GlHdrIsAvailable(void);
+bool GlSdr2HdrIsAvailable(void);
 
 /**
  * @brief Last HDR conversion error for the calling thread.
  */
-const char* GlHdrLastError(void);
+const char* GlSdr2HdrLastError(void);
 
 /**
- * @brief Bytes required for the packed RGB10 output of GlHdrConvert().
+ * @brief Bytes required for the packed RGB10 output of GlSdr2HdrConvert().
  *
  * The result is width * height * 3 * 2, or 0 for invalid dimensions.
  */
-size_t GlHdrConvertOutputSize(int width, int height);
+size_t GlSdr2HdrConvertOutputSize(int width, int height);
 
 /**
  * @brief Convert an SDR image to HDR10 PQ10 on the GPU.
@@ -77,12 +77,12 @@ size_t GlHdrConvertOutputSize(int width, int height);
  * @param srcFormat  Source Format::ImgFormat value.
  * @param width      Image width in pixels.
  * @param height     Image height in pixels.
- * @param dst        Destination buffer, sized with GlHdrConvertOutputSize().
- * @return 0 on success, -1 on failure (see GlHdrLastError()).
+ * @param dst        Destination buffer, sized with GlSdr2HdrConvertOutputSize().
+ * @return 0 on success, -1 on failure (see GlSdr2HdrLastError()).
  */
-int GlHdrConvert(const unsigned char* src, int srcFormat,
+int GlSdr2HdrConvert(const unsigned char* src, int srcFormat,
                  int width, int height, unsigned char* dst);
 
 } // namespace ImageGL
 
-#endif // GLHDR_H
+#endif // GLSDR2HDR_H

@@ -135,7 +135,8 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "batch_scale.h"
 #include "superres.h"
 #include "restore.h"
-#include "hdr.h"
+#include "sdr2hdr.h"
+#include "hdr2sdr.h"
 #include "i18n.h"
 #include "compare.h"
 #include "image_gl.h"
@@ -1151,7 +1152,8 @@ namespace Application
         case MODE_BATCH_SCALE:
         case MODE_SUPER_RES:
         case MODE_RESTORE:
-        case MODE_HDR:
+        case MODE_SDR2HDR:
+        case MODE_HDR2SDR:
             return true;
         default:
             return false;
@@ -1340,9 +1342,12 @@ namespace Application
                 bool isRestore = (appCtx->currentMode == MODE_RESTORE);
                 if (ImGui::MenuItem(_T("Restore"), "", &isRestore))
                     TrySetMode(appCtx, MODE_RESTORE);
-                bool isHdr = (appCtx->currentMode == MODE_HDR);
-                if (ImGui::MenuItem(_T("SDR to HDR"), "", &isHdr))
-                    TrySetMode(appCtx, MODE_HDR);
+                bool isSdr2Hdr = (appCtx->currentMode == MODE_SDR2HDR);
+                if (ImGui::MenuItem(_T("SDR to HDR"), "", &isSdr2Hdr))
+                    TrySetMode(appCtx, MODE_SDR2HDR);
+                bool isHdr2Sdr = (appCtx->currentMode == MODE_HDR2SDR);
+                if (ImGui::MenuItem(_T("HDR to SDR"), "", &isHdr2Sdr))
+                    TrySetMode(appCtx, MODE_HDR2SDR);
                 ImGui::EndDisabled();
                 if (!appCtx->isPro)
                 {
@@ -3726,16 +3731,27 @@ namespace Application
             }
             RenderRestoreWindow(appContext.restoreContext);
         }
-        else if (appContext.currentMode == MODE_HDR)
+        else if (appContext.currentMode == MODE_SDR2HDR)
         {
             // ---- SDR to HDR10 Mode ----
-            if (!appContext.hdrContext)
+            if (!appContext.sdr2HdrContext)
             {
-                appContext.hdrContext = CreateHdrContext(
+                appContext.sdr2HdrContext = CreateSdr2HdrContext(
                     appContext.supportedFormats,
                     appContext.writableFormats);
             }
-            RenderHdrWindow(appContext.hdrContext);
+            RenderSdr2HdrWindow(appContext.sdr2HdrContext);
+        }
+        else if (appContext.currentMode == MODE_HDR2SDR)
+        {
+            // ---- HDR to SDR Mode ----
+            if (!appContext.hdr2SdrContext)
+            {
+                appContext.hdr2SdrContext = CreateHdr2SdrContext(
+                    appContext.supportedFormats,
+                    appContext.writableFormats);
+            }
+            RenderHdr2SdrWindow(appContext.hdr2SdrContext);
         }
         else if(appContext.currentMode == MODE_COMPARE)
         {
@@ -3819,7 +3835,8 @@ namespace Application
         DestroyBatchScaleContext(appContext.batchScaleContext);
         DestroySuperResContext(appContext.superResContext);
         DestroyRestoreContext(appContext.restoreContext);
-        DestroyHdrContext(appContext.hdrContext);
+        DestroySdr2HdrContext(appContext.sdr2HdrContext);
+        DestroyHdr2SdrContext(appContext.hdr2SdrContext);
     }
 }; //namespace
 #endif

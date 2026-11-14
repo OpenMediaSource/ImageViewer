@@ -1,22 +1,22 @@
-#ifndef IMAGEVIEW_APP_HDR_H
-#define IMAGEVIEW_APP_HDR_H
+#ifndef IMAGEVIEW_APP_SDR2HDR_H
+#define IMAGEVIEW_APP_SDR2HDR_H
 
 // SDR to HDR10 mode - ImGui panel for single-image HDR conversion.
 //
-// Business state and the worker live in hdr_job.h/.cpp. This header holds the
+// Business state and the worker live in sdr2hdr_job.h/.cpp. This header holds the
 // UI selector state only; app.cpp creates/destroys the context and calls
-// RenderHdrWindow().
+// RenderSdr2HdrWindow().
 
 #include <string>
 #include <vector>
 
-#include "hdr_job.h"
+#include "sdr2hdr_job.h"
 
 namespace Application
 {
-    struct HdrContext
+    struct Sdr2HdrContext
     {
-        HdrJob job;
+        Sdr2HdrJob job;
 
         std::vector<int> supportedFormats;
         std::vector<int> writableFormats;
@@ -36,16 +36,16 @@ namespace Application
     };
 
     // Create the UI context.
-    HdrContext* CreateHdrContext(
+    Sdr2HdrContext* CreateSdr2HdrContext(
         const std::vector<int>& supportedFormats,
         const std::vector<int>& writableFormats);
 
     // Cancel and join the worker, reset the global HDR config, free it.
-    void DestroyHdrContext(HdrContext*& ctx);
+    void DestroySdr2HdrContext(Sdr2HdrContext*& ctx);
 
     // Render the full-screen SDR to HDR panel.
-    void RenderHdrWindow(HdrContext* ctx);
+    void RenderSdr2HdrWindow(Sdr2HdrContext* ctx);
 
 } // namespace Application
 
-#endif // IMAGEVIEW_APP_HDR_H
+#endif // IMAGEVIEW_APP_SDR2HDR_H

@@ -91,10 +91,10 @@ ImageViewer 是绿色软件，无需安装：
 
 ### 1.5 批量处理与图像加速
 
-批量格式转换、批量缩放，以及 Upscale to 4K、Restore、SDR to HDR 都属于专业版功能：
+批量格式转换、批量缩放，以及 Upscale to 4K、Restore、SDR to HDR、HDR to SDR 都属于专业版功能：
 
 - 批量：`Batch > Batch Format Trans` / `Batch > Batch Scale`
-- 图像加速：`Image Accelerate > Upscale to 4K` / `Restore` / `SDR to HDR`
+- 图像加速：`Image Accelerate > Upscale to 4K` / `Restore` / `SDR to HDR` / `HDR to SDR`
 
 基础版中这些菜单项可见但置灰，并显示 `Upgrade to Pro...` 入口。
 
@@ -117,6 +117,7 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 | Upscale to 4K（Anime4K） | 不支持 | 支持 |
 | Restore（Anime4K） | 不支持 | 支持 |
 | SDR to HDR | 不支持 | 支持 |
+| HDR to SDR | 不支持 | 支持 |
 | 命令行 `--hw` | 回退 CPU 并提示 | 生效 |
 
 说明：
@@ -166,12 +167,13 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 | Upscale to 4K | `Image Accelerate > Upscale to 4K` | 将单张图像放大到 4K 范围 | 专业版 |
 | Restore | `Image Accelerate > Restore` | 同尺寸增强单张图像 | 专业版 |
 | SDR to HDR | `Image Accelerate > SDR to HDR` | 将 SDR 图像转换为 HDR10 AVIF | 专业版 |
+| HDR to SDR | `Image Accelerate > HDR to SDR` | 将 HDR 源图转换为 8-bit SDR 图片 | 专业版 |
 
 模式切换的行为：
 
 - 查看模式下打开的图像窗口不会被关闭；切到其他模式时只是隐藏，切回查看模式后仍在。
 - 对比、批量、图像加速面板会占用主菜单栏以下的整个工作区，主菜单栏始终可用。
-- 批量格式转换、批量缩放、Upscale、Restore、SDR to HDR 面板没有关闭按钮，需要切换到 `Mode > Viewer Mode` 或 `Mode > Compare Mode` 离开。
+- 批量格式转换、批量缩放、Upscale、Restore、SDR to HDR、HDR to SDR 面板没有关闭按钮，需要切换到 `Mode > Viewer Mode` 或 `Mode > Compare Mode` 离开。
 - 对比模式窗口右上角的关闭按钮等同于退出对比模式并返回查看模式。
 
 ### 3.3 图像窗口管理
@@ -474,7 +476,7 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 
 图像加速处理单张图像，入口在 `Image Accelerate` 菜单。基础版中菜单项置灰。
 
-三个功能都只支持**带文件头的常规图片格式**（如 PNG、JPEG、BMP、TIFF，以及当前版本支持的 WebP、HEIF、AVIF）。原始像素格式（YUV、RGB、GRAY、BAYER）没有文件头，无法自动探测宽高，不能作为图像加速的输入。
+四个功能都处理**带文件头的图片**。Upscale to 4K、Restore 和 SDR to HDR 支持常规图片格式（如 PNG、JPEG、BMP、TIFF，以及当前版本支持的 WebP、HEIF、AVIF）；HDR to SDR 只接受 Radiance `.hdr`，以及 10/12-bit PQ/HLG 的 HEIF/HEIC/AVIF。原始像素格式（YUV、RGB、GRAY、BAYER）没有文件头，无法自动探测宽高，不能作为图像加速的输入。
 
 ### 8.1 Upscale to 4K
 
@@ -591,6 +593,48 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 - SDR White、Diffuse White、Peak Brightness 的单位都是 nits（cd/m²）。不确定时不要随意把 Peak Brightness 调得很高，否则高光可能过曝或与目标显示器不匹配。
 - Highlight Knee 越小，高光压缩开始得越早；Highlight Gamma 控制滚降曲线形状。
 - 输出尺寸不变，不会放大图像。
+
+### 8.4 HDR to SDR
+
+入口：`Image Accelerate > HDR to SDR`。
+
+用途：把 HDR 源图通过 GPU 色调映射转换为普通 8-bit SDR 图片，输出尺寸与源图相同。
+
+支持的输入：
+
+- Radiance `.hdr`（线性浮点）。
+- 10/12-bit PQ 或 HLG 的 HEIF/HEIC/AVIF。
+
+普通 8-bit HEIF/AVIF 或 SDR 图像不能作为输入，程序会提示 `HDR source is not PQ or HLG`。
+
+界面字段：
+
+| 字段 | 说明 | 默认值 |
+|------|------|--------|
+| Input Image | 输入图像路径，可点击 `Browse` 选择 | - |
+| Source | 源尺寸、格式和输出尺寸 | - |
+| Tone Mapping Operator | `BT.2390`、`Reinhard`、`None` | `BT.2390` |
+| Target Nits | SDR 目标亮度，范围 1–10000 | 100 |
+| Source Peak (0 = auto) | 源峰值亮度；0 表示自动读取元数据或测量内容峰值 | 0 |
+| Exposure (EV) | 曝光补偿，范围 -5–5 stops | 0 |
+| Output Directory | 输出目录，留空则写到源文件所在目录 | - |
+| Output Format | 默认为 `PNG`，也可选择其他可写常规格式 | `PNG` |
+| Output | 输出路径预览 | - |
+
+操作步骤：
+
+1. 选择输入图像。
+2. 按需要调整色调映射、目标亮度和曝光。大多数情况下保持默认即可。
+3. 设置 `Output Directory` 和 `Output Format`。
+4. 点击 `Start HDR to SDR`。
+5. 运行中可点击 `Cancel`；完成后显示 `Success`、输出尺寸、源峰值和输出路径。
+
+说明：
+
+- 输出后缀为 `_sdr`，默认输出 PNG，例如 `photo.hdr` → `photo_sdr.png`。
+- 输出为 8-bit RGBA SDR 图片；Radiance `.hdr` 的 1.0 按漫反射白（100 nits）处理，HEIF/AVIF 按 PQ/HLG 传递函数处理。
+- 需要显卡支持 OpenGL 3.3 及以上版本。如果界面提示 `HDR to SDR conversion is not available`，说明当前环境不支持，`Start HDR to SDR` 会保持禁用。
+- HDR to SDR 没有 CPU 回退，也不改变输出尺寸。
 
 ---
 
@@ -766,7 +810,7 @@ HDR 图片（Radiance `.hdr` 和 10/12 位 PQ/HLG 的 HEIF/AVIF）会自动转�
 - 程序启动时创建 GPU 环境失败。
 - 当前使用的是基础版激活码，或激活码已过期、设备不匹配。
 
-可以先重启程序；仍不可用则更新显卡驱动。部分功能会回退 CPU，但 Restore 和 SDR to HDR 没有 CPU 回退。
+可以先重启程序；仍不可用则更新显卡驱动。部分功能会回退 CPU，但 Restore、SDR to HDR 和 HDR to SDR 没有 CPU 回退。
 
 ### 11.3 为什么 Upscale to 4K 显示 “CPU bicubic fallback”？
 
@@ -802,7 +846,7 @@ Restore 只支持 GPU。如果界面显示 `Anime4K is not available`，说明�
 
 ### 11.8 输出文件在哪里？会覆盖源文件吗？
 
-单图去噪、缩放和图像加速默认输出到源文件所在目录，并添加固定后缀（如 `_denoise`、`_x2`、`_restore`、`_4k`、`_hdr`），通常不会覆盖源文件。单图格式转换默认保留原文件名，但输出路径与源文件相同时会被拒绝。批量格式转换不添加后缀，如果在同一目录输出相同格式，会覆盖源文件；建议为批量任务使用独立输出目录。
+单图去噪、缩放和图像加速默认输出到源文件所在目录，并添加固定后缀（如 `_denoise`、`_x2`、`_restore`、`_4k`、`_hdr`、`_sdr`），通常不会覆盖源文件。单图格式转换默认保留原文件名，但输出路径与源文件相同时会被拒绝。批量格式转换不添加后缀，如果在同一目录输出相同格式，会覆盖源文件；建议为批量任务使用独立输出目录。
 
 ### 11.9 为什么 Ctrl+O 没有反应？
 
@@ -843,7 +887,7 @@ HDR 模式固定输出 10-bit HDR10（PQ10）AVIF，文件扩展名为 `.avif`�
 | View | Perf Stats Window |
 | Mode | Viewer Mode、Compare Mode |
 | Batch | Batch Format Trans、Batch Scale；基础版额外显示 Upgrade to Pro... |
-| Image Accelerate | Upscale to 4K、Restore、SDR to HDR；基础版额外显示 Upgrade to Pro... |
+| Image Accelerate | Upscale to 4K、Restore、SDR to HDR、HDR to SDR；基础版额外显示 Upgrade to Pro... |
 | Debug | Show FPS |
 | Help | About ImageViewer、License / Activate Pro |
 
@@ -880,6 +924,7 @@ HDR 模式固定输出 10-bit HDR10（PQ10）AVIF，文件扩展名为 `.avif`�
 | Upscale to 4K | `_4k` | `Same as source` 或用户选择 | 用户选择的 Output Directory，留空则源目录 |
 | Restore | `_restore` | `Same as source` 或用户选择 | 用户选择的 Output Directory，留空则源目录 |
 | SDR to HDR | `_hdr` | 固定 `.avif`（HDR10/PQ10） | 用户选择的 Output Directory，留空则源目录 |
+| HDR to SDR | `_sdr` | 默认 PNG，也可选择其他可写常规格式 | 用户选择的 Output Directory，留空则源目录 |
 
 示例：
 
@@ -891,6 +936,7 @@ photo.jpg  --Batch Scale-->  photo_scaled.jpg
 photo.png  --Upscale-->      photo_4k.png
 photo.png  --Restore-->      photo_restore.png
 photo.png  --SDR to HDR-->   photo_hdr.avif
+photo.hdr  --HDR to SDR-->   photo_sdr.png
 ```
 
 ---

@@ -17,8 +17,10 @@ namespace Application
     struct SuperResContext;
     // Forward declaration — full definition in restore.cpp
     struct RestoreContext;
-    // Forward declaration — full definition in hdr.cpp
-    struct HdrContext;
+    // Forward declaration — full definition in sdr2hdr.cpp
+    struct Sdr2HdrContext;
+    // Forward declaration — full definition in hdr2sdr.cpp
+    struct Hdr2SdrContext;
     // Forward declaration — full definition in compare.cpp
     struct CompareContext;
 
@@ -38,7 +40,8 @@ namespace Application
         MODE_BATCH_SCALE,
         MODE_SUPER_RES,
         MODE_RESTORE,
-        MODE_HDR
+        MODE_SDR2HDR,
+        MODE_HDR2SDR
     };
 
     // Overall UI theme (Settings > Background). Persisted as theme=...
@@ -87,7 +90,8 @@ namespace Application
         BatchScaleContext* batchScaleContext = nullptr;
         SuperResContext* superResContext = nullptr;
         RestoreContext* restoreContext = nullptr;
-        HdrContext* hdrContext = nullptr;
+        Sdr2HdrContext* sdr2HdrContext = nullptr;
+        Hdr2SdrContext* hdr2SdrContext = nullptr;
 
         // Image Compare window state (nullptr while closed; see compare.cpp)
         struct CompareContext* compareCtx = nullptr;

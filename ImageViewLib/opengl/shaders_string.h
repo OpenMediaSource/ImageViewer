@@ -119,8 +119,7 @@ extern const char conv_yv24_to_rgba_content[];
 extern const char conv_yv32_to_rgba_content[];
 extern const char conv_yvyu_to_rgba_content[];
 extern const char default_content[];
-extern const char hdr_sdr_to_pq10_content[];
-extern const char hdr_tonemap_to_sdr_content[];
+extern const char hdr2sdr_tonemap_content[];
 extern const char process_anti_fish_eye_content[];
 extern const char process_barrel_content[];
 extern const char process_bloom_content[];
@@ -148,6 +147,7 @@ extern const char process_sepia_content[];
 extern const char process_simple_cartoon_content[];
 extern const char process_vga_palette_content[];
 extern const char process_vignette_content[];
+extern const char sdr2hdr_pq10_content[];
 
 struct ShaderStringEntry
 {

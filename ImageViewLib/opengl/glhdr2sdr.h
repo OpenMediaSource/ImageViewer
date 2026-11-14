@@ -1,5 +1,5 @@
-#ifndef GLTONEMAP_H
-#define GLTONEMAP_H
+#ifndef GLHDR2SDR_H
+#define GLHDR2SDR_H
 
 #include <cstddef>
 #include <cstdint>
@@ -10,63 +10,63 @@ namespace ImageGL
 /**
  * @brief Transfer function of the HDR source samples.
  */
-typedef enum GlToneMapTransfer
+typedef enum GlHdr2SdrTransfer
 {
-    GL_TONEMAP_TRANSFER_PQ = 0,    /* SMPTE ST 2084 (HDR10) */
-    GL_TONEMAP_TRANSFER_HLG = 1,   /* ITU-R BT.2100 HLG */
-    GL_TONEMAP_TRANSFER_LINEAR = 2 /* Radiance linear, 1.0 = 100 nits */
-} GlToneMapTransfer;
+    GL_HDR2SDR_TRANSFER_PQ = 0,    /* SMPTE ST 2084 (HDR10) */
+    GL_HDR2SDR_TRANSFER_HLG = 1,   /* ITU-R BT.2100 HLG */
+    GL_HDR2SDR_TRANSFER_LINEAR = 2 /* Radiance linear, 1.0 = 100 nits */
+} GlHdr2SdrTransfer;
 
 /**
  * @brief Tone mapping operator.
  */
-typedef enum GlToneMapOperator
+typedef enum GlHdr2SdrOperator
 {
-    GL_TONEMAP_BT2390 = 0,
-    GL_TONEMAP_REINHARD = 1,
-    GL_TONEMAP_NONE = 2
-} GlToneMapOperator;
+    GL_HDR2SDR_BT2390 = 0,
+    GL_HDR2SDR_REINHARD = 1,
+    GL_HDR2SDR_NONE = 2
+} GlHdr2SdrOperator;
 
 /**
  * @brief HDR to SDR tone mapping parameters.
  *
  * The structure is versioned by @ref struct_size. A caller may pass 0 for
- * struct_size when configuring, and should pass sizeof(GlToneMapConfig) when
+ * struct_size when configuring, and should pass sizeof(GlHdr2SdrConfig) when
  * reading the current configuration.
  *
  * The defaults match ImageHdr::MakeDefaultToneMapOptions(): enabled, BT.2390,
  * a 100-nit SDR target, automatic source peak and zero exposure.
  */
-typedef struct GlToneMapConfig
+typedef struct GlHdr2SdrConfig
 {
     int struct_size;
     int enabled;
-    GlToneMapOperator op;
+    GlHdr2SdrOperator op;
     float target_nits;      /* SDR diffuse white, 1..10000 */
     float source_peak_nits; /* 0 = measure the content */
     float exposure;         /* exposure compensation in stops */
-} GlToneMapConfig;
+} GlHdr2SdrConfig;
 
 /**
  * @brief Set the parameters used by the tone mapping entry points.
  *
  * Invalid values leave the previous configuration unchanged.
  *
- * @return 0 on success, -1 on failure (see GlToneMapLastError()).
+ * @return 0 on success, -1 on failure (see GlHdr2SdrLastError()).
  */
-int GlToneMapConfigure(const GlToneMapConfig* config);
+int GlHdr2SdrConfigure(const GlHdr2SdrConfig* config);
 
 /**
  * @brief Read the current tone mapping parameters.
  *
- * @return 0 on success, -1 on failure (see GlToneMapLastError()).
+ * @return 0 on success, -1 on failure (see GlHdr2SdrLastError()).
  */
-int GlToneMapGetConfig(GlToneMapConfig* out);
+int GlHdr2SdrGetConfig(GlHdr2SdrConfig* out);
 
 /**
  * @brief Restore the default tone mapping parameters.
  */
-void GlToneMapResetConfig(void);
+void GlHdr2SdrResetConfig(void);
 
 /**
  * @brief Whether this build can run the GPU tone mapping pass.
@@ -75,19 +75,19 @@ void GlToneMapResetConfig(void);
  * and the tone mapping shader. The current config's enabled flag is not
  * checked; the entry points reject a disabled config themselves.
  */
-bool GlToneMapIsAvailable(void);
+bool GlHdr2SdrIsAvailable(void);
 
 /**
  * @brief Last tone mapping error for the calling thread.
  */
-const char* GlToneMapLastError(void);
+const char* GlHdr2SdrLastError(void);
 
 /**
  * @brief Bytes required for the output of the tone mapping entry points.
  *
  * @param dstChannels 3 (RGB24) or 4 (RGBA); any other value returns 0.
  */
-size_t GlToneMapOutputSize(int width, int height, int dstChannels);
+size_t GlHdr2SdrOutputSize(int width, int height, int dstChannels);
 
 /**
  * @brief Tone map 16-bit PQ/HLG samples to 8-bit sRGB on the GPU.
@@ -103,14 +103,14 @@ size_t GlToneMapOutputSize(int width, int height, int dstChannels);
  * @param srcStride       Bytes per source row; 0 means tightly packed.
  * @param bitsPerChannel  Significant bits (9..16).
  * @param bt2020Primaries True when the source uses BT.2020 primaries.
- * @param transfer        GL_TONEMAP_TRANSFER_PQ or _HLG.
+ * @param transfer        GL_HDR2SDR_TRANSFER_PQ or _HLG.
  * @param dst             [out] Interleaved 8-bit output.
  * @param dstChannels     3 (RGB24) or 4 (RGBA).
- * @return 0 on success, -1 on failure (see GlToneMapLastError()).
+ * @return 0 on success, -1 on failure (see GlHdr2SdrLastError()).
  */
-int GlToneMapHdrToSdr(const uint16_t* src, int width, int height,
+int GlToneMapHdr2Sdr(const uint16_t* src, int width, int height,
                       int srcChannels, int srcStride, int bitsPerChannel,
-                      bool bt2020Primaries, GlToneMapTransfer transfer,
+                      bool bt2020Primaries, GlHdr2SdrTransfer transfer,
                       unsigned char* dst, int dstChannels);
 
 /**
@@ -126,12 +126,12 @@ int GlToneMapHdrToSdr(const uint16_t* src, int width, int height,
  * @param srcChannels 3 (RGB) or 4 (RGBA).
  * @param dst         [out] Interleaved 8-bit output.
  * @param dstChannels 3 (RGB24) or 4 (RGBA).
- * @return 0 on success, -1 on failure (see GlToneMapLastError()).
+ * @return 0 on success, -1 on failure (see GlHdr2SdrLastError()).
  */
-int GlToneMapRadianceToSdr(const float* src, int width, int height,
+int GlToneMapRadiance2Sdr(const float* src, int width, int height,
                            int srcChannels, unsigned char* dst,
                            int dstChannels);
 
 } // namespace ImageGL
 
-#endif // GLTONEMAP_H
+#endif // GLHDR2SDR_H

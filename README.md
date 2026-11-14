@@ -72,7 +72,7 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 
 ## 版本与授权（基础版 / 专业版）
 
-ImageViewer 使用单一安装包，通过离线激活码切换版本。基础版保留查看器、单图格式转换、缩放与去噪（全部使用 CPU），禁用 GPU 加速与批量操作；专业版额外解锁 GPU 加速、批量操作与图像加速（Upscale to 4K / Restore / SDR to HDR）。
+ImageViewer 使用单一安装包，通过离线激活码切换版本。基础版保留查看器、单图格式转换、缩放与去噪（全部使用 CPU），禁用 GPU 加速与批量操作；专业版额外解锁 GPU 加速、批量操作与图像加速（Upscale to 4K / Restore / SDR to HDR / HDR to SDR）。
 
 激活入口：`Help > License / Activate Pro`。完整功能对照与激活步骤见 [基础版/专业版与离线授权说明](doc/edition-guide.md)。
 
@@ -85,7 +85,7 @@ ImageViewer 使用单一安装包，通过离线激活码切换版本。基础�
 | [ImageViewer 用户手册（GUI + 命令行）](doc/imageviewer-user-manual.md) | 安装启动、查看/对比/单图/批量/图像加速、授权、CLI、快捷键、FAQ |
 | [编译指南](doc/build-guide.md) | 构建系统概览、各平台编译、可选功能、单元测试与绿色包打包 |
 | [基础版/专业版与离线授权说明](doc/edition-guide.md) | 版本功能对照、激活步骤、常见问题 |
-| [ImageViewer GUI 功能说明](doc/imageviewer-app-manual.md) | GUI 七种模式、菜单、查看/对比/批量/图像加速、快捷键（部分内容可能滞后） |
+| [ImageViewer GUI 功能说明](doc/imageviewer-app-manual.md) | GUI 八种模式、菜单、查看/对比/批量/图像加速、快捷键（部分内容可能滞后） |
 | [ImageViewLib 公开 API 使用说明](doc/imageviewlib-api.md) | `Mat`、格式体系、读写、转换、处理、GPU、日志与性能统计 |
 | [ImageViewUtils 命令行工具使用说明](doc/imageviewutils-guide.md) | formattrans/scale/rotate/imgproc 参数、示例、INI 配置与色彩矩阵 |
 | [ImageViewTest 单元测试说明](doc/imageviewtest-guide.md) | 测试结构、构建、CTest、过滤与覆盖范围 |

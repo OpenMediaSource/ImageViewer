@@ -3,7 +3,7 @@
 ImageViewer 提供**基础版（Basic）**和**专业版（Pro）**两个版本。两者使用同一个程序包，通过离线激活码在运行时切换，无需联网，也无需重新下载。
 
 - **基础版**：无需激活，打开即可使用。支持图像查看、对比、单图格式转换、单图缩放和单图去噪，全部使用 CPU。
-- **专业版**：在基础版功能之上，解锁 GPU 加速、批量处理、图像加速（Upscale to 4K、Restore、SDR to HDR）和命令行 GPU 加速。
+- **专业版**：在基础版功能之上，解锁 GPU 加速、批量处理、图像加速（Upscale to 4K、Restore、SDR to HDR、HDR to SDR）和命令行 GPU 加速。
 
 > 基础版中专业功能在菜单里可见但处于置灰状态，并显示「Upgrade to Pro...」入口。
 
@@ -22,13 +22,14 @@ ImageViewer 提供**基础版（Basic）**和**专业版（Pro）**两个版本�
 | 图像加速：Upscale to 4K（Anime4K） | ❌ | ✅ |
 | 图像加速：Restore | ❌ | ✅ |
 | 图像加速：SDR to HDR | ❌ | ✅ |
+| 图像加速：HDR to SDR | ❌ | ✅ |
 | GPU 加速（单图转换、去噪、缩放） | ❌（强制 CPU） | ✅ |
 | 命令行 `--hw` | ❌（回退 CPU 并提示） | ✅ |
 
 说明：
 
 - 基础版并非只能查看，单图格式转换、缩放和去噪仍然可以使用，只是全部由 CPU 完成。
-- 专业版的 GPU 加速会自动选择，不需要额外设置。如果显卡或驱动不满足要求，部分功能会回退 CPU；Restore 和 SDR to HDR 没有 CPU 回退。
+- 专业版的 GPU 加速会自动选择，不需要额外设置。如果显卡或驱动不满足要求，部分功能会回退 CPU；Restore、SDR to HDR 和 HDR to SDR 没有 CPU 回退。
 - 基础版在命令行中传入 `--hw` 不会报错退出，而是提示后使用 CPU。
 
 ---
@@ -119,7 +120,7 @@ ImageViewer 提供**基础版（Basic）**和**专业版（Pro）**两个版本�
 - 激活窗口显示的是 `Edition: Pro`。
 - 显卡驱动正常，且显卡支持 OpenGL 3.3 及以上版本。
 - 程序启动时没有出现 GPU 环境创建失败。
-- 当前功能是否需要 GPU：Restore 和 SDR to HDR 没有 CPU 回退，GPU 环境不可用时无法使用。
+- 当前功能是否需要 GPU：Restore、SDR to HDR 和 HDR to SDR 没有 CPU 回退，GPU 环境不可用时无法使用。
 
 可以先重启程序；仍然不可用则尝试更新显卡驱动。
 

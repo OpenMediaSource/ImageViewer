@@ -1,5 +1,5 @@
 #include "test.h"
-#include "glhdr.h"
+#include "glsdr2hdr.h"
 #include "imageformat.h"
 #include "imageheif.h"
 #include "imagedefines.h"
@@ -26,9 +26,9 @@ class ScopedHdrConfig
 public:
     ScopedHdrConfig()
     {
-        GlHdrConfig previous{};
-        previous.struct_size = static_cast<int>(sizeof(GlHdrConfig));
-        if (GlHdrGetConfig(&previous) == 0) {
+        GlSdr2HdrConfig previous{};
+        previous.struct_size = static_cast<int>(sizeof(GlSdr2HdrConfig));
+        if (GlSdr2HdrGetConfig(&previous) == 0) {
             valid_ = true;
             config_ = previous;
         }
@@ -37,9 +37,9 @@ public:
     ~ScopedHdrConfig()
     {
         if (valid_) {
-            GlHdrConfigure(&config_);
+            GlSdr2HdrConfigure(&config_);
         } else {
-            GlHdrResetConfig();
+            GlSdr2HdrResetConfig();
         }
     }
 
@@ -48,13 +48,13 @@ public:
 
 private:
     bool valid_ = false;
-    GlHdrConfig config_{};
+    GlSdr2HdrConfig config_{};
 };
 
-GlHdrConfig DefaultHdrConfig()
+GlSdr2HdrConfig DefaultSdr2HdrConfig()
 {
-    GlHdrConfig config{};
-    config.struct_size = static_cast<int>(sizeof(GlHdrConfig));
+    GlSdr2HdrConfig config{};
+    config.struct_size = static_cast<int>(sizeof(GlSdr2HdrConfig));
     config.enabled = 1;
     config.sdr_white_nits = 100.0f;
     config.diffuse_white_nits = 203.0f;
@@ -104,11 +104,11 @@ std::vector<unsigned char> MakeRgb10Gradient(int width, int height)
     return pixels;
 }
 
-class HdrTest : public TestBase
+class Sdr2HdrTest : public TestBase
 {
 };
 
-class HdrAvifTest : public TestBase
+class Sdr2HdrAvifTest : public TestBase
 {
 protected:
     void SetUp() override
@@ -127,16 +127,16 @@ protected:
 
 } // namespace
 
-TEST_F(HdrTest, ConfigValidatesAndRoundTrips)
+TEST_F(Sdr2HdrTest, ConfigValidatesAndRoundTrips)
 {
     ScopedHdrConfig restore;
 
-    GlHdrConfig config = DefaultHdrConfig();
-    ASSERT_EQ(GlHdrConfigure(&config), 0) << GlHdrLastError();
+    GlSdr2HdrConfig config = DefaultSdr2HdrConfig();
+    ASSERT_EQ(GlSdr2HdrConfigure(&config), 0) << GlSdr2HdrLastError();
 
-    GlHdrConfig current{};
-    current.struct_size = static_cast<int>(sizeof(GlHdrConfig));
-    ASSERT_EQ(GlHdrGetConfig(&current), 0) << GlHdrLastError();
+    GlSdr2HdrConfig current{};
+    current.struct_size = static_cast<int>(sizeof(GlSdr2HdrConfig));
+    ASSERT_EQ(GlSdr2HdrGetConfig(&current), 0) << GlSdr2HdrLastError();
     EXPECT_EQ(current.enabled, 1);
     EXPECT_FLOAT_EQ(current.sdr_white_nits, 100.0f);
     EXPECT_FLOAT_EQ(current.diffuse_white_nits, 203.0f);
@@ -144,37 +144,37 @@ TEST_F(HdrTest, ConfigValidatesAndRoundTrips)
     EXPECT_FLOAT_EQ(current.highlight_knee, 0.9f);
     EXPECT_FLOAT_EQ(current.highlight_gamma, 2.0f);
 
-    GlHdrConfig invalid = config;
+    GlSdr2HdrConfig invalid = config;
     invalid.peak_nits = 0.0f;
-    EXPECT_EQ(GlHdrConfigure(&invalid), -1);
+    EXPECT_EQ(GlSdr2HdrConfigure(&invalid), -1);
 
     invalid = config;
     invalid.diffuse_white_nits = 1200.0f;
-    EXPECT_EQ(GlHdrConfigure(&invalid), -1);
+    EXPECT_EQ(GlSdr2HdrConfigure(&invalid), -1);
 
     invalid = config;
     invalid.highlight_knee = 1.0f;
-    EXPECT_EQ(GlHdrConfigure(&invalid), -1);
+    EXPECT_EQ(GlSdr2HdrConfigure(&invalid), -1);
 
     invalid = config;
     invalid.highlight_gamma = 0.0f;
-    EXPECT_EQ(GlHdrConfigure(&invalid), -1);
+    EXPECT_EQ(GlSdr2HdrConfigure(&invalid), -1);
 
-    GlHdrResetConfig();
-    ASSERT_EQ(GlHdrGetConfig(&current), 0);
+    GlSdr2HdrResetConfig();
+    ASSERT_EQ(GlSdr2HdrGetConfig(&current), 0);
     EXPECT_FLOAT_EQ(current.peak_nits, 1000.0f);
 }
 
-TEST_F(HdrTest, ConvertsBlackAndWhiteRgba)
+TEST_F(Sdr2HdrTest, ConvertsBlackAndWhiteRgba)
 {
-    if (!GlHdrIsAvailable()) {
-        SkipTest(std::string("HDR GL unavailable: ") + GlHdrLastError());
+    if (!GlSdr2HdrIsAvailable()) {
+        SkipTest(std::string("HDR GL unavailable: ") + GlSdr2HdrLastError());
         return;
     }
 
     ScopedHdrConfig restore;
-    GlHdrConfig config = DefaultHdrConfig();
-    ASSERT_EQ(GlHdrConfigure(&config), 0) << GlHdrLastError();
+    GlSdr2HdrConfig config = DefaultSdr2HdrConfig();
+    ASSERT_EQ(GlSdr2HdrConfigure(&config), 0) << GlSdr2HdrLastError();
 
     const int width = 2;
     const int height = 1;
@@ -182,10 +182,10 @@ TEST_F(HdrTest, ConvertsBlackAndWhiteRgba)
         0, 0, 0, 255,
         255, 255, 255, 255,
     };
-    std::vector<unsigned char> dst(GlHdrConvertOutputSize(width, height), 0);
-    ASSERT_EQ(GlHdrConvert(src, Format::IMAGE_FORMAT_RGBA,
+    std::vector<unsigned char> dst(GlSdr2HdrConvertOutputSize(width, height), 0);
+    ASSERT_EQ(GlSdr2HdrConvert(src, Format::IMAGE_FORMAT_RGBA,
                            width, height, dst.data()),
-              0) << GlHdrLastError();
+              0) << GlSdr2HdrLastError();
     ASSERT_EQ(dst.size(), static_cast<size_t>(width) * height * 6);
 
     const std::array<uint16_t, 3> black = ReadPixel(dst, 0);
@@ -197,16 +197,16 @@ TEST_F(HdrTest, ConvertsBlackAndWhiteRgba)
     }
 }
 
-TEST_F(HdrTest, PreservesTopDownOrientation)
+TEST_F(Sdr2HdrTest, PreservesTopDownOrientation)
 {
-    if (!GlHdrIsAvailable()) {
-        SkipTest(std::string("HDR GL unavailable: ") + GlHdrLastError());
+    if (!GlSdr2HdrIsAvailable()) {
+        SkipTest(std::string("HDR GL unavailable: ") + GlSdr2HdrLastError());
         return;
     }
 
     ScopedHdrConfig restore;
-    GlHdrConfig config = DefaultHdrConfig();
-    ASSERT_EQ(GlHdrConfigure(&config), 0) << GlHdrLastError();
+    GlSdr2HdrConfig config = DefaultSdr2HdrConfig();
+    ASSERT_EQ(GlSdr2HdrConfigure(&config), 0) << GlSdr2HdrLastError();
 
     const int width = 2;
     const int height = 2;
@@ -217,10 +217,10 @@ TEST_F(HdrTest, PreservesTopDownOrientation)
         255, 255, 255, 255,   // bottom-right: white
     };
     std::vector<unsigned char> dst(
-        GlHdrConvertOutputSize(width, height), 0);
-    ASSERT_EQ(GlHdrConvert(src, Format::IMAGE_FORMAT_RGBA,
+        GlSdr2HdrConvertOutputSize(width, height), 0);
+    ASSERT_EQ(GlSdr2HdrConvert(src, Format::IMAGE_FORMAT_RGBA,
                            width, height, dst.data()),
-              0) << GlHdrLastError();
+              0) << GlSdr2HdrLastError();
 
     const std::array<uint16_t, 3> topLeft = ReadPixel(dst, 0);
     const std::array<uint16_t, 3> topRight = ReadPixel(dst, 1);
@@ -238,29 +238,29 @@ TEST_F(HdrTest, PreservesTopDownOrientation)
     }
 }
 
-TEST_F(HdrTest, RejectsInvalidArgumentsAndDisabledConfig)
+TEST_F(Sdr2HdrTest, RejectsInvalidArgumentsAndDisabledConfig)
 {
     ScopedHdrConfig restore;
 
     const unsigned char src[4] = { 0, 0, 0, 255 };
     unsigned char dst[6] = {};
-    EXPECT_EQ(GlHdrConvert(nullptr, Format::IMAGE_FORMAT_RGBA, 1, 1, dst), -1);
-    EXPECT_EQ(GlHdrConvert(src, Format::IMAGE_FORMAT_RGBA, 1, 1, nullptr), -1);
-    EXPECT_EQ(GlHdrConvert(src, 5, 0, 1, dst), -1);
+    EXPECT_EQ(GlSdr2HdrConvert(nullptr, Format::IMAGE_FORMAT_RGBA, 1, 1, dst), -1);
+    EXPECT_EQ(GlSdr2HdrConvert(src, Format::IMAGE_FORMAT_RGBA, 1, 1, nullptr), -1);
+    EXPECT_EQ(GlSdr2HdrConvert(src, 5, 0, 1, dst), -1);
 
-    GlHdrConfig config = DefaultHdrConfig();
+    GlSdr2HdrConfig config = DefaultSdr2HdrConfig();
     config.enabled = 0;
-    ASSERT_EQ(GlHdrConfigure(&config), 0);
-    EXPECT_EQ(GlHdrConvert(src, Format::IMAGE_FORMAT_RGBA, 1, 1, dst), -1);
-    EXPECT_NE(std::string(GlHdrLastError()).find("disabled"),
+    ASSERT_EQ(GlSdr2HdrConfigure(&config), 0);
+    EXPECT_EQ(GlSdr2HdrConvert(src, Format::IMAGE_FORMAT_RGBA, 1, 1, dst), -1);
+    EXPECT_NE(std::string(GlSdr2HdrLastError()).find("disabled"),
               std::string::npos);
 
-    EXPECT_EQ(GlHdrConvertOutputSize(0, 10), 0u);
-    EXPECT_EQ(GlHdrConvertOutputSize(-1, 10), 0u);
-    EXPECT_EQ(GlHdrConvertOutputSize(3, 4), 3u * 4u * 6u);
+    EXPECT_EQ(GlSdr2HdrConvertOutputSize(0, 10), 0u);
+    EXPECT_EQ(GlSdr2HdrConvertOutputSize(-1, 10), 0u);
+    EXPECT_EQ(GlSdr2HdrConvertOutputSize(3, 4), 3u * 4u * 6u);
 }
 
-TEST_F(HdrAvifTest, WritesReadableHdr10Avif)
+TEST_F(Sdr2HdrAvifTest, WritesReadableHdr10Avif)
 {
     if (!HeifHdrWriteSupported()) {
         SkipTest(std::string("HDR AVIF unavailable: ") + HeifHdrLastError());
@@ -360,7 +360,7 @@ TEST_F(HdrAvifTest, WritesReadableHdr10Avif)
 #endif
 }
 
-TEST_F(HdrAvifTest, RejectsInvalidWriterArguments)
+TEST_F(Sdr2HdrAvifTest, RejectsInvalidWriterArguments)
 {
     if (!HeifHdrWriteSupported()) {
         SkipTest(std::string("HDR AVIF unavailable: ") + HeifHdrLastError());

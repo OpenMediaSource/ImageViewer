@@ -1,9 +1,9 @@
 // SDR to HDR10 mode - ImGui panel only.
 //
-// The worker lives in hdr_job.cpp (ImageGL::GlHdr + HeifWriteHdrAvif); this
+// The worker lives in sdr2hdr_job.cpp (ImageGL::GlSdr2Hdr + HeifWriteHdrAvif); this
 // file never touches the image pipeline directly.
 
-#include "hdr.h"
+#include "sdr2hdr.h"
 
 #include "imgui.h"
 
@@ -11,7 +11,7 @@
 #include "file_dialog_utils.h"
 #include "i18n.h"
 
-#include "glhdr.h"
+#include "glsdr2hdr.h"
 #include "imageformat.h"
 #include "imageheif.h"
 
@@ -22,7 +22,7 @@
 
 namespace Application
 {
-    void HdrContext::ProbeSourceInfo()
+    void Sdr2HdrContext::ProbeSourceInfo()
     {
         haveSourceInfo = false;
         srcW = 0;
@@ -56,19 +56,19 @@ namespace Application
         srcFormat = format;
     }
 
-    HdrContext* CreateHdrContext(
+    Sdr2HdrContext* CreateSdr2HdrContext(
         const std::vector<int>& supportedFormats,
         const std::vector<int>& writableFormats)
     {
-        HdrContext* ctx = new HdrContext();
+        Sdr2HdrContext* ctx = new Sdr2HdrContext();
         ctx->supportedFormats = supportedFormats;
         ctx->writableFormats = writableFormats;
-        ctx->hdrAvailable = ImageGL::GlHdrIsAvailable();
+        ctx->hdrAvailable = ImageGL::GlSdr2HdrIsAvailable();
         ctx->avifAvailable = HeifHdrWriteSupported();
         return ctx;
     }
 
-    void DestroyHdrContext(HdrContext*& ctx)
+    void DestroySdr2HdrContext(Sdr2HdrContext*& ctx)
     {
         if (!ctx)
             return;
@@ -76,16 +76,16 @@ namespace Application
         ctx->job.Join();
         // Restore the global HDR configuration so other GPU paths keep
         // their default (disabled) state.
-        ImageGL::GlHdrResetConfig();
+        ImageGL::GlSdr2HdrResetConfig();
         delete ctx;
         ctx = nullptr;
     }
 
-    void RenderHdrWindow(HdrContext* ctx)
+    void RenderSdr2HdrWindow(Sdr2HdrContext* ctx)
     {
         if (!ctx)
             return;
-        HdrJob& job = ctx->job;
+        Sdr2HdrJob& job = ctx->job;
 
         const bool running = job.IsRunning();
         const ImVec2 viewportSize = ImGui::GetMainViewport()->Size;
@@ -173,7 +173,7 @@ namespace Application
         ImGui::TextUnformatted(_T("SDR White (nits)"));
         ImGui::SameLine();
         ImGui::PushItemWidth(160);
-        ImGui::InputFloat("##hdrSdrWhiteNits", &job.settings.sdrWhiteNits,
+        ImGui::InputFloat("##hdr2SdrWhiteNits", &job.settings.sdrWhiteNits,
             1.0f, 10.0f, "%.1f");
         ImGui::PopItemWidth();
         if (job.settings.sdrWhiteNits < 1.0f)
@@ -281,7 +281,7 @@ namespace Application
         {
             ImGui::TextUnformatted(_T("Output"));
             ImGui::SameLine();
-            const std::string preview = BuildHdrOutputPath(
+            const std::string preview = BuildSdr2HdrOutputPath(
                 job.settings.inputPath, job.settings.outputDir);
             ImGui::Text("%s", preview.c_str());
         }
@@ -321,7 +321,7 @@ namespace Application
 
         // ---- Progress / result ----
         ImGui::SeparatorText(_T("HDR Result"));
-        HdrResult snapshot = job.SnapshotResult();
+        Sdr2HdrResult snapshot = job.SnapshotResult();
         if (running)
         {
             std::string phaseKey = snapshot.phaseKey.empty()

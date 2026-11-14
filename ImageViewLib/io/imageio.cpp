@@ -145,7 +145,7 @@ namespace ImageIO
             result = HeifRead(fileName_.c_str(), buf);
         }
         else if (desc_ == "hdr" || format_ == imageinfo::kFormatHdr) {
-            result = HdrRead(fileName_.c_str(), buf);
+            result = Hdr2SdrRead(fileName_.c_str(), buf);
         }
         else if (desc_ == "qoi" || format_ == imageinfo::kFormatQoi) {
             result = QoiRead(fileName_.c_str(), buf);

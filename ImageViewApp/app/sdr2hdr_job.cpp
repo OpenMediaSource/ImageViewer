@@ -1,16 +1,16 @@
 // Single-image SDR to HDR10 (PQ10) worker.
 //
 // Reads the source image, converts it to RGBA, runs the public
-// ImageGL::GlHdr pipeline, and writes a 10-bit HDR10 AVIF. There is no CPU
+// ImageGL::GlSdr2Hdr pipeline, and writes a 10-bit HDR10 AVIF. There is no CPU
 // fallback: a missing OpenGL 3.3 environment or AV1 encoder surfaces as a
 // normal failure.
 
-#include "hdr_job.h"
+#include "sdr2hdr_job.h"
 
 #include "i18n.h"
 #include "job_utils.h"
 
-#include "glhdr.h"
+#include "glsdr2hdr.h"
 #include "imagedefines.h"
 #include "imageheif.h"
 #include "imageformat.h"
@@ -21,13 +21,13 @@
 
 namespace Application
 {
-    std::string BuildHdrOutputPath(const std::string& inputPath,
+    std::string BuildSdr2HdrOutputPath(const std::string& inputPath,
         const std::string& outputDir)
     {
-        return BuildOutputPath(inputPath, outputDir, kHdrSuffix, "avif");
+        return BuildOutputPath(inputPath, outputDir, kSdr2HdrSuffix, "avif");
     }
 
-    void HdrJob::Start()
+    void Sdr2HdrJob::Start()
     {
         if (IsRunning() || settings.inputPath.empty())
             return;
@@ -43,9 +43,9 @@ namespace Application
         Launch();
     }
 
-    void HdrJob::Run()
+    void Sdr2HdrJob::Run()
     {
-        const HdrSettings& settings = runSettings_;
+        const Sdr2HdrSettings& settings = runSettings_;
         const std::string inPath = settings.inputPath;
 
         if (Cancelled())
@@ -67,7 +67,7 @@ namespace Application
 
         if (!Format::IsNormalFormat(srcFormat) || srcW <= 0 || srcH <= 0)
         {
-            LOGE("hdr: unsupported source format %d for %s",
+            LOGE("sdr2hdr: unsupported source format %d for %s",
                 srcFormat, inPath.c_str());
             Finish(JOB_STATUS_FAILED, std::string(),
                 _T("Unsupported source format"), 0, 0, 0, 0, 0, 0, false,
@@ -115,7 +115,7 @@ namespace Application
         }
 
         SetPhase("Converting to HDR...");
-        ImageGL::GlHdrConfig config = {};
+        ImageGL::GlSdr2HdrConfig config = {};
         config.struct_size = static_cast<int>(sizeof(config));
         config.enabled = 1;
         config.sdr_white_nits = settings.sdrWhiteNits;
@@ -123,18 +123,18 @@ namespace Application
         config.peak_nits = settings.peakNits;
         config.highlight_knee = settings.highlightKnee;
         config.highlight_gamma = settings.highlightGamma;
-        if (ImageGL::GlHdrConfigure(&config) != 0)
+        if (ImageGL::GlSdr2HdrConfigure(&config) != 0)
         {
-            const char* lastError = ImageGL::GlHdrLastError();
+            const char* lastError = ImageGL::GlSdr2HdrLastError();
             Finish(JOB_STATUS_FAILED, std::string(),
                 lastError != nullptr && *lastError != '\0'
                     ? lastError : _T("HDR conversion is not available"),
                 srcW, srcH, 0, 0, 0, 0, false, settings.peakNits);
             return;
         }
-        if (!ImageGL::GlHdrIsAvailable())
+        if (!ImageGL::GlSdr2HdrIsAvailable())
         {
-            const char* lastError = ImageGL::GlHdrLastError();
+            const char* lastError = ImageGL::GlSdr2HdrLastError();
             Finish(JOB_STATUS_FAILED, std::string(),
                 lastError != nullptr && *lastError != '\0'
                     ? lastError : _T("HDR conversion is not available"),
@@ -143,7 +143,7 @@ namespace Application
         }
 
         const size_t outSize =
-            ImageGL::GlHdrConvertOutputSize(srcW, srcH);
+            ImageGL::GlSdr2HdrConvertOutputSize(srcW, srcH);
         if (outSize == 0)
         {
             Finish(JOB_STATUS_FAILED, std::string(),
@@ -152,16 +152,16 @@ namespace Application
             return;
         }
         std::vector<unsigned char> rgb10(outSize);
-        if (ImageGL::GlHdrConvert(rgba.Data(), Format::IMAGE_FORMAT_RGBA,
+        if (ImageGL::GlSdr2HdrConvert(rgba.Data(), Format::IMAGE_FORMAT_RGBA,
             srcW, srcH, rgb10.data()) != 0)
         {
-            const char* lastError = ImageGL::GlHdrLastError();
+            const char* lastError = ImageGL::GlSdr2HdrLastError();
             Finish(JOB_STATUS_FAILED, std::string(),
                 lastError != nullptr && *lastError != '\0'
                     ? lastError : _T("HDR conversion failed"),
                 srcW, srcH, 0, 0, 0, 0, false, settings.peakNits);
-            LOGE("hdr: GlHdrConvert failed for %s (%s)",
-                inPath.c_str(), ImageGL::GlHdrLastError());
+            LOGE("sdr2hdr: GlSdr2HdrConvert failed for %s (%s)",
+                inPath.c_str(), ImageGL::GlSdr2HdrLastError());
             return;
         }
 
@@ -175,7 +175,7 @@ namespace Application
 
         SetPhase("Writing output...");
         const std::string outPath =
-            BuildHdrOutputPath(inPath, settings.outputDir);
+            BuildSdr2HdrOutputPath(inPath, settings.outputDir);
 
         HeifHdrWriteOptions options = {};
         options.struct_size = static_cast<int>(sizeof(options));
@@ -195,14 +195,14 @@ namespace Application
                 lastError != nullptr && *lastError != '\0'
                     ? lastError : _T("Failed to write output image"),
                 srcW, srcH, srcW, srcH, 0, 0, false, settings.peakNits);
-            LOGE("hdr: write failed %s (%d %s)", outPath.c_str(),
+            LOGE("sdr2hdr: write failed %s (%d %s)", outPath.c_str(),
                 writeResult, HeifHdrLastError());
             return;
         }
 
         Finish(JOB_STATUS_SUCCESS, outPath, std::string(),
             srcW, srcH, srcW, srcH, 0, 0, false, settings.peakNits);
-        LOGI("hdr: %s %dx%d peak %.0f nits", outPath.c_str(),
+        LOGI("sdr2hdr: %s %dx%d peak %.0f nits", outPath.c_str(),
             srcW, srcH, settings.peakNits);
     }
 

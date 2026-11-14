@@ -7,7 +7,7 @@
 #include "log.h"
 #include "imagedefines.h"
 #include "imageheif.h"
-#include "imagehdrtonemap.h"
+#include "imagehdr.h"
 
 // ============================================================================
 // HEIF / AVIF I/O 鈥?libheif wrapper (optional, guarded by HAS_LIBHEIF).
@@ -131,7 +131,7 @@ int HeifRead(const char* filename, Image::ImageBuffer& out)
         Image::ImageBuffer toneMapped = Image::ImageBuffer::Alloc(width, height, 4);
         int toneResult = IMAGE_ERROR_OUT_OF_MEMORY;
         if (toneMapped.Valid()) {
-            toneResult = ImageHdr::ToneMapHdrToSdr(
+            toneResult = ImageHdr::ToneMapHdr2Sdr(
                 reinterpret_cast<const uint16_t*>(plane), width, height, 4,
                 stride, bits, bt2020Primaries, transfer, toneOptions,
                 toneMapped.data, 4);

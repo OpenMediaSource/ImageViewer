@@ -1,4 +1,4 @@
-#include "glhdr.h"
+#include "glsdr2hdr.h"
 #include "glbackend.h"
 #include "glformattrans.h"
 #include "glheadless.h"
@@ -26,10 +26,10 @@ namespace
 std::mutex g_configMutex;
 thread_local std::string g_lastError;
 
-GlHdrConfig MakeDefaultConfig()
+GlSdr2HdrConfig MakeDefaultConfig()
 {
-    GlHdrConfig config{};
-    config.struct_size = static_cast<int>(sizeof(GlHdrConfig));
+    GlSdr2HdrConfig config{};
+    config.struct_size = static_cast<int>(sizeof(GlSdr2HdrConfig));
     config.enabled = 1;
     config.sdr_white_nits = 100.0f;
     config.diffuse_white_nits = 203.0f;
@@ -39,7 +39,7 @@ GlHdrConfig MakeDefaultConfig()
     return config;
 }
 
-GlHdrConfig g_config = MakeDefaultConfig();
+GlSdr2HdrConfig g_config = MakeDefaultConfig();
 
 void SetError(const std::string& error)
 {
@@ -47,10 +47,10 @@ void SetError(const std::string& error)
     GlLog("[HDR] %s\n", error.c_str());
 }
 
-bool ValidateConfig(const GlHdrConfig& config, std::string& error)
+bool ValidateConfig(const GlSdr2HdrConfig& config, std::string& error)
 {
     if (config.struct_size != 0 &&
-        config.struct_size < static_cast<int>(sizeof(GlHdrConfig))) {
+        config.struct_size < static_cast<int>(sizeof(GlSdr2HdrConfig))) {
         error = "unsupported HDR config struct size";
         return false;
     }
@@ -82,7 +82,7 @@ bool ValidateConfig(const GlHdrConfig& config, std::string& error)
     return true;
 }
 
-GlHdrConfig GetConfig()
+GlSdr2HdrConfig GetConfig()
 {
     std::lock_guard<std::mutex> lock(g_configMutex);
     return g_config;
@@ -101,7 +101,7 @@ bool EnsureAvailable()
     }
 
     GlStateGuard state(1);
-    ShaderLoader shader(default_content, hdr_sdr_to_pq10_content);
+    ShaderLoader shader(default_content, sdr2hdr_pq10_content);
     if (!shader.IsValid()) {
         SetError("failed to compile HDR conversion shader");
         return false;
@@ -111,21 +111,21 @@ bool EnsureAvailable()
 
 } // namespace
 
-int GlHdrConfigure(const GlHdrConfig* config)
+int GlSdr2HdrConfigure(const GlSdr2HdrConfig* config)
 {
     if (config == nullptr) {
         SetError("invalid HDR config");
         return -1;
     }
 
-    GlHdrConfig next = *config;
+    GlSdr2HdrConfig next = *config;
     std::string error;
     if (!ValidateConfig(next, error)) {
         SetError(error);
         return -1;
     }
 
-    next.struct_size = static_cast<int>(sizeof(GlHdrConfig));
+    next.struct_size = static_cast<int>(sizeof(GlSdr2HdrConfig));
     {
         std::lock_guard<std::mutex> lock(g_configMutex);
         g_config = next;
@@ -134,17 +134,17 @@ int GlHdrConfigure(const GlHdrConfig* config)
     return 0;
 }
 
-int GlHdrGetConfig(GlHdrConfig* out)
+int GlSdr2HdrGetConfig(GlSdr2HdrConfig* out)
 {
     if (out == nullptr ||
         (out->struct_size != 0 &&
-         out->struct_size < static_cast<int>(sizeof(GlHdrConfig)))) {
+         out->struct_size < static_cast<int>(sizeof(GlSdr2HdrConfig)))) {
         SetError("invalid HDR config output");
         return -1;
     }
 
-    const GlHdrConfig config = GetConfig();
-    out->struct_size = static_cast<int>(sizeof(GlHdrConfig));
+    const GlSdr2HdrConfig config = GetConfig();
+    out->struct_size = static_cast<int>(sizeof(GlSdr2HdrConfig));
     out->enabled = config.enabled;
     out->sdr_white_nits = config.sdr_white_nits;
     out->diffuse_white_nits = config.diffuse_white_nits;
@@ -155,7 +155,7 @@ int GlHdrGetConfig(GlHdrConfig* out)
     return 0;
 }
 
-void GlHdrResetConfig(void)
+void GlSdr2HdrResetConfig(void)
 {
     {
         std::lock_guard<std::mutex> lock(g_configMutex);
@@ -164,7 +164,7 @@ void GlHdrResetConfig(void)
     g_lastError.clear();
 }
 
-bool GlHdrIsAvailable(void)
+bool GlSdr2HdrIsAvailable(void)
 {
     if (!GlGpuEnabled())
         return false;
@@ -175,12 +175,12 @@ bool GlHdrIsAvailable(void)
     return true;
 }
 
-const char* GlHdrLastError(void)
+const char* GlSdr2HdrLastError(void)
 {
     return g_lastError.c_str();
 }
 
-size_t GlHdrConvertOutputSize(int width, int height)
+size_t GlSdr2HdrConvertOutputSize(int width, int height)
 {
     if (width <= 0 || height <= 0) {
         return 0;
@@ -190,7 +190,7 @@ size_t GlHdrConvertOutputSize(int width, int height)
     return pixels * 3 * sizeof(uint16_t);
 }
 
-int GlHdrConvert(const unsigned char* src, int srcFormat,
+int GlSdr2HdrConvert(const unsigned char* src, int srcFormat,
                  int width, int height, unsigned char* dst)
 {
     if (!GlGpuEnabled()) {
@@ -202,7 +202,7 @@ int GlHdrConvert(const unsigned char* src, int srcFormat,
         return -1;
     }
 
-    const GlHdrConfig config = GetConfig();
+    const GlSdr2HdrConfig config = GetConfig();
     if (config.enabled == 0) {
         SetError("HDR conversion is disabled");
         return -1;
@@ -268,7 +268,7 @@ int GlHdrConvert(const unsigned char* src, int srcFormat,
         return -1;
     }
 
-    ShaderLoader shader(default_content, hdr_sdr_to_pq10_content);
+    ShaderLoader shader(default_content, sdr2hdr_pq10_content);
     if (!shader.IsValid()) {
         SetError("failed to compile HDR conversion shader");
         return -1;

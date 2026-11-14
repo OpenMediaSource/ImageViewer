@@ -1,6 +1,6 @@
 #include "test.h"
-#include "gltonemap.h"
-#include "imagehdrtonemap.h"
+#include "glhdr2sdr.h"
+#include "imagehdr.h"
 
 #include <algorithm>
 #include <cmath>
@@ -19,9 +19,9 @@ class ScopedToneMapConfig
 public:
     ScopedToneMapConfig()
     {
-        GlToneMapConfig previous{};
-        previous.struct_size = static_cast<int>(sizeof(GlToneMapConfig));
-        if (GlToneMapGetConfig(&previous) == 0) {
+        GlHdr2SdrConfig previous{};
+        previous.struct_size = static_cast<int>(sizeof(GlHdr2SdrConfig));
+        if (GlHdr2SdrGetConfig(&previous) == 0) {
             valid_ = true;
             config_ = previous;
         }
@@ -30,9 +30,9 @@ public:
     ~ScopedToneMapConfig()
     {
         if (valid_)
-            GlToneMapConfigure(&config_);
+            GlHdr2SdrConfigure(&config_);
         else
-            GlToneMapResetConfig();
+            GlHdr2SdrResetConfig();
     }
 
     ScopedToneMapConfig(const ScopedToneMapConfig&) = delete;
@@ -40,7 +40,7 @@ public:
 
 private:
     bool valid_ = false;
-    GlToneMapConfig config_{};
+    GlHdr2SdrConfig config_{};
 };
 
 ImageHdr::ToneMapOptions CpuOptions(float targetNits, float sourcePeakNits,
@@ -58,12 +58,12 @@ ImageHdr::ToneMapOptions CpuOptions(float targetNits, float sourcePeakNits,
     return options;
 }
 
-GlToneMapConfig GpuOptions(const ImageHdr::ToneMapOptions& options)
+GlHdr2SdrConfig GpuOptions(const ImageHdr::ToneMapOptions& options)
 {
-    GlToneMapConfig config{};
-    config.struct_size = static_cast<int>(sizeof(GlToneMapConfig));
+    GlHdr2SdrConfig config{};
+    config.struct_size = static_cast<int>(sizeof(GlHdr2SdrConfig));
     config.enabled = options.enabled;
-    config.op = static_cast<GlToneMapOperator>(options.operatorType);
+    config.op = static_cast<GlHdr2SdrOperator>(options.operatorType);
     config.target_nits = options.targetNits;
     config.source_peak_nits = options.sourcePeakNits;
     config.exposure = options.exposure;
@@ -103,119 +103,119 @@ void ExpectClose(const std::vector<unsigned char>& cpu,
         << " gpu=" << static_cast<int>(gpu[worstIndex]);
 }
 
-class GlToneMapTest : public TestBase
+class GlHdr2SdrTest : public TestBase
 {
 };
 
 } // namespace
 
-TEST_F(GlToneMapTest, ConfigValidatesAndRoundTrips)
+TEST_F(GlHdr2SdrTest, ConfigValidatesAndRoundTrips)
 {
     ScopedToneMapConfig restore;
-    GlToneMapResetConfig();
+    GlHdr2SdrResetConfig();
 
-    GlToneMapConfig current{};
-    current.struct_size = static_cast<int>(sizeof(GlToneMapConfig));
-    ASSERT_EQ(GlToneMapGetConfig(&current), 0) << GlToneMapLastError();
+    GlHdr2SdrConfig current{};
+    current.struct_size = static_cast<int>(sizeof(GlHdr2SdrConfig));
+    ASSERT_EQ(GlHdr2SdrGetConfig(&current), 0) << GlHdr2SdrLastError();
     EXPECT_EQ(current.enabled, 1);
-    EXPECT_EQ(current.op, GL_TONEMAP_BT2390);
+    EXPECT_EQ(current.op, GL_HDR2SDR_BT2390);
     EXPECT_FLOAT_EQ(current.target_nits, 100.0f);
     EXPECT_FLOAT_EQ(current.source_peak_nits, 0.0f);
     EXPECT_FLOAT_EQ(current.exposure, 0.0f);
 
-    GlToneMapConfig config = current;
+    GlHdr2SdrConfig config = current;
     config.struct_size = 0; /* version-0 convenience */
     config.target_nits = 203.0f;
     config.source_peak_nits = 1000.0f;
     config.exposure = -1.0f;
-    ASSERT_EQ(GlToneMapConfigure(&config), 0) << GlToneMapLastError();
+    ASSERT_EQ(GlHdr2SdrConfigure(&config), 0) << GlHdr2SdrLastError();
 
-    current = GlToneMapConfig{};
-    current.struct_size = static_cast<int>(sizeof(GlToneMapConfig));
-    ASSERT_EQ(GlToneMapGetConfig(&current), 0);
+    current = GlHdr2SdrConfig{};
+    current.struct_size = static_cast<int>(sizeof(GlHdr2SdrConfig));
+    ASSERT_EQ(GlHdr2SdrGetConfig(&current), 0);
     EXPECT_FLOAT_EQ(current.target_nits, 203.0f);
     EXPECT_FLOAT_EQ(current.source_peak_nits, 1000.0f);
     EXPECT_FLOAT_EQ(current.exposure, -1.0f);
 
-    const GlToneMapConfig valid = current;
+    const GlHdr2SdrConfig valid = current;
     {
-        GlToneMapConfig bad = valid;
-        bad.struct_size = static_cast<int>(sizeof(GlToneMapConfig)) - 4;
-        EXPECT_EQ(GlToneMapConfigure(&bad), -1);
+        GlHdr2SdrConfig bad = valid;
+        bad.struct_size = static_cast<int>(sizeof(GlHdr2SdrConfig)) - 4;
+        EXPECT_EQ(GlHdr2SdrConfigure(&bad), -1);
     }
     {
-        GlToneMapConfig bad = valid;
+        GlHdr2SdrConfig bad = valid;
         bad.enabled = 2;
-        EXPECT_EQ(GlToneMapConfigure(&bad), -1);
+        EXPECT_EQ(GlHdr2SdrConfigure(&bad), -1);
     }
     {
-        GlToneMapConfig bad = valid;
-        bad.op = static_cast<GlToneMapOperator>(42);
-        EXPECT_EQ(GlToneMapConfigure(&bad), -1);
+        GlHdr2SdrConfig bad = valid;
+        bad.op = static_cast<GlHdr2SdrOperator>(42);
+        EXPECT_EQ(GlHdr2SdrConfigure(&bad), -1);
     }
     {
-        GlToneMapConfig bad = valid;
+        GlHdr2SdrConfig bad = valid;
         bad.target_nits = 0.0f;
-        EXPECT_EQ(GlToneMapConfigure(&bad), -1);
+        EXPECT_EQ(GlHdr2SdrConfigure(&bad), -1);
     }
     {
-        GlToneMapConfig bad = valid;
+        GlHdr2SdrConfig bad = valid;
         bad.target_nits = 10001.0f;
-        EXPECT_EQ(GlToneMapConfigure(&bad), -1);
+        EXPECT_EQ(GlHdr2SdrConfigure(&bad), -1);
     }
     {
-        GlToneMapConfig bad = valid;
+        GlHdr2SdrConfig bad = valid;
         bad.source_peak_nits = -1.0f;
-        EXPECT_EQ(GlToneMapConfigure(&bad), -1);
+        EXPECT_EQ(GlHdr2SdrConfigure(&bad), -1);
     }
     {
-        GlToneMapConfig bad = valid;
+        GlHdr2SdrConfig bad = valid;
         bad.exposure = 21.0f;
-        EXPECT_EQ(GlToneMapConfigure(&bad), -1);
+        EXPECT_EQ(GlHdr2SdrConfigure(&bad), -1);
     }
 
-    EXPECT_EQ(GlToneMapConfigure(nullptr), -1);
-    EXPECT_EQ(GlToneMapGetConfig(nullptr), -1);
+    EXPECT_EQ(GlHdr2SdrConfigure(nullptr), -1);
+    EXPECT_EQ(GlHdr2SdrGetConfig(nullptr), -1);
     {
-        GlToneMapConfig bad{};
+        GlHdr2SdrConfig bad{};
         bad.struct_size = 4;
-        EXPECT_EQ(GlToneMapGetConfig(&bad), -1);
+        EXPECT_EQ(GlHdr2SdrGetConfig(&bad), -1);
     }
 
-    current = GlToneMapConfig{};
-    current.struct_size = static_cast<int>(sizeof(GlToneMapConfig));
-    ASSERT_EQ(GlToneMapGetConfig(&current), 0);
+    current = GlHdr2SdrConfig{};
+    current.struct_size = static_cast<int>(sizeof(GlHdr2SdrConfig));
+    ASSERT_EQ(GlHdr2SdrGetConfig(&current), 0);
     EXPECT_FLOAT_EQ(current.target_nits, 203.0f);
 
-    GlToneMapResetConfig();
-    current = GlToneMapConfig{};
-    current.struct_size = static_cast<int>(sizeof(GlToneMapConfig));
-    ASSERT_EQ(GlToneMapGetConfig(&current), 0);
+    GlHdr2SdrResetConfig();
+    current = GlHdr2SdrConfig{};
+    current.struct_size = static_cast<int>(sizeof(GlHdr2SdrConfig));
+    ASSERT_EQ(GlHdr2SdrGetConfig(&current), 0);
     EXPECT_FLOAT_EQ(current.target_nits, 100.0f);
 }
 
-TEST_F(GlToneMapTest, OutputSizeIsPacked)
+TEST_F(GlHdr2SdrTest, OutputSizeIsPacked)
 {
-    EXPECT_EQ(GlToneMapOutputSize(0, 10, 3), 0u);
-    EXPECT_EQ(GlToneMapOutputSize(-1, 10, 3), 0u);
-    EXPECT_EQ(GlToneMapOutputSize(3, 4, 2), 0u);
-    EXPECT_EQ(GlToneMapOutputSize(3, 4, 3), 36u);
-    EXPECT_EQ(GlToneMapOutputSize(3, 4, 4), 48u);
+    EXPECT_EQ(GlHdr2SdrOutputSize(0, 10, 3), 0u);
+    EXPECT_EQ(GlHdr2SdrOutputSize(-1, 10, 3), 0u);
+    EXPECT_EQ(GlHdr2SdrOutputSize(3, 4, 2), 0u);
+    EXPECT_EQ(GlHdr2SdrOutputSize(3, 4, 3), 36u);
+    EXPECT_EQ(GlHdr2SdrOutputSize(3, 4, 4), 48u);
 }
 
-TEST_F(GlToneMapTest, PqBt2020MatchesCpu)
+TEST_F(GlHdr2SdrTest, PqBt2020MatchesCpu)
 {
-    if (!GlToneMapIsAvailable()) {
+    if (!GlHdr2SdrIsAvailable()) {
         SkipTest(std::string("tone map GL unavailable: ") +
-                 GlToneMapLastError());
+                 GlHdr2SdrLastError());
         return;
     }
 
     ScopedToneMapConfig restore;
     const ImageHdr::ToneMapOptions options =
         CpuOptions(100.0f, 1000.0f, 0.0f, ImageHdr::TONEMAP_BT2390);
-    const GlToneMapConfig config = GpuOptions(options);
-    ASSERT_EQ(GlToneMapConfigure(&config), 0) << GlToneMapLastError();
+    const GlHdr2SdrConfig config = GpuOptions(options);
+    ASSERT_EQ(GlHdr2SdrConfigure(&config), 0) << GlHdr2SdrLastError();
 
     const int width = 4;
     const int height = 3;
@@ -246,33 +246,33 @@ TEST_F(GlToneMapTest, PqBt2020MatchesCpu)
     }
 
     std::vector<unsigned char> cpu(static_cast<size_t>(width) * height * 4);
-    ASSERT_EQ(ImageHdr::ToneMapHdrToSdr(
+    ASSERT_EQ(ImageHdr::ToneMapHdr2Sdr(
                   src.data(), width, height, 4, 0, 10, true,
                   ImageHdr::TRANSFER_PQ, options, cpu.data(), 4),
               IMAGE_ERROR_OK);
 
     std::vector<unsigned char> gpu(cpu.size());
-    ASSERT_EQ(GlToneMapHdrToSdr(
+    ASSERT_EQ(GlToneMapHdr2Sdr(
                   src.data(), width, height, 4, 0, 10, true,
-                  GL_TONEMAP_TRANSFER_PQ, gpu.data(), 4),
-              0) << GlToneMapLastError();
+                  GL_HDR2SDR_TRANSFER_PQ, gpu.data(), 4),
+              0) << GlHdr2SdrLastError();
 
     ExpectClose(cpu, gpu, 2);
 }
 
-TEST_F(GlToneMapTest, HlgMatchesCpu)
+TEST_F(GlHdr2SdrTest, HlgMatchesCpu)
 {
-    if (!GlToneMapIsAvailable()) {
+    if (!GlHdr2SdrIsAvailable()) {
         SkipTest(std::string("tone map GL unavailable: ") +
-                 GlToneMapLastError());
+                 GlHdr2SdrLastError());
         return;
     }
 
     ScopedToneMapConfig restore;
     const ImageHdr::ToneMapOptions options =
         CpuOptions(100.0f, 1000.0f, 0.0f, ImageHdr::TONEMAP_BT2390);
-    const GlToneMapConfig config = GpuOptions(options);
-    ASSERT_EQ(GlToneMapConfigure(&config), 0) << GlToneMapLastError();
+    const GlHdr2SdrConfig config = GpuOptions(options);
+    ASSERT_EQ(GlHdr2SdrConfigure(&config), 0) << GlHdr2SdrLastError();
 
     const int width = 5;
     const int height = 1;
@@ -294,33 +294,33 @@ TEST_F(GlToneMapTest, HlgMatchesCpu)
     }
 
     std::vector<unsigned char> cpu(static_cast<size_t>(width) * 4);
-    ASSERT_EQ(ImageHdr::ToneMapHdrToSdr(
+    ASSERT_EQ(ImageHdr::ToneMapHdr2Sdr(
                   src.data(), width, height, 4, 0, 10, true,
                   ImageHdr::TRANSFER_HLG, options, cpu.data(), 4),
               IMAGE_ERROR_OK);
 
     std::vector<unsigned char> gpu(cpu.size());
-    ASSERT_EQ(GlToneMapHdrToSdr(
+    ASSERT_EQ(GlToneMapHdr2Sdr(
                   src.data(), width, height, 4, 0, 10, true,
-                  GL_TONEMAP_TRANSFER_HLG, gpu.data(), 4),
-              0) << GlToneMapLastError();
+                  GL_HDR2SDR_TRANSFER_HLG, gpu.data(), 4),
+              0) << GlHdr2SdrLastError();
 
     ExpectClose(cpu, gpu, 2);
 }
 
-TEST_F(GlToneMapTest, RadianceMatchesCpu)
+TEST_F(GlHdr2SdrTest, RadianceMatchesCpu)
 {
-    if (!GlToneMapIsAvailable()) {
+    if (!GlHdr2SdrIsAvailable()) {
         SkipTest(std::string("tone map GL unavailable: ") +
-                 GlToneMapLastError());
+                 GlHdr2SdrLastError());
         return;
     }
 
     ScopedToneMapConfig restore;
     const ImageHdr::ToneMapOptions options =
         CpuOptions(100.0f, 1000.0f, 0.0f, ImageHdr::TONEMAP_BT2390);
-    const GlToneMapConfig config = GpuOptions(options);
-    ASSERT_EQ(GlToneMapConfigure(&config), 0) << GlToneMapLastError();
+    const GlHdr2SdrConfig config = GpuOptions(options);
+    ASSERT_EQ(GlHdr2SdrConfigure(&config), 0) << GlHdr2SdrLastError();
 
     const int width = 4;
     const int height = 2;
@@ -344,31 +344,31 @@ TEST_F(GlToneMapTest, RadianceMatchesCpu)
 
     std::vector<unsigned char> cpu(
         static_cast<size_t>(width) * height * 4);
-    ASSERT_EQ(ImageHdr::ToneMapRadianceToSdr(
+    ASSERT_EQ(ImageHdr::ToneMapRadiance2Sdr(
                   pixels.data(), width, height, 4, options, cpu.data(), 4),
               IMAGE_ERROR_OK);
 
     std::vector<unsigned char> gpu(cpu.size());
-    ASSERT_EQ(GlToneMapRadianceToSdr(
+    ASSERT_EQ(GlToneMapRadiance2Sdr(
                   pixels.data(), width, height, 4, gpu.data(), 4),
-              0) << GlToneMapLastError();
+              0) << GlHdr2SdrLastError();
 
     ExpectClose(cpu, gpu, 2);
 }
 
-TEST_F(GlToneMapTest, AutoPeakMatchesCpu)
+TEST_F(GlHdr2SdrTest, AutoPeakMatchesCpu)
 {
-    if (!GlToneMapIsAvailable()) {
+    if (!GlHdr2SdrIsAvailable()) {
         SkipTest(std::string("tone map GL unavailable: ") +
-                 GlToneMapLastError());
+                 GlHdr2SdrLastError());
         return;
     }
 
     ScopedToneMapConfig restore;
     const ImageHdr::ToneMapOptions options =
         CpuOptions(100.0f, 0.0f, 0.5f, ImageHdr::TONEMAP_BT2390);
-    const GlToneMapConfig config = GpuOptions(options);
-    ASSERT_EQ(GlToneMapConfigure(&config), 0) << GlToneMapLastError();
+    const GlHdr2SdrConfig config = GpuOptions(options);
+    ASSERT_EQ(GlHdr2SdrConfigure(&config), 0) << GlHdr2SdrLastError();
 
     const uint16_t src[6] = {
         ToNitsSample(100.0f, 10),
@@ -380,25 +380,25 @@ TEST_F(GlToneMapTest, AutoPeakMatchesCpu)
     };
 
     std::vector<unsigned char> cpu(6);
-    ASSERT_EQ(ImageHdr::ToneMapHdrToSdr(
+    ASSERT_EQ(ImageHdr::ToneMapHdr2Sdr(
                   src, 2, 1, 3, 0, 10, false, ImageHdr::TRANSFER_PQ,
                   options, cpu.data(), 3),
               IMAGE_ERROR_OK);
 
     std::vector<unsigned char> gpu(cpu.size());
-    ASSERT_EQ(GlToneMapHdrToSdr(
-                  src, 2, 1, 3, 0, 10, false, GL_TONEMAP_TRANSFER_PQ,
+    ASSERT_EQ(GlToneMapHdr2Sdr(
+                  src, 2, 1, 3, 0, 10, false, GL_HDR2SDR_TRANSFER_PQ,
                   gpu.data(), 3),
-              0) << GlToneMapLastError();
+              0) << GlHdr2SdrLastError();
 
     ExpectClose(cpu, gpu, 2);
 }
 
-TEST_F(GlToneMapTest, OperatorsMatchCpu)
+TEST_F(GlHdr2SdrTest, OperatorsMatchCpu)
 {
-    if (!GlToneMapIsAvailable()) {
+    if (!GlHdr2SdrIsAvailable()) {
         SkipTest(std::string("tone map GL unavailable: ") +
-                 GlToneMapLastError());
+                 GlHdr2SdrLastError());
         return;
     }
 
@@ -423,39 +423,39 @@ TEST_F(GlToneMapTest, OperatorsMatchCpu)
     for (int index = 0; index < 2; ++index) {
         const ImageHdr::ToneMapOptions options =
             CpuOptions(100.0f, 500.0f, 0.0f, operators[index]);
-        const GlToneMapConfig config = GpuOptions(options);
-        ASSERT_EQ(GlToneMapConfigure(&config), 0)
-            << GlToneMapLastError();
+        const GlHdr2SdrConfig config = GpuOptions(options);
+        ASSERT_EQ(GlHdr2SdrConfigure(&config), 0)
+            << GlHdr2SdrLastError();
 
         std::vector<unsigned char> cpu(9);
-        ASSERT_EQ(ImageHdr::ToneMapHdrToSdr(
+        ASSERT_EQ(ImageHdr::ToneMapHdr2Sdr(
                       src, 3, 1, 3, 0, 10, false, ImageHdr::TRANSFER_PQ,
                       options, cpu.data(), 3),
                   IMAGE_ERROR_OK);
 
         std::vector<unsigned char> gpu(cpu.size());
-        ASSERT_EQ(GlToneMapHdrToSdr(
+        ASSERT_EQ(GlToneMapHdr2Sdr(
                       src, 3, 1, 3, 0, 10, false,
-                      GL_TONEMAP_TRANSFER_PQ, gpu.data(), 3),
-                  0) << GlToneMapLastError();
+                      GL_HDR2SDR_TRANSFER_PQ, gpu.data(), 3),
+                  0) << GlHdr2SdrLastError();
 
         ExpectClose(cpu, gpu, 2);
     }
 }
 
-TEST_F(GlToneMapTest, HlgAutoPeakMatchesCpu)
+TEST_F(GlHdr2SdrTest, HlgAutoPeakMatchesCpu)
 {
-    if (!GlToneMapIsAvailable()) {
+    if (!GlHdr2SdrIsAvailable()) {
         SkipTest(std::string("tone map GL unavailable: ") +
-                 GlToneMapLastError());
+                 GlHdr2SdrLastError());
         return;
     }
 
     ScopedToneMapConfig restore;
     const ImageHdr::ToneMapOptions options =
         CpuOptions(100.0f, 0.0f, 1.0f, ImageHdr::TONEMAP_BT2390);
-    const GlToneMapConfig config = GpuOptions(options);
-    ASSERT_EQ(GlToneMapConfigure(&config), 0) << GlToneMapLastError();
+    const GlHdr2SdrConfig config = GpuOptions(options);
+    ASSERT_EQ(GlHdr2SdrConfigure(&config), 0) << GlHdr2SdrLastError();
 
     const uint16_t src[9] = {
         ToCode(0.25f, 10), ToCode(0.25f, 10), ToCode(0.25f, 10),
@@ -464,33 +464,33 @@ TEST_F(GlToneMapTest, HlgAutoPeakMatchesCpu)
     };
 
     std::vector<unsigned char> cpu(9);
-    ASSERT_EQ(ImageHdr::ToneMapHdrToSdr(
+    ASSERT_EQ(ImageHdr::ToneMapHdr2Sdr(
                   src, 3, 1, 3, 0, 10, true, ImageHdr::TRANSFER_HLG,
                   options, cpu.data(), 3),
               IMAGE_ERROR_OK);
 
     std::vector<unsigned char> gpu(cpu.size());
-    ASSERT_EQ(GlToneMapHdrToSdr(
-                  src, 3, 1, 3, 0, 10, true, GL_TONEMAP_TRANSFER_HLG,
+    ASSERT_EQ(GlToneMapHdr2Sdr(
+                  src, 3, 1, 3, 0, 10, true, GL_HDR2SDR_TRANSFER_HLG,
                   gpu.data(), 3),
-              0) << GlToneMapLastError();
+              0) << GlHdr2SdrLastError();
 
     ExpectClose(cpu, gpu, 2);
 }
 
-TEST_F(GlToneMapTest, RadianceAutoPeakMatchesCpu)
+TEST_F(GlHdr2SdrTest, RadianceAutoPeakMatchesCpu)
 {
-    if (!GlToneMapIsAvailable()) {
+    if (!GlHdr2SdrIsAvailable()) {
         SkipTest(std::string("tone map GL unavailable: ") +
-                 GlToneMapLastError());
+                 GlHdr2SdrLastError());
         return;
     }
 
     ScopedToneMapConfig restore;
     const ImageHdr::ToneMapOptions options =
         CpuOptions(100.0f, 0.0f, -0.5f, ImageHdr::TONEMAP_BT2390);
-    const GlToneMapConfig config = GpuOptions(options);
-    ASSERT_EQ(GlToneMapConfigure(&config), 0) << GlToneMapLastError();
+    const GlHdr2SdrConfig config = GpuOptions(options);
+    ASSERT_EQ(GlHdr2SdrConfigure(&config), 0) << GlHdr2SdrLastError();
 
     const float src[3][3] = {
         { 0.18f, 0.18f, 0.18f },
@@ -499,31 +499,31 @@ TEST_F(GlToneMapTest, RadianceAutoPeakMatchesCpu)
     };
 
     std::vector<unsigned char> cpu(9);
-    ASSERT_EQ(ImageHdr::ToneMapRadianceToSdr(
+    ASSERT_EQ(ImageHdr::ToneMapRadiance2Sdr(
                   &src[0][0], 3, 1, 3, options, cpu.data(), 3),
               IMAGE_ERROR_OK);
 
     std::vector<unsigned char> gpu(cpu.size());
-    ASSERT_EQ(GlToneMapRadianceToSdr(
+    ASSERT_EQ(GlToneMapRadiance2Sdr(
                   &src[0][0], 3, 1, 3, gpu.data(), 3),
-              0) << GlToneMapLastError();
+              0) << GlHdr2SdrLastError();
 
     ExpectClose(cpu, gpu, 2);
 }
 
-TEST_F(GlToneMapTest, TwelveBitSamplesMatchCpu)
+TEST_F(GlHdr2SdrTest, TwelveBitSamplesMatchCpu)
 {
-    if (!GlToneMapIsAvailable()) {
+    if (!GlHdr2SdrIsAvailable()) {
         SkipTest(std::string("tone map GL unavailable: ") +
-                 GlToneMapLastError());
+                 GlHdr2SdrLastError());
         return;
     }
 
     ScopedToneMapConfig restore;
     const ImageHdr::ToneMapOptions options =
         CpuOptions(100.0f, 1000.0f, 0.0f, ImageHdr::TONEMAP_BT2390);
-    const GlToneMapConfig config = GpuOptions(options);
-    ASSERT_EQ(GlToneMapConfigure(&config), 0) << GlToneMapLastError();
+    const GlHdr2SdrConfig config = GpuOptions(options);
+    ASSERT_EQ(GlHdr2SdrConfigure(&config), 0) << GlHdr2SdrLastError();
 
     const uint16_t src[6] = {
         ToNitsSample(100.0f, 12),
@@ -535,33 +535,33 @@ TEST_F(GlToneMapTest, TwelveBitSamplesMatchCpu)
     };
 
     std::vector<unsigned char> cpu(6);
-    ASSERT_EQ(ImageHdr::ToneMapHdrToSdr(
+    ASSERT_EQ(ImageHdr::ToneMapHdr2Sdr(
                   src, 2, 1, 3, 0, 12, false, ImageHdr::TRANSFER_PQ,
                   options, cpu.data(), 3),
               IMAGE_ERROR_OK);
 
     std::vector<unsigned char> gpu(cpu.size());
-    ASSERT_EQ(GlToneMapHdrToSdr(
-                  src, 2, 1, 3, 0, 12, false, GL_TONEMAP_TRANSFER_PQ,
+    ASSERT_EQ(GlToneMapHdr2Sdr(
+                  src, 2, 1, 3, 0, 12, false, GL_HDR2SDR_TRANSFER_PQ,
                   gpu.data(), 3),
-              0) << GlToneMapLastError();
+              0) << GlHdr2SdrLastError();
 
     ExpectClose(cpu, gpu, 2);
 }
 
-TEST_F(GlToneMapTest, PreservesTopDownOrientation)
+TEST_F(GlHdr2SdrTest, PreservesTopDownOrientation)
 {
-    if (!GlToneMapIsAvailable()) {
+    if (!GlHdr2SdrIsAvailable()) {
         SkipTest(std::string("tone map GL unavailable: ") +
-                 GlToneMapLastError());
+                 GlHdr2SdrLastError());
         return;
     }
 
     ScopedToneMapConfig restore;
     const ImageHdr::ToneMapOptions options =
         CpuOptions(100.0f, 1000.0f, 0.0f, ImageHdr::TONEMAP_BT2390);
-    const GlToneMapConfig config = GpuOptions(options);
-    ASSERT_EQ(GlToneMapConfigure(&config), 0) << GlToneMapLastError();
+    const GlHdr2SdrConfig config = GpuOptions(options);
+    ASSERT_EQ(GlHdr2SdrConfigure(&config), 0) << GlHdr2SdrLastError();
 
     const int width = 2;
     const int height = 2;
@@ -580,16 +580,16 @@ TEST_F(GlToneMapTest, PreservesTopDownOrientation)
     }
 
     std::vector<unsigned char> cpu(static_cast<size_t>(width) * height * 3);
-    ASSERT_EQ(ImageHdr::ToneMapHdrToSdr(
+    ASSERT_EQ(ImageHdr::ToneMapHdr2Sdr(
                   src.data(), width, height, 3, 0, 10, false,
                   ImageHdr::TRANSFER_PQ, options, cpu.data(), 3),
               IMAGE_ERROR_OK);
 
     std::vector<unsigned char> gpu(cpu.size());
-    ASSERT_EQ(GlToneMapHdrToSdr(
+    ASSERT_EQ(GlToneMapHdr2Sdr(
                   src.data(), width, height, 3, 0, 10, false,
-                  GL_TONEMAP_TRANSFER_PQ, gpu.data(), 3),
-              0) << GlToneMapLastError();
+                  GL_HDR2SDR_TRANSFER_PQ, gpu.data(), 3),
+              0) << GlHdr2SdrLastError();
 
     ExpectClose(cpu, gpu, 2);
     EXPECT_GT(gpu[0], gpu[1]);
@@ -600,19 +600,19 @@ TEST_F(GlToneMapTest, PreservesTopDownOrientation)
     EXPECT_GT(gpu[8], gpu[7]);
 }
 
-TEST_F(GlToneMapTest, StrideMatchesCpu)
+TEST_F(GlHdr2SdrTest, StrideMatchesCpu)
 {
-    if (!GlToneMapIsAvailable()) {
+    if (!GlHdr2SdrIsAvailable()) {
         SkipTest(std::string("tone map GL unavailable: ") +
-                 GlToneMapLastError());
+                 GlHdr2SdrLastError());
         return;
     }
 
     ScopedToneMapConfig restore;
     const ImageHdr::ToneMapOptions options =
         CpuOptions(100.0f, 1000.0f, 0.0f, ImageHdr::TONEMAP_BT2390);
-    const GlToneMapConfig config = GpuOptions(options);
-    ASSERT_EQ(GlToneMapConfigure(&config), 0) << GlToneMapLastError();
+    const GlHdr2SdrConfig config = GpuOptions(options);
+    ASSERT_EQ(GlHdr2SdrConfigure(&config), 0) << GlHdr2SdrLastError();
 
     const int width = 3;
     const int height = 2;
@@ -638,22 +638,22 @@ TEST_F(GlToneMapTest, StrideMatchesCpu)
 
     std::vector<unsigned char> cpu(
         static_cast<size_t>(width) * height * srcChannels);
-    ASSERT_EQ(ImageHdr::ToneMapHdrToSdr(
+    ASSERT_EQ(ImageHdr::ToneMapHdr2Sdr(
                   src.data(), width, height, srcChannels, strideBytes, 10,
                   false, ImageHdr::TRANSFER_PQ, options, cpu.data(),
                   srcChannels),
               IMAGE_ERROR_OK);
 
     std::vector<unsigned char> gpu(cpu.size());
-    ASSERT_EQ(GlToneMapHdrToSdr(
+    ASSERT_EQ(GlToneMapHdr2Sdr(
                   src.data(), width, height, srcChannels, strideBytes, 10,
-                  false, GL_TONEMAP_TRANSFER_PQ, gpu.data(), srcChannels),
-              0) << GlToneMapLastError();
+                  false, GL_HDR2SDR_TRANSFER_PQ, gpu.data(), srcChannels),
+              0) << GlHdr2SdrLastError();
 
     ExpectClose(cpu, gpu, 2);
 }
 
-TEST_F(GlToneMapTest, RejectsInvalidArguments)
+TEST_F(GlHdr2SdrTest, RejectsInvalidArguments)
 {
     ScopedToneMapConfig restore;
 
@@ -661,72 +661,72 @@ TEST_F(GlToneMapTest, RejectsInvalidArguments)
     const float radiance[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
     unsigned char dst[6] = {};
 
-    EXPECT_EQ(GlToneMapHdrToSdr(
+    EXPECT_EQ(GlToneMapHdr2Sdr(
                   nullptr, 1, 1, 3, 0, 10, false,
-                  GL_TONEMAP_TRANSFER_PQ, dst, 3),
+                  GL_HDR2SDR_TRANSFER_PQ, dst, 3),
               -1);
-    EXPECT_EQ(GlToneMapHdrToSdr(
+    EXPECT_EQ(GlToneMapHdr2Sdr(
                   hdr, 1, 1, 3, 0, 10, false,
-                  GL_TONEMAP_TRANSFER_PQ, nullptr, 3),
+                  GL_HDR2SDR_TRANSFER_PQ, nullptr, 3),
               -1);
-    EXPECT_EQ(GlToneMapHdrToSdr(
+    EXPECT_EQ(GlToneMapHdr2Sdr(
                   hdr, 0, 1, 3, 0, 10, false,
-                  GL_TONEMAP_TRANSFER_PQ, dst, 3),
+                  GL_HDR2SDR_TRANSFER_PQ, dst, 3),
               -1);
-    EXPECT_EQ(GlToneMapHdrToSdr(
+    EXPECT_EQ(GlToneMapHdr2Sdr(
                   hdr, 1, 1, 2, 0, 10, false,
-                  GL_TONEMAP_TRANSFER_PQ, dst, 3),
+                  GL_HDR2SDR_TRANSFER_PQ, dst, 3),
               -1);
-    EXPECT_EQ(GlToneMapHdrToSdr(
+    EXPECT_EQ(GlToneMapHdr2Sdr(
                   hdr, 1, 1, 3, 0, 10, false,
-                  GL_TONEMAP_TRANSFER_PQ, dst, 2),
+                  GL_HDR2SDR_TRANSFER_PQ, dst, 2),
               -1);
-    EXPECT_EQ(GlToneMapHdrToSdr(
+    EXPECT_EQ(GlToneMapHdr2Sdr(
                   hdr, 1, 1, 3, 0, 8, false,
-                  GL_TONEMAP_TRANSFER_PQ, dst, 3),
+                  GL_HDR2SDR_TRANSFER_PQ, dst, 3),
               -1);
-    EXPECT_EQ(GlToneMapHdrToSdr(
+    EXPECT_EQ(GlToneMapHdr2Sdr(
                   hdr, 1, 1, 3, 0, 17, false,
-                  GL_TONEMAP_TRANSFER_PQ, dst, 3),
+                  GL_HDR2SDR_TRANSFER_PQ, dst, 3),
               -1);
-    EXPECT_EQ(GlToneMapHdrToSdr(
+    EXPECT_EQ(GlToneMapHdr2Sdr(
                   hdr, 1, 1, 3, 0, 10, false,
-                  GL_TONEMAP_TRANSFER_LINEAR, dst, 3),
+                  GL_HDR2SDR_TRANSFER_LINEAR, dst, 3),
               -1);
-    EXPECT_EQ(GlToneMapHdrToSdr(
+    EXPECT_EQ(GlToneMapHdr2Sdr(
                   hdr, 2, 1, 3, 6, 10, false,
-                  GL_TONEMAP_TRANSFER_PQ, dst, 3),
+                  GL_HDR2SDR_TRANSFER_PQ, dst, 3),
               -1);
 
-    EXPECT_EQ(GlToneMapRadianceToSdr(
+    EXPECT_EQ(GlToneMapRadiance2Sdr(
                   nullptr, 1, 1, 3, dst, 3),
               -1);
-    EXPECT_EQ(GlToneMapRadianceToSdr(
+    EXPECT_EQ(GlToneMapRadiance2Sdr(
                   radiance, 1, 1, 3, nullptr, 3),
               -1);
-    EXPECT_EQ(GlToneMapRadianceToSdr(
+    EXPECT_EQ(GlToneMapRadiance2Sdr(
                   radiance, 1, 1, 2, dst, 3),
               -1);
-    EXPECT_EQ(GlToneMapRadianceToSdr(
+    EXPECT_EQ(GlToneMapRadiance2Sdr(
                   radiance, 1, 1, 3, dst, 2),
               -1);
 
-    GlToneMapConfig config = GpuOptions(
+    GlHdr2SdrConfig config = GpuOptions(
         CpuOptions(100.0f, 0.0f, 0.0f, ImageHdr::TONEMAP_BT2390));
     config.enabled = 0;
-    ASSERT_EQ(GlToneMapConfigure(&config), 0);
+    ASSERT_EQ(GlHdr2SdrConfigure(&config), 0);
 
-    EXPECT_EQ(GlToneMapHdrToSdr(
+    EXPECT_EQ(GlToneMapHdr2Sdr(
                   hdr, 1, 1, 3, 0, 10, false,
-                  GL_TONEMAP_TRANSFER_PQ, dst, 3),
+                  GL_HDR2SDR_TRANSFER_PQ, dst, 3),
               -1);
-    EXPECT_NE(std::string(GlToneMapLastError()).find("disabled"),
+    EXPECT_NE(std::string(GlHdr2SdrLastError()).find("disabled"),
               std::string::npos);
-    EXPECT_EQ(GlToneMapRadianceToSdr(
+    EXPECT_EQ(GlToneMapRadiance2Sdr(
                   radiance, 1, 1, 3, dst, 3),
               -1);
-    EXPECT_NE(std::string(GlToneMapLastError()).find("disabled"),
+    EXPECT_NE(std::string(GlHdr2SdrLastError()).find("disabled"),
               std::string::npos);
 
-    GlToneMapResetConfig();
+    GlHdr2SdrResetConfig();
 }
