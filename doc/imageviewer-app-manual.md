@@ -20,6 +20,7 @@
 - [9. 设置、语言、日志与性能](#9-设置语言日志与性能)
 - [10. 快捷键与鼠标操作](#10-快捷键与鼠标操作)
 - [11. 常见问题与注意事项](#11-常见问题与注意事项)
+- [12. 激活专业版（License / Activate Pro）](#12-激活专业版license--activate-pro)
 - [附录 A. 菜单结构](#附录-a-菜单结构)
 - [附录 B. 运行时生成的文件](#附录-b-运行时生成的文件)
 - [附录 C. 截图清单](#附录-c-截图清单)
@@ -33,7 +34,7 @@ ImageViewer 使用单一安装包，通过离线激活码切换基础版与专�
 - **基础版**：查看器、对比、单图格式转换、缩放、去噪，全部使用 CPU；批量操作与图像加速菜单置灰。
 - **专业版**：额外解锁 GPU 加速、批量格式转换/批量缩放，以及 Upscale to 4K、Restore、SDR to HDR、HDR to SDR。
 
-激活路径：`Help > License / Activate Pro`，粘贴激活码后即时生效。功能对照、离线签发与许可证格式详见 [基础版/专业版与离线授权说明](edition-guide.md)。
+激活路径：`Help > License / Activate Pro`，粘贴激活码后即时生效。完整操作步骤见 [12. 激活专业版](#12-激活专业版license--activate-pro)；功能对照、离线签发与许可证格式详见 [基础版/专业版与离线授权说明](edition-guide.md)。
 
 ---
 
@@ -931,6 +932,252 @@ HDR→SDR 转换规则：
 
 ---
 
+## 12. 激活专业版（License / Activate Pro）
+
+本章面向部署、运维和测试人员。ImageViewer 的 Pro 激活是**完全离线**的：程序在本地校验激活码签名，不会连接服务器，也不会自动上传 Machine ID。
+
+技术人员应把激活视为一次可验收的部署操作，完成标准是：
+
+- 当前运行实例显示 `Edition: Pro`。
+- 授权对象和有效期与授权信息一致。
+- `license.lic` 已保存到预期路径。
+- 关闭并重新启动程序后仍为 Pro。
+- 至少一个 Pro/GPU 功能可以成功执行。
+
+### 12.1 激活前检查
+
+按以下清单确认环境：
+
+- [ ] 确认目标程序是 `ImageViewApp.exe`，记录完整路径、文件时间和 SHA-256。
+- [ ] 确认拿到的是 Pro 激活码，通常以 `IV1.` 开头。
+- [ ] 确认激活码完整，未经过会截断换行或转义字符的聊天工具转发。
+- [ ] 确认程序所在目录可写，或已准备可写的 `IV_LICENSE_PATH`。
+- [ ] 确认系统日期和时间正确；到期判断使用本机日期。
+- [ ] 确认显卡驱动正常，且支持 OpenGL 3.3 及以上。
+- [ ] 确认授权方是否要求设备绑定；如要求，提前记录目标机器的 Machine ID。
+- [ ] 确认目标机器的部署方式：单机、多用户、便携目录还是只读安装目录。
+
+Windows PowerShell 记录程序哈希：
+
+```powershell
+Get-FileHash .\ImageViewApp.exe -Algorithm SHA256
+```
+
+### 12.2 打开激活窗口并核对字段
+
+可以用以下任一入口打开 `License / Activate Pro` 窗口：
+
+- `Help > License / Activate Pro`
+- 基础版 `Batch > Upgrade to Pro...`
+- 基础版 `Image Accelerate > Upgrade to Pro...`
+
+打开后按下表核对：
+
+| 字段 | 技术含义 | 核对动作 |
+|------|----------|----------|
+| `Edition` | 当前运行实例的授权等级 | 激活前应为 `Basic`，激活后应为 `Pro` |
+| `Licensed to` | 激活码中的授权对象 | 与合同、授权邮件或授权清单一致 |
+| `Expires` | 激活码中的到期日，缺失表示永久 | 确认未过期且与授权期一致 |
+| `License: ...` | 基础版下的拒绝原因 | 对照 12.5 定位；首次运行可能为 `no license file` |
+| 激活码输入框 | 粘贴 `IV1.<payload>.<signature>` 的入口 | 必须完整，不能截断或多行拆分 |
+| `Activate` | 本地验签并立即应用 | 执行激活 |
+| `Copy Machine ID` | 复制本机绑定标识 | 仅设备绑定授权需要 |
+| `Machine ID: ...` | 本机截断哈希 | 与授权方记录逐字符核对 |
+
+注意：
+
+- `no license file` 不是故障，而是首次运行或 `license.lic` 不存在时的正常状态。
+- Machine ID 属于设备绑定信息，不需要时不要提交给授权方以外的人员。
+
+### 12.3 设备绑定：获取并提交 Machine ID
+
+只有授权方要求设备绑定时执行：
+
+1. 在**目标机器、目标运行账户、目标程序目录**下启动 `ImageViewApp.exe`。
+2. 打开 `License / Activate Pro`。
+3. 记录窗口底部的 `Machine ID: ...`。
+4. 点击 `Copy Machine ID`。
+5. 将以下信息提交给授权方：
+   - Machine ID
+   - 授权对象名称
+   - 软件版本或发布包标识
+   - 有效期需求
+   - 是否需要多机授权
+6. 收到激活码后，确认激活码是否绑定该 Machine ID。
+
+技术说明：
+
+- Machine ID 是平台标识的截断 SHA-256 哈希，不包含原始平台标识。
+- 更换硬件、重装系统、修改系统环境后，Machine ID 可能变化。
+- 不绑定设备的激活码可以跨机器使用；绑定设备的激活码只能在与 Machine ID 匹配的机器上使用。
+- 多机部署应逐机获取 Machine ID，或向授权方申请不绑定设备的批量授权。
+
+### 12.4 执行激活
+
+1. 完整复制授权方提供的激活码。
+2. 粘贴到窗口中部的大输入框。
+3. 检查激活码结构：
+   - 以 `IV1.` 开头。
+   - 应包含 `IV1.<payload>.<signature>` 三段。
+   - 只包含两个 `.` 分隔符，不能有截断、空白行或额外换行。
+4. 点击 `Activate`。
+5. 观察提示：
+   - 成功：显示 `Activated`。
+   - 失败：显示 `Activation Failed`，并附带原因。
+6. 成功后在窗口内核对：
+   - `Edition: Pro`
+   - `Pro features are unlocked.`
+   - `Licensed to` 与授权对象一致
+   - `Expires` 与授权有效期一致
+7. 确认 `Batch` 和 `Image Accelerate` 菜单项已解锁。
+8. 退出程序并重新启动。
+9. 再次打开 `License / Activate Pro`，确认仍显示 `Edition: Pro`。
+10. 执行一个 Pro/GPU 功能作为最终验收。
+
+激活成功后程序会立即调用 `SetGpuEnabled(true)`，并尝试初始化无窗口 OpenGL 上下文。
+
+如果 OpenGL 初始化失败：
+
+- 激活状态仍然有效，界面仍为 Pro。
+- GPU 相关功能可能不可用。
+- 检查显卡驱动、OpenGL 3.3 支持、运行账户环境和日志。
+- 必要时重启程序后再次验证。
+
+### 12.5 校验失败原因与处置
+
+激活失败时会显示 `Activation Failed`，程序继续以基础版运行。
+
+| 提示 | 含义 | 技术人员处置 |
+|------|------|--------------|
+| `license is empty` | 输入框为空 | 重新复制完整激活码 |
+| `unsupported license format` | 不是以 `IV1.` 开头的支持格式 | 确认拿到的是本程序 Pro 激活码 |
+| `malformed license code` | 分段数量错误或被截断 | 检查是否为 `IV1.<payload>.<signature>` 三段 |
+| `license payload is not valid base64` | 激活码内容损坏，无法解码 | 通过文件或原始邮件传输，避免聊天工具截断 |
+| `license signature is invalid` | 签名不匹配 | 确认激活码未被修改，未混入空格、换行或引号 |
+| `license is not a Pro edition` | 激活码不是 Pro 版本 | 向授权方申请 Pro 激活码 |
+| `license expired on YYYY-MM-DD` | 激活码已过期 | 校正系统日期；确认授权有效期；申请续期 |
+| `license is bound to a different machine` | 绑定的是其他 Machine ID | 重新获取当前 Machine ID，申请匹配激活码 |
+| `no license file` | 未安装许可证文件 | 基础版正常状态；完成激活即可 |
+
+如果提示 `license is bound to a different machine`，不要反复重试同一激活码。重新复制当前设备的 Machine ID，并向授权方申请与当前设备匹配的激活码。
+
+### 12.6 许可证文件、路径与持久化
+
+技术行为：
+
+- 默认路径：可执行文件所在目录下的 `license.lic`，不是当前工作目录。
+- 路径覆盖：环境变量 `IV_LICENSE_PATH` 非空时优先使用该路径。
+- 写入内容：去除首尾空白后的完整激活码，追加一个换行。
+- 启动加载：程序启动时读取 `license.lic` 的第一行并本地验签。
+- 删除文件：下次启动回到 `Basic`。
+- 目录不可写：当前运行实例可能仍为 Pro，但许可证不会落盘，下次启动回到 `Basic`。
+- 升级程序：保留原目录中的 `license.lic` 即可延续授权。
+- 无效文件：启动为 `Basic`，并在激活窗口或 About 中显示拒绝原因。
+
+部署检查命令（Windows PowerShell，只读）：
+
+```powershell
+Get-ChildItem .\license.lic
+Get-Content .\license.lic -TotalCount 1
+$env:IV_LICENSE_PATH
+```
+
+Linux/macOS：
+
+```bash
+ls -l ./license.lic
+head -n 1 ./license.lic
+printf '%s\n' "$IV_LICENSE_PATH"
+```
+
+需要临时指定许可证路径时，可在启动程序的同一个 PowerShell 会话中设置：
+
+```powershell
+$env:IV_LICENSE_PATH = 'D:\ImageViewer\license.lic'
+.\ImageViewApp.exe
+```
+
+该变量只对当前进程及其子进程生效。生产环境如需持久化，应由部署脚本或系统环境变量统一管理。
+
+### 12.7 激活验收标准
+
+| 检查项 | 通过标准 |
+|--------|----------|
+| 版本显示 | `Edition: Pro` |
+| 授权对象 | `Licensed to` 与授权信息一致 |
+| 到期时间 | `Expires` 未过期；永久授权无该字段 |
+| 许可证文件 | `license.lic` 存在且第一行非空 |
+| 重启加载 | 关闭并重新启动后仍为 `Pro` |
+| 功能解锁 | `Batch`、`Image Accelerate` 菜单项可用 |
+| GPU 初始化 | 激活后未出现 OpenGL/GPU 初始化失败提示 |
+| 功能执行 | 至少一个 Pro/GPU 功能成功完成 |
+| 离线可用 | 断网后重启仍为 `Pro`，不影响激活 |
+| 回退验证 | 临时移走当前生效的 `license.lic` 后重启回到 `Basic` |
+
+回退验证完成后，应把 `license.lic` 放回原路径并再次重启确认恢复 Pro。如果使用了 `IV_LICENSE_PATH`，应恢复该变量或把它指回原许可证文件。
+
+### 12.8 常见问题与排障
+
+**没有网络可以激活吗？**
+
+可以。激活码在本地校验，整个激活流程不需要联网。
+
+**激活成功但重启后回到 Basic？**
+
+按顺序检查：
+
+1. 程序是否从同一路径启动。
+2. `license.lic` 是否确实写到了可执行文件所在目录。
+3. 程序目录是否可写，杀毒软件或权限策略是否阻止写入。
+4. 是否设置了 `IV_LICENSE_PATH`，其值是否指向实际文件。
+5. `license.lic` 第一行是否完整，是否被截断或覆盖。
+6. 当前运行账户是否能读取该文件。
+
+**激活成功但 GPU 功能不可用？**
+
+按顺序检查：
+
+1. 激活窗口是否显示 `Edition: Pro`。
+2. 显卡驱动是否正常。
+3. 显卡是否支持 OpenGL 3.3 及以上版本。
+4. 程序启动或激活时是否出现 GPU/OpenGL 环境创建失败。
+5. 当前功能是否本身依赖 GPU：Restore、SDR to HDR、HDR to SDR 没有 CPU 回退。
+
+可以先重启程序；仍然不可用则更新显卡驱动或更换满足要求的机器。
+
+**激活码可以在多台电脑上使用吗？**
+
+取决于授权方签发的激活码。不绑定设备的激活码可以在多台电脑上使用；绑定设备的激活码只能在使用相同 Machine ID 的电脑上使用。
+
+**更换电脑或重装系统后需要重新激活吗？**
+
+设备绑定的激活码与 Machine ID 关联。更换硬件、重装系统或修改系统环境后，Machine ID 可能变化，需要重新获取与当前 Machine ID 匹配的激活码。
+
+**激活码会过期吗？**
+
+如果激活码包含到期时间，过期后程序会自动回到基础版。可以在 `License / Activate Pro` 窗口的 `Expires` 字段，或 `Help > About ImageViewer` 中查看到期时间。永久激活码没有到期时间。
+
+**如何临时回到 Basic 做测试？**
+
+优先使用临时许可证路径，而不是删除正式授权文件：
+
+```powershell
+$env:IV_LICENSE_PATH = 'D:\ImageViewer\test-missing.lic'
+.\ImageViewApp.exe
+```
+
+或者临时重命名 `license.lic`，测试完成后恢复。
+
+**命令行工具需要单独激活吗？**
+
+命令行工具读取与图形界面相同的许可证文件，通常只需激活一次。
+
+**激活码可以分享给其他人吗？**
+
+不建议。激活码可能包含授权对象、有效期或设备绑定信息；设备绑定激活码在其他电脑上无法使用。如果激活码泄露，请联系授权方处理。
+
+---
+
 ## 附录 A. 菜单结构
 
 ```text
@@ -1008,6 +1255,7 @@ Operation
 | 文件 | 位置 | 说明 |
 |------|------|------|
 | `appConfig.txt` | 当前工作目录 | 界面主题（`theme=dark/light/classic`）与最近文件列表（`recent=`），退出时保存；首次启动自动从旧 `recentFiles.txt` 迁移并删除旧文件 |
+| `license.lic` | 程序所在目录（可用 `IV_LICENSE_PATH` 覆盖） | Pro 激活成功后保存的离线许可证；删除后下次启动回到基础版 |
 | `app_debug.log` | 当前工作目录 | 仅 Debug 构建且开启 Log to File 时生成 |
 | `perf_trace.json` | 当前工作目录 | 在 Perf Stats 窗口勾选 `Export to File` 后生成 |
 | `imgui.ini` | 当前工作目录 | ImGui 窗口布局缓存（由 ImGui 自动维护） |

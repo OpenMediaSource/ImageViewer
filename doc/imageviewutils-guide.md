@@ -17,6 +17,7 @@ ImageViewUtils 是基于 ImageViewLib 的命令行工具集，用于在无 GUI �
 - [通用参数](#通用参数)
 - [INI 配置（--cfg）](#ini-配置--cfg)
 - [GPU 加速（--hw）](#gpu-加速--hw)
+- [激活工具（ImageViewLicenseTool）](#激活工具imageviewlicensetool)
 - [YUV 色彩矩阵（BT.601 / BT.709 / BT.2020）](#yuv-色彩矩阵bt601--bt709--bt2020)
 - [注意事项](#注意事项)
 
@@ -244,6 +245,148 @@ outfile=output.rgb
 - GPU 路径使用无头 OpenGL 上下文（`GlInitHeadless`），不需要可见窗口；在无 GPU/驱动不可用的环境会打印提示并回退。
 - `imgproc` 没有 `--hw`，始终走 CPU。
 - 版本限制：`--hw` 仅专业版生效。基础版会打印「GPU acceleration requires the Pro edition; falling back to CPU.」并自动回退 CPU，不会报错退出。详见 [基础版/专业版与离线授权说明](edition-guide.md)。
+
+---
+
+## 激活工具（ImageViewLicenseTool）
+
+`ImageViewLicenseTool` 是**供应方内部使用**的离线许可证签名工具，用于生成 `ImageViewApp` 和 `ImageViewUtils` 共用的 Pro 激活码。它和 App 的 `Help > License / Activate Pro` 使用同一套许可证格式。
+
+`formattrans`、`scale`、`rotate`、`imgproc` 本身没有 `activate` 子命令；它们启动时读取同一份 `license.lic`，有有效 Pro 许可证才允许使用 `--hw`。
+
+> 安全要求：该工具包含签发能力，**不得交给最终用户，也不得放入便携包、安装包或源码包**。构建配置也故意把它排除在便携包之外。只应在受控的构建机或授权管理人员的机器上使用。
+
+### 构建
+
+```bash
+cmake --build build --config Release --target ImageViewLicenseTool
+```
+
+生成位置：
+
+```text
+build/ImageViewUtils/Release/ImageViewLicenseTool.exe   # MSVC
+build/ImageViewUtils/ImageViewLicenseTool                # MinGW / Linux
+```
+
+### 命令格式
+
+```text
+ImageViewLicenseTool <licensee> [issued=YYYY-MM-DD] [expires=YYYY-MM-DD] [machine=<machine-id>]
+```
+
+| 参数 | 必填 | 说明 |
+|------|------|------|
+| `<licensee>` | 是 | 授权对象，可写公司名、项目名或用户名；含空格时用双引号包住 |
+| `issued=YYYY-MM-DD` | 否 | 签发日期，仅记录在激活码中；默认 `2026-01-01`，建议填实际日期 |
+| `expires=YYYY-MM-DD` | 否 | 到期日；省略表示永久授权；到期后程序回到基础版 |
+| `machine=<machine-id>` | 否 | 绑定设备；省略表示不绑定设备；必须与目标机器显示的 Machine ID 完全一致 |
+
+技术细节：
+
+- 激活码使用 `IV1.<payload>.<signature>` 格式，输出到 stdout，单独一行。
+- `licensee` 中的 `;`、`=`、`\r`、`\n` 会被替换为 `_`，避免破坏 payload 结构。
+- `issued` 只记录在 payload 中，不参与过期判断。
+- `expires` 按 `YYYY-MM-DD` 字符串与本地日期比较，必须使用零填充格式。
+- `machine` 比较区分大小写，必须原样使用 GUI 中 `Copy Machine ID` 复制的内容。
+- 未识别参数或未知键会在 stderr 提示，但不会写入激活码。
+- 工具生成后会先在内部验签；验签失败时返回非 0，不输出可用激活码。
+
+### 获取 Machine ID
+
+设备绑定授权需要在**目标机器**上获取 Machine ID：
+
+1. 启动目标机器上的 `ImageViewApp.exe`。
+2. 打开 `Help > License / Activate Pro`。
+3. 点击 `Copy Machine ID`，或记录窗口底部的 `Machine ID: ...`。
+4. 将 Machine ID 提供给签发人员。
+
+Machine ID 是平台标识的截断 SHA-256 哈希，形如 16 位小写十六进制字符串；不需要提供原始平台标识。
+
+### 生成激活码
+
+永久、不绑定设备：
+
+```powershell
+.\ImageViewLicenseTool.exe "ACME Corp"
+```
+
+指定到期日：
+
+```powershell
+.\ImageViewLicenseTool.exe "ACME Corp" expires=2027-12-31
+```
+
+绑定设备并指定到期日：
+
+```powershell
+.\ImageViewLicenseTool.exe "ACME Corp" expires=2027-12-31 machine=0123456789abcdef
+```
+
+指定签发日期：
+
+```powershell
+.\ImageViewLicenseTool.exe "ACME Corp" issued=2026-11-14 expires=2027-12-31 machine=0123456789abcdef
+```
+
+> `ImageViewLicenseTool` 只把激活码打印到标准输出，不会自动写 `license.lic`。需要签发人员保存并部署。
+
+### 保存为许可证文件
+
+推荐把激活码保存成 **ASCII/UTF-8 无 BOM 的单行文本**，文件名使用 `license.lic`。避免 UTF-16、BOM、多余空行或前后说明文字。
+
+Windows PowerShell：
+
+```powershell
+$code = & .\ImageViewLicenseTool.exe "ACME Corp" expires=2027-12-31 machine=0123456789abcdef
+if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($code)) {
+    throw "license generation failed"
+}
+$code | Set-Content -LiteralPath .\acme.lic -Encoding ASCII
+Get-Content .\acme.lic
+```
+
+Linux/macOS：
+
+```bash
+./ImageViewLicenseTool "ACME Corp" expires=2027-12-31 machine=0123456789abcdef > acme.lic
+```
+
+注意：
+
+- 不要直接用 Windows PowerShell 5.1 的 `>` 重定向到 `license.lic`，它可能写出 UTF-16LE，导致程序读取第一行时无法识别 `IV1`。
+- 激活码必须完整保存在第一行；程序启动时只读取 `license.lic` 的第一行。
+- 如果需要多个客户或多个设备使用不同许可证，建议按客户/设备分别命名保存，例如 `acme-2027.lic`、`acme-pc01.lic`。
+
+### 部署与验证
+
+把生成的许可证文件放到目标程序可执行文件所在目录，并命名为 `license.lic`。以下示例使用仓库构建目录，实际部署时替换为安装目录：
+
+```powershell
+Copy-Item -LiteralPath .\acme.lic -Destination .\build\ImageViewApp\Release\license.lic
+Copy-Item -LiteralPath .\acme.lic -Destination .\build\ImageViewUtils\Release\license.lic
+```
+
+如果 App 与命令行工具不在同一目录，或者需要集中管理许可证，可以设置 `IV_LICENSE_PATH` 指向同一个文件：
+
+```powershell
+$env:IV_LICENSE_PATH = 'D:\ImageViewer\license.lic'
+```
+
+验证：
+
+1. 启动 `ImageViewApp.exe`，打开 `Help > License / Activate Pro`，确认显示 `Edition: Pro`。
+2. 关闭并重启 App，确认仍为 Pro。
+3. 运行 `formattrans`、`scale` 或 `rotate` 并带 `--hw`，确认没有出现「GPU acceleration requires the Pro edition」提示。
+4. 如果仍回退 CPU，检查 GPU/驱动、OpenGL 3.3 和程序日志；这与许可证是否 Pro 是两个独立问题。
+
+### 签发注意事项
+
+- 激活码是持有即可使用的凭证；不绑定设备的激活码可以被复制到其他机器。
+- 对外分发时优先绑定 Machine ID，并记录授权对象、Machine ID、签发日期和到期日。
+- 不要在公开仓库、工单截图或聊天群中暴露未脱敏的激活码、Machine ID 或签名工具。
+- 签名工具和内置密钥一旦泄露，等同于泄露签发能力；需要重新构建并更换所有相关版本。
+- 许可证文件只用于本机离线校验，不需要网络，也不会上传到服务器。
 
 ---
 
