@@ -120,6 +120,7 @@ extern const char conv_yv32_to_rgba_content[];
 extern const char conv_yvyu_to_rgba_content[];
 extern const char default_content[];
 extern const char hdr_sdr_to_pq10_content[];
+extern const char hdr_tonemap_to_sdr_content[];
 extern const char process_anti_fish_eye_content[];
 extern const char process_barrel_content[];
 extern const char process_bloom_content[];

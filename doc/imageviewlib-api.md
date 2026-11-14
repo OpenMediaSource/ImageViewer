@@ -33,6 +33,7 @@
 | `opengl/glheadless.h` | `ImageGL` | 无窗口 OpenGL 上下文 |
 | `opengl/glformattrans.h` | `ImageGL` | `GlFormatConvert()`（通用 src→dst）、`GlFormatConvertOutputSize()`、`GlFormatConvertSupported()` |
 | `opengl/glscale.h`、`gldenoise.h`、`glrestore.h`、`gldeblur.h`、`glpostprocess.h` | `ImageGL` | GPU 缩放、降噪、修复（Anime4K Restore）、锐化/去模糊（Anime4K Deblur）、视频后处理 |
+| `opengl/gltonemap.h` | `ImageGL` | `GlToneMapHdrToSdr()` / `GlToneMapRadianceToSdr()`：GPU HDR→SDR 离屏色调映射 |
 
 ## 2. 快速开始：读取 → 转 RGBA → 另存
 
@@ -687,6 +688,55 @@ int  GlRestore(const unsigned char* src, int width, int height,
 `mode` 默认执行 `Anime4K_Clamp_Highlights` + 对应 `Anime4K_Restore_*.glsl` 链（上游预设的防振铃做法）；`chain` 字段非空时覆盖整条链，链中所有 pass 必须保持尺寸不变。需要 OpenGL 3.3；无 CPU 回退，不可用时返回 -1 并由 `GlRestoreLastError()` 给出原因。
 
 `GlDeblur`（`opengl/gldeblur.h`）在源分辨率上运行 Anime4K Deblur 系列 shader（基于亮度梯度的锐化/去模糊），结构同 `GlDenoise`/`GlRestore`：`mode` 取 `GL_DEBLUR_ORIGINAL`（Sobel 梯度 + 多项式细化）或 `GL_DEBLUR_DOG`（高斯差分），`chain` 可覆盖；输入输出 RGBA8、尺寸不变，需 OpenGL 3.3，无 CPU 回退。`GlVideoPostProcess` 的 `sharpen = GL_SHARPEN_DEBLUR_DOG` 亦复用同一 shader。
+
+### 12.4 GPU HDR → SDR 色调映射
+
+`GlToneMap*`（`opengl/gltonemap.h`）把 PQ/HLG 16 位样本或 Radiance 线性浮点像素离屏色调映射为 8 位 sRGB，接口与 CPU 的 `ImageHdr::ToneMapHdrToSdr()` / `ToneMapRadianceToSdr()` 对齐，但**不读取** `IMAGE_HDR_*` 或 `imageConfig.txt`；调用方可用 `ImageHdr::ResolveToneMapOptions()` 解析后填入配置。
+
+```cpp
+typedef enum GlToneMapTransfer {
+    GL_TONEMAP_TRANSFER_PQ = 0,
+    GL_TONEMAP_TRANSFER_HLG = 1,
+    GL_TONEMAP_TRANSFER_LINEAR = 2
+} GlToneMapTransfer;
+
+typedef enum GlToneMapOperator {
+    GL_TONEMAP_BT2390 = 0,
+    GL_TONEMAP_REINHARD = 1,
+    GL_TONEMAP_NONE = 2
+} GlToneMapOperator;
+
+typedef struct GlToneMapConfig {
+    int struct_size;
+    int enabled;
+    GlToneMapOperator op;
+    float target_nits;       // SDR 漫反射白，1..10000
+    float source_peak_nits;  // 0 = 自动测量内容
+    float exposure;          // stops，[-20, 20]
+} GlToneMapConfig;
+
+int    GlToneMapConfigure(const GlToneMapConfig*);
+int    GlToneMapGetConfig(GlToneMapConfig*);
+void   GlToneMapResetConfig();
+bool   GlToneMapIsAvailable();
+const char* GlToneMapLastError();
+size_t GlToneMapOutputSize(int width, int height, int dstChannels);
+
+int GlToneMapHdrToSdr(const uint16_t* src, int width, int height,
+                      int srcChannels, int srcStride, int bitsPerChannel,
+                      bool bt2020Primaries, GlToneMapTransfer transfer,
+                      unsigned char* dst, int dstChannels);
+int GlToneMapRadianceToSdr(const float* src, int width, int height,
+                           int srcChannels, unsigned char* dst,
+                           int dstChannels);
+```
+
+- 默认配置与 CPU 一致：启用、BT.2390、100 nit、自动峰值、0 EV；`GlToneMapConfigure()` 校验失败时保留原配置。
+- `GlToneMapHdrToSdr()` 只接受 PQ/HLG，样本为低位对齐的 9..16 位整数；PQ 自动峰值按内容测量，HLG 自动峰值固定 1000 nit 且不乘曝光（与 CPU 一致）。Radiance 约定 `1.0 = 100 nit`。
+- `dstChannels` 取 3（RGB24）或 4（RGBA8）；输出行紧密、top-down。RGBA 输入的 alpha 会保留，RGB 输入输出不透明 alpha。
+- `GlToneMapOutputSize()` 返回紧凑输出字节数；`GlToneMapIsAvailable()` 检查 GPU 开关、OpenGL 3.3 与着色器。
+- 与 CPU 结果逐像素比较的测试容差为 ±2 码值；需要 OpenGL 3.3，无 CPU 回退，失败返回 -1 并由 `GlToneMapLastError()` 说明原因。
+- 本接口只做离屏渲染，不修改 `ImageReader` 的读取路径。
 
 ## 13. 日志
 
