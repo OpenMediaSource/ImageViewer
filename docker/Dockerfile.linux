@@ -1,0 +1,40 @@
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Enable arm64 packages while keeping the existing repositories pinned to amd64.
+RUN dpkg --add-architecture arm64 \
+ && sed -i '/^deb /s/^deb /deb [arch=amd64] /' /etc/apt/sources.list \
+ && printf '%s\n' \
+      'deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports jammy main restricted universe multiverse' \
+      'deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports jammy-updates main restricted universe multiverse' \
+      'deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports jammy-security main restricted universe multiverse' \
+      > /etc/apt/sources.list.d/arm64.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends \
+      build-essential \
+      cmake \
+      git \
+      file \
+      perl \
+      nasm \
+      pkg-config \
+      ca-certificates \
+      gcc-aarch64-linux-gnu \
+      g++-aarch64-linux-gnu \
+      binutils-aarch64-linux-gnu \
+      libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev libgl1-mesa-dev \
+      libx11-dev:arm64 libxrandr-dev:arm64 libxinerama-dev:arm64 libxcursor-dev:arm64 \
+      libxi-dev:arm64 libxext-dev:arm64 libgl1-mesa-dev:arm64 \
+ && rm -rf /var/lib/apt/lists/*
+
+# CMake resolves runtime dependencies with objdump. Prefer the aarch64 objdump
+# for arm64 binaries and fall back to the host objdump for native x86_64 builds.
+RUN printf '%s\n' \
+      '#!/bin/sh' \
+      'out="$(aarch64-linux-gnu-objdump "$@" 2>/dev/null)" && { printf "%s\\n" "$out"; exit 0; }' \
+      'exec /usr/bin/objdump "$@"' \
+      > /usr/local/bin/objdump \
+ && chmod +x /usr/local/bin/objdump
+
+WORKDIR /src
