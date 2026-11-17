@@ -17,9 +17,12 @@ RUN dpkg --add-architecture arm64 \
       git \
       file \
       perl \
+      python3 \
       nasm \
       pkg-config \
       ca-certificates \
+      xvfb \
+      libgl1-mesa-dri \
       gcc-aarch64-linux-gnu \
       g++-aarch64-linux-gnu \
       binutils-aarch64-linux-gnu \

@@ -83,7 +83,7 @@ ImageViewer 使用单一安装包，通过离线激活码切换版本。基础�
 | 文档 | 内容 |
 |------|------|
 | [ImageViewer 用户手册（GUI + 命令行）](doc/imageviewer-user-manual.md) | 安装启动、查看/对比/单图/批量/图像加速、授权、CLI、快捷键、FAQ |
-| [编译指南](doc/build-guide.md) | 构建系统概览、各平台编译、可选功能、单元测试与绿色包打包 |
+| [编译指南](doc/build-guide.md) | 构建系统概览、各平台编译、Docker/WSL 构建 Linux 包、可选功能、单元测试与绿色包打包 |
 | [基础版/专业版与离线授权说明](doc/edition-guide.md) | 版本功能对照、激活步骤、常见问题 |
 | [开发者激活流程（内部）](doc/activation-guide.md) | 离线许可证机制、Machine ID、签名工具构建、激活码签发、部署与排查；不随用户文档发布 |
 | [ImageViewer GUI 功能说明](doc/imageviewer-app-manual.md) | GUI 八种模式、菜单、查看/对比/批量/图像加速、快捷键（部分内容可能滞后） |
@@ -275,6 +275,8 @@ ImageViewer/
 cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 8
 ```
+
+Linux 包也可在 Docker 或 WSL 2 中构建，步骤见 [Docker 构建 Linux 版本](doc/build-guide.md#docker-构建-linux-版本) 与 [WSL 构建 Linux 版本](doc/build-guide.md#wsl-构建-linux-版本)。
 
 前置要求、子模块同步、各平台编译步骤、可选功能（GIF/WebP/HEIF/RAW）、单元测试与绿色包打包等完整内容见 [编译指南](doc/build-guide.md)。
 

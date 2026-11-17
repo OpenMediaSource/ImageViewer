@@ -12,6 +12,7 @@
 - [Windows 编译](#windows-编译)
 - [Linux 编译](#linux-编译)
 - [Docker 构建 Linux 版本](#docker-构建-linux-版本)
+- [WSL 构建 Linux 版本](#wsl-构建-linux-版本)
 - [可选功能](#可选功能)
 - [构建产物](#构建产物)
 - [单元测试](#单元测试)
@@ -344,6 +345,128 @@ docker run --rm -v "$PWD:/src" -w /src imageviewer-linux-builder \
 - arm64 包由 amd64 主机交叉编译生成时，`package_ImageViewApp_portable` 会尝试解析 arm64 运行库；镜像内的 `objdump` 包装器会优先使用 `aarch64-linux-gnu-objdump`。如果该步骤仍报错，可先用 `--no-package` 完成编译，再在 arm64 环境执行打包目标并验证；编译产物仍保留在 `build-docker-arm64/`。
 - `build-docker-amd64/` 与 `build-docker-arm64/` 必须分开，避免 CMake 缓存中的架构信息互相污染。
 - 首次构建在 Linux 主机上可能由容器用户写入构建目录；脚本会尽量使用当前用户运行容器。若目录已属于 root，可删除后重试或调整目录权限。
+
+### 运行测试（可选）
+
+镜像内置 `xvfb-run` 和 Mesa 软件渲染库，可在无显示环境下运行 CTest：
+
+```bash
+docker run --rm --platform linux/amd64 \
+  -v "$PWD:/src" -w /src \
+  imageviewer-linux-builder \
+  bash -c 'xvfb-run -a ctest --test-dir build-docker-amd64 --output-on-failure'
+```
+
+> GPU 相关用例默认跳过；需要启用时在命令中加 `-e IMAGEVIEW_RUN_GPU_TESTS=1`。容器内走软件渲染（llvmpipe），速度较慢，但可以在没有 X11 显示的 CI 环境中完成基础回归。
+
+---
+
+## WSL 构建 Linux 版本
+
+WSL 2 可以直接使用 Ubuntu 原生 GCC/CMake 构建 Linux 包，无需 Docker，适合本地调试和快速迭代。Windows 11 的 WSLg 还能直接运行 GUI 进行验证。
+
+### 安装 WSL 2 与 Ubuntu
+
+以管理员身份打开 PowerShell：
+
+```powershell
+wsl --install -d Ubuntu-24.04
+wsl --set-default-version 2
+wsl -l -v
+```
+
+首次启动按提示创建 Linux 用户。如果已安装 WSL，只需执行 `wsl --update` 更新内核；发行版名称以 `wsl -l -v` 的输出为准。
+
+### 安装编译依赖
+
+```bash
+sudo apt update
+sudo apt install -y build-essential cmake git nasm perl python3 \
+  xorg-dev libgl1-mesa-dev
+```
+
+- `python3`：`ImageViewLib/opengl` 生成 `shaders_string.*` 时需要。
+- `nasm` / `perl`：aom（HEIF/AVIF 依赖）在 x86_64 上生成 SIMD 代码时需要；缺失时会退化为无 SIMD 构建。
+- `xorg-dev` / `libgl1-mesa-dev`：GLFW 与 OpenGL 的头文件和链接库。
+
+### 获取源码
+
+建议把仓库放在 WSL 原生文件系统（如 `~/src`），不要直接放在 `/mnt/c`、`/mnt/d`。DrvFs 跨文件系统访问会让 CMake 配置和编译明显变慢，且可能遇到权限与换行差异。
+
+```bash
+mkdir -p ~/src && cd ~/src
+git clone --recurse-submodules <仓库地址> ImageViewer
+cd ImageViewer
+
+# 已有克隆时补全子模块
+git submodule update --init --recursive
+```
+
+如果源码已经在 Windows 盘，可先复制到 WSL 文件系统再构建：
+
+```bash
+mkdir -p ~/src
+rsync -a --exclude build --exclude 'build-*' --exclude out \
+  /mnt/d/VScode/sourcecode/ImageViewer/ ~/src/ImageViewer/
+```
+
+### 构建与打包（x86_64）
+
+```bash
+cd ~/src/ImageViewer
+cmake -S . -B build-linux -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
+cmake --build build-linux --parallel "$(nproc)"
+cmake --build build-linux --target package_ImageViewApp_portable
+```
+
+产物：
+
+```text
+~/src/ImageViewer/build-linux/dist/ImageViewer-linux-x64-portable.tar.gz
+```
+
+### 构建与打包（aarch64 交叉编译）
+
+与 Docker 方案不同，WSL 原生交叉编译需要先启用 multiarch 并安装 arm64 依赖，步骤见 [Linux aarch64](#linux-aarch64x64-主机交叉编译)，然后执行：
+
+```bash
+cmake -S . -B build-linux-arm64 -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_TOOLCHAIN_FILE=cmake/aarch64-linux-gnu.cmake
+cmake --build build-linux-arm64 --parallel "$(nproc)"
+cmake --build build-linux-arm64 --target package_ImageViewApp_portable
+```
+
+产物：
+
+```text
+~/src/ImageViewer/build-linux-arm64/dist/ImageViewer-linux-arm64-portable.tar.gz
+```
+
+### 运行测试
+
+```bash
+cd ~/src/ImageViewer
+ctest --test-dir build-linux --output-on-failure
+```
+
+GPU 相关用例默认跳过，需要启用时使用 `IMAGEVIEW_RUN_GPU_TESTS=1 ctest --test-dir build-linux --output-on-failure`；启用后会尝试创建隐藏的 GLFW/OpenGL 上下文，无显示或驱动不可用时会自动跳过。需要完整验证时，可在 Windows 11 + WSLg 下直接运行 `./build-linux/ImageViewApp/ImageViewApp` 检查 GUI。
+
+### 在 Windows 中访问产物
+
+- 在资源管理器地址栏输入 `\\wsl$\Ubuntu-24.04\home\<用户名>\src\ImageViewer\build-linux\dist`（发行版名称以 `wsl -l -v` 为准）。
+- 或者在 WSL 中复制到 Windows 盘：
+
+```bash
+cp build-linux/dist/ImageViewer-linux-x64-portable.tar.gz /mnt/d/
+```
+
+### 注意事项
+
+- 不要复用 Windows 的 `build/` 目录：生成器、路径分隔符和缓存中的编译器信息不同，请使用独立的 `build-linux/`。
+- x64 与 aarch64 构建目录必须分开（`build-linux` 与 `build-linux-arm64`），避免 CMake 缓存互相污染。
+- 完整功能构建会编译 libheif、aom、libwebp、LibRaw 等组件，耗时和内存占用较高；内存较小时降低并行度（如 `--parallel 4`），或配置时加 `-DWITH_LIBHEIF=OFF`。
+- 切换分支或拉取代码后，如子模块指针变化，重新执行 `git submodule update --init --recursive`。
+- 绿色包不包含 `/lib`、`/usr/lib` 下的系统库；目标机需具备 `libgl1`、`libx11-6`、`libxrandr2`、`libxinerama1`、`libxcursor1`、`libxi6` 等运行库。
 
 ---
 
