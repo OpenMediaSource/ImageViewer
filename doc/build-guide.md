@@ -1,177 +1,283 @@
 # ImageViewer 编译指南
 
-本文档介绍 ImageViewer 项目的编译流程，涵盖构建系统结构、各平台编译步骤、可选功能开关、单元测试与绿色包打包。
+面向参与 ImageViewer 开发的工程师，说明工具链准备、构建目标、日常编译、测试和发布打包。除特别说明外，所有命令均从仓库根目录执行。
+
+> 日常开发无需完整阅读本文：先完成[快速开始](#快速开始)，需要定位产物或选择目标时再看[构建目标](#构建目标)。
 
 ---
 
 ## 目录
 
-- [构建系统概览](#构建系统概览)
+- [快速开始](#快速开始)
+- [构建目标](#构建目标)
 - [前置要求](#前置要求)
-- [子模块同步](#子模块同步)
+- [构建系统概览](#构建系统概览)
 - [Windows 编译](#windows-编译)
 - [Linux 编译](#linux-编译)
 - [WSL 构建 Linux 版本](#wsl-构建-linux-版本)
 - [可选功能](#可选功能)
-- [构建产物](#构建产物)
 - [单元测试](#单元测试)
 - [绿色包打包](#绿色包打包)
+- [常见问题](#常见问题)
 
 ---
 
-## 构建系统概览
+## 快速开始
 
-项目使用 **CMake ≥ 3.16** 作为构建系统，顶层 `CMakeLists.txt` 依次引入各子项目：
+```bash
+# 1. 获取源码与子模块
+git submodule update --init --recursive
 
+# 2. 配置（Windows + Visual Studio 2022 示例）
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+
+# 3. 只构建 GUI 及其依赖
+cmake --build build --config Debug --target ImageViewApp --parallel 8
+
+# 4. 构建并运行测试
+cmake --build build --config Debug --target ImageViewTest --parallel 8
+ctest --test-dir build -C Debug --output-on-failure
 ```
-ImageViewer/ (顶层)
-├── ImageViewLib      # 图像处理核心静态库（始终构建）
-├── ImageViewApp      # GUI 查看器（Windows / Linux）
-├── ImageViewUtils    # 命令行工具集（Windows / Linux）
-└── ImageViewTest     # 单元测试（始终构建）
+
+Windows 下产物为 `build/ImageViewApp/Debug/ImageViewApp.exe`。其他平台与工具链见 [Windows 编译](#windows-编译)、[Linux 编译](#linux-编译) 和 [WSL 构建 Linux 版本](#wsl-构建-linux-版本)。
+
+---
+
+## 构建目标
+
+### 路径约定
+
+下表以 MSVC 多配置生成器为例：
+
+- `<config>` 为 `Debug`、`Release` 等构建配置。
+- MinGW Makefiles、Ninja、Unix Makefiles 等单配置生成器没有 `<config>/` 层级；Linux 可执行文件无 `.exe` 后缀，MinGW 仍为 `.exe`。
+- 所有路径均相对于仓库根目录。
+
+### 业务目标
+
+| 目标 | 类型 | 用途 | 典型产物 |
+|------|------|------|----------|
+| `ImageViewApp` | 可执行文件 | GUI 图像查看器，日常开发的主要目标 | `build/ImageViewApp/<config>/ImageViewApp.exe` |
+| `ImageView` | 静态库 | 图像处理核心库，供 App、CLI 与测试链接 | `build/ImageViewLib/<config>/ImageView.lib` |
+| `formattrans` | 可执行文件 | 命令行格式转换工具 | `build/ImageViewUtils/<config>/formattrans.exe` |
+| `scale` | 可执行文件 | 命令行缩放工具 | `build/ImageViewUtils/<config>/scale.exe` |
+| `rotate` | 可执行文件 | 命令行旋转工具 | `build/ImageViewUtils/<config>/rotate.exe` |
+| `imgproc` | 可执行文件 | 格式转换、旋转、缩放一站式工具 | `build/ImageViewUtils/<config>/imgproc.exe` |
+| `ImageViewTest` | 可执行文件 | Google Test 单元测试集 | `build/ImageViewTest/UnitTest/<config>/ImageViewTest.exe` |
+| `ImageViewLicenseTool` | 可执行文件 | **内部**激活码签发工具，禁止随发行包分发 | `build/ImageViewUtils/<config>/ImageViewLicenseTool.exe` |
+| `package_ImageViewApp_portable` | 自定义目标 | 生成绿色包，自动构建 App 和四个 CLI 工具 | `build/dist/ImageViewer-*-portable.*` |
+
+单配置生成器的产物示例：
+
+```text
+build/ImageViewLib/libImageView.a
+build/ImageViewApp/ImageViewApp.exe        # MinGW
+build/ImageViewApp/ImageViewApp            # Linux
+build/ImageViewUtils/formattrans.exe       # MinGW
+build/ImageViewTest/UnitTest/ImageViewTest
 ```
 
-### 构建要点
+### 内部与第三方目标
 
-- **默认构建类型**：单配置生成器（MinGW Makefiles、Ninja、Unix Makefiles）未指定 `CMAKE_BUILD_TYPE` 时自动使用 `Release`，避免第三方库路径解析失败。
-- **MSVC 全局选项**：`/utf-8`（源码含中文注释）、`NOMINMAX`、`WIN32_LEAN_AND_MEAN`、`_CRT_SECURE_NO_WARNINGS` 等；Windows 下统一定义 `_WIN32_WINNT=0x0601`（libwebp 要求）。
-- **C++ 标准**：C++17（libheif 需要 C++20，见[可选功能](#可选功能)）。
+以下目标通常由上层目标自动拉起，**日常开发不要直接指定**：
 
-### 第三方库集成方式
+| 目标 | 类型 | 说明 |
+|------|------|------|
+| `ImageIO` | OBJECT 库 | 图像编解码实现，目标文件直接编入 `ImageView` |
+| `ImageGL` | 静态库 | OpenGL 图像处理模块，`ImageView` 通过 PUBLIC 依赖链接 |
+| `imgui` | OBJECT 库 | Dear ImGui 与插件源码，目标文件直接编入 `ImageViewApp` |
+| `glad`、`glfw` | 静态库 | OpenGL 函数加载与窗口/上下文 |
+| `raw` | 静态库 | 内置 LibRaw |
+| `gtest`、`gtest_main` | 静态库 | Google Test，仅测试使用 |
+| `webp`、`heif`、`tinytiff` | INTERFACE 库 | 转发第三方库的头文件、编译定义和构建顺序 |
+| `webp_build`、`heif_build`、`de265_build`、`aom_build`、`tinytiff_build` | ExternalProject | 两阶段静态构建，一般无需手动构建 |
 
-| 库 | 集成方式 | 说明 |
-|----|---------|------|
-| libwebp | ExternalProject 两阶段静态构建 | 独立 CMake 作用域构建后导入静态库；MinGW 下自动关闭 SIMD |
-| libheif | 内嵌子模块静态构建 | 需 C++20（GCC ≥ 10 / MSVC ≥ 19.28），编译器不满足时自动禁用 |
-| LibRaw | 内联静态构建 | 子模块无 CMakeLists，由 `ImageViewLib/io/CMakeLists.txt` 直接编译源码 |
-| giflib | 直接编译源码 | 剔除工具程序与 MSVC 不兼容的源文件 |
-| stb / TinyTIFF / nanosvg / Eigen | 源码 / 头文件引入 | 无需独立构建 |
-| Dear ImGui / GLFW / GLAD | 源码引入 | ImGui 以 OBJECT 库编入 ImageViewApp |
-| Google Test | 子模块独立构建（v1.18.0） | 供 ImageViewTest 使用；`BUILD_GMOCK=OFF`、`INSTALL_GTEST=OFF` |
+> Makefile / Ninja 生成器可用 `cmake --build build --target help` 查看全部目标；Visual Studio 生成器请在解决方案资源管理器中查看。
 
-各组件许可证、商业使用条件与静态链接义务见 [许可证与商业使用说明](licenses.md)。
+### 按场景选择目标
 
-### CMake 辅助脚本
-
-| 脚本 | 用途 |
-|------|------|
-| `cmake/config.cmake` | 生成构建时间戳 `config.h` |
-| `cmake/package.cmake` | 绿色包打包脚本（由打包目标调用） |
-| `cmake/aarch64-linux-gnu.cmake` | Linux aarch64 交叉编译工具链文件 |
+| 场景 | 建议命令 |
+|------|----------|
+| 只改 GUI | `cmake --build build --config Debug --target ImageViewApp` |
+| 改核心库或 CLI | `cmake --build build --config Debug --target ImageViewApp formattrans scale rotate imgproc` |
+| 跑单元测试 | `cmake --build build --config Debug --target ImageViewTest` |
+| 生成内部签发工具 | `cmake --build build --config Release --target ImageViewLicenseTool` |
+| 出发布包 | `cmake --build build --config Release --target package_ImageViewApp_portable` |
+| 全量构建 | 省略 `--target`，构建当前生成器的全部默认目标 |
 
 ---
 
 ## 前置要求
 
-- **CMake** ≥ 3.16
-- **C++17** 编译器
-  - Windows: MSVC 2022、MinGW-Posix 版本 (GCC ≥ 8) 或 MinGW-w64 (GCC ≥ 8)
-  - Linux: GCC ≥ 8 或 Clang ≥ 10
-- **OpenGL** 开发库（Linux 需安装 `libgl1-mesa-dev`）
+| 项目 | 要求 |
+|------|------|
+| CMake | ≥ 3.16；完整功能建议 3.16.3+（低于 3.16.3 时 libheif 集成会自动禁用） |
+| C++ 标准 | 主体 C++17；libheif 需要 C++20 |
+| Python | Python 3，用于生成 `ImageViewLib/opengl/shaders_string.*` |
+| Git | 需要拉取子模块 |
+| Windows | Visual Studio 2022（含“使用 C++ 的桌面开发”），或 MinGW-w64 GCC ≥ 8 |
+| Linux | GCC ≥ 10 或 Clang ≥ 12；X11 与 OpenGL 开发库 |
+| 可选工具 | NASM/YASM 与 Perl，用于 aom 的 x86_64 SIMD 构建；缺失时退化为 generic |
 
----
+说明：
 
-## 子模块同步
+- 只使用基础功能时，可通过 `-DWITH_LIBHEIF=OFF` 跳过 C++20 要求，此时 GCC 8/9 也可构建。
+- Windows 的 OpenGL 库随 Visual Studio/Windows SDK 提供，无需额外安装。
+- Linux 和 WSL 的依赖安装命令见[Linux 编译](#linux-编译)。
+
+### 子模块同步
 
 ```bash
-cd ImageViewer
 git submodule update --init --recursive
 ```
 
-> HEIF/AVIF、Camera RAW、WebP 等可选功能依赖对应子模块（`ImageViewLib/io/libheif`、`ImageViewLib/io/libraw`、`ImageViewLib/io/libwebp` 等），未初始化时相关功能自动禁用。
+HEIF/AVIF（libheif、libde265、aom）、Camera RAW（LibRaw）、WebP（libwebp）、TIFF（TinyTIFF）等子模块未初始化时，对应功能会在配置阶段自动禁用。
+
+---
+
+## 构建系统概览
+
+### 目录结构
+
+```text
+ImageViewer/
+├── CMakeLists.txt          # 顶层配置与子项目入口
+├── cmake/                  # 构建配置、打包、交叉编译工具链
+├── ImageViewLib/           # 核心静态库 ImageView（含 ImageIO、ImageGL）
+├── ImageViewApp/           # GUI 程序 ImageViewApp
+├── ImageViewUtils/         # 命令行工具与内部签发工具
+└── ImageViewTest/          # Google Test 单元测试
+```
+
+### 依赖关系
+
+```text
+ImageViewApp ──> ImageView ──> ImageIO / ImageGL ──> 第三方库
+ImageViewTest ─> ImageView + gtest
+formattrans / scale / rotate / imgproc / ImageViewLicenseTool ──> ImageView
+```
+
+### 构建要点
+
+- **默认构建类型**：单配置生成器未指定 `CMAKE_BUILD_TYPE` 时自动使用 `Release`，避免 `$<CONFIG>` 为空导致第三方静态库路径解析失败。
+- **多配置生成器**：Visual Studio 使用 `--config Debug|Release` 明确选择配置，同一构建目录可容纳多个配置。
+- **构建目录隔离**：不同生成器、目标架构使用独立目录，例如 `build`、`build-mingw`、`build-arm64`、`build-linux-arm64`；单配置生成器的不同构建类型也建议分开。
+- **源文件收集**：App、核心库与 OpenGL 模块使用 `CONFIGURE_DEPENDS` glob；CLI 和测试使用 `aux_source_directory`，**新增 CLI/测试源文件后需重新执行一次 configure**。
+- **C++ 标准**：工程主体为 C++17；libheif 单独以 C++20 构建，不会提高主工程的 C++ 标准。
+- **静态库**：`ImageView` 为源码级静态库，没有跨模块导出宏。
+
+### 第三方库集成
+
+| 库 | 集成方式 | 说明 |
+|----|----------|------|
+| libwebp | ExternalProject 两阶段静态构建 | MinGW 下自动关闭 SIMD |
+| libheif / libde265 / aom | ExternalProject 两阶段静态构建 | libheif 需 C++20；aom 缺少汇编器时退化为 generic |
+| LibRaw | 内联静态库 | 子模块无 CMakeLists，由 `ImageViewLib/io/CMakeLists.txt` 直接编译 |
+| giflib | 直接编译源码 | 剔除工具程序与 MSVC 不兼容的源文件 |
+| TinyTIFF | ExternalProject 两阶段静态构建 | 独立配置后导入静态库 |
+| stb / nanosvg / Eigen | 源码或头文件引入 | 无需独立构建 |
+| Dear ImGui / GLFW / GLAD | 源码引入 | ImGui 以 OBJECT 库编入 App |
+| Google Test | 子模块独立构建 | 仅构建 gtest，关闭 gmock 与安装规则 |
+
+许可证与静态链接义务见[许可证与商业使用说明](licenses.md)。
 
 ---
 
 ## Windows 编译
 
+### Visual Studio 2022（x64）
+
+```bash
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Debug --target ImageViewApp --parallel 8
+```
+
+运行：`build/ImageViewApp/Debug/ImageViewApp.exe`。
+
 ### MinGW-w64
 
-```bash
-mkdir -p build && cd build
-cmake .. -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
-mingw32-make -j8
-```
-
-或使用单行命令：
+MinGW 使用单配置生成器，默认 `Release`：
 
 ```bash
-cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel 8
+cmake -S . -B build-mingw -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
+cmake --build build-mingw --target ImageViewApp --parallel 8
 ```
 
-### Visual Studio 2022
+运行：`build-mingw/ImageViewApp/ImageViewApp.exe`。
 
-```bash
-cmake -S . -B build -G "Visual Studio 17 2022"
-cmake --build build --parallel 8 --config Release
-```
+MinGW 构建会自动静态链接 `libgcc`、`libstdc++` 与 `winpthread`，绿色包无需附带对应 DLL。
 
 ### Windows on ARM64
 
-使用 VS 2022 的 ARM64 平台生成（与 x64 构建目录相互独立，避免缓存冲突）：
+使用独立的构建目录和 `-A ARM64`：
 
 ```bash
 cmake -S . -B build-arm64 -G "Visual Studio 17 2022" -A ARM64
-cmake --build build-arm64 --parallel 8 --config Release
+cmake --build build-arm64 --config Release --target ImageViewApp --parallel 8
 ```
 
-> 说明：libwebp 在 ARM64 上自动使用 NEON 路径（SSE/AVX 源码被排除）；便携包名为
-> `ImageViewer-win-arm64-portable`。运行验证需在 ARM64 设备（或 Windows on ARM 模拟器）上进行。
-
-### MinGW 静态运行时
-
-MinGW 构建时自动静态链接运行时（`-static-libgcc -static-libstdc++ -static`），绿色包无需附带 `libgcc`/`libstdc++`/`winpthread` DLL。
+便携包名称为 `ImageViewer-win-arm64-portable.zip`。运行验证需在 ARM64 设备或 Windows on ARM 模拟器上进行。
 
 ---
 
 ## Linux 编译
 
-### 依赖预安装
+### 安装依赖
 
 ```bash
-apt install libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev
+sudo apt update
+sudo apt install -y build-essential cmake git python3 nasm perl \
+  xorg-dev libgl1-mesa-dev
 ```
+
+- `nasm` / `perl`：aom 在 x86_64 上生成 SIMD 代码时需要；缺失时仍可构建，但性能下降。
+- `xorg-dev` / `libgl1-mesa-dev`：GLFW 与 OpenGL 的头文件和链接库。
 
 ### 本机构建
 
 ```bash
-cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel 8
+cmake -S . -B build-linux -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
+cmake --build build-linux --parallel "$(nproc)"
+```
+
+常用目标：
+
+```bash
+cmake --build build-linux --target ImageViewApp
+cmake --build build-linux --target ImageViewTest
+ctest --test-dir build-linux --output-on-failure
 ```
 
 ### Linux aarch64（x64 主机交叉编译）
 
-在 x64 主机（Ubuntu 22.04 示例）上交叉编译 Linux aarch64 版本。产物命名自动带 `linux-arm64`。
-
-1. 安装交叉工具链与 arm64 版依赖（需先启用 multiarch，否则 `:arm64` 包无法安装）：
+1. 启用 multiarch 并安装 arm64 工具链与依赖：
 
 ```bash
 sudo dpkg --add-architecture arm64
-# 在 /etc/apt/sources.list 为 amd64 源加 [arch=amd64,i386]，并新增 arm64 源：
-#   deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports jammy main universe
+# 按发行版要求配置 amd64 与 arm64 软件源后执行：
 sudo apt update
-sudo apt install gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
+sudo apt install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
   libx11-dev:arm64 libxrandr-dev:arm64 libxinerama-dev:arm64 \
   libxcursor-dev:arm64 libxi-dev:arm64 libgl1-mesa-dev:arm64
 ```
 
-2. 构建（与 x64 构建目录相互独立，避免缓存冲突）：
+2. 使用独立构建目录交叉编译：
 
 ```bash
-cmake -S . -B build-arm64 -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release \
+cmake -S . -B build-linux-arm64 -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_TOOLCHAIN_FILE=cmake/aarch64-linux-gnu.cmake
-cmake --build build-arm64 --parallel 8
+cmake --build build-linux-arm64 --parallel "$(nproc)"
 ```
+
+产物自动使用 `linux-arm64` 命名。
 
 ---
 
 ## WSL 构建 Linux 版本
 
-WSL 2 可以直接使用 Ubuntu 原生 GCC/CMake 构建 Linux 包，无额外容器依赖，适合本地调试和快速迭代。Windows 11 的 WSLg 还能直接运行 GUI 进行验证。
+WSL 2 直接使用 Ubuntu 工具链构建 Linux 包，适合本地调试和快速迭代；Windows 11 的 WSLg 可直接运行 GUI。
 
-### 安装 WSL 2 与 Ubuntu
-
-以管理员身份打开 PowerShell：
+### 安装 WSL 与依赖
 
 ```powershell
 wsl --install -d Ubuntu-24.04
@@ -179,34 +285,25 @@ wsl --set-default-version 2
 wsl -l -v
 ```
 
-首次启动按提示创建 Linux 用户。如果已安装 WSL，只需执行 `wsl --update` 更新内核；发行版名称以 `wsl -l -v` 的输出为准。
-
-### 安装编译依赖
+进入 Ubuntu 后安装依赖，命令与[Linux 编译](#linux-编译)相同：
 
 ```bash
 sudo apt update
-sudo apt install -y build-essential cmake git nasm perl python3 \
+sudo apt install -y build-essential cmake git python3 nasm perl \
   xorg-dev libgl1-mesa-dev
 ```
 
-- `python3`：`ImageViewLib/opengl` 生成 `shaders_string.*` 时需要。
-- `nasm` / `perl`：aom（HEIF/AVIF 依赖）在 x86_64 上生成 SIMD 代码时需要；缺失时会退化为无 SIMD 构建。
-- `xorg-dev` / `libgl1-mesa-dev`：GLFW 与 OpenGL 的头文件和链接库。
-
 ### 获取源码
 
-建议把仓库放在 WSL 原生文件系统（如 `~/src`），不要直接放在 `/mnt/c`、`/mnt/d`。DrvFs 跨文件系统访问会让 CMake 配置和编译明显变慢，且可能遇到权限与换行差异。
+建议把仓库放在 WSL 原生文件系统，不要直接使用 `/mnt/c`、`/mnt/d`：
 
 ```bash
 mkdir -p ~/src && cd ~/src
 git clone --recurse-submodules <仓库地址> ImageViewer
 cd ImageViewer
-
-# 已有克隆时补全子模块
-git submodule update --init --recursive
 ```
 
-如果源码已经在 Windows 盘，可先复制到 WSL 文件系统再构建：
+已有 Windows 源码时可复制到 WSL：
 
 ```bash
 mkdir -p ~/src
@@ -214,12 +311,13 @@ rsync -a --exclude build --exclude 'build-*' --exclude out \
   /mnt/d/VScode/sourcecode/ImageViewer/ ~/src/ImageViewer/
 ```
 
-### 构建与打包（x86_64）
+### 构建、测试与打包
 
 ```bash
 cd ~/src/ImageViewer
 cmake -S . -B build-linux -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
 cmake --build build-linux --parallel "$(nproc)"
+ctest --test-dir build-linux --output-on-failure
 cmake --build build-linux --target package_ImageViewApp_portable
 ```
 
@@ -229,160 +327,156 @@ cmake --build build-linux --target package_ImageViewApp_portable
 ~/src/ImageViewer/build-linux/dist/ImageViewer-linux-x64-portable.tar.gz
 ```
 
-### 构建与打包（aarch64 交叉编译）
+aarch64 交叉编译先在 WSL 中完成 [Linux aarch64](#linux-aarch64x64-主机交叉编译) 的依赖安装，再将构建目录换成 `build-linux-arm64` 并传入同一工具链文件。
 
-WSL 原生交叉编译需要先启用 multiarch 并安装 arm64 依赖，步骤见 [Linux aarch64](#linux-aarch64x64-主机交叉编译)，然后执行：
-
-```bash
-cmake -S . -B build-linux-arm64 -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release \
-      -DCMAKE_TOOLCHAIN_FILE=cmake/aarch64-linux-gnu.cmake
-cmake --build build-linux-arm64 --parallel "$(nproc)"
-cmake --build build-linux-arm64 --target package_ImageViewApp_portable
-```
-
-产物：
-
-```text
-~/src/ImageViewer/build-linux-arm64/dist/ImageViewer-linux-arm64-portable.tar.gz
-```
-
-### 运行测试
+需要完整 GUI 验证时，在 Windows 11 + WSLg 下运行：
 
 ```bash
-cd ~/src/ImageViewer
-ctest --test-dir build-linux --output-on-failure
+./build-linux/ImageViewApp/ImageViewApp
 ```
 
-GPU 相关用例默认跳过，需要启用时使用 `IMAGEVIEW_RUN_GPU_TESTS=1 ctest --test-dir build-linux --output-on-failure`；启用后会尝试创建隐藏的 GLFW/OpenGL 上下文，无显示或驱动不可用时会自动跳过。需要完整验证时，可在 Windows 11 + WSLg 下直接运行 `./build-linux/ImageViewApp/ImageViewApp` 检查 GUI。
+注意事项：
 
-### 在 Windows 中访问产物
-
-- 在资源管理器地址栏输入 `\\wsl$\Ubuntu-24.04\home\<用户名>\src\ImageViewer\build-linux\dist`（发行版名称以 `wsl -l -v` 为准）。
-- 或者在 WSL 中复制到 Windows 盘：
-
-```bash
-cp build-linux/dist/ImageViewer-linux-x64-portable.tar.gz /mnt/d/
-```
-
-### 注意事项
-
-- 不要复用 Windows 的 `build/` 目录：生成器、路径分隔符和缓存中的编译器信息不同，请使用独立的 `build-linux/`。
-- x64 与 aarch64 构建目录必须分开（`build-linux` 与 `build-linux-arm64`），避免 CMake 缓存互相污染。
-- 完整功能构建会编译 libheif、aom、libwebp、LibRaw 等组件，耗时和内存占用较高；内存较小时降低并行度（如 `--parallel 4`），或配置时加 `-DWITH_LIBHEIF=OFF`。
-- 切换分支或拉取代码后，如子模块指针变化，重新执行 `git submodule update --init --recursive`。
-- 绿色包不包含 `/lib`、`/usr/lib` 下的系统库；目标机需具备 `libgl1`、`libx11-6`、`libxrandr2`、`libxinerama1`、`libxcursor1`、`libxi6` 等运行库。
+- 不要复用 Windows 的 `build/`，生成器、路径分隔符和缓存均不兼容。
+- x64 与 aarch64 构建目录必须分开。
+- 首次完整构建会编译 libheif、aom、libwebp、LibRaw 等组件，内存不足时降低并行度，或关闭可选功能。
+- 在 Windows 中访问产物：`\\wsl$\Ubuntu-24.04\home\<用户名>\src\ImageViewer\build-linux\dist`。
 
 ---
 
 ## 可选功能
 
-所有可选功能默认开启（`ON`），若对应子模块未初始化或编译器不满足要求则自动禁用。可在 CMake 配置时通过选项强制开关。
+所有选项默认开启；子模块缺失或编译器不满足要求时自动禁用。
 
 | 功能 | CMake 选项 | 默认值 | 依赖 | 说明 |
 |------|------------|--------|------|------|
-| GIF 支持 | `WITH_GIFLIB` | ON | [giflib](https://gitee.com/OpenMedia/giflib)（子模块已集成） | GIF87a/89a 多帧读写，RGBA 输出支持透明色 |
-| WebP 支持 | `WITH_LIBWEBP` | ON | [libwebp](https://github.com/webmproject/libwebp)（子模块已集成） | WebP 编解码（stb_image 已提供解码回退） |
-| HEIF/AVIF 支持 | `WITH_LIBHEIF` | ON | [libheif](https://gitee.com/OpenMedia/libheif)（子模块已集成） | 需 GCC ≥ 10 / C++20 |
-| Camera RAW 支持 | `WITH_LIBRAW` | ON | [LibRaw](https://github.com/LibRaw/LibRaw)（子模块已集成） | 支持 .cr2 .nef .arw .dng 等格式 |
+| GIF 支持 | `WITH_GIFLIB` | ON | giflib 子模块 | GIF87a/89a 多帧读写 |
+| WebP 支持 | `WITH_LIBWEBP` | ON | libwebp 子模块 | WebP 编解码 |
+| HEIF/AVIF 支持 | `WITH_LIBHEIF` | ON | libheif、libde265、aom | 需 C++20；耗时最长的可选组件 |
+| Camera RAW 支持 | `WITH_LIBRAW` | ON | LibRaw 子模块 | `.cr2`、`.nef`、`.arw`、`.dng` 等 |
+
+精简构建（关闭可选编解码器，适合快速迭代）：
 
 ```bash
-# 启用 HEIF/AVIF 支持
-cmake -S . -B build -G "MinGW Makefiles" -DWITH_LIBHEIF=ON
-cmake --build build --parallel 8
-
-# 关示 GIF / HEIF 支持（加快编译）
-cmake -S . -B build -G "MinGW Makefiles" -DWITH_GIFLIB=OFF -DWITH_LIBHEIF=OFF
+cmake -S . -B build-lite -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release \
+      -DWITH_GIFLIB=OFF -DWITH_LIBWEBP=OFF -DWITH_LIBHEIF=OFF -DWITH_LIBRAW=OFF
+cmake --build build-lite --target ImageViewApp --parallel 8
 ```
 
----
+只关闭 HEIF/AVIF（通常可显著缩短首次完整构建时间）：
 
-## 构建产物
-
-| 目标 | 输出 | 说明 |
-|------|------|------|
-| `ImageViewApp` | `ImageViewApp.exe`（Windows GUI）/ `ImageViewApp` | GUI 图像查看器 |
-| `ImageView` | `libImageView.a`（静态库） | 图像处理核心库 |
-| `formattrans` | `formattrans(.exe)` | 格式转换工具 |
-| `scale` | `scale(.exe)` | 图像缩放工具 |
-| `rotate` | `rotate(.exe)` | 图像旋转工具 |
-| `imgproc` | `imgproc(.exe)` | 一站式图像处理工具（格式转换/旋转/缩放） |
-| `ImageViewTest` | 单元测试可执行文件 | Google Test 测试集 |
+```bash
+cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release \
+      -DWITH_LIBHEIF=OFF
+```
 
 ---
 
 ## 单元测试
 
-测试用例的资源路径相对于 `ImageViewTest/UnitTest/src`，请从该目录运行：
+测试目标与 CTest 项：
 
 ```bash
-cmake --build build --config Release --target ImageViewTest
-cd ImageViewTest/UnitTest/src
-../../../build/ImageViewTest/UnitTest/Release/ImageViewTest.exe   # Windows (MSVC)
+cmake --build build --config Debug --target ImageViewTest --parallel 8
+ctest --test-dir build -C Debug --output-on-failure
 ```
 
-> MinGW 生成的可执行文件位于 `build/ImageViewTest/UnitTest/`（无 `Release/` 子目录）。
+常用过滤：
 
-测试结构、CTest 测试项、过滤方式与覆盖范围见 [ImageViewTest 单元测试说明](imageviewtest-guide.md)。
+```bash
+# 只跑 BT.709 YUV 矩阵套件
+ctest --test-dir build -C Debug -R ImageViewTestYuvMatrixBt709 --output-on-failure
+
+# 查看详细命令与输出
+ctest --test-dir build -C Debug -V
+
+# 列出测试项
+ctest --test-dir build -C Debug -N
+```
+
+GPU 用例默认跳过，需要时设置：
+
+```bash
+IMAGEVIEW_RUN_GPU_TESTS=1 ctest --test-dir build -C Debug --output-on-failure
+```
+
+测试目录、CTest 项、过滤方式与覆盖范围见 [ImageViewTest 单元测试说明](imageviewtest-guide.md)。
 
 ---
 
 ## 绿色包打包
 
-项目提供 `package_ImageViewApp_portable` 目标，用于生成只包含 `ImageViewApp` 和必要运行时依赖的绿色包。打包内容包括：
+`package_ImageViewApp_portable` 会构建并收集：
 
-- `ImageViewApp` 主程序
-- 命令行工具（`formattrans`、`scale`、`rotate`、`imgproc`）
-- 语言文件（`ImageViewApp/res/*.lang`）
-- 自动解析的非系统运行时依赖库（通过 `file(GET_RUNTIME_DEPENDENCIES)`）
+- `ImageViewApp`
+- `formattrans`、`scale`、`rotate`、`imgproc`
+- `ImageViewApp/res/*.lang`
+- 自动解析的非系统运行时依赖
+
+不包含 `ImageViewTest` 和内部 `ImageViewLicenseTool`。
 
 ### Windows
 
 ```bash
-cmake -S . -B build_rel -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DWITH_LIBWEBP=ON -DWITH_LIBHEIF=OFF
-cmake --build build_rel --target package_ImageViewApp_portable
+cmake --build build --config Release --target package_ImageViewApp_portable --parallel 8
 ```
 
-输出文件：
+输出：
 
 ```text
-build_rel/dist/ImageViewer-win64-portable.zip
+build/dist/ImageViewer-win64-portable.zip
+build/dist/ImageViewer-win-arm64-portable.zip    # -A ARM64
 ```
 
 ### Linux
 
 ```bash
-cmake -S . -B build_rel -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DWITH_LIBWEBP=ON -DWITH_LIBHEIF=OFF -DWITH_LIBRAW=ON
-cmake --build build_rel --target package_ImageViewApp_portable
+cmake --build build-linux --target package_ImageViewApp_portable --parallel "$(nproc)"
 ```
 
-aarch64 交叉编译打包（工具链文件见 [Linux aarch64](#linux-aarch64x64-主机交叉编译)）：
-
-```bash
-cmake -S . -B build_rel-arm64 -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release \
-      -DWITH_LIBWEBP=ON -DWITH_LIBHEIF=OFF -DWITH_LIBRAW=ON \
-      -DCMAKE_TOOLCHAIN_FILE=cmake/aarch64-linux-gnu.cmake
-cmake --build build_rel-arm64 --target package_ImageViewApp_portable
-```
-
-输出文件（按目标架构自动命名）：
+输出：
 
 ```text
-build_rel/dist/ImageViewer-linux-x64-portable.tar.gz
-build_rel-arm64/dist/ImageViewer-linux-arm64-portable.tar.gz
+build-linux/dist/ImageViewer-linux-x64-portable.tar.gz
+build-linux-arm64/dist/ImageViewer-linux-arm64-portable.tar.gz
 ```
+
+> 绿色包不包含 `/lib`、`/usr/lib` 下的系统库；目标机仍需具备 `libgl1`、`libx11-6`、`libxrandr2`、`libxinerama1`、`libxcursor1`、`libxi6` 等运行库。
 
 ---
 
 ## 常见问题
 
-**Q: 配置时报 `No rule to make target .../Release/lib/libwebp.a`？**
+**Q: 切换分支或移动源文件后，构建提示找不到旧的 `.cpp`？**
 
-顶层 CMakeLists 已默认将单配置生成器的 `CMAKE_BUILD_TYPE` 设为 `Release`。若手动指定了其他构建类型（如 Debug），请确保整个构建目录配置一致，不要混用不同构建类型的缓存；建议为不同构建类型使用独立构建目录（如 `build` 与 `build_rel`）。
+CMake 生成的工程仍引用旧路径。重新执行 configure 更新生成文件，必要时删除对应构建目录后重建：
+
+```bash
+cmake -S . -B build
+```
+
+**Q: 配置或链接时报找不到 `.../Release/lib/libwebp.a`？**
+
+单配置生成器必须保持构建类型一致。不要在同一构建目录中混用 Debug/Release 缓存；建议分别使用 `build` 与 `build-release`。
 
 **Q: HEIF/AVIF 始终被禁用？**
 
-libheif 1.23 要求 C++20。请使用 GCC ≥ 10、Clang ≥ 12 或 MSVC ≥ 19.28（VS 2019 16.11+），并确认子模块已初始化：`git submodule update --init ImageViewLib/io/libheif`。
+确认 libheif 子模块已初始化，并使用 GCC ≥ 10、Clang ≥ 12 或 MSVC ≥ 19.28（VS 2019 16.11+）。同时检查 CMake 是否为 3.16.3+。
 
-**Q: 交叉编译或 ARM64 构建时 CMake 缓存冲突？**
+**Q: 交叉编译或 ARM64 构建出现缓存冲突？**
 
-x64 与 ARM64 / 交叉编译请使用不同的构建目录（如 `build` 与 `build-arm64`），避免 CMake 工具链与架构相关缓存互相污染。
+不同架构必须使用独立构建目录，例如 `build`、`build-arm64`、`build-linux-arm64`。不要复制或复用其他架构的 CMake 缓存。
+
+**Q: 新增 CLI 或测试源文件后没有参与编译？**
+
+`ImageViewUtils` 和 `ImageViewTest` 使用 `aux_source_directory`，新增源文件后需重新执行一次 `cmake -S . -B build`。
+
+---
+
+## 相关文档
+
+- [ImageViewer 用户手册](imageviewer-user-manual.md)
+- [ImageViewTest 单元测试说明](imageviewtest-guide.md)
+- [ImageViewUtils 命令行工具使用说明](imageviewutils-guide.md)
+- [许可证与商业使用说明](licenses.md)
+- [Docker 构建 Linux 版本](../docker/README.md)

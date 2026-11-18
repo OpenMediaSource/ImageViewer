@@ -91,15 +91,16 @@ YUV、RGB、Bayer 等原始像素格式。
 
 ### 2.2 从源码构建（可选）
 
-在仓库根目录执行：
+工具链要求、构建目标列表和各平台命令见 [编译指南](build-guide.md)。Windows 下最短流程：
 
 ```bash
-cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target ImageViewApp --parallel 8
+git submodule update --init --recursive
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Release --target ImageViewApp --parallel 8
 ```
 
-构建完成后运行 `build/ImageViewApp/ImageViewApp.exe`。也可以使用
-`package_ImageViewApp_portable` 目标生成免安装压缩包，具体见仓库根目录 `README.md`。
+构建完成后运行 `build/ImageViewApp/Release/ImageViewApp.exe`。使用
+`package_ImageViewApp_portable` 目标可生成免安装压缩包，目标与产物说明见[编译目标](build-guide.md#构建目标)。
 
 ### 2.3 首次启动
 

@@ -186,10 +186,9 @@ edition=pro;licensee=<授权对象>;issued=<签发日期>;expires=<到期日>;ma
 
 ## 6. 构建签发工具
 
-先完成常规构建配置，再单独构建 `ImageViewLicenseTool` 目标：
+常规工具链与构建配置见[编译指南](build-guide.md)。完成配置后单独构建内部目标：
 
 ```bash
-cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release --target ImageViewLicenseTool
 ```
 
@@ -197,7 +196,8 @@ cmake --build build --config Release --target ImageViewLicenseTool
 
 ```text
 build/ImageViewUtils/Release/ImageViewLicenseTool.exe   # MSVC
-build/ImageViewUtils/ImageViewLicenseTool                # MinGW / Linux
+build/ImageViewUtils/ImageViewLicenseTool.exe           # MinGW
+build/ImageViewUtils/ImageViewLicenseTool               # Linux
 ```
 
 构建配置说明：

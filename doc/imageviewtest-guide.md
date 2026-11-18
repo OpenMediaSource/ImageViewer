@@ -43,7 +43,7 @@ ImageViewTest/
 
 ## 构建
 
-测试目标为 `ImageViewTest`，构建主工程时默认包含：
+测试目标为 `ImageViewTest`，构建主工程时默认包含。完整工具链与构建目标列表见 [编译指南](build-guide.md#构建目标)；本节只列测试相关命令。
 
 ```bash
 cmake --build build --config Release --target ImageViewTest
@@ -53,7 +53,7 @@ cmake --build build --config Release --target ImageViewTest
 
 ```text
 build/ImageViewTest/UnitTest/Release/ImageViewTest.exe   # MSVC
-build/ImageViewTest/UnitTest/ImageViewTest               # MinGW
+build/ImageViewTest/UnitTest/ImageViewTest.exe           # MinGW
 build/ImageViewTest/UnitTest/ImageViewTest               # Linux
 ```
 
@@ -68,7 +68,14 @@ cd ImageViewTest/UnitTest/src
 ../../../build/ImageViewTest/UnitTest/Release/ImageViewTest.exe   # Windows (MSVC)
 ```
 
-MinGW / Linux：
+MinGW：
+
+```bash
+cd ImageViewTest/UnitTest/src
+../../../build/ImageViewTest/UnitTest/ImageViewTest.exe
+```
+
+Linux：
 
 ```bash
 cd ImageViewTest/UnitTest/src
