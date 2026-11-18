@@ -277,7 +277,7 @@ cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target ImageViewApp --parallel 8
 ```
 
-构建目标列表、工具链要求、各平台命令、可选功能、测试与打包见 [编译指南](doc/build-guide.md)。Linux 包也可在 WSL 2 中构建，步骤见 [WSL 构建 Linux 版本](doc/build-guide.md#wsl-构建-linux-版本)。
+Windows MSVC 构建使用静态 CRT，绿色包不依赖 `VCRUNTIME140.dll`、`MSVCP140.dll` 或 VC++ Redistributable。构建目标列表、工具链要求、各平台命令、可选功能、测试与打包见 [编译指南](doc/build-guide.md)。Linux 包也可在 WSL 2 中构建，步骤见 [WSL 构建 Linux 版本](doc/build-guide.md#wsl-构建-linux-版本)。
 
 ---
 

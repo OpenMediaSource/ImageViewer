@@ -44,6 +44,18 @@ if(CMAKE_TOOLCHAIN_FILE)
         "-DCMAKE_SYSTEM_PROCESSOR=${CMAKE_SYSTEM_PROCESSOR}")
 endif()
 
+# ExternalProject children do not inherit the parent's MSVC runtime choice.
+# Match the top-level static CRT (/MT, /MTd for Debug). TinyTIFF declares
+# cmake_minimum_required(VERSION 3.10), where CMP0091 defaults to OLD and
+# would silently ignore CMAKE_MSVC_RUNTIME_LIBRARY; force the policy to NEW
+# for every child so the abstraction is honored regardless of its minimum.
+set(EP_MSVC_RUNTIME_ARGS "")
+if(MSVC)
+    list(APPEND EP_MSVC_RUNTIME_ARGS
+        "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>"
+        "-DCMAKE_POLICY_DEFAULT_CMP0091=NEW")
+endif()
+
 # ---- libwebp integration (bundled submodule, two-stage static build) ----
 option(WITH_LIBWEBP "Enable WebP read/write support via libwebp" ON)
 
@@ -82,7 +94,7 @@ if(WITH_LIBWEBP)
         ExternalProject_Add(webp_build
             SOURCE_DIR ${WEBP_SOURCE_DIR}
             BINARY_DIR ${WEBP_BUILD_DIR}
-            CMAKE_ARGS ${WEBP_CMAKE_ARGS} ${EP_TOOLCHAIN_ARGS}
+            CMAKE_ARGS ${WEBP_CMAKE_ARGS} ${EP_TOOLCHAIN_ARGS} ${EP_MSVC_RUNTIME_ARGS}
             # Build ALL (not just --target webp): the install rules reference
             # webpdecoder/webpdemux too (INSTALLED_LIBRARIES), so the install
             # step fails if those archives are missing. The tools are all OFF,
@@ -218,6 +230,7 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
                         -DENABLE_SHERLOCK265=OFF
                         -DENABLE_INTERNAL_DEVELOPMENT_TOOLS=OFF
                         ${EP_TOOLCHAIN_ARGS}
+                        ${EP_MSVC_RUNTIME_ARGS}
                     BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG> --target de265
                     INSTALL_COMMAND ${CMAKE_COMMAND} --install . --config $<CONFIG> --prefix ${DE265_INSTALL_DIR}/$<CONFIG>
                     BUILD_ALWAYS OFF
@@ -294,7 +307,7 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
                 ExternalProject_Add(aom_build
                     SOURCE_DIR ${AOM_SOURCE_DIR}
                     BINARY_DIR ${AOM_BUILD_DIR}
-                    CMAKE_ARGS ${AOM_CMAKE_ARGS} ${EP_TOOLCHAIN_ARGS}
+                    CMAKE_ARGS ${AOM_CMAKE_ARGS} ${EP_TOOLCHAIN_ARGS} ${EP_MSVC_RUNTIME_ARGS}
                     # aom_pc generates aom.pc, which the install rules copy —
                     # it must be built alongside the aom library itself.
                     BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG> --target aom aom_pc
@@ -363,6 +376,7 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
                     -DCMAKE_CXX_FLAGS=${LIBHEIF_CXX_FLAGS}
                     ${HEIF_CODEC_CMAKE_ARGS}
                     ${EP_TOOLCHAIN_ARGS}
+                    ${EP_MSVC_RUNTIME_ARGS}
                 DEPENDS ${HEIF_CODEC_DEPENDS}
                 # Only the library itself — skip heifio/examples/etc.
                 BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG> --target heif
@@ -533,7 +547,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tinytiff/CMakeLists.txt")
     ExternalProject_Add(tinytiff_build
         SOURCE_DIR ${TINYTIFF_SOURCE_DIR}
         BINARY_DIR ${TINYTIFF_BUILD_DIR}
-        CMAKE_ARGS ${TINYTIFF_CMAKE_ARGS} ${EP_TOOLCHAIN_ARGS}
+        CMAKE_ARGS ${TINYTIFF_CMAKE_ARGS} ${EP_TOOLCHAIN_ARGS} ${EP_MSVC_RUNTIME_ARGS}
         BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG>
         INSTALL_COMMAND ${CMAKE_COMMAND} --install . --config $<CONFIG> --prefix ${TINYTIFF_INSTALL_DIR}/$<CONFIG>
         BUILD_ALWAYS OFF

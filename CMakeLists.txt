@@ -2,6 +2,15 @@ cmake_minimum_required(VERSION 3.16)
 
 project(ImageViewer)
 
+# Windows portable builds use the static MSVC CRT (/MT, /MTd for Debug), so
+# no VC++ Redistributable or app-local MSVCP140/VCRUNTIME140 DLLs are needed.
+# Set before any targets are created; ExternalProjects are configured
+# separately and get the same setting in ImageViewLib/io/CMakeLists.txt.
+if(MSVC)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY
+        "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
 enable_testing()
 
 # Required by libwebp (>= Windows Vista)

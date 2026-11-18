@@ -115,7 +115,7 @@ build/ImageViewTest/UnitTest/ImageViewTest
 | C++ 标准 | 主体 C++17；libheif 需要 C++20 |
 | Python | Python 3，用于生成 `ImageViewLib/opengl/shaders_string.*` |
 | Git | 需要拉取子模块 |
-| Windows | Visual Studio 2022（含“使用 C++ 的桌面开发”），或 MinGW-w64 GCC ≥ 8 |
+| Windows | Visual Studio 2022（含“使用 C++ 的桌面开发”），或 MinGW-w64 GCC ≥ 8；MSVC 构建使用静态 CRT，无需安装 VC++ Redistributable |
 | Linux | GCC ≥ 10 或 Clang ≥ 12；X11 与 OpenGL 开发库 |
 | 可选工具 | NASM/YASM 与 Perl，用于 aom 的 x86_64 SIMD 构建；缺失时退化为 generic |
 
@@ -123,6 +123,7 @@ build/ImageViewTest/UnitTest/ImageViewTest
 
 - 只使用基础功能时，可通过 `-DWITH_LIBHEIF=OFF` 跳过 C++20 要求，此时 GCC 8/9 也可构建。
 - Windows 的 OpenGL 库随 Visual Studio/Windows SDK 提供，无需额外安装。
+- MSVC 构建默认静态链接 C/C++ 运行库（Release `/MT`、Debug `/MTd`），因此 x64 与 ARM64 绿色包都不需要 `VCRUNTIME140.dll`、`MSVCP140.dll` 或 VC++ Redistributable。
 - Linux 和 WSL 的依赖安装命令见[Linux 编译](#linux-编译)。
 
 ### 子模块同步
@@ -194,6 +195,21 @@ cmake --build build --config Debug --target ImageViewApp --parallel 8
 
 运行：`build/ImageViewApp/Debug/ImageViewApp.exe`。
 
+### MSVC 运行库
+
+Windows 的 MSVC 构建统一使用静态 CRT：
+
+- Release / RelWithDebInfo / MinSizeRel：`/MT`
+- Debug：`/MTd`
+- 顶层工程、`ImageView`、四个 CLI、测试，以及 libwebp、libde265、aom、libheif、TinyTIFF 等 ExternalProject 使用同一设置。
+- 绿色包因此不包含 `VCRUNTIME140*.dll`、`MSVCP140*.dll`、`ucrtbase.dll`，目标机也无需安装 VC++ Redistributable。
+
+如果构建目录是在旧版 `/MD` 配置下生成的，请删除后重新 configure，避免 CRT 不一致导致 `LNK2038` 或仍然依赖运行库 DLL：
+
+```bash
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+```
+
 ### MinGW-w64
 
 MinGW 使用单配置生成器，默认 `Release`：
@@ -217,6 +233,8 @@ cmake --build build-arm64 --config Release --target ImageViewApp --parallel 8
 ```
 
 便携包名称为 `ImageViewer-win-arm64-portable.zip`。运行验证需在 ARM64 设备或 Windows on ARM 模拟器上进行。
+
+ARM64 构建同样使用静态 CRT，无需额外复制 ARM64 版 VC++ 运行库。不要从 `VC\Tools\MSVC\...\bin\Hostx64\arm64` 复制同名 DLL；该目录包含的是 x64 主机工具，不是 ARM64 运行库。
 
 ---
 
@@ -411,9 +429,9 @@ IMAGEVIEW_RUN_GPU_TESTS=1 ctest --test-dir build -C Debug --output-on-failure
 - `ImageViewApp`
 - `formattrans`、`scale`、`rotate`、`imgproc`
 - `ImageViewApp/res/*.lang`
-- 自动解析的非系统运行时依赖
+- 自动解析的非系统运行时依赖（MSVC 静态 CRT 构建下通常没有额外 DLL；Linux 仍会收集需要的非系统库）
 
-不包含 `ImageViewTest` 和内部 `ImageViewLicenseTool`。
+不包含 `ImageViewTest` 和内部 `ImageViewLicenseTool`。Windows 打包脚本会检查包内是否混入 `MSVCP140`、`VCRUNTIME140`、`ucrtbase` 等运行库 DLL，发现时直接报错。
 
 ### Windows
 
@@ -458,6 +476,10 @@ cmake -S . -B build
 **Q: 配置或链接时报找不到 `.../Release/lib/libwebp.a`？**
 
 单配置生成器必须保持构建类型一致。不要在同一构建目录中混用 Debug/Release 缓存；建议分别使用 `build` 与 `build-release`。
+
+**Q: 启动时提示缺少 `VCRUNTIME140.dll` 或 `MSVCP140.dll`？**
+
+正常构建不应出现这些依赖。先用 `dumpbin /dependents` 检查产物；若仍出现，通常是从旧 `/MD` 构建目录增量构建导致。删除对应构建目录后重新 configure/build，并确认 `ImageViewApp.vcxproj` 中 Debug/Release 的 `RuntimeLibrary` 分别为 `MultiThreadedDebug` / `MultiThreaded`。ExternalProject 子目录（`build-*/ImageViewLib/io/*-build`）也应重新生成。
 
 **Q: HEIF/AVIF 始终被禁用？**
 

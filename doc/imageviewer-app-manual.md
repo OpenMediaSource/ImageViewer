@@ -101,6 +101,7 @@ cmake --build build --config Release --target ImageViewApp --parallel 8
 
 构建完成后运行 `build/ImageViewApp/Release/ImageViewApp.exe`。使用
 `package_ImageViewApp_portable` 目标可生成免安装压缩包，目标与产物说明见[编译目标](build-guide.md#构建目标)。
+MSVC 构建使用静态 CRT，目标机无需安装 VC++ Redistributable。
 
 ### 2.3 首次启动
 

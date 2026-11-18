@@ -63,6 +63,8 @@ file(GET_RUNTIME_DEPENDENCIES
         "^/usr/lib64/.*"
 )
 
+set(PACKAGED_RUNTIME_FILES ${RESOLVED_RUNTIME_FILES})
+
 foreach(RUNTIME_FILE ${RESOLVED_RUNTIME_FILES})
     file(COPY "${RUNTIME_FILE}" DESTINATION "${PACKAGE_DIR}")
 endforeach()
@@ -109,6 +111,7 @@ if(DEFINED UTILS_EXES)
             foreach(RUNTIME_FILE ${UTIL_RESOLVED})
                 file(COPY "${RUNTIME_FILE}" DESTINATION "${PACKAGE_DIR}")
             endforeach()
+            list(APPEND PACKAGED_RUNTIME_FILES ${UTIL_RESOLVED})
             if(UTIL_UNRESOLVED)
                 message(STATUS "Unresolved dependencies for ${UTIL_NAME}: ${UTIL_UNRESOLVED}")
             endif()
@@ -116,6 +119,27 @@ if(DEFINED UTILS_EXES)
             message(WARNING "Utility executable not found: ${UTIL_EXE}")
         endif()
     endforeach()
+endif()
+
+# Windows targets use the static MSVC CRT (/MT, /MTd). Fail
+# loudly if a stale /MD build leaks a redistributable runtime DLL into the
+# portable package, instead of shipping a package that fails on clean hosts.
+if(WIN32)
+    set(MSVC_RUNTIME_DLLS "")
+    foreach(RUNTIME_FILE ${PACKAGED_RUNTIME_FILES})
+        get_filename_component(RUNTIME_NAME "${RUNTIME_FILE}" NAME)
+        string(TOLOWER "${RUNTIME_NAME}" RUNTIME_NAME_LOWER)
+        if(RUNTIME_NAME_LOWER MATCHES "^(msvcp|vcruntime|ucrtbase|concrt|vccorlib).*[.]dll$")
+            list(APPEND MSVC_RUNTIME_DLLS "${RUNTIME_NAME}")
+        endif()
+    endforeach()
+    if(MSVC_RUNTIME_DLLS)
+        list(REMOVE_DUPLICATES MSVC_RUNTIME_DLLS)
+        message(FATAL_ERROR
+            "Portable package depends on MSVC runtime DLLs: ${MSVC_RUNTIME_DLLS}. "
+            "Rebuild with the static CRT (/MT for Release, /MTd for Debug) "
+            "and remove stale build directories configured with /MD.")
+    endif()
 endif()
 
 file(REMOVE "${PACKAGE_FILE}")

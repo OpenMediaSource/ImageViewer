@@ -18,10 +18,10 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     message(STATUS "MSVC compiler")
     add_compile_options(/W3 /WX)
-    # Runtime library: keep the MSVC per-config default (/MD Release, /MDd
-    # Debug) so all targets — including the imgui OBJECT library and the
-    # two-stage external libs built with $<CONFIG> — match at link time.
-    # Forcing /MD here broke Debug builds with LNK2038 (MD vs MDd).
+    # Runtime library: the top-level CMakeLists selects the static MSVC CRT
+    # (MultiThreaded/MultiThreadedDebug) for every target. Do not override it
+    # per target or per config; external libraries are configured with the
+    # same setting in ImageViewLib/io/CMakeLists.txt.
     # Source files are UTF-8 encoded (Chinese comments) — without this MSVC
     # assumes the system ANSI code page and emits C4819 (an error under /WX).
     add_compile_options(/utf-8)
