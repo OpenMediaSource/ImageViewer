@@ -77,10 +77,10 @@ ImageViewer 使用单一程序包，通过离线激活码在运行时切换基�
 | 功能 | 枚举值 | 基础版 | 专业版 |
 |------|--------|:------:|:------:|
 | GPU 加速 | `Edition::Feature::Gpu` | 否 | 是 |
-| 批量处理 | `Edition::Feature::Batch` | 否 | 是 |
+| 批量处理 | `Edition::Feature::Batch` | 是（CPU） | 是 |
 | 图像加速 | `Edition::Feature::ImageAccelerate` | 否 | 是 |
 
-当前实现中，只要版本为 Pro，`HasFeature()` 对上述三个功能都返回 `true`。许可证 payload 里的 `features` 字段只用于记录，**不参与功能判断**。
+`HasFeature()` 对 `Feature::Batch` 在基础版和专业版都返回 `true`；`Feature::Gpu` 和 `Feature::ImageAccelerate` 只在专业版返回 `true`。基础版批量处理只使用 CPU。许可证 payload 里的 `features` 字段只用于记录，**不参与功能判断**。
 
 ---
 
@@ -348,6 +348,7 @@ if (!Edition::IsPro()) {
     // 读取 Edition::Get().error 查看拒绝原因
 }
 const bool gpu = Edition::HasFeature(Edition::Feature::Gpu);
+const bool batch = Edition::HasFeature(Edition::Feature::Batch); // 基础版为 true（仅 CPU）
 ```
 
 建议的验证矩阵：

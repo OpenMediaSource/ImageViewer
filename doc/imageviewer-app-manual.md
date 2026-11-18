@@ -31,8 +31,8 @@
 
 ImageViewer 使用单一安装包，通过离线激活码切换基础版与专业版：
 
-- **基础版**：查看器、对比、单图格式转换、缩放、去噪，全部使用 CPU；批量操作与图像加速菜单置灰。
-- **专业版**：额外解锁 GPU 加速、批量格式转换/批量缩放，以及 Upscale to 4K、Restore、SDR to HDR、HDR to SDR。
+- **基础版**：查看器、对比、单图格式转换、缩放、去噪，以及批量格式转换和批量缩放，全部使用 CPU；图像加速菜单置灰。
+- **专业版**：额外解锁 GPU 加速和图像加速（Upscale to 4K、Restore、SDR to HDR、HDR to SDR）。批量处理继续可用；批量格式转换在大尺寸图像上可能使用 GPU。
 
 激活路径：`Help > License / Activate Pro`，粘贴激活码后即时生效。完整操作步骤见 [12. 激活专业版](#12-激活专业版license--activate-pro)；功能对照、离线签发与许可证格式详见 [基础版/专业版与离线授权说明](edition-guide.md)。
 
@@ -141,9 +141,8 @@ cmake --build build --target ImageViewApp --parallel 8
 | View | Perf Stats Window | 显示或隐藏性能统计窗口 |
 | Mode | Viewer Mode | 切换到查看模式 |
 | Mode | Compare Mode | 切换到对比模式 |
-| Batch | Batch Format Trans | 切换到批量格式转换；基础版置灰 |
-| Batch | Batch Scale | 切换到批量缩放；基础版置灰 |
-| Batch | Upgrade to Pro... | 基础版显示，打开离线激活窗口 |
+| Batch | Batch Format Trans | 切换到批量格式转换；基础版可用（CPU） |
+| Batch | Batch Scale | 切换到批量缩放；基础版可用（CPU） |
 | Image Accelerate | Upscale to 4K | 切换到超分模式（Anime4K 放大到 4K）；基础版置灰 |
 | Image Accelerate | Restore | 切换到修复模式（Anime4K Restore 同尺寸修复增强）；基础版置灰 |
 | Image Accelerate | SDR to HDR | 切换到 HDR 转换模式（SDR → 10-bit HDR10 AVIF）；基础版置灰 |
@@ -161,7 +160,7 @@ cmake --build build --target ImageViewApp --parallel 8
 - 图像窗口内真正可用的全局快捷键是 `F11` 和 `Ctrl+F`（最大化/还原），详见第 10 节。
 - `Log to File` 只在 Debug 构建中出现；Release 构建没有该菜单项。
 - 性能统计开关与 trace 导出开关位于 `View > Perf Stats Window` 打开的窗口内。
-- 基础版下 `Batch` 与 `Image Accelerate` 的功能项会置灰，只保留 `Upgrade to Pro...`；激活后立即解锁，无需重启。
+- 基础版下 `Image Accelerate` 的功能项会置灰，只保留 `Upgrade to Pro...`；`Batch` 菜单项在基础版即可用，但只使用 CPU。激活后 GPU 加速与图像加速立即解锁，无需重启。
 
 ### 3.2 关于窗口
 
@@ -425,6 +424,8 @@ cmake --build build --target ImageViewApp --parallel 8
 完整的批量转换面板。文件扫描在点击按钮时同步完成，逐个文件的转换在后台线程执行，
 转换期间界面保持可响应。
 
+> 基础版和专业版均可使用批量格式转换；基础版只使用 CPU。专业版在大尺寸图像上可能自动使用 GPU。
+
 ### 6.1 源文件设置（Src Settings）
 
 源设置使用标签页区分输入类型：
@@ -497,6 +498,8 @@ cmake --build build --target ImageViewApp --parallel 8
 ## 7. 批量缩放
 
 通过 `Batch > Batch Scale` 进入批量缩放模式。
+
+> 基础版和专业版均可使用批量缩放，当前实现始终使用 CPU。
 
 ### 7.1 源文件设置（Src Settings）
 
@@ -968,7 +971,6 @@ Get-FileHash .\ImageViewApp.exe -Algorithm SHA256
 可以用以下任一入口打开 `License / Activate Pro` 窗口：
 
 - `Help > License / Activate Pro`
-- 基础版 `Batch > Upgrade to Pro...`
 - 基础版 `Image Accelerate > Upgrade to Pro...`
 
 打开后按下表核对：
@@ -1029,7 +1031,7 @@ Get-FileHash .\ImageViewApp.exe -Algorithm SHA256
    - `Pro features are unlocked.`
    - `Licensed to` 与授权对象一致
    - `Expires` 与授权有效期一致
-7. 确认 `Batch` 和 `Image Accelerate` 菜单项已解锁。
+7. 确认 `Image Accelerate` 菜单项已解锁（`Batch` 在基础版中本来即可用）。
 8. 退出程序并重新启动。
 9. 再次打开 `License / Activate Pro`，确认仍显示 `Edition: Pro`。
 10. 执行一个 Pro/GPU 功能作为最终验收。
@@ -1108,7 +1110,7 @@ $env:IV_LICENSE_PATH = 'D:\ImageViewer\license.lic'
 | 到期时间 | `Expires` 未过期；永久授权无该字段 |
 | 许可证文件 | `license.lic` 存在且第一行非空 |
 | 重启加载 | 关闭并重新启动后仍为 `Pro` |
-| 功能解锁 | `Batch`、`Image Accelerate` 菜单项可用 |
+| 功能解锁 | `Image Accelerate` 菜单项可用；`Batch` 在基础版中即可用 |
 | GPU 初始化 | 激活后未出现 OpenGL/GPU 初始化失败提示 |
 | 功能执行 | 至少一个 Pro/GPU 功能成功完成 |
 | 离线可用 | 断网后重启仍为 `Pro`，不影响激活 |
@@ -1209,9 +1211,8 @@ Mode
 └── Compare Mode
 
 Batch
-├── Batch Format Trans       （基础版置灰）
-├── Batch Scale              （基础版置灰）
-└── Upgrade to Pro...        （仅基础版）
+├── Batch Format Trans       （基础版可用，仅 CPU）
+└── Batch Scale              （基础版可用，仅 CPU）
 
 Image Accelerate
 ├── Upscale to 4K            （基础版置灰）

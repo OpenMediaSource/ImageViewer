@@ -327,14 +327,15 @@ bool IsPro()
 
 bool HasFeature(Feature feature)
 {
-    if (!IsPro()) {
-        return false;
-    }
-    switch (feature) {
-    case Feature::Gpu:
+    switch (feature)
+    {
     case Feature::Batch:
-    case Feature::ImageAccelerate:
+        // Batch processing is available in both editions. Basic edition batch
+        // jobs are CPU-only because the GPU switch stays off outside Pro.
         return true;
+    case Feature::Gpu:
+    case Feature::ImageAccelerate:
+        return IsPro();
     default:
         return false;
     }

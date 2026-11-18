@@ -1148,8 +1148,6 @@ namespace Application
     {
         switch (mode)
         {
-        case MODE_BATCH_FMTTRANS:
-        case MODE_BATCH_SCALE:
         case MODE_SUPER_RES:
         case MODE_RESTORE:
         case MODE_SDR2HDR:
@@ -1316,20 +1314,15 @@ namespace Application
             if (ImGui::BeginMenu(_T("Batch")))
             {
                 IMGUI_APP_MARKER("Menu/Batch");
-                ImGui::BeginDisabled(!appCtx->isPro);
+                // Batch processing is available in both editions. The Basic
+                // edition keeps the GPU switch off, so its batch jobs run on
+                // the CPU only.
                 bool isFmt = (appCtx->currentMode == MODE_BATCH_FMTTRANS);
                 bool isScale = (appCtx->currentMode == MODE_BATCH_SCALE);
                 if (ImGui::MenuItem(_T("Batch Format Trans"), "", &isFmt))
                     TrySetMode(appCtx, MODE_BATCH_FMTTRANS);
                 if (ImGui::MenuItem(_T("Batch Scale"), "", &isScale))
                     TrySetMode(appCtx, MODE_BATCH_SCALE);
-                ImGui::EndDisabled();
-                if (!appCtx->isPro)
-                {
-                    ImGui::Separator();
-                    if (ImGui::MenuItem(_T("Upgrade to Pro...")))
-                        appCtx->showActivation = true;
-                }
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu(_T("Image Accelerate")))

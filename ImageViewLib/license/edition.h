@@ -18,6 +18,8 @@ enum class Level
 enum class Feature
 {
     Gpu = 0,
+    // Batch processing is available in both editions; the Basic edition runs
+    // it on the CPU only because GPU acceleration is a Pro feature.
     Batch = 1,
     ImageAccelerate = 2
 };

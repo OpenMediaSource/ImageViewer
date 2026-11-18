@@ -127,6 +127,9 @@ TEST(EditionTest, ActivationRoundTrip)
         Edition::Internal::SignCode(MakePayload(Edition::Level::Pro, "2999-12-31", ""));
     ASSERT_TRUE(Edition::Activate(code));
     EXPECT_TRUE(Edition::IsPro());
+    EXPECT_TRUE(Edition::HasFeature(Edition::Feature::Batch));
+    EXPECT_TRUE(Edition::HasFeature(Edition::Feature::Gpu));
+    EXPECT_TRUE(Edition::HasFeature(Edition::Feature::ImageAccelerate));
 
     // Simulate a fresh process: reload from the persisted file.
     ASSERT_TRUE(Edition::Initialize());
@@ -138,6 +141,40 @@ TEST(EditionTest, ActivationRoundTrip)
 #else
     unsetenv("IV_LICENSE_PATH");
 #endif
+    std::remove(path.c_str());
+    Edition::Initialize();
+}
+
+TEST(EditionTest, BasicEditionHasCpuBatchOnly)
+{
+    const std::string path = "iv_test_basic_license.lic";
+    std::remove(path.c_str());
+
+    const char* previous = std::getenv("IV_LICENSE_PATH");
+    const std::string previousPath = previous ? previous : "";
+    const bool hadPrevious = (previous != nullptr);
+
+#ifdef _WIN32
+    _putenv_s("IV_LICENSE_PATH", path.c_str());
+#else
+    setenv("IV_LICENSE_PATH", path.c_str(), 1);
+#endif
+
+    EXPECT_FALSE(Edition::Initialize());
+    EXPECT_FALSE(Edition::IsPro());
+    EXPECT_TRUE(Edition::HasFeature(Edition::Feature::Batch));
+    EXPECT_FALSE(Edition::HasFeature(Edition::Feature::Gpu));
+    EXPECT_FALSE(Edition::HasFeature(Edition::Feature::ImageAccelerate));
+
+#ifdef _WIN32
+    _putenv_s("IV_LICENSE_PATH", hadPrevious ? previousPath.c_str() : "");
+#else
+    if (hadPrevious)
+        setenv("IV_LICENSE_PATH", previousPath.c_str(), 1);
+    else
+        unsetenv("IV_LICENSE_PATH");
+#endif
+
     std::remove(path.c_str());
     Edition::Initialize();
 }

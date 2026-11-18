@@ -72,7 +72,7 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 
 ## 版本与授权（基础版 / 专业版）
 
-ImageViewer 使用单一安装包，通过离线激活码切换版本。基础版保留查看器、单图格式转换、缩放与去噪（全部使用 CPU），禁用 GPU 加速与批量操作；专业版额外解锁 GPU 加速、批量操作与图像加速（Upscale to 4K / Restore / SDR to HDR / HDR to SDR）。
+ImageViewer 使用单一安装包，通过离线激活码切换版本。基础版保留查看器、单图格式转换、缩放、去噪以及批量格式转换和批量缩放（全部使用 CPU），禁用 GPU 加速与图像加速；专业版额外解锁 GPU 加速与图像加速（Upscale to 4K / Restore / SDR to HDR / HDR to SDR）。
 
 激活入口：`Help > License / Activate Pro`。完整功能对照与激活步骤见 [基础版/专业版与离线授权说明](doc/edition-guide.md)。
 
