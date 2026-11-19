@@ -39,9 +39,6 @@
 #if !defined(_MSC_VER) || _MSC_VER >= 1800
 #include <inttypes.h>       // PRId64/PRIu64, not avail in some MinGW headers.
 #endif
-#ifdef __EMSCRIPTEN__
-#include <emscripten/version.h>     // __EMSCRIPTEN_MAJOR__ etc.
-#endif
 
 // Visual Studio warnings
 #ifdef _MSC_VER
@@ -138,6 +135,8 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "sdr2hdr.h"
 #include "hdr2sdr.h"
 #include "i18n.h"
+#include "app_links.h"
+#include "version.h"
 #include "compare.h"
 #include "image_gl.h"
 #include "image_loader.h"
@@ -734,241 +733,38 @@ namespace Application
 
     static void RenderAboutWindow(bool* openFlag)
     {
+        char winBuf[64];
+        snprintf(winBuf, sizeof(winBuf), "%s##about", _T("About ImageViewer"));
+        if (!ImGui::Begin(winBuf, openFlag, ImGuiWindowFlags_AlwaysAutoResize))
         {
-            char winBuf[64]; snprintf(winBuf, sizeof(winBuf), "%s##about", _T("About Dear ImGui")); if (!ImGui::Begin(winBuf, openFlag, ImGuiWindowFlags_AlwaysAutoResize))
-            {
-                ImGui::End();
-                return;
-            }
-            IMGUI_APP_MARKER("Tools/About Dear ImGui");
-            ImGui::Text("Dear ImGui %s (%d)", IMGUI_VERSION, IMGUI_VERSION_NUM);
-
-            {
-                const Edition::Info& editionInfo = Edition::Get();
-                ImGui::Separator();
-                ImGui::Text(_T("ImageViewer Edition: %s"),
-                            editionInfo.level == Edition::Level::Pro
-                                ? _T("Pro") : _T("Basic"));
-                if (editionInfo.level == Edition::Level::Pro)
-                {
-                    if (!editionInfo.licensee.empty())
-                        ImGui::Text(_T("Licensed to: %s"), editionInfo.licensee.c_str());
-                    if (!editionInfo.expires.empty())
-                        ImGui::Text(_T("License expires: %s"), editionInfo.expires.c_str());
-                }
-                else if (!editionInfo.error.empty())
-                {
-                    ImGui::TextDisabled(_T("License: %s"), editionInfo.error.c_str());
-                }
-                ImGui::Separator();
-            }
-            ImGui::TextLinkOpenURL("Homepage", "https://github.com/ocornut/imgui");
-            ImGui::SameLine();
-            ImGui::TextLinkOpenURL("FAQ", "https://github.com/ocornut/imgui/blob/master/docs/FAQ.md");
-            ImGui::SameLine();
-            ImGui::TextLinkOpenURL("Wiki", "https://github.com/ocornut/imgui/wiki");
-            ImGui::SameLine();
-            ImGui::TextLinkOpenURL("Extensions", "https://github.com/ocornut/imgui/wiki/Useful-Extensions");
-            ImGui::SameLine();
-            ImGui::TextLinkOpenURL("Releases", "https://github.com/ocornut/imgui/releases");
-            ImGui::SameLine();
-            ImGui::TextLinkOpenURL("Funding", "https://github.com/ocornut/imgui/wiki/Funding");
-
-            ImGui::Separator();
-            ImGui::Text("(c) 2014-2026 Omar Cornut");
-            ImGui::Text("Developed by Omar Cornut and all Dear ImGui contributors.");
-            ImGui::Text("Dear ImGui is licensed under the MIT License, see LICENSE for more information.");
-            ImGui::Text("If your company uses this, please consider funding the project.");
-
-            static bool showConfigInfo = false;
-            ImGui::Checkbox(_T("Config/Build Information"), &showConfigInfo);
-            if (showConfigInfo)
-            {
-                ImGuiIO& io = ImGui::GetIO();
-                ImGuiStyle& style = ImGui::GetStyle();
-
-                bool copyToClipboard = ImGui::Button(_T("Copy to clipboard"));
-                ImVec2 childSize = ImVec2(0, ImGui::GetTextLineHeightWithSpacing() * 18);
-                ImGui::BeginChild(ImGui::GetID("cfgInfos"), childSize, ImGuiChildFlags_FrameStyle);
-                if (copyToClipboard)
-                {
-                    ImGui::LogToClipboard();
-                    ImGui::LogText("// (Copy from the next line. Keep the ``` markers for formatting.)\n");
-                    ImGui::LogText("```cpp\n"); // Back quotes will make text appears without formatting when pasting on GitHub
-                }
-
-                ImGui::Text("Dear ImGui %s (%d)", IMGUI_VERSION, IMGUI_VERSION_NUM);
-                ImGui::Separator();
-                ImGui::Text("sizeof(size_t): %d, sizeof(ImDrawIdx): %d, sizeof(ImDrawVert): %d", (int)sizeof(size_t), (int)sizeof(ImDrawIdx), (int)sizeof(ImDrawVert));
-                ImGui::Text("define: __cplusplus=%d", (int)__cplusplus);
-#ifdef IMGUI_ENABLE_TEST_ENGINE
-                ImGui::Text("define: IMGUI_ENABLE_TEST_ENGINE");
-#endif
-#ifdef IMGUI_DISABLE_OBSOLETE_FUNCTIONS
-                ImGui::Text("define: IMGUI_DISABLE_OBSOLETE_FUNCTIONS");
-#endif
-#ifdef IMGUI_DISABLE_WIN32_DEFAULT_CLIPBOARD_FUNCTIONS
-                ImGui::Text("define: IMGUI_DISABLE_WIN32_DEFAULT_CLIPBOARD_FUNCTIONS");
-#endif
-#ifdef IMGUI_DISABLE_WIN32_DEFAULT_IME_FUNCTIONS
-                ImGui::Text("define: IMGUI_DISABLE_WIN32_DEFAULT_IME_FUNCTIONS");
-#endif
-#ifdef IMGUI_DISABLE_WIN32_FUNCTIONS
-                ImGui::Text("define: IMGUI_DISABLE_WIN32_FUNCTIONS");
-#endif
-#ifdef IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS
-                ImGui::Text("define: IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS");
-#endif
-#ifdef IMGUI_DISABLE_DEFAULT_FORMAT_FUNCTIONS
-                ImGui::Text("define: IMGUI_DISABLE_DEFAULT_FORMAT_FUNCTIONS");
-#endif
-#ifdef IMGUI_DISABLE_DEFAULT_MATH_FUNCTIONS
-                ImGui::Text("define: IMGUI_DISABLE_DEFAULT_MATH_FUNCTIONS");
-#endif
-#ifdef IMGUI_DISABLE_DEFAULT_FILE_FUNCTIONS
-                ImGui::Text("define: IMGUI_DISABLE_DEFAULT_FILE_FUNCTIONS");
-#endif
-#ifdef IMGUI_DISABLE_FILE_FUNCTIONS
-                ImGui::Text("define: IMGUI_DISABLE_FILE_FUNCTIONS");
-#endif
-#ifdef IMGUI_DISABLE_DEFAULT_ALLOCATORS
-                ImGui::Text("define: IMGUI_DISABLE_DEFAULT_ALLOCATORS");
-#endif
-#ifdef IMGUI_USE_BGRA_PACKED_COLOR
-                ImGui::Text("define: IMGUI_USE_BGRA_PACKED_COLOR");
-#endif
-#ifdef _WIN32
-                ImGui::Text("define: _WIN32");
-#endif
-#ifdef _WIN64
-                ImGui::Text("define: _WIN64");
-#endif
-#ifdef __linux__
-                ImGui::Text("define: __linux__");
-#endif
-#ifdef __APPLE__
-                ImGui::Text("define: __APPLE__");
-#endif
-#ifdef _MSC_VER
-                ImGui::Text("define: _MSC_VER=%d", _MSC_VER);
-#endif
-#ifdef _MSVC_LANG
-                ImGui::Text("define: _MSVC_LANG=%d", (int)_MSVC_LANG);
-#endif
-#ifdef __MINGW32__
-                ImGui::Text("define: __MINGW32__");
-#endif
-#ifdef __MINGW64__
-                ImGui::Text("define: __MINGW64__");
-#endif
-#ifdef __GNUC__
-                ImGui::Text("define: __GNUC__=%d", (int)__GNUC__);
-#endif
-#ifdef __clang_version__
-                ImGui::Text("define: __clang_version__=%s", __clang_version__);
-#endif
-#ifdef __EMSCRIPTEN__
-                ImGui::Text("define: __EMSCRIPTEN__");
-#ifdef __EMSCRIPTEN_MAJOR__
-                ImGui::Text("Emscripten: %d.%d.%d", __EMSCRIPTEN_MAJOR__, __EMSCRIPTEN_MINOR__, __EMSCRIPTEN_TINY__);
-#else
-                ImGui::Text("Emscripten: %d.%d.%d", __EMSCRIPTEN_major__, __EMSCRIPTEN_minor__, __EMSCRIPTEN_tiny__);
-#endif
-#endif
-#ifdef IMGUI_HAS_VIEWPORT
-                ImGui::Text("define: IMGUI_HAS_VIEWPORT");
-#endif
-#ifdef IMGUI_HAS_DOCK
-                ImGui::Text("define: IMGUI_HAS_DOCK");
-#endif
-#ifdef NDEBUG
-                ImGui::Text("define: NDEBUG");
-#endif
-
-                // Heuristic to detect no-op IM_ASSERT() macros
-                // - This is designed so people opening bug reports would convey and notice that they have disabled asserts for Dear ImGui code.
-                // - 16 is > strlen("((void)(_EXPR))") which we suggested in our imconfig.h template as a possible way to disable.
-                int assertRunsExpression = 0;
-                IM_ASSERT(++assertRunsExpression);
-                int assertExpandLen = (int)strlen(IM_STRINGIFY((IM_ASSERT(true))));
-                bool assertMaybeDisabled = (!assertRunsExpression || assertExpandLen <= 16);
-                ImGui::Text("IM_ASSERT: runs expression: %s. expand size: %s%s",
-                    assertRunsExpression ? "OK" : "KO", (assertExpandLen > 16) ? "OK" : "KO", assertMaybeDisabled ? " (MAYBE DISABLED?!)" : "");
-                if (assertMaybeDisabled)
-                {
-                    ImGui::SameLine();
-                    HelpMarker("IM_ASSERT() calls assert() by default. Compiling with NDEBUG will usually strip out assert() to nothing, which is NOT recommended because we use asserts to notify of programmer mistakes!");
-                }
-
-                ImGui::Separator();
-                ImGui::Text("io.BackendPlatformName: %s", io.BackendPlatformName ? io.BackendPlatformName : "NULL");
-                ImGui::Text("io.BackendRendererName: %s", io.BackendRendererName ? io.BackendRendererName : "NULL");
-                ImGui::Text("io.ConfigFlags: 0x%08X", io.ConfigFlags);
-                if (io.ConfigFlags & ImGuiConfigFlags_NavEnableKeyboard)        ImGui::Text(" NavEnableKeyboard");
-                if (io.ConfigFlags & ImGuiConfigFlags_NavEnableGamepad)         ImGui::Text(" NavEnableGamepad");
-                if (io.ConfigFlags & ImGuiConfigFlags_NoMouse)                  ImGui::Text(" NoMouse");
-                if (io.ConfigFlags & ImGuiConfigFlags_NoMouseCursorChange)      ImGui::Text(" NoMouseCursorChange");
-                if (io.ConfigFlags & ImGuiConfigFlags_NoKeyboard)               ImGui::Text(" NoKeyboard");
-#ifdef IMGUI_HAS_DOCK
-                if (io.ConfigFlags & ImGuiConfigFlags_DockingEnable)            ImGui::Text(" DockingEnable");
-                if (io.ConfigDockingNoSplit)                                    ImGui::Text("io.ConfigDockingNoSplit");
-                if (io.ConfigDockingNoDockingOver)                              ImGui::Text("io.ConfigDockingNoDockingOver");
-                if (io.ConfigDockingWithShift)                                  ImGui::Text("io.ConfigDockingWithShift");
-                if (io.ConfigDockingAlwaysTabBar)                               ImGui::Text("io.ConfigDockingAlwaysTabBar");
-                if (io.ConfigDockingTransparentPayload)                         ImGui::Text("io.ConfigDockingTransparentPayload");
-#endif
-                if (io.MouseDrawCursor)                                         ImGui::Text("io.MouseDrawCursor");
-#ifdef IMGUI_HAS_VIEWPORT
-                if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)          ImGui::Text(" ViewportsEnable");
-                if (io.ConfigDpiScaleFonts)                                     ImGui::Text("io.ConfigDpiScaleFonts");
-                if (io.ConfigDpiScaleViewports)                                 ImGui::Text("io.ConfigDpiScaleViewports");
-                if (io.ConfigViewportsNoAutoMerge)                              ImGui::Text("io.ConfigViewportsNoAutoMerge");
-                if (io.ConfigViewportsNoTaskBarIcon)                            ImGui::Text("io.ConfigViewportsNoTaskBarIcon");
-                if (io.ConfigViewportsNoDecoration)                             ImGui::Text("io.ConfigViewportsNoDecoration");
-                if (io.ConfigViewportsNoDefaultParent)                          ImGui::Text("io.ConfigViewportsNoDefaultParent");
-#endif
-                if (io.ConfigMacOSXBehaviors)                                   ImGui::Text("io.ConfigMacOSXBehaviors");
-                if (io.ConfigNavMoveSetMousePos)                                ImGui::Text("io.ConfigNavMoveSetMousePos");
-                if (io.ConfigNavCaptureKeyboard)                                ImGui::Text("io.ConfigNavCaptureKeyboard");
-                if (io.ConfigInputTextCursorBlink)                              ImGui::Text("io.ConfigInputTextCursorBlink");
-                if (io.ConfigWindowsResizeFromEdges)                            ImGui::Text("io.ConfigWindowsResizeFromEdges");
-                if (io.ConfigWindowsMoveFromTitleBarOnly)                       ImGui::Text("io.ConfigWindowsMoveFromTitleBarOnly");
-                if (io.ConfigMemoryCompactTimer >= 0.0f)                        ImGui::Text("io.ConfigMemoryCompactTimer = %.1f", io.ConfigMemoryCompactTimer);
-                ImGui::Text("io.BackendFlags: 0x%08X", io.BackendFlags);
-                if (io.BackendFlags & ImGuiBackendFlags_HasGamepad)             ImGui::Text(" HasGamepad");
-                if (io.BackendFlags & ImGuiBackendFlags_HasMouseCursors)        ImGui::Text(" HasMouseCursors");
-                if (io.BackendFlags & ImGuiBackendFlags_HasSetMousePos)         ImGui::Text(" HasSetMousePos");
-#ifdef IMGUI_HAS_VIEWPORT
-                if (io.BackendFlags & ImGuiBackendFlags_PlatformHasViewports)   ImGui::Text(" PlatformHasViewports");
-                if (io.BackendFlags & ImGuiBackendFlags_HasMouseHoveredViewport)ImGui::Text(" HasMouseHoveredViewport");
-                if (io.BackendFlags & ImGuiBackendFlags_HasParentViewport)      ImGui::Text(" HasParentViewport");
-                if (io.BackendFlags & ImGuiBackendFlags_RendererHasViewports)   ImGui::Text(" RendererHasViewports");
-#endif
-                if (io.BackendFlags & ImGuiBackendFlags_RendererHasVtxOffset)   ImGui::Text(" RendererHasVtxOffset");
-                if (io.BackendFlags & ImGuiBackendFlags_RendererHasTextures)    ImGui::Text(" RendererHasTextures");
-                ImGui::Separator();
-                ImGui::Text("io.Fonts: %d fonts, Flags: 0x%08X, TexSize: %d,%d", io.Fonts->Fonts.Size, io.Fonts->Flags, io.Fonts->TexData->Width, io.Fonts->TexData->Height);
-                ImGui::Text("io.Fonts->FontLoaderName: %s", io.Fonts->FontLoaderName ? io.Fonts->FontLoaderName : "NULL");
-                ImGui::Text("io.DisplaySize: %.2f,%.2f", io.DisplaySize.x, io.DisplaySize.y);
-                ImGui::Text("io.DisplayFramebufferScale: %.2f,%.2f", io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
-                ImGui::Separator();
-                ImGui::Text("style.WindowPadding: %.2f,%.2f", style.WindowPadding.x, style.WindowPadding.y);
-                ImGui::Text("style.WindowBorderSize: %.2f", style.WindowBorderSize);
-                ImGui::Text("style.FramePadding: %.2f,%.2f", style.FramePadding.x, style.FramePadding.y);
-                ImGui::Text("style.FrameRounding: %.2f", style.FrameRounding);
-                ImGui::Text("style.FrameBorderSize: %.2f", style.FrameBorderSize);
-                ImGui::Text("style.ItemSpacing: %.2f,%.2f", style.ItemSpacing.x, style.ItemSpacing.y);
-                ImGui::Text("style.ItemInnerSpacing: %.2f,%.2f", style.ItemInnerSpacing.x, style.ItemInnerSpacing.y);
-
-                if (copyToClipboard)
-                {
-                    ImGui::LogText("\n```\n");
-                    ImGui::LogFinish();
-                }
-                ImGui::EndChild();
-            }
             ImGui::End();
+            return;
         }
+        IMGUI_APP_MARKER("Help/About ImageViewer");
+        ImGui::Text("ImageViewer v%s", IMAGEVIEWER_VERSION_STRING);
+
+        const Edition::Info& editionInfo = Edition::Get();
+        ImGui::Separator();
+        ImGui::Text(_T("ImageViewer Edition: %s"),
+                    editionInfo.level == Edition::Level::Pro
+                        ? _T("Pro") : _T("Basic"));
+        if (editionInfo.level == Edition::Level::Pro)
+        {
+            if (!editionInfo.licensee.empty())
+                ImGui::Text(_T("Licensed to: %s"), editionInfo.licensee.c_str());
+            if (!editionInfo.expires.empty())
+                ImGui::Text(_T("License expires: %s"), editionInfo.expires.c_str());
+        }
+        else if (!editionInfo.error.empty())
+        {
+            ImGui::TextDisabled(_T("License: %s"), editionInfo.error.c_str());
+        }
+
+        ImGui::Separator();
+        ImGui::TextLinkOpenURL(_T("Donate"), AppLinks::kDonateUrl);
+        ImGui::SameLine();
+        ImGui::TextLinkOpenURL(_T("Purchase Pro"), AppLinks::kPurchaseUrl);
+        ImGui::End();
     }
 
     static void RenderActivationWindow(AppContext* appCtx)

@@ -36,6 +36,8 @@ no events yet - operate with Perf Stats or Export to File on=暂无事件，请�
 ColorPicker=取色器
 Help=帮助
 About ImageViewer=关于 ImageViewer
+Donate=赞助支持
+Purchase Pro=购买专业版
 
 Choose Files=选择文件
 Choose Directory=选择目录
@@ -129,10 +131,6 @@ Converting to RGBA...=转换为 RGBA 中...
 Upscaling to 4K...=Anime4K 放大中...
 Resizing to 4K...=缩放到 4K 中...
 Writing output...=写出结果中...
-
-About Dear ImGui=关于 Dear ImGui
-Config/Build Information=配置/构建信息
-Copy to clipboard=复制到剪贴板
 
 Debug: Log=调试: 日志
 Options=选项
