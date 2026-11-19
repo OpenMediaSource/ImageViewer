@@ -41,6 +41,7 @@ namespace Application
             rawIndex = 0;
         if (!batchCtx->rawFormats.empty())
             batchCtx->rawInputFormat = batchCtx->rawFormats[rawIndex];
+        batchCtx->rawScope = FormatScopeForFormat(batchCtx->rawInputFormat);
         batchCtx->lastInIdx = rawIndex;
         batchCtx->curInIdx = rawIndex;
         return batchCtx;
@@ -176,6 +177,13 @@ namespace Application
                     ImGui::SameLine();
                     ImGui::TextUnformatted(_T("Format"));
                     ImGui::SameLine();
+                    RenderFormatScopeCombo("##batchScaleRawScope",
+                        &batchCtx->rawScope, batchCtx->rawFormats,
+                        batchCtx->rawInputFormat, 96.0f);
+                    std::vector<int> scopeItems = BuildScopeFormatList(
+                        batchCtx->rawFormats, batchCtx->rawScope,
+                        batchCtx->rawInputFormat);
+                    ImGui::SameLine();
                     const int previewFormat =
                         batchCtx->rawFormats[batchCtx->lastInIdx];
                     const std::string preview = Format::MapFormatToString(
@@ -185,17 +193,20 @@ namespace Application
                         preview.c_str()))
                     {
                         for (int item = 0;
-                            item < static_cast<int>(batchCtx->rawFormats.size());
+                            item < static_cast<int>(scopeItems.size());
                             ++item)
                         {
-                            const int format = batchCtx->rawFormats[item];
+                            const int format = scopeItems[item];
                             const bool selected =
-                                batchCtx->curInIdx == item;
+                                batchCtx->rawFormats[batchCtx->curInIdx] == format;
                             const std::string label =
                                 Format::MapFormatToString(format) +
                                 FormatCapabilitySuffix(format);
                             if (ImGui::Selectable(label.c_str(), selected))
-                                batchCtx->curInIdx = item;
+                            {
+                                batchCtx->curInIdx = Format::GetFormatIndexIn(
+                                    batchCtx->rawFormats, format);
+                            }
                             if (selected)
                                 ImGui::SetItemDefaultFocus();
                         }

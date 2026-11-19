@@ -51,6 +51,10 @@ namespace Application
         }
         batchCtx->lastOutIdx = outIdx;
         batchCtx->curOutIdx = outIdx;
+        batchCtx->inScope = FormatScopeForFormat(
+            batchCtx->job.settings.inputFormat);
+        batchCtx->outScope = FormatScopeForFormat(
+            batchCtx->job.settings.outputFormat);
         return batchCtx;
     }
 
@@ -179,19 +183,29 @@ namespace Application
                     ImGuiComboFlags comboFlags = 0;
                     comboFlags &= ~(ImGuiComboFlags_HeightMask_ & ~ImGuiComboFlags_HeightRegular);
                     std::vector<int> items = batchCtx->supportedFormats;
+                    const int currentInFormat = items[batchCtx->lastInIdx];
+                    RenderFormatScopeCombo("##batchInScope", &batchCtx->inScope,
+                        items, currentInFormat, 96.0f);
+                    std::vector<int> scopeItems = BuildScopeFormatList(items,
+                        batchCtx->inScope, currentInFormat);
                     // Pass in the preview value visible before opening the combo (it could technically be different contents or not pulled from items[])
-                    std::string comboPreviewValue = Format::MapFormatToString(items[batchCtx->lastInIdx])
-                        + FormatCapabilitySuffix(items[batchCtx->lastInIdx]);
+                    std::string comboPreviewValue = Format::MapFormatToString(currentInFormat)
+                        + FormatCapabilitySuffix(currentInFormat);
+                    ImGui::SameLine();
                     ImGui::PushItemWidth(100);
                     if (ImGui::BeginCombo(_T("format"), comboPreviewValue.c_str(), comboFlags))
                     {
-                        for (int n = 0; n < (int)items.size(); n++)
+                        for (int n = 0; n < (int)scopeItems.size(); n++)
                         {
-                            const bool is_selected = (batchCtx->curInIdx == n);
-                            std::string str = Format::MapFormatToString(items[n])
-                                + FormatCapabilitySuffix(items[n]);
+                            const bool is_selected =
+                                (items[batchCtx->curInIdx] == scopeItems[n]);
+                            std::string str = Format::MapFormatToString(scopeItems[n])
+                                + FormatCapabilitySuffix(scopeItems[n]);
                             if (ImGui::Selectable(str.c_str(), is_selected))
-                                batchCtx->curInIdx = n;
+                            {
+                                batchCtx->curInIdx = Format::GetFormatIndexIn(
+                                    items, scopeItems[n]);
+                            }
                             // Set the initial focus when opening the combo (scrolling + keyboard navigation focus)
                             if (is_selected)
                             {
@@ -257,19 +271,28 @@ namespace Application
         ImGui::SameLine();
         ImGui::TextUnformatted(_T("Output Format"));
         ImGui::SameLine();
-        std::string previewOutFmt = Format::MapFormatToString(fmtItems[batchCtx->lastOutIdx])
-            + FormatCapabilitySuffix(fmtItems[batchCtx->lastOutIdx]);
+        const int currentOutFormat = fmtItems[batchCtx->lastOutIdx];
+        RenderFormatScopeCombo("##batchOutScope", &batchCtx->outScope,
+            fmtItems, currentOutFormat, 96.0f);
+        std::vector<int> outScopeItems = BuildScopeFormatList(fmtItems,
+            batchCtx->outScope, currentOutFormat);
+        ImGui::SameLine();
+        std::string previewOutFmt = Format::MapFormatToString(currentOutFormat)
+            + FormatCapabilitySuffix(currentOutFormat);
         ImGui::PushItemWidth(200);
         ImGuiComboFlags comboFlags = 0;
         if (ImGui::BeginCombo("##outFormat", previewOutFmt.c_str(), comboFlags))
         {
-            for (int n = 0; n < (int)fmtItems.size(); n++)
+            for (int n = 0; n < (int)outScopeItems.size(); n++)
             {
-                bool sel = (batchCtx->curOutIdx == n);
-                std::string s = Format::MapFormatToString(fmtItems[n])
-                    + FormatCapabilitySuffix(fmtItems[n]);
+                bool sel = (fmtItems[batchCtx->curOutIdx] == outScopeItems[n]);
+                std::string s = Format::MapFormatToString(outScopeItems[n])
+                    + FormatCapabilitySuffix(outScopeItems[n]);
                 if (ImGui::Selectable(s.c_str(), sel))
-                    batchCtx->curOutIdx = n;
+                {
+                    batchCtx->curOutIdx = Format::GetFormatIndexIn(
+                        fmtItems, outScopeItems[n]);
+                }
                 if (sel) ImGui::SetItemDefaultFocus();
             }
             ImGui::EndCombo();

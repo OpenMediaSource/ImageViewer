@@ -13,6 +13,7 @@
 #include "imgui_impl_opengl3_loader.h"        // GLuint
 #include "image.h"                            // Image::Mat
 #include "imageformat.h"                      // Format::IMAGE_FORMAT_*
+#include "format_scope.h"                     // FormatScope UI filter
 #include "zoomableImage/imgui_zoomable_image.h" // ImGuiImage::State
 
 namespace Application
@@ -123,6 +124,11 @@ namespace Application
         //window ctrl ui middle value
         int lastSelectedIdx = 0;
         int curSelectedIdx = 0;
+        // Format-scope selectors (session-only UI state).
+        int formatScope = FORMAT_SCOPE_NORMAL;
+        int fmtTransScope = FORMAT_SCOPE_NORMAL;
+        int denoiseScope = FORMAT_SCOPE_NORMAL;
+        int scaleScope = FORMAT_SCOPE_NORMAL;
         //window output ui middle option
         int curOutIdx = 0;
         int lastOutIdx = 0;

@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "image_job.h"
+#include "format_scope.h"
 
 namespace Application
 {
@@ -23,6 +24,7 @@ namespace Application
         int rawInputFormat = Format::IMAGE_FORMAT_RGB24;
         int lastInIdx = 0;
         int curInIdx = 0;
+        int rawScope = FORMAT_SCOPE_RGB;
         int scaleFactorIndex = 0;
     };
 

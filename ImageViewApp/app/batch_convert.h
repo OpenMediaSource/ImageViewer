@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "image_job.h"
+#include "format_scope.h"
 
 namespace Application
 {
@@ -22,6 +23,8 @@ namespace Application
         int curInIdx = 0;
         int curOutIdx = 0;
         int lastOutIdx = 0;
+        int inScope = FORMAT_SCOPE_NORMAL;
+        int outScope = FORMAT_SCOPE_NORMAL;
 
         // supportedFormats == decodable (input); writableFormats == encodable
         // (output). The output dropdown must only list writableFormats.

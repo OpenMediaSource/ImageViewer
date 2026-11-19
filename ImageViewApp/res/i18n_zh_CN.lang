@@ -340,3 +340,11 @@ Start HDR to SDR=开始 HDR 转 SDR
 Converting to SDR...=正在转换为 SDR...
 SDR Result=SDR 结果
 SDR: %d x %d=SDR: %d x %d
+
+Format Scope=格式范围
+Image Files=普通图片
+YUV Images=YUV 图片
+RGB Images=RGB 图片
+Gray Images=灰度图片
+Bayer Images=BAYER 图片
+Filters the format list by image family. The current format remains visible even when it belongs to another family.=按图像类型过滤格式列表。当前格式即使属于其他类型也会保持可见。

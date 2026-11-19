@@ -257,42 +257,50 @@ namespace Application
 
         ImGui::TextUnformatted(_T("Output Format"));
         ImGui::SameLine();
+        if (ctx->curFormatIdx >= 1 +
+            static_cast<int>(ctx->writableFormats.size()))
+            ctx->curFormatIdx = ctx->kSameFormatIdx;
+        const int currentFormat = ctx->OutputFormat();
+        RenderFormatScopeCombo("##superResScope", &ctx->formatScope,
+            ctx->writableFormats, currentFormat, 110.0f);
+        std::vector<int> scopeItems = BuildScopeFormatList(
+            ctx->writableFormats, ctx->formatScope, currentFormat);
+        ImGui::SameLine();
         {
-            // Item 0 = same as source, then the writable formats.
-            const int itemCount = 1
-                + static_cast<int>(ctx->writableFormats.size());
+            // Item 0 = same as source, then the scoped writable formats.
+            const int itemCount = 1 + static_cast<int>(scopeItems.size());
             std::string preview;
-            if (ctx->curFormatIdx <= ctx->kSameFormatIdx)
+            if (currentFormat == 0)
             {
                 preview = _T("Same as source");
             }
             else
             {
-                const int format = ctx->writableFormats
-                    [static_cast<size_t>(ctx->curFormatIdx - 1)];
-                preview = Format::MapFormatToString(format)
-                    + FormatCapabilitySuffix(format);
+                preview = Format::MapFormatToString(currentFormat)
+                    + FormatCapabilitySuffix(currentFormat);
             }
-            if (ctx->curFormatIdx >= itemCount)
-                ctx->curFormatIdx = ctx->kSameFormatIdx;
             ImGui::PushItemWidth(160);
             if (ImGui::BeginCombo("##superResOutputFormat", preview.c_str()))
             {
                 for (int item = 0; item < itemCount; ++item)
                 {
-                    const bool selected = ctx->curFormatIdx == item;
+                    const int format = item == 0 ? 0 : scopeItems[
+                        static_cast<size_t>(item - 1)];
+                    const bool selected = currentFormat == format;
                     std::string label;
                     if (item == ctx->kSameFormatIdx)
                         label = _T("Same as source");
                     else
                     {
-                        const int format =
-                            ctx->writableFormats[static_cast<size_t>(item - 1)];
                         label = Format::MapFormatToString(format)
                             + FormatCapabilitySuffix(format);
                     }
                     if (ImGui::Selectable(label.c_str(), selected))
-                        ctx->curFormatIdx = item;
+                    {
+                        ctx->curFormatIdx = item == 0 ? ctx->kSameFormatIdx :
+                            Format::GetFormatIndexIn(ctx->writableFormats,
+                                format) + 1;
+                    }
                     if (selected)
                         ImGui::SetItemDefaultFocus();
                 }

@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "superres_job.h"
+#include "format_scope.h"
 
 namespace Application
 {
@@ -24,6 +25,7 @@ namespace Application
         // Output format selector: 0 = "same as source", then writableFormats.
         static constexpr int kSameFormatIdx = 0;
         int curFormatIdx = kSameFormatIdx;
+        int formatScope = FORMAT_SCOPE_NORMAL;
 
         // Probe info of the selected input image (refreshed on selection).
         bool haveSourceInfo = false;

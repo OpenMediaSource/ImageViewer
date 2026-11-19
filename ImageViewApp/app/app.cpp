@@ -127,6 +127,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #define IMGUI_APP_MARKER(section)  do { ImGui::DemoMarker("app.cpp", __LINE__, section); } while (0)
 #endif
 #include "app.h"
+#include "format_scope.h"
 #include "file_dialog_utils.h"
 #include "batch_convert.h"
 #include "batch_scale.h"
@@ -622,6 +623,7 @@ namespace Application
             imgCtx->needsManualSettings = true;
             QueueManualSettingsPrompt(imgCtx);
         }
+        imgCtx->formatScope = FormatScopeForFormat(imgCtx->format);
         appCtx->imageBits.set(slot);
         appCtx->imageContext[slot] = imgCtx;
         LOGI("open image: %s (slot %d, probed=%d)",
@@ -1267,12 +1269,15 @@ namespace Application
         const float helpWidth = ImGui::CalcTextSize("(?)").x;
         const float inputWidth = 60.0f;
         const float minComboWidth = 120.0f;
+        float scopeWidth = 88.0f;
         const float menuBarOffset = style.WindowPadding.x > style.ItemSpacing.x
             ? style.WindowPadding.x : style.ItemSpacing.x;
         const float rightBoundary = ImGui::GetWindowWidth() - menuBarOffset;
         const float currentX = ImGui::GetCursorPosX();
 
-        std::vector<int> items = Format::QueryReadableFormats();
+        std::vector<int> allFormatItems = Format::QueryReadableFormats();
+        std::vector<int> items = BuildScopeFormatList(allFormatItems,
+            imgCtx->formatScope, imgCtx->format);
         std::string comboPreviewValue = Format::MapFormatToString(imgCtx->format)
             + FormatCapabilitySuffix(imgCtx->format);
         const float comboTextWidth = ImGui::CalcTextSize(
@@ -1292,8 +1297,8 @@ namespace Application
 
         auto fixedGroupWidth = [&](bool showHelp)
         {
-            const int itemCount = showHelp ? 6 : 3;
-            return inputWidth * 2.0f + labelsWidth
+            const int itemCount = showHelp ? 7 : 4;
+            return inputWidth * 2.0f + scopeWidth + labelsWidth
                 + (showHelp ? helpWidth * 3.0f : 0.0f)
                 + style.ItemSpacing.x * (itemCount - 1);
         };
@@ -1309,13 +1314,26 @@ namespace Application
             showHelpMarkers = false;
             fixedWidth = fixedGroupWidth(false);
             groupStartX = currentX;
-            const float availableComboWidth =
+            float availableComboWidth =
                 rightBoundary - groupStartX - fixedWidth;
+            if (availableComboWidth < 40.0f)
+            {
+                scopeWidth = 64.0f;
+                fixedWidth = fixedGroupWidth(false);
+                availableComboWidth =
+                    rightBoundary - groupStartX - fixedWidth;
+            }
             comboWidth = ImClamp(comboWidth, 40.0f,
                 ImMax(40.0f, availableComboWidth));
         }
         ImGui::SameLine(groupStartX);
+        ImGui::SetNextItemWidth(scopeWidth);
+        RenderFormatScopeCombo("##imageFormatScope", &imgCtx->formatScope,
+            allFormatItems, imgCtx->format, scopeWidth);
+        items = BuildScopeFormatList(allFormatItems, imgCtx->formatScope,
+            imgCtx->format);
 
+        ImGui::SameLine();
         ImGui::SetNextItemWidth(inputWidth);
         ImGui::InputTextWithHint(_T("width"), wHint, wStr, IM_COUNTOF(wStr), ImGuiInputTextFlags_EnterReturnsTrue);
         if (ImGui::IsItemDeactivatedAfterEdit() && strlen(wStr))
@@ -1353,7 +1371,8 @@ namespace Application
                 if (ImGui::Selectable(str.c_str(), is_selected))
                 {
                     imgCtx->format = items[n];
-                    imgCtx->curSelectedIdx = n;
+                    imgCtx->curSelectedIdx = Format::GetFormatIndexIn(
+                        allFormatItems, items[n]);
                     imgSizeChanged = true;
                 }
 
@@ -1724,6 +1743,17 @@ namespace Application
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
             ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("Format Scope"));
+            ImGui::TableSetColumnIndex(1);
+            RenderFormatScopeCombo("##fmtTransScope", &imgCtx->fmtTransScope,
+                items, format, -1.0f);
+
+            std::vector<int> scopeItems = BuildScopeFormatList(items,
+                imgCtx->fmtTransScope, format);
+
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
             ImGui::TextUnformatted(_T("Format"));
             ImGui::TableSetColumnIndex(1);
             ImGui::SetNextItemWidth(-1.0f);
@@ -1735,13 +1765,16 @@ namespace Application
             if (ImGui::BeginCombo("##fmtTransFormat",
                 comboPreview.c_str(), comboFlags))
             {
-                for (int n = 0; n < (int)items.size(); ++n)
+                for (int n = 0; n < (int)scopeItems.size(); ++n)
                 {
-                    const bool selected = (imgCtx->curOutIdx == n);
-                    std::string label = Format::MapFormatToString(items[n])
-                        + FormatCapabilitySuffix(items[n]);
+                    const bool selected = (format == scopeItems[n]);
+                    std::string label = Format::MapFormatToString(scopeItems[n])
+                        + FormatCapabilitySuffix(scopeItems[n]);
                     if (ImGui::Selectable(label.c_str(), selected))
-                        imgCtx->curOutIdx = n;
+                    {
+                        imgCtx->curOutIdx = Format::GetFormatIndexIn(
+                            items, scopeItems[n]);
+                    }
                     if (selected)
                         ImGui::SetItemDefaultFocus();
                 }
@@ -2185,17 +2218,27 @@ namespace Application
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
             ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("Format Scope"));
+            ImGui::TableSetColumnIndex(1);
+            RenderFormatScopeCombo("##denoiseScope", &imgCtx->denoiseScope,
+                appContext.writableFormats, imgCtx->denoiseFormat, -1.0f);
+
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
             ImGui::TextUnformatted(_T("Output Format"));
             ImGui::TableSetColumnIndex(1);
             {
                 const std::vector<int>& writable = appContext.writableFormats;
-                const int itemCount = 1 + static_cast<int>(writable.size());
+                const std::vector<int> scopeItems = BuildScopeFormatList(
+                    writable, imgCtx->denoiseScope, imgCtx->denoiseFormat);
+                const int itemCount = 1 + static_cast<int>(scopeItems.size());
                 if (imgCtx->denoiseFormat != 0)
                 {
                     int found = -1;
-                    for (int i = 0; i < (int)writable.size(); ++i)
+                    for (int i = 0; i < (int)scopeItems.size(); ++i)
                     {
-                        if (writable[static_cast<size_t>(i)]
+                        if (scopeItems[static_cast<size_t>(i)]
                             == imgCtx->denoiseFormat)
                         {
                             found = i;
@@ -2208,9 +2251,9 @@ namespace Application
                 int formatIdx = 0;
                 if (imgCtx->denoiseFormat != 0)
                 {
-                    for (int i = 0; i < (int)writable.size(); ++i)
+                    for (int i = 0; i < (int)scopeItems.size(); ++i)
                     {
-                        if (writable[static_cast<size_t>(i)]
+                        if (scopeItems[static_cast<size_t>(i)]
                             == imgCtx->denoiseFormat)
                         {
                             formatIdx = i + 1;
@@ -2224,7 +2267,7 @@ namespace Application
                 else
                 {
                     const int format =
-                        writable[static_cast<size_t>(formatIdx - 1)];
+                        scopeItems[static_cast<size_t>(formatIdx - 1)];
                     preview = Format::MapFormatToString(format)
                         + FormatCapabilitySuffix(format);
                 }
@@ -2239,7 +2282,7 @@ namespace Application
                             label = _T("Same as source");
                         else
                         {
-                            const int format = writable[
+                            const int format = scopeItems[
                                 static_cast<size_t>(item - 1)];
                             label = Format::MapFormatToString(format)
                                 + FormatCapabilitySuffix(format);
@@ -2247,7 +2290,7 @@ namespace Application
                         if (ImGui::Selectable(label.c_str(), selected))
                         {
                             imgCtx->denoiseFormat = item == 0
-                                ? 0 : writable[static_cast<size_t>(item - 1)];
+                                ? 0 : scopeItems[static_cast<size_t>(item - 1)];
                             formatIdx = item;
                         }
                         if (selected)
@@ -2633,17 +2676,27 @@ namespace Application
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
             ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("Format Scope"));
+            ImGui::TableSetColumnIndex(1);
+            RenderFormatScopeCombo("##scaleScope", &imgCtx->scaleScope,
+                appContext.writableFormats, imgCtx->scaleFormat, -1.0f);
+
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
             ImGui::TextUnformatted(_T("Output Format"));
             ImGui::TableSetColumnIndex(1);
             {
                 const std::vector<int>& writable = appContext.writableFormats;
-                const int itemCount = 1 + static_cast<int>(writable.size());
+                const std::vector<int> scopeItems = BuildScopeFormatList(
+                    writable, imgCtx->scaleScope, imgCtx->scaleFormat);
+                const int itemCount = 1 + static_cast<int>(scopeItems.size());
                 if (imgCtx->scaleFormat != 0)
                 {
                     int found = -1;
-                    for (int i = 0; i < (int)writable.size(); ++i)
+                    for (int i = 0; i < (int)scopeItems.size(); ++i)
                     {
-                        if (writable[static_cast<size_t>(i)]
+                        if (scopeItems[static_cast<size_t>(i)]
                             == imgCtx->scaleFormat)
                         {
                             found = i;
@@ -2656,9 +2709,9 @@ namespace Application
                 int formatIdx = 0;
                 if (imgCtx->scaleFormat != 0)
                 {
-                    for (int i = 0; i < (int)writable.size(); ++i)
+                    for (int i = 0; i < (int)scopeItems.size(); ++i)
                     {
-                        if (writable[static_cast<size_t>(i)]
+                        if (scopeItems[static_cast<size_t>(i)]
                             == imgCtx->scaleFormat)
                         {
                             formatIdx = i + 1;
@@ -2672,7 +2725,7 @@ namespace Application
                 else
                 {
                     const int format =
-                        writable[static_cast<size_t>(formatIdx - 1)];
+                        scopeItems[static_cast<size_t>(formatIdx - 1)];
                     preview = Format::MapFormatToString(format)
                         + FormatCapabilitySuffix(format);
                 }
@@ -2687,7 +2740,7 @@ namespace Application
                             label = _T("Same as source");
                         else
                         {
-                            const int format = writable[
+                            const int format = scopeItems[
                                 static_cast<size_t>(item - 1)];
                             label = Format::MapFormatToString(format)
                                 + FormatCapabilitySuffix(format);
@@ -2695,7 +2748,7 @@ namespace Application
                         if (ImGui::Selectable(label.c_str(), selected))
                         {
                             imgCtx->scaleFormat = item == 0
-                                ? 0 : writable[static_cast<size_t>(item - 1)];
+                                ? 0 : scopeItems[static_cast<size_t>(item - 1)];
                             formatIdx = item;
                         }
                         if (selected)
