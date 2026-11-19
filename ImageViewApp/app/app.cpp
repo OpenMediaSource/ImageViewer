@@ -131,6 +131,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "file_dialog_utils.h"
 #include "batch_convert.h"
 #include "batch_scale.h"
+#include "batch_rename.h"
 #include "superres.h"
 #include "restore.h"
 #include "sdr2hdr.h"
@@ -1117,10 +1118,13 @@ namespace Application
                 // the CPU only.
                 bool isFmt = (appCtx->currentMode == MODE_BATCH_FMTTRANS);
                 bool isScale = (appCtx->currentMode == MODE_BATCH_SCALE);
+                bool isRename = (appCtx->currentMode == MODE_BATCH_RENAME);
                 if (ImGui::MenuItem(_T("Batch Format Trans"), "", &isFmt))
                     TrySetMode(appCtx, MODE_BATCH_FMTTRANS);
                 if (ImGui::MenuItem(_T("Batch Scale"), "", &isScale))
                     TrySetMode(appCtx, MODE_BATCH_SCALE);
+                if (ImGui::MenuItem(_T("Batch Rename"), "", &isRename))
+                    TrySetMode(appCtx, MODE_BATCH_RENAME);
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu(_T("Image Accelerate")))
@@ -3551,6 +3555,20 @@ namespace Application
                     appContext.supportedFormats);
             RenderBatchScaleWindow(appContext.batchScaleContext);
         }
+        else if (appContext.currentMode == MODE_BATCH_RENAME)
+        {
+            // ---- Batch Rename Mode ----
+            if (!appContext.batchRenameContext)
+            {
+                const std::string lastDir =
+                    GetDirectoryFromFilePath(appContext.openPath);
+                appContext.batchRenameContext = CreateBatchRenameContext(
+                    appContext.supportedFormats,
+                    IsDirectoryPath(lastDir) ? lastDir : std::string());
+            }
+            RenderBatchRenameWindow(appContext.batchRenameContext,
+                &appContext);
+        }
         else if (appContext.currentMode == MODE_SUPER_RES)
         {
             // ---- Super Resolution Mode (Anime4K to 4K) ----
@@ -3675,6 +3693,7 @@ namespace Application
         }
         DestroyBatchContext(appContext.batchContext);
         DestroyBatchScaleContext(appContext.batchScaleContext);
+        DestroyBatchRenameContext(appContext.batchRenameContext);
         DestroySuperResContext(appContext.superResContext);
         DestroyRestoreContext(appContext.restoreContext);
         DestroySdr2HdrContext(appContext.sdr2HdrContext);

@@ -23,6 +23,37 @@ namespace Application
     // empty when the input path has no extension.
     std::string SourceExtension(const std::string& inputPath);
 
+    // Returns the source extension including its leading dot and original
+    // case. May be empty for paths without an extension.
+    std::string SourceExtensionWithDot(const std::string& inputPath);
+
+    // Rename templates use {name} for the original stem and {index} for the
+    // zero-padded sequence number. Unknown placeholders are left untouched.
+    std::string ExpandRenameTemplate(const std::string& nameTemplate,
+        const std::string& stem, int index, int numberWidth);
+
+    // Inserts "_<suffix>" before the extension. Used by the auto-number
+    // conflict policy.
+    std::string AppendRenameNumber(const std::string& fileName, int suffix);
+
+    enum RenameNameError
+    {
+        RENAME_NAME_OK = 0,
+        RENAME_NAME_EMPTY,
+        RENAME_NAME_INVALID_CHAR,
+        RENAME_NAME_TRAILING_DOT_OR_SPACE,
+        RENAME_NAME_RESERVED,
+        RENAME_NAME_TOO_LONG
+    };
+
+    // Validates a single file name (not a full path). Checks common Windows
+    // restrictions so the plan behaves consistently on every platform.
+    RenameNameError ValidateRenameFileName(const std::string& fileName);
+
+    // Normalizes a path for comparison only: collapses a leading "./", uses
+    // backward slashes on Windows and lowercases on Windows.
+    std::string NormalizePathForCompare(const std::string& path);
+
     // Returns the normalized extension for a format value without a leading
     // dot. Falls back to the lowercased format name; may be empty.
     std::string FormatExtension(int format);

@@ -17,6 +17,10 @@ include_directories(${ImageViewLibDir})
 link_directories(${ImageViewLibDir})
 
 add_executable(ImageViewTest ${SRC_FILE})
+target_include_directories(ImageViewTest PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../ImageViewApp/app)
+target_sources(ImageViewTest PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../ImageViewApp/app/job_utils.cpp)
 target_link_libraries(ImageViewTest gtest ImageView)
 if(TARGET heif)
     target_link_libraries(ImageViewTest heif)
