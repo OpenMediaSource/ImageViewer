@@ -132,6 +132,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "batch_convert.h"
 #include "batch_scale.h"
 #include "batch_rename.h"
+#include "batch_watermark.h"
 #include "superres.h"
 #include "restore.h"
 #include "sdr2hdr.h"
@@ -951,6 +952,7 @@ namespace Application
         case MODE_RESTORE:
         case MODE_SDR2HDR:
         case MODE_HDR2SDR:
+        case MODE_BATCH_WATERMARK:
             return true;
         default:
             return false;
@@ -1119,12 +1121,17 @@ namespace Application
                 bool isFmt = (appCtx->currentMode == MODE_BATCH_FMTTRANS);
                 bool isScale = (appCtx->currentMode == MODE_BATCH_SCALE);
                 bool isRename = (appCtx->currentMode == MODE_BATCH_RENAME);
+                bool isWatermark =
+                    (appCtx->currentMode == MODE_BATCH_WATERMARK);
                 if (ImGui::MenuItem(_T("Batch Format Trans"), "", &isFmt))
                     TrySetMode(appCtx, MODE_BATCH_FMTTRANS);
                 if (ImGui::MenuItem(_T("Batch Scale"), "", &isScale))
                     TrySetMode(appCtx, MODE_BATCH_SCALE);
                 if (ImGui::MenuItem(_T("Batch Rename"), "", &isRename))
                     TrySetMode(appCtx, MODE_BATCH_RENAME);
+                if (ImGui::MenuItem(_T("Batch Watermark (Pro)"), "",
+                    &isWatermark))
+                    TrySetMode(appCtx, MODE_BATCH_WATERMARK);
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu(_T("Image Accelerate")))
@@ -3569,6 +3576,21 @@ namespace Application
             RenderBatchRenameWindow(appContext.batchRenameContext,
                 &appContext);
         }
+        else if (appContext.currentMode == MODE_BATCH_WATERMARK)
+        {
+            // ---- Batch Watermark Mode ----
+            if (!appContext.batchWatermarkContext)
+            {
+                const std::string lastDir =
+                    GetDirectoryFromFilePath(appContext.openPath);
+                appContext.batchWatermarkContext =
+                    CreateBatchWatermarkContext(
+                        appContext.supportedFormats,
+                        appContext.writableFormats,
+                        IsDirectoryPath(lastDir) ? lastDir : std::string());
+            }
+            RenderBatchWatermarkWindow(appContext.batchWatermarkContext);
+        }
         else if (appContext.currentMode == MODE_SUPER_RES)
         {
             // ---- Super Resolution Mode (Anime4K to 4K) ----
@@ -3694,6 +3716,7 @@ namespace Application
         DestroyBatchContext(appContext.batchContext);
         DestroyBatchScaleContext(appContext.batchScaleContext);
         DestroyBatchRenameContext(appContext.batchRenameContext);
+        DestroyBatchWatermarkContext(appContext.batchWatermarkContext);
         DestroySuperResContext(appContext.superResContext);
         DestroyRestoreContext(appContext.restoreContext);
         DestroySdr2HdrContext(appContext.sdr2HdrContext);

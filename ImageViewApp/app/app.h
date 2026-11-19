@@ -14,6 +14,7 @@ namespace Application
     struct BatchContext;
     struct BatchScaleContext;
     struct BatchRenameContext;
+    struct BatchWatermarkContext;
     // Forward declaration — full definition in superres.h
     struct SuperResContext;
     // Forward declaration — full definition in restore.cpp
@@ -40,6 +41,7 @@ namespace Application
         MODE_BATCH_FMTTRANS,
         MODE_BATCH_SCALE,
         MODE_BATCH_RENAME,
+        MODE_BATCH_WATERMARK,
         MODE_SUPER_RES,
         MODE_RESTORE,
         MODE_SDR2HDR,
@@ -91,6 +93,7 @@ namespace Application
         BatchContext* batchContext = nullptr;
         BatchScaleContext* batchScaleContext = nullptr;
         BatchRenameContext* batchRenameContext = nullptr;
+        BatchWatermarkContext* batchWatermarkContext = nullptr;
         SuperResContext* superResContext = nullptr;
         RestoreContext* restoreContext = nullptr;
         Sdr2HdrContext* sdr2HdrContext = nullptr;
