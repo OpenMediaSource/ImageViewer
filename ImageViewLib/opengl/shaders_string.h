@@ -147,6 +147,7 @@ extern const char process_sepia_content[];
 extern const char process_simple_cartoon_content[];
 extern const char process_vga_palette_content[];
 extern const char process_vignette_content[];
+extern const char process_watermark_content[];
 extern const char sdr2hdr_pq10_content[];
 
 struct ShaderStringEntry

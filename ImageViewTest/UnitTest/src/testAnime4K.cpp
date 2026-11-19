@@ -3,6 +3,7 @@
 #include "glheadless.h"
 #include "gldenoise.h"
 #include "glpostprocess.h"
+#include "glwatermark.h"
 #include "gldeblur.h"
 #include "glrestore.h"
 #include "glscale.h"
@@ -1303,6 +1304,186 @@ TEST(VideoPost, ConfigureRejectsInvalidConfig)
     EXPECT_STREQ(out.chain, "Anime4K_Deblur_Original.glsl");
 
     GlVideoPostProcessResetConfig();
+}
+
+TEST(Watermark, ShaderAvailable)
+{
+    EXPECT_TRUE(GlWatermarkIsAvailable()) << GlWatermarkLastError();
+}
+
+TEST(Watermark, ConfigureAndGet)
+{
+    GlWatermarkResetConfig();
+
+    GlWatermarkConfig config{};
+    config.struct_size = sizeof(GlWatermarkConfig);
+    config.enabled = 1;
+    config.text = "Test 123";
+    config.font_pixel_height = 32;
+    config.color[0] = 1.0f;
+    config.color[1] = 0.5f;
+    config.color[2] = 0.25f;
+    config.opacity = 0.6f;
+    config.center_x = 0.4f;
+    config.center_y = 0.6f;
+    config.height = 0.2f;
+    config.rotation_degrees = -15.0f;
+    config.tile = 1;
+    config.tile_spacing = 0.3f;
+    config.backend = GL_GPU_BACKEND_ANIME4K;
+
+    ASSERT_EQ(GlWatermarkConfigure(&config), 0)
+        << GlWatermarkLastError();
+
+    GlWatermarkConfig out{};
+    out.struct_size = sizeof(GlWatermarkConfig);
+    ASSERT_EQ(GlWatermarkGetConfig(&out), 0)
+        << GlWatermarkLastError();
+    EXPECT_EQ(out.enabled, 1);
+    EXPECT_STREQ(out.text, "Test 123");
+    EXPECT_EQ(out.font_pixel_height, 32);
+    EXPECT_FLOAT_EQ(out.color[0], 1.0f);
+    EXPECT_FLOAT_EQ(out.color[1], 0.5f);
+    EXPECT_FLOAT_EQ(out.color[2], 0.25f);
+    EXPECT_FLOAT_EQ(out.opacity, 0.6f);
+    EXPECT_FLOAT_EQ(out.center_x, 0.4f);
+    EXPECT_FLOAT_EQ(out.center_y, 0.6f);
+    EXPECT_FLOAT_EQ(out.height, 0.2f);
+    EXPECT_FLOAT_EQ(out.rotation_degrees, -15.0f);
+    EXPECT_EQ(out.tile, 1);
+    EXPECT_FLOAT_EQ(out.tile_spacing, 0.3f);
+
+    GlWatermarkResetConfig();
+    out = GlWatermarkConfig{};
+    out.struct_size = sizeof(GlWatermarkConfig);
+    ASSERT_EQ(GlWatermarkGetConfig(&out), 0)
+        << GlWatermarkLastError();
+    EXPECT_EQ(out.enabled, 0);
+    EXPECT_STREQ(out.text, "");
+}
+
+TEST(Watermark, ConfigureRejectsInvalidConfig)
+{
+    GlWatermarkResetConfig();
+
+    const auto makeConfig = []() {
+        GlWatermarkConfig config{};
+        config.struct_size = sizeof(GlWatermarkConfig);
+        config.enabled = 1;
+        config.text = "TEST";
+        config.font_pixel_height = 32;
+        config.color[0] = 1.0f;
+        config.color[1] = 1.0f;
+        config.color[2] = 1.0f;
+        config.opacity = 0.5f;
+        config.center_x = 0.5f;
+        config.center_y = 0.5f;
+        config.height = 0.2f;
+        config.rotation_degrees = -30.0f;
+        config.tile = 0;
+        config.tile_spacing = 0.25f;
+        config.backend = GL_GPU_BACKEND_ANIME4K;
+        return config;
+    };
+
+    EXPECT_EQ(GlWatermarkConfigure(nullptr), -1);
+
+    GlWatermarkConfig config = makeConfig();
+    config.struct_size = 4;
+    EXPECT_EQ(GlWatermarkConfigure(&config), -1);
+    EXPECT_NE(std::string(GlWatermarkLastError()).find("struct size"),
+              std::string::npos);
+
+    config = makeConfig();
+    config.text = nullptr;
+    EXPECT_EQ(GlWatermarkConfigure(&config), -1);
+
+    config = makeConfig();
+    config.text = "";
+    EXPECT_EQ(GlWatermarkConfigure(&config), -1);
+
+    config = makeConfig();
+    config.font_pixel_height = 4;
+    EXPECT_EQ(GlWatermarkConfigure(&config), -1);
+
+    config = makeConfig();
+    config.color[0] = 2.0f;
+    EXPECT_EQ(GlWatermarkConfigure(&config), -1);
+
+    config = makeConfig();
+    config.opacity = 0.0f;
+    EXPECT_EQ(GlWatermarkConfigure(&config), -1);
+
+    config = makeConfig();
+    config.center_x = 2.0f;
+    EXPECT_EQ(GlWatermarkConfigure(&config), -1);
+
+    config = makeConfig();
+    config.height = 0.0f;
+    EXPECT_EQ(GlWatermarkConfigure(&config), -1);
+
+    config = makeConfig();
+    config.tile = 2;
+    EXPECT_EQ(GlWatermarkConfigure(&config), -1);
+
+    config = makeConfig();
+    config.tile_spacing = -1.0f;
+    EXPECT_EQ(GlWatermarkConfigure(&config), -1);
+
+    config = makeConfig();
+    config.text = "\xE6\xB0\xB4\xE5\x8D\xB0";
+    EXPECT_EQ(GlWatermarkConfigure(&config), -1);
+
+    const std::string longText(129, 'A');
+    config = makeConfig();
+    config.text = longText.c_str();
+    EXPECT_EQ(GlWatermarkConfigure(&config), -1);
+
+    GlWatermarkResetConfig();
+}
+
+TEST(Watermark, GpuWatermarkWhenRequested)
+{
+    if (!GpuTestsEnabled()) {
+        return;
+    }
+
+    const int width = 64;
+    const int height = 64;
+    std::vector<unsigned char> src(
+        static_cast<size_t>(width) * height * 4, 64);
+    for (size_t i = 3; i < src.size(); i += 4) {
+        src[i] = 255;
+    }
+    std::vector<unsigned char> dst(src.size(), 0);
+
+    GlWatermarkConfig config{};
+    config.struct_size = sizeof(GlWatermarkConfig);
+    config.enabled = 1;
+    config.text = "TEST";
+    config.font_pixel_height = 64;
+    config.color[0] = 1.0f;
+    config.color[1] = 1.0f;
+    config.color[2] = 1.0f;
+    config.opacity = 1.0f;
+    config.center_x = 0.5f;
+    config.center_y = 0.5f;
+    config.height = 0.5f;
+    config.rotation_degrees = 0.0f;
+    config.tile = 0;
+    config.tile_spacing = 0.0f;
+    config.backend = GL_GPU_BACKEND_ANIME4K;
+    ASSERT_EQ(GlWatermarkConfigure(&config), 0)
+        << GlWatermarkLastError();
+
+    ASSERT_EQ(GlWatermark(src.data(), width, height, dst.data()), 0)
+        << GlWatermarkLastError();
+    EXPECT_NE(src, dst);
+    for (size_t i = 3; i < dst.size(); i += 4) {
+        EXPECT_EQ(dst[i], 255);
+    }
+
+    GlWatermarkResetConfig();
 }
 
 TEST(Denoise, GpuDenoiseWhenRequested)

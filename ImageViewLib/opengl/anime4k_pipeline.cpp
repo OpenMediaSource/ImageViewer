@@ -1309,7 +1309,8 @@ int Filter(const std::vector<std::string>& chain,
 
 int Process(const std::string& shader,
             const unsigned char* srcRgba, int width, int height,
-            unsigned char* dstRgba, int maxTextureMb)
+            unsigned char* dstRgba, int maxTextureMb,
+            const ProcessOverlay* overlay)
 {
     GlLog("[Process] src=%p %dx%d shader='%s'\n",
           static_cast<const void*>(srcRgba), width, height, shader.c_str());
@@ -1354,12 +1355,37 @@ int Process(const std::string& shader,
         return -1;
     }
 
+    const bool hasOverlay = overlay != nullptr &&
+        overlay->overlay_rgba != nullptr;
+    if (hasOverlay) {
+        if (overlay->overlay_width <= 0 || overlay->overlay_height <= 0) {
+            StoreLastError("invalid process overlay dimensions");
+            GlLog("[Process] invalid overlay dimensions\n");
+            return -1;
+        }
+        if (overlay->overlay_width > maxTextureSize ||
+            overlay->overlay_height > maxTextureSize) {
+            StoreLastError("process overlay exceeds GL texture limits");
+            GlLog("[Process] overlay exceeds GL texture limits\n");
+            return -1;
+        }
+        if (maxTextureUnits < 2) {
+            StoreLastError("process overlay requires two texture units");
+            GlLog("[Process] overlay requires two texture units\n");
+            return -1;
+        }
+    }
+
     const size_t textureBytes =
         static_cast<size_t>(width) * static_cast<size_t>(height) * 4;
+    const size_t overlayBytes = hasOverlay
+        ? static_cast<size_t>(overlay->overlay_width) *
+          static_cast<size_t>(overlay->overlay_height) * 4
+        : 0;
     if (maxTextureMb > 0) {
         const size_t budgetBytes =
             static_cast<size_t>(maxTextureMb) * 1024u * 1024u;
-        if (textureBytes * 2 > budgetBytes) {
+        if (textureBytes * 2 + overlayBytes > budgetBytes) {
             StoreLastError("process shader texture budget exceeded");
             GlLog("[Process] texture budget exceeded\n");
             return -1;
@@ -1414,6 +1440,18 @@ int Process(const std::string& shader,
         return -1;
     }
 
+    std::shared_ptr<Texture> overlayTexture;
+    if (hasOverlay) {
+        overlayTexture = CreateTexture(
+            overlay->overlay_width, overlay->overlay_height, 4, GL_RGBA8,
+            overlay->overlay_rgba, error);
+        if (!overlayTexture) {
+            StoreLastError(error);
+            GlLog("[Process] %s\n", error.c_str());
+            return -1;
+        }
+    }
+
     ShaderLoader* program = nullptr;
     if (!GetSpecialProgram("process:" + file, entry->source,
                            program, error)) {
@@ -1425,9 +1463,28 @@ int Process(const std::string& shader,
     program->Use();
     program->SetVec2("res", static_cast<float>(width),
                      static_cast<float>(height));
-    const std::vector<SamplerBinding> samplers = {
+    std::vector<SamplerBinding> samplers = {
         { "display", source->id }
     };
+    if (overlayTexture) {
+        program->SetInt("watermarkEnabled", 1);
+        program->SetVec3("watermarkColor",
+                         overlay->overlay_color[0],
+                         overlay->overlay_color[1],
+                         overlay->overlay_color[2]);
+        program->SetFloat("watermarkOpacity", overlay->overlay_opacity);
+        program->SetVec2("watermarkCenter",
+                         overlay->overlay_center_x,
+                         1.0f - overlay->overlay_center_y);
+        program->SetFloat("watermarkHeight",
+                          overlay->overlay_height_fraction);
+        program->SetFloat("watermarkAngle",
+                          overlay->overlay_rotation_degrees);
+        program->SetInt("watermarkTile", overlay->overlay_tile);
+        program->SetFloat("watermarkSpacing",
+                          overlay->overlay_tile_spacing);
+        samplers.push_back({ "watermark", overlayTexture->id });
+    }
     if (!renderer.Draw(*program, target->id, width, height,
                        samplers, error)) {
         StoreLastError(error);

@@ -33,6 +33,7 @@
 | `opengl/glheadless.h` | `ImageGL` | 无窗口 OpenGL 上下文 |
 | `opengl/glformattrans.h` | `ImageGL` | `GlFormatConvert()`（通用 src→dst）、`GlFormatConvertOutputSize()`、`GlFormatConvertSupported()` |
 | `opengl/glscale.h`、`gldenoise.h`、`glrestore.h`、`gldeblur.h`、`glpostprocess.h` | `ImageGL` | GPU 缩放、降噪、修复（Anime4K Restore）、锐化/去模糊（Anime4K Deblur）、视频后处理 |
+| `opengl/glwatermark.h` | `ImageGL` | 可配置 ASCII 文字水印（位置/颜色/透明度/旋转/平铺） |
 | `opengl/glhdr2sdr.h` | `ImageGL` | `GlToneMapHdr2Sdr()` / `GlToneMapRadiance2Sdr()`：GPU HDR→SDR 离屏色调映射 |
 | `opengl/glsdr2hdr.h` | `ImageGL` | `GlSdr2HdrConvert()`：GPU SDR→HDR10（PQ10）转换 |
 
@@ -690,7 +691,41 @@ int  GlRestore(const unsigned char* src, int width, int height,
 
 `GlDeblur`（`opengl/gldeblur.h`）在源分辨率上运行 Anime4K Deblur 系列 shader（基于亮度梯度的锐化/去模糊），结构同 `GlDenoise`/`GlRestore`：`mode` 取 `GL_DEBLUR_ORIGINAL`（Sobel 梯度 + 多项式细化）或 `GL_DEBLUR_DOG`（高斯差分），`chain` 可覆盖；输入输出 RGBA8、尺寸不变，需 OpenGL 3.3，无 CPU 回退。`GlVideoPostProcess` 的 `sharpen = GL_SHARPEN_DEBLUR_DOG` 亦复用同一 shader。
 
-### 12.4 GPU HDR → SDR 色调映射
+### 12.4 GPU 文字水印
+
+`GlWatermark*`（`opengl/glwatermark.h`）在 RGBA8 图像上叠加可配置的 ASCII 文字水印，输入输出尺寸不变。它与 `GlVideoPostProcess` 独立，不占用 `GlVideoPostConfig::process`。
+
+```cpp
+typedef struct GlWatermarkConfig {
+    int struct_size;
+    int enabled;
+    const char* text;          // 单行 ASCII，Configure 内部复制
+    int font_pixel_height;     // 0 = 默认 64；否则 8..512
+    float color[3];            // RGB 0..1
+    float opacity;             // 0..1，必须大于 0
+    float center_x;            // 左上角原点，0..1
+    float center_y;
+    float height;              // 占图像高度比例，0..1，必须大于 0
+    float rotation_degrees;    // 顺时针为正
+    int tile;                  // 0/1
+    float tile_spacing;        // 平铺间距，相对文字高度
+    GlGpuBackend backend;
+    int max_texture_mb;
+    int debug_log;
+} GlWatermarkConfig;
+
+int  GlWatermarkConfigure(const GlWatermarkConfig*);
+int  GlWatermarkGetConfig(GlWatermarkConfig*);
+void GlWatermarkResetConfig();
+bool GlWatermarkIsAvailable();
+const char* GlWatermarkLastError();
+int  GlWatermark(const unsigned char* src, int width, int height,
+                 unsigned char* dst);
+```
+
+文字由库内 5×7 ASCII 点阵字库生成纹理；小写字母按大写渲染，不支持的字符显示为 `?`。水印支持中心定位、旋转、颜色、透明度和平铺。`center_x/center_y` 使用左上角原点，`height` 是图像高度比例。需要 OpenGL 3.3，无 CPU 回退；GPU 不可用或配置非法时返回 -1，原因由 `GlWatermarkLastError()` 返回。
+
+### 12.5 GPU HDR → SDR 色调映射
 
 `GlHdr2Sdr*` / `GlToneMapHdr2Sdr()`（`opengl/glhdr2sdr.h`）把 PQ/HLG 16 位样本或 Radiance 线性浮点像素离屏色调映射为 8 位 sRGB，接口与 CPU 的 `ImageHdr::ToneMapHdr2Sdr()` / `ToneMapRadiance2Sdr()` 对齐，但**不读取** `IMAGE_HDR_*` 或 `imageConfig.txt`；调用方可用 `ImageHdr::ResolveToneMapOptions()` 解析后填入配置。
 

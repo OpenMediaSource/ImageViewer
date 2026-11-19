@@ -50,11 +50,32 @@ int Filter(const std::vector<std::string>& chain,
            const unsigned char* srcRgba, int width, int height,
            unsigned char* dstRgba, int maxTextureMb);
 
+// Optional RGBA overlay used by the watermark process shader. Coordinates use
+// the top-left origin; center_y is converted to the shader's bottom-left UV
+// space internally.
+struct ProcessOverlay
+{
+    const unsigned char* overlay_rgba = nullptr;
+    int overlay_width = 0;
+    int overlay_height = 0;
+    float overlay_color[3] = { 1.0f, 1.0f, 1.0f };
+    float overlay_opacity = 1.0f;
+    float overlay_center_x = 0.5f;
+    float overlay_center_y = 0.5f;
+    float overlay_height_fraction = 0.15f;
+    float overlay_rotation_degrees = 0.0f;
+    int overlay_tile = 0;
+    float overlay_tile_spacing = 0.25f;
+};
+
 // Runs a single-pass process shader (process/*.frag) at the same size.
-// Assumes a current OpenGL 3.3+ context.
+// Assumes a current OpenGL 3.3 context. When overlay is non-null and contains
+// RGBA data, it is bound as the "watermark" sampler and the watermark uniforms
+// are set.
 int Process(const std::string& shader,
             const unsigned char* srcRgba, int width, int height,
-            unsigned char* dstRgba, int maxTextureMb);
+            unsigned char* dstRgba, int maxTextureMb,
+            const ProcessOverlay* overlay = nullptr);
 
 } // namespace Anime4KPipeline
 
