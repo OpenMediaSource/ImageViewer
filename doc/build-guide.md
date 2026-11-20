@@ -89,8 +89,9 @@ build/ImageViewTest/UnitTest/ImageViewTest
 | `glad`、`glfw` | 静态库 | OpenGL 函数加载与窗口/上下文 |
 | `raw` | 静态库 | 内置 LibRaw |
 | `gtest`、`gtest_main` | 静态库 | Google Test，仅测试使用 |
-| `webp`、`heif`、`tinytiff` | INTERFACE 库 | 转发第三方库的头文件、编译定义和构建顺序 |
-| `webp_build`、`heif_build`、`de265_build`、`aom_build`、`tinytiff_build` | ExternalProject | 两阶段静态构建，一般无需手动构建 |
+| `webp`、`heif` | INTERFACE 库 | 转发第三方库的头文件、编译定义和构建顺序 |
+| `tinytiff` | 内联静态库 | 直接编译 TinyTIFF 源码，携带头文件目录与静态宏 |
+| `webp_build`、`heif_build`、`de265_build`、`aom_build` | ExternalProject | 两阶段静态构建，一般无需手动构建 |
 
 > Makefile / Ninja 生成器可用 `cmake --build build --target help` 查看全部目标；Visual Studio 生成器请在解决方案资源管理器中查看。
 
@@ -175,7 +176,7 @@ formattrans / scale / rotate / imgproc / ImageViewLicenseTool ──> ImageView
 | libheif / libde265 / aom | ExternalProject 两阶段静态构建 | libheif 需 C++20；aom 缺少汇编器时退化为 generic |
 | LibRaw | 内联静态库 | 子模块无 CMakeLists，由 `ImageViewLib/io/CMakeLists.txt` 直接编译 |
 | giflib | 直接编译源码 | 剔除工具程序与 MSVC 不兼容的源文件 |
-| TinyTIFF | ExternalProject 两阶段静态构建 | 独立配置后导入静态库 |
+| TinyTIFF | 内联静态库 | 直接编译子模块源码，不依赖其 CMake（兼容 CMake 3.16） |
 | stb / nanosvg / Eigen | 源码或头文件引入 | 无需独立构建 |
 | Dear ImGui / GLFW / GLAD | 源码引入 | ImGui 以 OBJECT 库编入 App |
 | Google Test | 子模块独立构建 | 仅构建 gtest，关闭 gmock 与安装规则 |
@@ -201,7 +202,7 @@ Windows 的 MSVC 构建统一使用静态 CRT：
 
 - Release / RelWithDebInfo / MinSizeRel：`/MT`
 - Debug：`/MTd`
-- 顶层工程、`ImageView`、四个 CLI、测试，以及 libwebp、libde265、aom、libheif、TinyTIFF 等 ExternalProject 使用同一设置。
+- 顶层工程、`ImageView`、四个 CLI、测试，以及 libwebp、libde265、aom、libheif 等 ExternalProject 使用同一设置（内联编译的 TinyTIFF 同样使用静态 CRT）。
 - 绿色包因此不包含 `VCRUNTIME140*.dll`、`MSVCP140*.dll`、`ucrtbase.dll`，目标机也无需安装 VC++ Redistributable。
 
 如果构建目录是在旧版 `/MD` 配置下生成的，请删除后重新 configure，避免 CRT 不一致导致 `LNK2038` 或仍然依赖运行库 DLL：

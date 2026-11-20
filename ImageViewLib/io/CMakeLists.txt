@@ -14,7 +14,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # ExternalProject_Add configures each child build with a fresh CMake instance
 # that does NOT inherit the parent's toolchain: without an explicit
 # -DCMAKE_TOOLCHAIN_FILE the external libraries below (libwebp, libde265,
-# aom, libheif, TinyTIFF) would be built for the HOST architecture and fail
+# aom, libheif) would be built for the HOST architecture and fail
 # to link against the cross-compiled targets. CMAKE_SYSTEM_PROCESSOR is
 # passed alongside so children that dispatch on it (aom's SIMD paths) see the
 # cross target even if the toolchain file omits the variable.
@@ -45,10 +45,10 @@ if(CMAKE_TOOLCHAIN_FILE)
 endif()
 
 # ExternalProject children do not inherit the parent's MSVC runtime choice.
-# Match the top-level static CRT (/MT, /MTd for Debug). TinyTIFF declares
-# cmake_minimum_required(VERSION 3.10), where CMP0091 defaults to OLD and
-# would silently ignore CMAKE_MSVC_RUNTIME_LIBRARY; force the policy to NEW
-# for every child so the abstraction is honored regardless of its minimum.
+# Match the top-level static CRT (/MT, /MTd for Debug). Children may declare a
+# low cmake_minimum_required() where CMP0091 defaults to OLD and would
+# silently ignore CMAKE_MSVC_RUNTIME_LIBRARY; force the policy to NEW for
+# every child so the abstraction is honored regardless of its minimum.
 set(EP_MSVC_RUNTIME_ARGS "")
 if(MSVC)
     list(APPEND EP_MSVC_RUNTIME_ARGS
@@ -521,67 +521,82 @@ else()
     message(STATUS "GIF support: DISABLED")
 endif()
 
-# ---- TinyTIFF integration (bundled submodule, two-stage static build) ----
-# Same pattern as libwebp above: the submodule is built as a standalone
-# static library (so it does not inherit this project's /W3 /WX and no CACHE
-# FORCE options leak into the main configure), installed per-config, and
-# linked via an IMPORTED STATIC target.
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tinytiff/CMakeLists.txt")
-    include(ExternalProject)
+# ---- TinyTIFF integration (bundled submodule, inline static build) ----
+# TinyTIFF is only three C files plus headers, so compile it directly into a
+# static library here (like LibRaw/giflib) instead of configuring it as an
+# ExternalProject. Its own CMakeLists uses FILE_SET, which requires CMake
+# >= 3.23, so the ExternalProject route failed on older Linux distros
+# (e.g. Ubuntu 22.04 ships CMake 3.22) despite the project's 3.16 minimum.
+# Inline compilation also removes the install tree/imported-target plumbing.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tinytiff/src/tinytiffreader.c")
+    set(TINYTIFF_SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/tinytiff/src)
 
-    set(TINYTIFF_SOURCE_DIR  ${CMAKE_CURRENT_SOURCE_DIR}/tinytiff)
-    set(TINYTIFF_BUILD_DIR   ${CMAKE_CURRENT_BINARY_DIR}/tinytiff-build)
-    set(TINYTIFF_INSTALL_DIR ${CMAKE_CURRENT_BINARY_DIR}/tinytiff-install)
+    add_library(tinytiff STATIC
+        ${TINYTIFF_SRC_DIR}/tinytiff_ctools_internal.c
+        ${TINYTIFF_SRC_DIR}/tinytiffreader.c
+        ${TINYTIFF_SRC_DIR}/tinytiffwriter.c)
 
-    set(TINYTIFF_CMAKE_ARGS
-        -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
-        -DBUILD_SHARED_LIBS=OFF
-        # Only the library — the standalone configure IS the top-level
-        # project, so TinyTIFF's own "am I a subproject?" test will NOT
-        # disable its tests/examples for us.
-        -DTinyTIFF_BUILD_TESTS=OFF
-        # Keep the archive name stable (no _$<CONFIG> suffix) — each config
-        # installs into its own prefix anyway.
-        -DTinyTIFF_BUILD_DECORATE_LIBNAMES_WITH_BUILDTYPE=OFF)
+    # The public headers include the generated tinytiff_version.h and
+    # tinytiff_export.h, so both the source and binary dirs are on the
+    # include path. TINYTIFF_STATIC_DEFINE keeps TINYTIFF_EXPORT empty.
+    target_include_directories(tinytiff PUBLIC
+        ${TINYTIFF_SRC_DIR}
+        ${CMAKE_CURRENT_BINARY_DIR})
+    target_compile_definitions(tinytiff PUBLIC TINYTIFF_STATIC_DEFINE)
 
-    ExternalProject_Add(tinytiff_build
-        SOURCE_DIR ${TINYTIFF_SOURCE_DIR}
-        BINARY_DIR ${TINYTIFF_BUILD_DIR}
-        CMAKE_ARGS ${TINYTIFF_CMAKE_ARGS} ${EP_TOOLCHAIN_ARGS} ${EP_MSVC_RUNTIME_ARGS}
-        BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG>
-        INSTALL_COMMAND ${CMAKE_COMMAND} --install . --config $<CONFIG> --prefix ${TINYTIFF_INSTALL_DIR}/$<CONFIG>
-        BUILD_ALWAYS OFF
-    )
-    set_property(TARGET tinytiff_build PROPERTY FOLDER "third-party")
+    include(GenerateExportHeader)
+    generate_export_header(tinytiff BASE_NAME tinytiff)
 
-    # --- Stage 2: link the produced static library.
-    # TinyTIFF does not override the static-library prefix, so the artifact
-    # is TinyTIFF.lib (MSVC) / libTinyTIFF.a (MinGW) inside the per-config
-    # prefix. The archive only exists after tinytiff_build runs — the path is
-    # recorded now and the build order is enforced via the tinytiff ->
-    # tinytiff_build dependency. Consumers must define TINYTIFF_STATIC_DEFINE
-    # (normally a PUBLIC compile definition of TinyTIFF's own CMake target,
-    # carried here on the imported target) or tinytiff_export.h would
-    # decorate the API with dllimport.
-    set(TINYTIFF_ARCHIVE_NAME ${CMAKE_STATIC_LIBRARY_PREFIX}TinyTIFF${CMAKE_STATIC_LIBRARY_SUFFIX})
+    # tinytiffreader.c embeds the version string from the generated header.
+    # Use a function so the temporary PROJECT_VERSION does not leak.
+    function(_imageio_configure_tinytiff_version out_file)
+        set(PROJECT_VERSION "5.0.0.0")
+        set(TINYTIFF_COMPILETIME "")
+        set(TINYTIFF_GITVERSION "unknown")
+        configure_file("${TINYTIFF_SRC_DIR}/tinytiff_version.h.in"
+                       "${out_file}" @ONLY)
+    endfunction()
+    _imageio_configure_tinytiff_version("${CMAKE_CURRENT_BINARY_DIR}/tinytiff_version.h")
 
-    add_library(tinytiff_static STATIC IMPORTED GLOBAL)
-    foreach(_cfg Debug Release RelWithDebInfo MinSizeRel)
-        string(TOUPPER "${_cfg}" _cfgU)
-        set_target_properties(tinytiff_static PROPERTIES
-            IMPORTED_LOCATION_${_cfgU} "${TINYTIFF_INSTALL_DIR}/${_cfg}/lib/${TINYTIFF_ARCHIVE_NAME}")
+    # Probe the portable *_s helpers and 64-bit file offsets exactly like
+    # upstream. On glibc ftello64/fseeko64 are only declared when
+    # _LARGEFILE64_SOURCE is defined, so probe with it enabled and define it
+    # on the target too; otherwise files are capped at 2 GB and the header
+    # emits a #warning.
+    include(CheckSymbolExists)
+    check_symbol_exists(strcpy_s "string.h" TINYTIFF_HAVE_STRCPY_S)
+    check_symbol_exists(fopen_s "stdio.h" TINYTIFF_HAVE_FOPEN_S)
+    check_symbol_exists(fread_s "stdio.h" TINYTIFF_HAVE_FREAD_S)
+    check_symbol_exists(sprintf_s "stdio.h" TINYTIFF_HAVE_SPRINTF_S)
+    check_symbol_exists(strcat_s "string.h" TINYTIFF_HAVE_STRCAT_S)
+    check_symbol_exists(memcpy_s "string.h" TINYTIFF_HAVE_MEMCPY_S)
+    check_symbol_exists(memset_s "string.h" TINYTIFF_HAVE_MEMSET_S)
+    check_symbol_exists(strnlen_s "string.h" TINYTIFF_HAVE_STRNLEN_S)
+    check_symbol_exists(_ftelli64 "stdio.h" TINYTIFF_HAVE_FTELLI64)
+    check_symbol_exists(_fseeki64 "stdio.h" TINYTIFF_HAVE_FSEEKI64)
+    set(_tiny_saved_required_defs "${CMAKE_REQUIRED_DEFINITIONS}")
+    if(NOT WIN32)
+        set(CMAKE_REQUIRED_DEFINITIONS "-D_LARGEFILE64_SOURCE")
+    endif()
+    check_symbol_exists(ftello64 "stdio.h" TINYTIFF_HAVE_FTELLO64)
+    check_symbol_exists(fseeko64 "stdio.h" TINYTIFF_HAVE_FSEEKO64)
+    set(CMAKE_REQUIRED_DEFINITIONS "${_tiny_saved_required_defs}")
+
+    foreach(_tiny_sym
+            STRCPY_S FOPEN_S FREAD_S SPRINTF_S STRCAT_S MEMCPY_S MEMSET_S
+            STRNLEN_S FTELLI64 FSEEKI64 FTELLO64 FSEEKO64)
+        if(TINYTIFF_HAVE_${_tiny_sym})
+            target_compile_definitions(tinytiff PRIVATE HAVE_${_tiny_sym})
+        endif()
     endforeach()
-    # Any other config maps to the Release artifacts as a fallback.
-    set_target_properties(tinytiff_static PROPERTIES
-        IMPORTED_LOCATION "${TINYTIFF_INSTALL_DIR}/Release/lib/${TINYTIFF_ARCHIVE_NAME}"
-        INTERFACE_INCLUDE_DIRECTORIES ${TINYTIFF_INSTALL_DIR}/$<CONFIG>/include
-        INTERFACE_COMPILE_DEFINITIONS TINYTIFF_STATIC_DEFINE)
+    if(TINYTIFF_HAVE_FTELLO64 OR TINYTIFF_HAVE_FSEEKO64)
+        target_compile_definitions(tinytiff PRIVATE _LARGEFILE64_SOURCE)
+    endif()
 
-    # Keep the public target name `tinytiff`; the INTERFACE wrapper carries
-    # the dependency on the standalone build.
-    add_library(tinytiff INTERFACE)
-    target_link_libraries(tinytiff INTERFACE tinytiff_static)
-    add_dependencies(tinytiff tinytiff_build)
+    # Bundled third-party code is not held to the project's /WX bar.
+    if(MSVC)
+        target_compile_options(tinytiff PRIVATE /WX-)
+    endif()
 
     message(STATUS "TIFF support: ENABLED (bundled TinyTIFF, static)")
 else()
@@ -632,7 +647,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/nanosvg")
     list(FILTER SRC_FILE EXCLUDE REGEX ".*/nanosvg/.*")
 endif()
 
-# TinyTIFF is built as a standalone static library above — exclude its whole
+# TinyTIFF is compiled into its own static library above — exclude its whole
 # tree from the globbed ImageIO sources.
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tinytiff")
     list(FILTER SRC_FILE EXCLUDE REGEX ".*/tinytiff/.*")
@@ -646,8 +661,8 @@ if(NOT WIN32)
 endif()
 
 # Bundled third-party sources are not held to the project's warnings-as-errors
-# bar (their own warnings are outside our control). TinyTIFF no longer needs
-# this — it is built as a standalone static library that never sees /W3 /WX.
+# bar (their own warnings are outside our control). TinyTIFF is compiled as a
+# normal target now, so it opts out via /WX- in its own block above.
 if(MSVC AND GIFLIB_SOURCES)
     set_source_files_properties(${GIFLIB_SOURCES} PROPERTIES COMPILE_OPTIONS "/WX-")
 endif()
@@ -682,10 +697,9 @@ if(TARGET nanosvg)
 endif()
 
 if(TARGET tinytiff)
-    # The install include dir and TINYTIFF_STATIC_DEFINE come in via the
-    # tinytiff INTERFACE target (usage requirements apply to OBJECT
-    # libraries too), and linking enforces the tinytiff_build -> ImageIO
-    # build order.
+    # The TinyTIFF source/generated-header dirs and TINYTIFF_STATIC_DEFINE
+    # come in via the tinytiff target (usage requirements apply to OBJECT
+    # libraries too).
     target_link_libraries(ImageIO PRIVATE tinytiff)
 endif()
 

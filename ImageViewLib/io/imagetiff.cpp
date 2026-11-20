@@ -7,7 +7,6 @@
 #include "imagedefines.h"
 #include "imagetiff.h"
 
-#define TinyTIFF_EXPORTS
 #include "tinytiffreader.hxx"
 #include "tinytiff_tools.hxx"
 

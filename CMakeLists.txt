@@ -21,7 +21,7 @@ endif()
 # Single-config generators (MinGW Makefiles, Ninja, Unix Makefiles) leave
 # $<CONFIG> empty when CMAKE_BUILD_TYPE is unset. The bundled third-party
 # ExternalProjects install into <prefix>/$<CONFIG>, while the imported
-# webp/heif/tinytiff targets resolve to <prefix>/Release, so an empty build
+# webp/heif targets resolve to <prefix>/Release, so an empty build
 # type makes make/ninja fail with "No rule to make target
 # .../Release/lib/libwebp.a". Default to Release when no type was given.
 if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)

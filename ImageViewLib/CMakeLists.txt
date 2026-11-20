@@ -75,8 +75,8 @@ endif()
 # Same rule as webp/heif: ImageIO is an OBJECT library, so its PRIVATE link
 # dependencies do NOT flow through $<TARGET_OBJECTS:ImageIO> — a static
 # archive only records symbol references, it does not carry them. ImageView
-# must link the archive itself via the `tinytiff` INTERFACE target (which
-# also carries TINYTIFF_STATIC_DEFINE and the tinytiff_build ordering).
+# must link the archive itself via the `tinytiff` static target (which also
+# carries the include dirs and TINYTIFF_STATIC_DEFINE).
 if(TARGET tinytiff)
     target_link_libraries(ImageView PRIVATE tinytiff)
 endif()
