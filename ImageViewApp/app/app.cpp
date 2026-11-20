@@ -1130,7 +1130,7 @@ namespace Application
                 if (ImGui::MenuItem(_T("Batch Rename"), "", &isRename))
                     TrySetMode(appCtx, MODE_BATCH_RENAME);
                 if (ImGui::MenuItem(_T("Batch Watermark (Pro)"), "",
-                    &isWatermark))
+                    &isWatermark, appCtx->isPro))
                     TrySetMode(appCtx, MODE_BATCH_WATERMARK);
                 ImGui::EndMenu();
             }
