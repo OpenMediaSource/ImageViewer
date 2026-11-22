@@ -97,7 +97,8 @@ std::string ExecutableDir()
     return path.substr(0, slash);
 }
 
-bool ParsePayload(const std::string& payload, Info& out, std::string& error)
+bool ParsePayload(const std::string& payload, Info& out, std::string& error,
+                  bool checkRuntime)
 {
     out = Info{};
     out.level = Level::Basic;
@@ -142,17 +143,59 @@ bool ParsePayload(const std::string& payload, Info& out, std::string& error)
     }
     out.level = Level::Pro;
 
-    if (!out.expires.empty() && out.expires < Today()) {
-        error = "license expired on " + out.expires;
+    if (checkRuntime) {
+        if (!out.expires.empty() && out.expires < Today()) {
+            error = "license expired on " + out.expires;
+            return false;
+        }
+
+        if (!out.machine.empty()) {
+            const std::string current = CurrentMachineId();
+            if (current.empty() || current != out.machine) {
+                error = "license is bound to a different machine";
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+bool DecodeAndVerify(const std::string& code, std::string& payload,
+                     std::string& error)
+{
+    const std::string trimmed = Trim(code);
+    if (trimmed.empty()) {
+        error = "license is empty";
         return false;
     }
 
-    if (!out.machine.empty()) {
-        const std::string current = CurrentMachineId();
-        if (current.empty() || current != out.machine) {
-            error = "license is bound to a different machine";
-            return false;
-        }
+    const size_t firstDot = trimmed.find('.');
+    if (firstDot == std::string::npos || trimmed.substr(0, firstDot) != "IV1") {
+        error = "unsupported license format";
+        return false;
+    }
+    const size_t secondDot = trimmed.find('.', firstDot + 1);
+    if (secondDot == std::string::npos ||
+        trimmed.find('.', secondDot + 1) != std::string::npos) {
+        error = "malformed license code";
+        return false;
+    }
+
+    const std::string payloadText = trimmed.substr(firstDot + 1, secondDot - firstDot - 1);
+    const std::string signatureText = trimmed.substr(secondDot + 1);
+
+    std::string signature;
+    if (!EditionCrypto::Base64UrlDecode(payloadText, payload) ||
+        !EditionCrypto::Base64UrlDecode(signatureText, signature)) {
+        error = "license payload is not valid base64";
+        return false;
+    }
+
+    const std::string expected = EditionCrypto::HmacSha256(kLicenseKey, payload);
+    if (!EditionCrypto::ConstantTimeEquals(expected, signature)) {
+        error = "license signature is invalid";
+        return false;
     }
 
     return true;
@@ -192,50 +235,35 @@ std::string SignCode(const std::string& payload)
 bool VerifyCode(const std::string& code, Info& out, std::string& error)
 {
     out = Info{};
-    const std::string trimmed = Trim(code);
-    if (trimmed.empty()) {
-        error = "license is empty";
-        return false;
-    }
-
-    const size_t firstDot = trimmed.find('.');
-    if (firstDot == std::string::npos || trimmed.substr(0, firstDot) != "IV1") {
-        error = "unsupported license format";
-        return false;
-    }
-    const size_t secondDot = trimmed.find('.', firstDot + 1);
-    if (secondDot == std::string::npos ||
-        trimmed.find('.', secondDot + 1) != std::string::npos) {
-        error = "malformed license code";
-        return false;
-    }
-
-    const std::string payloadText = trimmed.substr(firstDot + 1, secondDot - firstDot - 1);
-    const std::string signatureText = trimmed.substr(secondDot + 1);
 
     std::string payload;
-    std::string signature;
-    if (!EditionCrypto::Base64UrlDecode(payloadText, payload) ||
-        !EditionCrypto::Base64UrlDecode(signatureText, signature)) {
-        error = "license payload is not valid base64";
-        return false;
-    }
-
-    const std::string expected = EditionCrypto::HmacSha256(kLicenseKey, payload);
-    if (!EditionCrypto::ConstantTimeEquals(expected, signature)) {
-        error = "license signature is invalid";
+    if (!DecodeAndVerify(code, payload, error)) {
         return false;
     }
 
     Info parsed;
-    std::string parseError;
-    if (!ParsePayload(payload, parsed, parseError)) {
-        error = parseError;
+    if (!ParsePayload(payload, parsed, error, true)) {
         out = parsed;
         return false;
     }
 
     out = parsed;
+    error.clear();
+    return true;
+}
+
+bool VerifySignature(const std::string& code, std::string& error)
+{
+    std::string payload;
+    if (!DecodeAndVerify(code, payload, error)) {
+        return false;
+    }
+
+    Info parsed;
+    if (!ParsePayload(payload, parsed, error, false)) {
+        return false;
+    }
+
     error.clear();
     return true;
 }

@@ -55,10 +55,12 @@ int main(int argc, char** argv)
     const std::string payload = Edition::Internal::BuildPayload(info);
     const std::string code = Edition::Internal::SignCode(payload);
 
-    // Self-check before printing so a bad key/config never ships silently.
-    Edition::Info verified;
+    // Self-check the signature before printing so a bad key/config never ships
+    // silently. Do not use VerifyCode here: it also checks expiry and the
+    // current machine, which would reject vendor-side codes issued for another
+    // machine or for a future/expired test date.
     std::string error;
-    if (!Edition::Internal::VerifyCode(code, verified, error)) {
+    if (!Edition::Internal::VerifySignature(code, error)) {
         std::cerr << "Internal error, generated code is invalid: " << error << "\n";
         return 1;
     }
