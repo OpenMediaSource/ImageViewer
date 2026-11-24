@@ -125,6 +125,10 @@ namespace ImGuiImage
   //   - panOffset: Current pan offset in normalized coordinates (-1.0 to 1.0).
   //   - mousePosition: Current mouse position within the image area, or NaN if
   //                    the mouse is outside the image area.
+  //   - displaySize: Actual on-screen size of the drawn image after aspect-ratio
+  //                  fitting (equals the widget size when aspect is not kept).
+  //   - mouseInsideImage: True when the mouse is over the drawn image itself,
+  //                       false over letterbox bars or outside the widget.
   struct State
   {
     // User Inputs
@@ -137,6 +141,8 @@ namespace ImGuiImage
     float zoomLevel = 1.0f;
     ImVec2 panOffset = ImVec2(0.0f, 0.0f);
     ImVec2 mousePosition = ImVec2(0.0f, 0.0f);
+    ImVec2 displaySize = ImVec2(0.0f, 0.0f);
+    bool mouseInsideImage = false;
   };
 
   // Default values for the Zoomable function parameters
@@ -269,6 +275,7 @@ namespace ImGuiImage
         displaySize.y = displaySize.x / aspectRatio;
       }
     }
+    s->displaySize = displaySize;
 
     // Center the image
     ImVec2 displayPos{
@@ -300,6 +307,9 @@ namespace ImGuiImage
         (io.MousePos.x - screenDisplayPos.x) / displaySize.x,
         (io.MousePos.y - screenDisplayPos.y) / displaySize.y,
       };
+      s->mouseInsideImage =
+        screenPoint.x >= 0.0f && screenPoint.x < 1.0f &&
+        screenPoint.y >= 0.0f && screenPoint.y < 1.0f;
       const ImVec2 imagePoint{ t1.x + screenPoint.x * s1, t1.y + screenPoint.y * s1 };
       s->mousePosition.x = std::clamp(imagePoint.x * textureSize.x, 0.0f, textureSize.x);
       s->mousePosition.y = std::clamp(imagePoint.y * textureSize.y, 0.0f, textureSize.y);
@@ -372,6 +382,7 @@ namespace ImGuiImage
     { // make mouse position invalid if the image is not hovered
       s->mousePosition.x = std::numeric_limits<float>::quiet_NaN();
       s->mousePosition.y = std::numeric_limits<float>::quiet_NaN();
+      s->mouseInsideImage = false;
     }
 
     // End child region

@@ -591,6 +591,10 @@ namespace Application
 
         appCtx->openPath = filePath;
         ImageContext* imgCtx = new ImageContext();
+        // Display every image at its native aspect ratio by default, for both
+        // landscape and portrait frames. The controls window can still turn
+        // this off to let the image fill the whole view.
+        imgCtx->zoomState.maintainAspectRatio = true;
         imgCtx->path = filePath;
         imgCtx->imageID = slot;
         imgCtx->imgWindowOpen = true;
@@ -3283,7 +3287,10 @@ namespace Application
                 // widget state (top-left origin, pixel units) instead of
                 // re-deriving UV from the display rect, which ignored zoom.
                 const ImVec2 mousePos = zoomState.mousePosition;
-                const bool mouseOnImage =
+                // mousePosition is clamped to the texture, so hovering the
+                // letterbox bars would otherwise inspect the nearest edge
+                // pixel. Require the pointer to be over the drawn image itself.
+                const bool mouseOnImage = zoomState.mouseInsideImage &&
                     mousePos.x >= 0.0f && mousePos.x <= (float)width &&
                     mousePos.y >= 0.0f && mousePos.y <= (float)height;
                 if (io.KeyShift && io.MouseDown[0] && mouseOnImage &&
@@ -3328,7 +3335,7 @@ namespace Application
                 ImGui::Separator();
                 ImGui::Text(_T("Texture Size: %zu x %zu"), width, height);
                 ImGui::SameLine();
-                ImGui::Text(_T("Display Size: %.0f x %.0f"), displaySize.x, displaySize.y);
+                ImGui::Text(_T("Display Size: %.0f x %.0f"), zoomState.displaySize.x, zoomState.displaySize.y);
                 ImGui::SameLine();
                 ImGui::Text(_T("Zoom Level: %.2f%%"), zoomState.zoomLevel * 100.0f);
                 ImGui::Separator();

@@ -37,20 +37,12 @@ int RawRead(const char* filename, Image::ImageBuffer& out)
         return IMAGE_ERROR_FILE_READ_FAILED;
     }
 
+    rawProcessor.imgdata.params.output_bps = 8;
     ret = rawProcessor.dcraw_process();
     if (ret != LIBRAW_SUCCESS) {
         LOGE("RawRead: dcraw_process failed for %s -- %s", filename, libraw_strerror(ret));
         rawProcessor.recycle();
         return IMAGE_ERROR_FILE_READ_FAILED;
-    }
-
-    const int width  = rawProcessor.imgdata.sizes.width;
-    const int height = rawProcessor.imgdata.sizes.height;
-
-    if (width <= 0 || height <= 0) {
-        LOGE("RawRead: invalid dimensions %dx%d", width, height);
-        rawProcessor.recycle();
-        return IMAGE_ERROR_INVALID_SIZE;
     }
 
     // LibRaw owns the processed RGB bitmap.  Hand it to ImageBuffer directly
@@ -69,12 +61,32 @@ int RawRead(const char* filename, Image::ImageBuffer& out)
         return IMAGE_ERROR_CONVERSION_FAILED;
     }
 
+    if (procImg->bits != 8) {
+        LOGE("RawRead: unexpected output bits=%d (expected 8)", procImg->bits);
+        LibRaw::dcraw_clear_mem(procImg);
+        rawProcessor.recycle();
+        return IMAGE_ERROR_CONVERSION_FAILED;
+    }
+
+    // Use the processed bitmap's own dimensions, not imgdata.sizes.  LibRaw
+    // swaps width/height in dcraw_make_mem_image() for 90/270-degree
+    // orientations (S.flip & 4), so sizes.width/height stay pre-rotation and
+    // would declare a transposed buffer for portrait RAW files.
+    const int width  = static_cast<int>(procImg->width);
+    const int height = static_cast<int>(procImg->height);
+    if (width <= 0 || height <= 0) {
+        LOGE("RawRead: invalid dimensions %dx%d", width, height);
+        LibRaw::dcraw_clear_mem(procImg);
+        rawProcessor.recycle();
+        return IMAGE_ERROR_INVALID_SIZE;
+    }
+
     std::shared_ptr<void> owner(procImg, [](void* p) {
         LibRaw::dcraw_clear_mem(static_cast<libraw_processed_image_t*>(p));
     });
     Image::ImageBuffer buf = Image::ImageBuffer::Wrap(
         procImg->data, static_cast<size_t>(procImg->data_size),
-        width, height, 3, 0, std::move(owner));
+        width, height, procImg->colors, 0, std::move(owner));
 
     rawProcessor.recycle();
 

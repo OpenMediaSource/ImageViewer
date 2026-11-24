@@ -676,9 +676,30 @@ TEST(ImageCore, ImReadNefDecodes)
 
     Mat m = ImRead(sourceImagePath("test_lotus.NEF"));
     ASSERT_FALSE(m.Empty());
-    EXPECT_GT(m.Cols(), 0);
-    EXPECT_GT(m.Rows(), 0);
+    // The decoded buffer metadata must match LibRaw's processed bitmap, not
+    // imgdata.sizes: dcraw_make_mem_image() swaps width/height for 90/270
+    // degree orientations, and reporting the pre-rotation sizes transposes
+    // portrait NEF files. test_lotus.NEF is a landscape 6016x4016 frame.
+    EXPECT_EQ(m.Cols(), 6016);
+    EXPECT_EQ(m.Rows(), 4016);
     EXPECT_EQ(m.Channels(), 3);
+    EXPECT_EQ(static_cast<size_t>(m.Step()),
+        static_cast<size_t>(m.Cols()) * m.Channels());
+}
+
+TEST(ImageCore, ImReadNefPortraitOrientationSwapsDimensions)
+{
+    Mat m = ImRead(sourceImagePath("RAW_NIKON_D70.NEF"));
+    ASSERT_FALSE(m.Empty());
+    // RAW_NIKON_D70.NEF stores a 3040x2014 sensor frame with Orientation=8,
+    // so LibRaw transposes the processed bitmap (S.flip & 4). The decoded Mat
+    // must therefore be portrait. Reading imgdata.sizes (pre-rotation) would
+    // produce a landscape 3039x2014 Mat and transpose the texture on upload.
+    EXPECT_EQ(m.Cols(), 2014);
+    EXPECT_EQ(m.Rows(), 3039);
+    EXPECT_EQ(m.Channels(), 3);
+    EXPECT_EQ(static_cast<size_t>(m.Step()),
+        static_cast<size_t>(m.Cols()) * m.Channels());
 }
 
 // ---------- SVG probe + read (nanosvg rasterization) ----------
