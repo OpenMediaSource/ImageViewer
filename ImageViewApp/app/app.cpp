@@ -662,6 +662,13 @@ namespace Application
 
     void HandleDropFiles(const std::vector<std::string>& paths)
     {
+        const ImVec2 mouse = ImGui::GetIO().MousePos;
+        HandleDropFiles(paths, mouse.x, mouse.y);
+    }
+
+    void HandleDropFiles(const std::vector<std::string>& paths,
+        float dropX, float dropY)
+    {
         // In Compare Mode the compare window owns drops (it has no viewer
         // windows). Directories are ignored there — panes take files only.
         if (appContext.currentMode == MODE_COMPARE)
@@ -673,7 +680,7 @@ namespace Application
                 for (const std::string& path : paths)
                     if (!IsDirectoryPath(path) && FileExists(path))
                         files.push_back(path);
-                HandleCompareDrop(&appContext, files);
+                HandleCompareDrop(&appContext, files, dropX, dropY);
             }
             // Never fall back to viewer windows while Compare Mode owns the
             // frame — they would stay hidden and leak until mode changes.

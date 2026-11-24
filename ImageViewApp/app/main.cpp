@@ -36,12 +36,18 @@ static ImVec4 ClearColorForTheme(Application::AppTheme theme)
 
 static void GlfwDropCallback(GLFWwindow* window, int count, const char** paths)
 {
-    (void)window;
+    // Capture the drop point so compare mode can route a single file to the
+    // pane under the cursor instead of relying on the previous frame's mouse.
+    double cursorX = 0.0;
+    double cursorY = 0.0;
+    if (window != nullptr)
+        glfwGetCursorPos(window, &cursorX, &cursorY);
+
     std::vector<std::string> pathList;
     pathList.reserve(count);
     for (int i = 0; i < count; i++)
         pathList.push_back(paths[i]);
-    Application::HandleDropFiles(pathList);
+    Application::HandleDropFiles(pathList, (float)cursorX, (float)cursorY);
 }
 
 int main(int, char**)

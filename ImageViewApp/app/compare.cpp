@@ -33,6 +33,7 @@
 
 #include "imGuiFileDialog/ImGuiFileDialog.h"
 #include "memoryEditor/imgui_memory_editor.h"
+#include "imGuiNotify/imgui_notify.h"
 
 #include <algorithm>
 #include <atomic>
@@ -44,6 +45,11 @@
 #include <string>
 #include <thread>
 #include <vector>
+
+#ifdef _WIN32
+#include <windows.h>
+#include <shellapi.h>
+#endif
 
 namespace Application
 {
@@ -98,6 +104,7 @@ namespace Application
         ImVec2 rectMax = ImVec2(0.0f, 0.0f);
         bool rectValid = false;             // pane was rendered at least once
         bool hexHovered = false;            // mouse is over this pane's hex area
+        bool pathFieldActive = false;       // path field has keyboard focus
         float prevScrollY = 0.0f;           // hex scroll position seen last frame
     };
 
@@ -127,6 +134,7 @@ namespace Application
         double psnr = 0.0;
         double mse = 0.0;
         bool syncScroll = true;             // keep both hex panes aligned
+        int focusPane = 0;                  // 0 = A, 1 = B (paste/copy target)
 
         bool dirty = true;                  // sources changed - re-run worker
         CompareJob* job = nullptr;          // non-null while worker runs
@@ -508,6 +516,172 @@ namespace Application
         tab.dirty = true;
     }
 
+    static void CompareNotice(const char* content, ImGuiToastType type)
+    {
+        ImGuiToast toast(type, 600);
+        toast.set_content("%s", content);
+        ImGui::InsertNotification(toast);
+    }
+
+    // ========================================================================
+    // Path clipboard helpers (copy / paste)
+    // ========================================================================
+
+    static bool IsExistingFile(const std::string& path)
+    {
+        if (path.empty() || IsDirectoryPath(path))
+            return false;
+        std::ifstream file(path.c_str(), std::ios::binary);
+        return file.good();
+    }
+
+    static std::string TrimPath(std::string text)
+    {
+        auto isSpace = [](unsigned char c) {
+            return c == ' ' || c == '\t' || c == '\r' || c == '\n';
+        };
+
+        auto trim = [&text, &isSpace]() {
+            size_t begin = 0;
+            while (begin < text.size() && isSpace((unsigned char)text[begin]))
+                ++begin;
+            size_t end = text.size();
+            while (end > begin && isSpace((unsigned char)text[end - 1]))
+                --end;
+            text = text.substr(begin, end - begin);
+        };
+
+        trim();
+        if (text.size() >= 2 &&
+            ((text.front() == '"' && text.back() == '"') ||
+             (text.front() == '\'' && text.back() == '\'')))
+        {
+            text = text.substr(1, text.size() - 2);
+            trim();
+        }
+        return text;
+    }
+
+    static void SplitClipboardLines(const char* text,
+        std::vector<std::string>& paths)
+    {
+        if (text == nullptr)
+            return;
+
+        std::string current;
+        for (const char* p = text;; ++p)
+        {
+            if (*p == '\0' || *p == '\n' || *p == '\r')
+            {
+                const std::string path = TrimPath(current);
+                if (!path.empty())
+                    paths.push_back(path);
+                current.clear();
+                if (*p == '\0')
+                    break;
+            }
+            else
+            {
+                current.push_back(*p);
+            }
+        }
+    }
+
+#ifdef _WIN32
+    static std::string WideToUtf8(const wchar_t* wide)
+    {
+        if (wide == nullptr)
+            return std::string();
+
+        const int len = WideCharToMultiByte(CP_UTF8, 0, wide, -1,
+            nullptr, 0, nullptr, nullptr);
+        if (len <= 0)
+            return std::string();
+
+        std::string utf8((size_t)len, '\0');
+        WideCharToMultiByte(CP_UTF8, 0, wide, -1, &utf8[0], len,
+            nullptr, nullptr);
+        if (!utf8.empty() && utf8.back() == '\0')
+            utf8.pop_back();
+        return utf8;
+    }
+
+    // Read file paths placed on the clipboard by Explorer (CF_HDROP).
+    static bool ReadClipboardFileList(std::vector<std::string>& paths)
+    {
+        if (!OpenClipboard(nullptr))
+            return false;
+
+        bool ok = false;
+        HANDLE handle = GetClipboardData(CF_HDROP);
+        if (handle != nullptr)
+        {
+            HDROP drop = (HDROP)handle;
+            const UINT count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+            for (UINT i = 0; i < count; ++i)
+            {
+                const UINT len = DragQueryFileW(drop, i, nullptr, 0);
+                if (len == 0)
+                    continue;
+
+                std::wstring wide((size_t)len + 1, L'\0');
+                if (DragQueryFileW(drop, i, &wide[0], len + 1) == 0)
+                    continue;
+
+                const std::string path = WideToUtf8(wide.c_str());
+                if (!path.empty())
+                    paths.push_back(path);
+            }
+            ok = !paths.empty();
+        }
+        CloseClipboard();
+        return ok;
+    }
+#endif
+
+    static void ReadClipboardPaths(std::vector<std::string>& paths)
+    {
+        paths.clear();
+#ifdef _WIN32
+        // Explorer copies files as CF_HDROP (no text), so prefer it.
+        if (ReadClipboardFileList(paths))
+            return;
+#endif
+        SplitClipboardLines(ImGui::GetClipboardText(), paths);
+    }
+
+    // Paste clipboard paths into the active tab. One path goes to target; two
+    // or more fill A and B in order.
+    static void PasteClipboardPaths(CompareContext* cmp, CompareTab& tab,
+        ComparePane* target)
+    {
+        std::vector<std::string> paths;
+        ReadClipboardPaths(paths);
+
+        std::vector<std::string> valid;
+        valid.reserve(paths.size());
+        for (const std::string& path : paths)
+            if (IsExistingFile(path))
+                valid.push_back(path);
+
+        if (valid.empty())
+        {
+            CompareNotice(_T("Clipboard has no valid file path"),
+                ImGuiToastType_Warning);
+            return;
+        }
+
+        if (valid.size() >= 2)
+        {
+            SetPaneFile(cmp, tab, tab.a, valid[0]);
+            SetPaneFile(cmp, tab, tab.b, valid[1]);
+            return;
+        }
+
+        if (target != nullptr)
+            SetPaneFile(cmp, tab, *target, valid[0]);
+    }
+
     static void RenderDialogs(CompareContext* cmp)
     {
         for (std::unique_ptr<CompareTab>& tabPtr : cmp->tabs)
@@ -561,9 +735,67 @@ namespace Application
         return p.x >= min.x && p.x < max.x && p.y >= min.y && p.y < max.y;
     }
 
-    static void RenderHexPane(const char* childId, ComparePane& pane,
-        const ImVec2& size)
+    static ComparePane* PaneUnderPoint(CompareTab& tab, float x, float y)
     {
+        const ImVec2 point(x, y);
+        if (tab.a.rectValid && RectContains(tab.a.rectMin, tab.a.rectMax, point))
+            return &tab.a;
+        if (tab.b.rectValid && RectContains(tab.b.rectMin, tab.b.rectMax, point))
+            return &tab.b;
+        return nullptr;
+    }
+
+    static ComparePane* TargetPane(CompareTab& tab)
+    {
+        const ImVec2 mouse = ImGui::GetIO().MousePos;
+        if (ComparePane* hovered = PaneUnderPoint(tab, mouse.x, mouse.y))
+            return hovered;
+        return (tab.focusPane == 1) ? &tab.b : &tab.a;
+    }
+
+    // Ctrl+C copies the target pane path; Ctrl+V loads clipboard paths into
+    // the compare panes. Works on the active tab only.
+    static void HandlePathShortcuts(CompareContext* cmp, CompareTab& tab,
+        bool aFieldActive, bool bFieldActive)
+    {
+        if (!ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows))
+            return;
+
+        // Do not steal keys from a hex byte editor. The read-only path fields
+        // may still be focused: Ctrl+V there loads a file instead of editing.
+        const ImGuiIO& io = ImGui::GetIO();
+        if (io.WantTextInput && !aFieldActive && !bFieldActive)
+            return;
+
+        if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_C))
+        {
+            ComparePane* target = TargetPane(tab);
+            if (target != nullptr && !target->path.empty())
+            {
+                ImGui::SetClipboardText(target->path.c_str());
+                CompareNotice(_T("Path copied to clipboard"),
+                    ImGuiToastType_Success);
+            }
+        }
+
+        if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_V))
+        {
+            ComparePane* target = TargetPane(tab);
+            PasteClipboardPaths(cmp, tab, target);
+            if (target == &tab.b)
+                tab.focusPane = 1;
+            else
+                tab.focusPane = 0;
+        }
+    }
+
+    static void RenderHexPane(const char* childId, ComparePane& pane,
+        const ImVec2& size, bool focused)
+    {
+        if (focused)
+            ImGui::PushStyleColor(ImGuiCol_Border,
+                ImVec4(0.30f, 0.60f, 1.00f, 1.00f));
+
         ImGui::BeginChild(childId, size, true);
 
         pane.rectMin = ImGui::GetWindowPos();
@@ -580,6 +812,10 @@ namespace Application
         {
             pane.mem.DrawContents(pane.bytes.data(), pane.bytes.size());
         }
+        else if (pane.path.empty())
+        {
+            ImGui::TextUnformatted(_T("Drop an image here"));
+        }
         else
         {
             ImGui::TextUnformatted(_T("No data"));
@@ -590,6 +826,9 @@ namespace Application
             ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
 
         ImGui::EndChild();
+
+        if (focused)
+            ImGui::PopStyleColor();
     }
 
     static void RenderBottomLine(const CompareTab& tab)
@@ -630,14 +869,40 @@ namespace Application
         }
     }
 
-    static void RenderPathField(ComparePane& pane, const char* id)
+    static void RenderPathField(CompareContext* cmp, CompareTab& tab,
+        ComparePane& pane, int paneIndex, const char* id)
     {
         ImGui::SetNextItemWidth(-FLT_MIN);
         ImGui::InputTextWithHint(id, _T("no file selected"),
             pane.pathBuf.data(), pane.pathBuf.size(),
             ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_ElideLeft);
+        pane.pathFieldActive = ImGui::IsItemActive();
+        if (pane.pathFieldActive)
+            tab.focusPane = paneIndex;
+
         if (!pane.path.empty() && ImGui::IsItemHovered() && !ImGui::IsItemActive())
-            ImGui::SetTooltip("%s", pane.path.c_str());
+            ImGui::SetTooltip("%s\n%s", pane.path.c_str(),
+                _T("Ctrl+C: Copy path / Ctrl+V: Paste path"));
+
+        const char* popupId = (paneIndex == 0) ? "##pathCtxA" : "##pathCtxB";
+        if (ImGui::BeginPopupContextItem(popupId))
+        {
+            ImGui::BeginDisabled(pane.path.empty());
+            if (ImGui::MenuItem(_T("Copy path"), "Ctrl+C"))
+            {
+                ImGui::SetClipboardText(pane.path.c_str());
+                CompareNotice(_T("Path copied to clipboard"),
+                    ImGuiToastType_Success);
+            }
+            ImGui::EndDisabled();
+
+            if (ImGui::MenuItem(_T("Paste path"), "Ctrl+V"))
+            {
+                PasteClipboardPaths(cmp, tab, &pane);
+                tab.focusPane = paneIndex;
+            }
+            ImGui::EndPopup();
+        }
     }
 
     static void RenderTab(CompareContext* cmp, CompareTab& tab)
@@ -647,6 +912,7 @@ namespace Application
         // ---- A file picker ----
         if (ImGui::Button(_T("Open A...")))
         {
+            tab.focusPane = 0;
             IGFD::FileDialogConfig config;
             config.path = ".";
             config.countSelectionMax = 1;
@@ -654,10 +920,12 @@ namespace Application
                 _T("Open Image A"), ".*", config);
         }
         ImGui::SameLine();
-        RenderPathField(tab.a, "##pathA");
+        RenderPathField(cmp, tab, tab.a, 0, "##pathA");
+        const bool aFieldActive = tab.a.pathFieldActive;
         // ---- B file picker ----
         if (ImGui::Button(_T("Open B...")))
         {
+            tab.focusPane = 1;
             IGFD::FileDialogConfig config;
             config.path = ".";
             config.countSelectionMax = 1;
@@ -665,7 +933,8 @@ namespace Application
                 _T("Open Image B"), ".*", config);
         }
         ImGui::SameLine();
-        RenderPathField(tab.b, "##pathB");
+        RenderPathField(cmp, tab, tab.b, 1, "##pathB");
+        const bool bFieldActive = tab.b.pathFieldActive;
 
         // ---- actions ----
         const bool canRun = PaneReady(tab.a) && PaneReady(tab.b);
@@ -702,9 +971,19 @@ namespace Application
         if (paneW < 1.0f)
             paneW = 1.0f;
 
-        RenderHexPane("##hexA", tab.a, ImVec2(paneW, paneH));
+        RenderHexPane("##hexA", tab.a, ImVec2(paneW, paneH),
+            tab.focusPane == 0);
         ImGui::SameLine();
-        RenderHexPane("##hexB", tab.b, ImVec2(paneW, paneH));
+        RenderHexPane("##hexB", tab.b, ImVec2(paneW, paneH),
+            tab.focusPane == 1);
+
+        if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+        {
+            if (tab.a.hexHovered)
+                tab.focusPane = 0;
+            else if (tab.b.hexHovered)
+                tab.focusPane = 1;
+        }
 
         if (tab.syncScroll && PaneHasHex(tab.a) && PaneHasHex(tab.b))
         {
@@ -727,6 +1006,8 @@ namespace Application
 
         // ---- bottom PSNR line ----
         RenderBottomLine(tab);
+
+        HandlePathShortcuts(cmp, tab, aFieldActive, bFieldActive);
 
         ImGui::PopID();
     }
@@ -900,7 +1181,7 @@ namespace Application
     // Drag-and-drop bridge
     // ========================================================================
     bool HandleCompareDrop(AppContext* appCtx,
-        const std::vector<std::string>& filePaths)
+        const std::vector<std::string>& filePaths, float dropX, float dropY)
     {
         if (appCtx == nullptr || appCtx->compareCtx == nullptr)
             return false;
@@ -920,37 +1201,34 @@ namespace Application
         if (tab == nullptr)
             return false;
 
-        // One file - the pane under the cursor. Two or more - A then B.
+        // Two or more files - A then B.
         if (files.size() >= 2)
         {
             SetPaneFile(cmp, *tab, tab->a, files[0]);
             SetPaneFile(cmp, *tab, tab->b, files[1]);
+            tab->focusPane = 1;
             return true;
         }
 
-        const ImVec2 mouse = ImGui::GetIO().MousePos;
-        ComparePane* target = &tab->a;
-
-        if (tab->a.rectValid && tab->b.rectValid)
+        // One file - the pane under the drop point. When the drop misses both
+        // hex areas, split at the midpoint between the rendered panes.
+        ComparePane* target = PaneUnderPoint(*tab, dropX, dropY);
+        if (target == nullptr)
         {
-            if (RectContains(tab->a.rectMin, tab->a.rectMax, mouse))
-                target = &tab->a;
-            else if (RectContains(tab->b.rectMin, tab->b.rectMax, mouse))
-                target = &tab->b;
+            float midX = 0.0f;
+            if (tab->a.rectValid && tab->b.rectValid)
+            {
+                midX = (tab->a.rectMax.x + tab->b.rectMin.x) * 0.5f;
+            }
             else
             {
-                const float midX = ImGui::GetMainViewport()->Pos.x +
+                midX = ImGui::GetMainViewport()->Pos.x +
                     ImGui::GetMainViewport()->Size.x * 0.5f;
-                target = (mouse.x >= midX) ? &tab->b : &tab->a;
             }
-        }
-        else
-        {
-            const float midX = ImGui::GetMainViewport()->Pos.x +
-                ImGui::GetMainViewport()->Size.x * 0.5f;
-            target = (mouse.x >= midX) ? &tab->b : &tab->a;
+            target = (dropX >= midX) ? &tab->b : &tab->a;
         }
 
+        tab->focusPane = (target == &tab->b) ? 1 : 0;
         SetPaneFile(cmp, *tab, *target, files[0]);
         return true;
     }

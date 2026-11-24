@@ -257,6 +257,12 @@ PSNR: -=PSNR: -
 PSNR: N/A (image not loaded)=PSNR: 不可用（图像未加载）
 PSNR: N/A (dimensions differ: %dx%d vs %dx%d)=PSNR: 不可用（尺寸不同: %dx%d vs %dx%d）
 PSNR: N/A (unsupported pixel depth)=PSNR: 不可用（像素位深不支持）
+Copy path=复制路径
+Paste path=粘贴路径
+Path copied to clipboard=路径已复制到剪贴板
+Clipboard has no valid file path=剪贴板中没有有效的文件路径
+Drop an image here=拖拽图片到此处
+Ctrl+C: Copy path / Ctrl+V: Paste path=Ctrl+C: 复制路径 / Ctrl+V: 粘贴路径
 
 Restore=修复
 Restore Settings=修复设置

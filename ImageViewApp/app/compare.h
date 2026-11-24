@@ -46,11 +46,12 @@ bool LoadImageFileForCompare(const std::string &path,
 
 // ---- Drag-and-drop bridge (implemented in compare.cpp) ----
 // Route dropped files to the active compare tab while Compare Mode is active.
-// A single file goes to the pane under the cursor; when two or more files are
-// dropped, the first two fill A and B. Returns true when the drop was consumed
-// by the compare window.
+// A single file goes to the pane under the drop point (dropX/dropY in window
+// coordinates); when two or more files are dropped, the first two fill A and
+// B. Returns true when the drop was consumed by the compare window.
 bool HandleCompareDrop(AppContext *appCtx,
-                       const std::vector<std::string> &filePaths);
+                       const std::vector<std::string> &filePaths,
+                       float dropX, float dropY);
 
 } // namespace Application
 

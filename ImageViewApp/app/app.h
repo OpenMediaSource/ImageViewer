@@ -124,6 +124,10 @@ namespace Application
     // Drag-and-drop and recent files
     void OpenImageFiles(const std::vector<std::string>& paths);
     void HandleDropFiles(const std::vector<std::string>& paths);
+    // Same as HandleDropFiles, but with the drop point in window coordinates.
+    // Compare mode uses it to route a single file to the pane under the cursor.
+    void HandleDropFiles(const std::vector<std::string>& paths,
+        float dropX, float dropY);
     static void OpenImageFile(AppContext* appCtx, const std::string& filePath);
     static void AddToRecentFiles(AppContext* appCtx, const std::string& filePath);
 }; //namespace
