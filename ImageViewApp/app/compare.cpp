@@ -8,14 +8,16 @@
 //   | +---------------------------+  +------------------------+  |
 //   | |  pane A: hex              |  |  pane B: hex           |  |
 //   | +---------------------------+  +------------------------+  |
-//   | PSNR: xx.xx dB (MSE x.x)   A:WxH  B:WxH                   |
+//   | PSNR: xx.xx dB (MSE x.x)  MD5 A: <hex>  MD5 B: <hex>       |
 //   +-----------------------------------------------------------+
 //
 // Each tab owns an independent A/B pair. Both panes show the file's raw bytes
 // in a read-only hex editor, so unknown/raw files can always be compared.
 // No image preview or GL texture is used. When both files can be probed and
 // decoded, PSNR is computed from the normalized 8-bit RGBA buffers on the
-// worker thread; decode failure does not hide the hex view.
+// worker thread; decode failure does not hide the hex view. The raw file MD5
+// (bytes on disk) is always reported per pane so byte-identical files are
+// easy to spot.
 //
 // Heavy work runs off the UI thread. The UI thread only pumps jobs, applies
 // finished results and draws the hex editors.
@@ -65,6 +67,7 @@ namespace Application
         std::string error;                  // file read failure description
 
         std::vector<unsigned char> bytes;   // raw file bytes (hex view)
+        std::string md5;                    // MD5 of the raw file bytes
         Image::Mat rgba;                    // decoded RGBA (PSNR, optional)
         int width = 0;
         int height = 0;
@@ -93,6 +96,7 @@ namespace Application
         std::string error;                  // file read failure ("" = ok)
         bool fileLoaded = false;            // raw bytes available
         std::vector<unsigned char> bytes;   // raw file bytes (hex view)
+        std::string md5;                    // MD5 of the raw file bytes
         Image::Mat rgba;                    // decoded RGBA (PSNR, optional)
         int width = 0;
         int height = 0;
@@ -278,6 +282,7 @@ namespace Application
     {
         p.fileLoaded = false;
         p.bytes.clear();
+        p.md5.clear();
         p.rgba = Image::Mat();
         p.error.clear();
         p.width = 0;
@@ -364,6 +369,11 @@ namespace Application
         }
         p.fileLoaded = true;
 
+        // MD5 covers the raw bytes as stored on disk (what the hex view shows),
+        // so two panes with the same digest are byte-for-byte identical.
+        p.md5 = ImageUtils::GetImageMD5(
+            p.bytes.empty() ? nullptr : p.bytes.data(), p.bytes.size());
+
         if (cancel.load())
             return;
 
@@ -398,6 +408,7 @@ namespace Application
             job->a.fileLoaded = tab.a.fileLoaded;
             job->a.error = tab.a.error;
             job->a.bytes = tab.a.bytes;
+            job->a.md5 = tab.a.md5;
             job->a.rgba = tab.a.rgba;
             job->a.width = tab.a.width;
             job->a.height = tab.a.height;
@@ -408,6 +419,7 @@ namespace Application
             job->b.fileLoaded = tab.b.fileLoaded;
             job->b.error = tab.b.error;
             job->b.bytes = tab.b.bytes;
+            job->b.md5 = tab.b.md5;
             job->b.rgba = tab.b.rgba;
             job->b.width = tab.b.width;
             job->b.height = tab.b.height;
@@ -457,6 +469,7 @@ namespace Application
     {
         pane.fileLoaded = job.fileLoaded;
         pane.bytes = std::move(job.bytes);
+        pane.md5 = std::move(job.md5);
         pane.rgba = job.rgba;
         pane.width = job.width;
         pane.height = job.height;
@@ -833,40 +846,65 @@ namespace Application
 
     static void RenderBottomLine(const CompareTab& tab)
     {
-        const ImVec4 colWarn(0.90f, 0.75f, 0.20f, 1.0f);
-
         ImGui::Separator();
         if (tab.job != nullptr)
         {
-            ImGui::TextUnformatted(_T("PSNR: computing..."));
+            ImGui::Text("%s   %s",
+                _T("PSNR: computing..."), _T("MD5: computing..."));
             return;
         }
         if (!tab.valid)
         {
-            ImGui::TextUnformatted(_T("PSNR: -"));
+            ImGui::Text("%s   %s", _T("PSNR: -"), _T("MD5: -"));
             return;
         }
+
+        // Everything is kept on a single line: PSNR/MSE status followed by
+        // the raw-byte MD5 of A and B.
+        std::string line;
+        char psnrBuf[256];
         if (tab.psnrValid)
         {
-            ImGui::Text("PSNR: %.2f dB  (MSE %.6g)   A:%dx%d  B:%dx%d",
+            std::snprintf(psnrBuf, sizeof(psnrBuf),
+                "PSNR: %.2f dB  (MSE %.6g)   A:%dx%d  B:%dx%d",
                 tab.psnr, tab.mse, tab.a.width, tab.a.height,
                 tab.b.width, tab.b.height);
-            return;
         }
-        if (tab.a.rgba.Empty() || tab.b.rgba.Empty())
+        else if (tab.a.rgba.Empty() || tab.b.rgba.Empty())
         {
-            ImGui::TextUnformatted(_T("PSNR: N/A (image could not be decoded; hex comparison is still available)"));
+            std::snprintf(psnrBuf, sizeof(psnrBuf), "%s",
+                _T("PSNR: N/A (image could not be decoded; hex comparison is still available)"));
         }
         else if (!tab.sizeMatch)
         {
-            ImGui::TextColored(colWarn,
+            std::snprintf(psnrBuf, sizeof(psnrBuf),
                 _T("PSNR: N/A (dimensions differ: %dx%d vs %dx%d)"),
                 tab.a.width, tab.a.height, tab.b.width, tab.b.height);
         }
         else
         {
-            ImGui::TextUnformatted(_T("PSNR: N/A (unsupported pixel depth)"));
+            std::snprintf(psnrBuf, sizeof(psnrBuf), "%s",
+                _T("PSNR: N/A (unsupported pixel depth)"));
         }
+        line = psnrBuf;
+
+        line += "   ";
+        line += _T("MD5 A:");
+        line += ' ';
+        if (tab.a.md5.empty())
+            line += _T("N/A");
+        else
+            line += tab.a.md5;
+
+        line += "   ";
+        line += _T("MD5 B:");
+        line += ' ';
+        if (tab.b.md5.empty())
+            line += _T("N/A");
+        else
+            line += tab.b.md5;
+
+        ImGui::TextUnformatted(line.c_str());
     }
 
     static void RenderPathField(CompareContext* cmp, CompareTab& tab,
@@ -960,7 +998,7 @@ namespace Application
         ImGui::TextUnformatted(tab.valid ? _T("Results below")
             : _T("Select two images to compare"));
 
-        // ---- two hex panes (bottom line reserved) ----
+        // ---- two hex panes (reserve the single PSNR/MD5 bottom line) ----
         const float bottomH = ImGui::GetTextLineHeightWithSpacing() +
             ImGui::GetStyle().ItemSpacing.y;
         const ImVec2 avail = ImGui::GetContentRegionAvail();

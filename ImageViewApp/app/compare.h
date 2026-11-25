@@ -6,8 +6,9 @@
 // Each tab owns two panes (left = A, right = B). A pane loads its own file
 // via a file picker (or drag-and-drop) and shows the raw file bytes in a
 // read-only hex editor; no image preview is rendered. Tabs can be added and
-// closed independently. When the file can also be probed and decoded, the
-// bottom line reports the PSNR between the two decoded RGBA buffers;
+// closed independently. The bottom area reports the MD5 of each file's raw
+// bytes (always available once the file loads) plus, when the file can also
+// be probed and decoded, the PSNR between the two decoded RGBA buffers;
 // otherwise the hex view still works and PSNR shows N/A.
 //
 // Only existing ImageViewLib interfaces are used (CalcPSNR, Mat access);

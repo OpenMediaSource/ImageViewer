@@ -399,7 +399,7 @@ MSVC 构建使用静态 CRT，目标机无需安装 VC++ Redistributable。
 - 只拖入一个文件时，文件会填入鼠标所在的一侧；鼠标不在任一侧时，按左/右半区判断。
 - 对比模式只接受文件，不接受目录。
 
-### 5.4 十六进制视图与 PSNR/MSE
+### 5.4 十六进制视图与 PSNR/MSE/MD5
 
 对比模式的主体是左右并排的十六进制视图：
 
@@ -415,6 +415,9 @@ MSVC 构建使用静态 CRT，目标机无需安装 VC++ Redistributable。
   - 图像无法解码（仍可查看十六进制）；
   - 两张图尺寸不同；
   - 像素位深不受支持。
+- 上述 PSNR 信息与 `MD5 A: <32位十六进制>`、`MD5 B: <32位十六进制>` 全部显示在同一行；文件读取失败时显示 `MD5: N/A`。
+
+MD5 基于磁盘上的原始文件字节，因此可以直接判断两个文件是否完全一致，即使图像无法解码也不影响 MD5 显示。
 
 ![对比模式与 PSNR/MSE 结果](../resource/res/image-compare.JPG)
 
@@ -1272,7 +1275,7 @@ Operation
 | `main-window.JPG` | 主界面与工作区布局 | 3. 界面总览 |
 | `image-window.JPG` | 图像窗口与窗口菜单 | 4.3 图像窗口 |
 | `image-fmttrans.JPG` | 单张图像格式转换 | 4.6 单张图像格式转换 |
-| `image-compare.JPG` | 对比模式与 PSNR/MSE 结果 | 5.4 十六进制视图与 PSNR/MSE |
+| `image-compare.JPG` | 对比模式与 PSNR/MSE/MD5 结果 | 5.4 十六进制视图与 PSNR/MSE/MD5 |
 | `image-batch-fmttrans.JPG` | 批量格式转换面板与结果 | 6. 批量格式转换 |
 | `image-batch-scale.JPG` | 批量缩放面板与结果 | 7. 批量缩放 |
 | `image-superres.JPG` | 超分面板 | 8. 超分模式 |

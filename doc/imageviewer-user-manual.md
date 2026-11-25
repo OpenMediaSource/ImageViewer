@@ -256,7 +256,7 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 
 1. 打开 `Mode > Compare Mode`。
 2. 点击 `Open A...` 选择左侧文件，点击 `Open B...` 选择右侧文件。
-3. 两个文件都加载后，底部显示 PSNR 和 MSE。
+3. 两个文件都加载后，底部显示 PSNR、MSE 以及两个文件的 MD5。
 4. 点击 `Recompute` 重新计算。
 5. 勾选 `Sync scroll` 后，两侧十六进制视图会同步滚动。
 6. 点击标签栏右侧的 `+` 新建一个对比标签页；点击标签上的关闭按钮关闭该标签页。
@@ -274,6 +274,13 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 - 无法解码时显示 `PSNR: N/A (image could not be decoded; hex comparison is still available)`。
 - 像素位深不受支持时显示 `PSNR: N/A (unsupported pixel depth)`。
 - 计算过程中显示 `PSNR: computing...`。
+
+### 5.4 MD5 显示规则
+
+- PSNR 信息与 `MD5 A: <32位十六进制>`、`MD5 B: <32位十六进制>` 全部显示在同一行。
+- MD5 基于磁盘上的原始文件字节，与十六进制视图一致。
+- 文件读取失败时对应位置显示 `MD5: N/A`。
+- MD5 不依赖图像解码，因此即使 PSNR 不可用，MD5 仍会显示。
 
 即使 PSNR 不可用，十六进制对比仍然可用。
 
