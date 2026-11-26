@@ -45,6 +45,17 @@ bool LoadImageFileForCompare(const std::string &path,
                              Image::Mat *outDisplay, Image::Mat *outOri,
                              int *outFormat, std::string *outError);
 
+// Decode a compare pane using explicit native-format settings (raw pixel
+// formats such as YUV/RGB/GRAY/BAYER dumps, whose dimensions and format cannot
+// be derived from the file). No probing is done; the caller supplies the
+// width/height/format and the file size (used for the loader's size check;
+// pass 0 to skip it). Same output-pointer semantics as the auto-probe overload.
+bool LoadImageFileForCompare(const std::string &path,
+                             int width, int height, int format,
+                             unsigned long fileSize,
+                             Image::Mat *outDisplay, Image::Mat *outOri,
+                             int *outFormat, std::string *outError);
+
 // ---- Drag-and-drop bridge (implemented in compare.cpp) ----
 // Route dropped files to the active compare tab while Compare Mode is active.
 // A single file goes to the pane under the drop point (dropX/dropY in window

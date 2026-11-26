@@ -20,10 +20,11 @@
 //   - Image: the left pane shows the original reference image (A); the right
 //            pane shows the compared image (B) or, when toggled, the absolute
 //            per-channel difference |A-B| (RGB, alpha forced opaque). The
-//            difference requires two same-size, decodable images. The image
-//            view only supports normal (file) image formats; native/raw pixel
-//            formats (YUV/RGB/GRAY/BAYER dumps) are not decoded there and are
-//            meant to be compared with the Hex view instead.
+//            difference requires two same-size, decodable images. Normal (file)
+//            image formats decode automatically; native/raw pixel formats
+//            (YUV/RGB/GRAY/BAYER dumps) expose inline width/height/format
+//            controls on the file-input row so they can be decoded and
+//            compared too.
 // When both files can be probed and decoded, PSNR plus the difference
 // statistics (MaxDiff/MeanDiff) are computed from the normalized 8-bit RGBA
 // buffers on the worker thread; decode failure does not hide the hex view.
@@ -44,6 +45,7 @@
 #include "imageutils.h"
 #include "imageeval.h"
 #include "image_gl.h"
+#include "format_scope.h"
 
 #include "zoomableImage/imgui_zoomable_image.h"
 
@@ -85,9 +87,15 @@ namespace Application
         Image::Mat rgba;                    // decoded RGBA (PSNR, optional)
         int width = 0;
         int height = 0;
-        // True when the file is a native/raw pixel format (YUV/RGB/GRAY/BAYER
-        // dump) that the image view does not support; the Hex view still works.
-        bool imageUnsupported = false;
+
+        // Native/raw pixel format settings (snapshot from the pane). When
+        // nativeFormat is true the worker decodes with these manual values.
+        bool nativeFormat = false;
+        int manualWidth = 0;
+        int manualHeight = 0;
+        int manualFormat = Format::IMAGE_FORMAT_NV12;
+        unsigned long fileSize = 0;
+        std::string imageNotice;            // image-view message on failure/wait
     };
 
     struct CompareJob
@@ -123,7 +131,19 @@ namespace Application
         Image::Mat rgba;                    // decoded RGBA (PSNR, optional)
         int width = 0;
         int height = 0;
-        bool imageUnsupported = false;      // native/raw format: no image view
+
+        // ---- native/raw pixel format settings (manual decode) ----
+        bool nativeFormat = false;          // needs manual width/height/format
+        int probedFormat = Format::IMAGE_FORMAT_NONE;
+        unsigned long fileSize = 0;
+        int manualWidth = 0;
+        int manualHeight = 0;
+        int manualFormat = Format::IMAGE_FORMAT_NV12;
+        int formatScope = FORMAT_SCOPE_YUV; // format picker family filter
+        bool manualValid = false;           // size check passed
+        std::string imageNotice;            // image-view message (wait/error)
+        bool imageStale = false;            // decoded result must be recomputed
+
         std::vector<char> pathBuf{ '\0' };  // read-only path field storage
 
         MemoryEditor mem;                   // independent read-only hex editor
@@ -416,6 +436,8 @@ namespace Application
 
     static void ClearPaneResult(ComparePane& p)
     {
+        // Clears the decoded/loaded result but preserves the native-format
+        // manual settings so Recompute can reuse them for the same file.
         GLTexture::Delete(p.textureId);
         p.fileLoaded = false;
         p.bytes.clear();
@@ -424,7 +446,23 @@ namespace Application
         p.error.clear();
         p.width = 0;
         p.height = 0;
-        p.imageUnsupported = false;
+        p.imageNotice.clear();
+        p.imageStale = false;
+    }
+
+    // Reset the manual native-format settings (used when a new file is picked).
+    static void ResetPaneManualSettings(ComparePane& p)
+    {
+        p.nativeFormat = false;
+        p.probedFormat = Format::IMAGE_FORMAT_NONE;
+        p.fileSize = 0;
+        p.manualWidth = 0;
+        p.manualHeight = 0;
+        p.manualFormat = Format::IMAGE_FORMAT_NV12;
+        p.formatScope = FORMAT_SCOPE_YUV;
+        p.manualValid = false;
+        p.imageNotice.clear();
+        p.imageStale = false;
     }
 
     static void ClearTabResult(CompareTab& tab)
@@ -495,6 +533,10 @@ namespace Application
         }
     }
 
+    // Native-format size check (defined after the loading helpers below).
+    static bool ValidateNativeSize(int w, int h, int format,
+        unsigned long fileSize, unsigned int* outExpected);
+
     static void LoadPaneJob(PaneJob& p, const std::atomic<bool>& cancel)
     {
         if (p.reuse || p.path.empty() || cancel.load())
@@ -520,26 +562,50 @@ namespace Application
         if (cancel.load())
             return;
 
-        // Image comparison (view/PSNR/diff) only supports normal (file) image
-        // formats. Native/raw pixel formats (YUV/RGB/GRAY/BAYER dumps) are
-        // recognized from their extension but are not decoded here; their raw
-        // bytes are still compared in the Hex view.
-        int probeW = 0, probeH = 0, probeCh = 0;
-        int probeFormat = Format::IMAGE_FORMAT_NONE;
-        unsigned long probeSize = 0;
-        const bool probed = (Image::ImProbe(p.path, probeW, probeH, probeCh,
-            probeFormat, probeSize) == 0);
-        if (!probed || !Format::IsNormalFormat(probeFormat))
+        // Image comparison (view/PSNR/diff) needs decoded RGBA. Normal file
+        // formats are decoded automatically; native/raw pixel formats use the
+        // pane's manual width/height/format (set in the image view).
+        if (p.nativeFormat)
         {
-            p.imageUnsupported = true;
+            unsigned int expected = 0;
+            if (!ValidateNativeSize(p.manualWidth, p.manualHeight,
+                    p.manualFormat, p.fileSize, &expected))
+            {
+                p.imageNotice = _T(
+                    "Set width/height/format to view this native format.");
+                return;
+            }
+
+            Image::Mat display;
+            std::string loadError;
+            if (!LoadImageFileForCompare(p.path, p.manualWidth, p.manualHeight,
+                    p.manualFormat, p.fileSize, &display, NULL, NULL,
+                    &loadError))
+            {
+                p.imageNotice = loadError.empty()
+                    ? std::string(_T("Load failed")) : loadError;
+                return;
+            }
+
+            p.rgba = ToRgbaMat(display);
+            if (p.rgba.Empty())
+            {
+                p.imageNotice = _T("Decoded image is not displayable.");
+                return;
+            }
+            p.width = p.rgba.Cols();
+            p.height = p.rgba.Rows();
             return;
         }
 
-        // PSNR is optional: only when the file probes/decodes successfully.
+        // Normal (file) format: auto-decode as before.
         Image::Mat display;
         std::string loadError;
         if (!LoadImageFileForCompare(p.path, &display, NULL, NULL, &loadError))
+        {
+            p.imageNotice = loadError;
             return;
+        }
 
         p.rgba = ToRgbaMat(display);
         if (!p.rgba.Empty())
@@ -557,10 +623,23 @@ namespace Application
         job->a.path = tab.a.path;
         job->b.path = tab.b.path;
 
-        // Reuse a pane whose cached result is still valid. Its normalized RGBA
-        // and original-format buffer are already in memory, so only the pane
-        // whose path changed is decoded again. Failed loads are cached too.
-        if (HasPaneResult(tab.a))
+        // Always snapshot the native-format manual settings so the worker can
+        // decode a stale pane with the user's latest values.
+        job->a.nativeFormat = tab.a.nativeFormat;
+        job->a.manualWidth = tab.a.manualWidth;
+        job->a.manualHeight = tab.a.manualHeight;
+        job->a.manualFormat = tab.a.manualFormat;
+        job->a.fileSize = tab.a.fileSize;
+        job->b.nativeFormat = tab.b.nativeFormat;
+        job->b.manualWidth = tab.b.manualWidth;
+        job->b.manualHeight = tab.b.manualHeight;
+        job->b.manualFormat = tab.b.manualFormat;
+        job->b.fileSize = tab.b.fileSize;
+
+        // Reuse a pane whose cached result is still valid and has not been
+        // marked stale by a native-format settings change. Its normalized RGBA
+        // is already in memory, so only the changed pane is decoded again.
+        if (HasPaneResult(tab.a) && !tab.a.imageStale)
         {
             job->a.reuse = true;
             job->a.fileLoaded = tab.a.fileLoaded;
@@ -570,9 +649,9 @@ namespace Application
             job->a.rgba = tab.a.rgba;
             job->a.width = tab.a.width;
             job->a.height = tab.a.height;
-            job->a.imageUnsupported = tab.a.imageUnsupported;
+            job->a.imageNotice = tab.a.imageNotice;
         }
-        if (HasPaneResult(tab.b))
+        if (HasPaneResult(tab.b) && !tab.b.imageStale)
         {
             job->b.reuse = true;
             job->b.fileLoaded = tab.b.fileLoaded;
@@ -582,7 +661,7 @@ namespace Application
             job->b.rgba = tab.b.rgba;
             job->b.width = tab.b.width;
             job->b.height = tab.b.height;
-            job->b.imageUnsupported = tab.b.imageUnsupported;
+            job->b.imageNotice = tab.b.imageNotice;
         }
 
         tab.job = job;
@@ -640,7 +719,8 @@ namespace Application
         pane.width = job.width;
         pane.height = job.height;
         pane.error = job.error;
-        pane.imageUnsupported = job.imageUnsupported;
+        pane.imageNotice = std::move(job.imageNotice);
+        pane.imageStale = false;
     }
 
     static void ReapJob(CompareContext* cmp, CompareTab& tab)
@@ -691,6 +771,50 @@ namespace Application
         pane.pathBuf.assign(path.c_str(), path.c_str() + path.size() + 1);
     }
 
+    // Native-format size check: expected byte count for w*h*format vs the file
+    // size (0 = unknown, skip the check). Reports the expected size.
+    static bool ValidateNativeSize(int w, int h, int format,
+        unsigned long fileSize, unsigned int* outExpected)
+    {
+        const unsigned int expected = (w > 0 && h > 0)
+            ? Format::CalculateImageSize((unsigned int)w, (unsigned int)h, format)
+            : 0u;
+        if (outExpected != nullptr)
+            *outExpected = expected;
+        if (w <= 0 || h <= 0 || expected == 0)
+            return false;
+        return fileSize == 0 || (unsigned long)expected == fileSize;
+    }
+
+    // Probe the pane's file to decide normal vs native format and seed the
+    // manual width/height/format controls for native formats.
+    static void InitPaneFormatSettings(ComparePane& pane)
+    {
+        int w = 0, h = 0, ch = 0;
+        int fmt = Format::IMAGE_FORMAT_NONE;
+        unsigned long sz = 0;
+        const bool probed =
+            (Image::ImProbe(pane.path, w, h, ch, fmt, sz) == 0);
+        pane.fileSize = sz;
+        pane.probedFormat = probed ? fmt : Format::IMAGE_FORMAT_NONE;
+
+        if (probed && Format::IsNormalFormat(fmt))
+        {
+            pane.nativeFormat = false;
+            return;
+        }
+
+        pane.nativeFormat = true;
+        pane.manualFormat = (probed && !Format::IsNormalFormat(fmt))
+            ? fmt : Format::IMAGE_FORMAT_NV12;
+        pane.manualWidth = 0;
+        pane.manualHeight = 0;
+        pane.formatScope = FormatScopeForFormat(pane.manualFormat);
+        pane.manualValid = false;
+        pane.imageNotice = _T(
+            "Set width/height/format to view this native format.");
+    }
+
     // Assign a file to a pane and invalidate any cached result.
     static void SetPaneFile(CompareContext* cmp, CompareTab& tab,
         ComparePane& pane, const std::string& path)
@@ -698,7 +822,50 @@ namespace Application
         CancelJob(cmp, tab, false);  // park: do not block on the old decode
         SetPanePath(pane, path);
         ClearPaneResult(pane);
+        ResetPaneManualSettings(pane);
+        if (!path.empty())
+            InitPaneFormatSettings(pane);
         ClearTabResult(tab);
+        tab.dirty = true;
+    }
+
+    // Re-decode a native-format pane after its manual width/height/format
+    // changed. Preserves the raw bytes path (worker re-reads them) but drops
+    // the stale decoded image so the new settings take effect.
+    static void ApplyNativeSettings(CompareContext* cmp, CompareTab& tab,
+        ComparePane& pane)
+    {
+        unsigned int expected = 0;
+        pane.manualValid = ValidateNativeSize(pane.manualWidth, pane.manualHeight,
+            pane.manualFormat, pane.fileSize, &expected);
+
+        CancelJob(cmp, tab, false);
+        ClearPaneResult(pane);   // keeps manual fields, clears decoded result
+
+        if (!pane.manualValid)
+        {
+            if (pane.manualWidth <= 0 || pane.manualHeight <= 0)
+            {
+                pane.imageNotice = _T(
+                    "Set width/height/format to view this native format.");
+            }
+            else if (expected == 0)
+            {
+                pane.imageNotice = _T(
+                    "Unsupported size for the selected format.");
+            }
+            else
+            {
+                char buf[160];
+                std::snprintf(buf, sizeof(buf),
+                    "Size mismatch: expected %u bytes, file %lu bytes",
+                    expected, pane.fileSize);
+                pane.imageNotice = buf;
+            }
+        }
+
+        ClearTabResult(tab);
+        pane.imageStale = true;
         tab.dirty = true;
     }
 
@@ -1061,11 +1228,13 @@ namespace Application
         {
             ImGui::TextUnformatted(_T("Drop an image here"));
         }
-        else if (pane.imageUnsupported)
+        else if (pane.nativeFormat)
         {
-            ImGui::TextWrapped(_T("Image view only supports normal image formats. "
-                "Native/raw pixel formats and unrecognized files are not shown "
-                "here -- use the Hex view to compare this file."));
+            if (!pane.imageNotice.empty())
+                ImGui::TextWrapped("%s", pane.imageNotice.c_str());
+            else
+                ImGui::TextWrapped(_T("Set width/height/format to view this "
+                    "native format."));
         }
         else
         {
@@ -1155,9 +1324,10 @@ namespace Application
     }
 
     static void RenderPathField(CompareContext* cmp, CompareTab& tab,
-        ComparePane& pane, int paneIndex, const char* id)
+        ComparePane& pane, int paneIndex, const char* id,
+        float width = -FLT_MIN)
     {
-        ImGui::SetNextItemWidth(-FLT_MIN);
+        ImGui::SetNextItemWidth(width);
         ImGui::InputTextWithHint(id, _T("no file selected"),
             pane.pathBuf.data(), pane.pathBuf.size(),
             ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_ElideLeft);
@@ -1190,11 +1360,126 @@ namespace Application
         }
     }
 
+    // Approximate width reserved on the right of a pane's path field for the
+    // native-format settings controls (width/height/scope/format + status).
+    static float NativeSettingsReserve()
+    {
+        const ImGuiStyle& st = ImGui::GetStyle();
+        return 70.0f + 70.0f + 80.0f + 140.0f + 130.0f
+            + st.ItemSpacing.x * 6.0f;
+    }
+
+    // Inline width/height/scope/format controls for a native-format pane. The
+    // caller places the cursor on the same line (SameLine before) right after
+    // the path field. Any edit re-decodes the pane immediately.
+    static void RenderNativeSettings(CompareContext* cmp, CompareTab& tab,
+        ComparePane& pane, int paneIndex)
+    {
+        ImGui::PushID(paneIndex);
+
+        static std::vector<int> s_nativeFormats;
+        if (s_nativeFormats.empty())
+        {
+            const std::vector<int> all = Format::QueryReadableFormats();
+            s_nativeFormats.reserve(all.size());
+            for (int f : all)
+                if (!Format::IsNormalFormat(f))
+                    s_nativeFormats.push_back(f);
+        }
+
+        bool changed = false;
+
+        ImGui::SetNextItemWidth(70.0f);
+        ImGui::InputInt("##nativeW", &pane.manualWidth, 0);
+        if (ImGui::IsItemDeactivatedAfterEdit())
+        {
+            if (pane.manualWidth < 0) pane.manualWidth = 0;
+            changed = true;
+        }
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", _T("Width"));
+        ImGui::SameLine();
+
+        ImGui::SetNextItemWidth(70.0f);
+        ImGui::InputInt("##nativeH", &pane.manualHeight, 0);
+        if (ImGui::IsItemDeactivatedAfterEdit())
+        {
+            if (pane.manualHeight < 0) pane.manualHeight = 0;
+            changed = true;
+        }
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", _T("Height"));
+        ImGui::SameLine();
+
+        RenderFormatScopeCombo("##nativeScope", &pane.formatScope,
+            s_nativeFormats, pane.manualFormat, 80.0f);
+        ImGui::SameLine();
+
+        const std::vector<int> items = BuildScopeFormatList(s_nativeFormats,
+            pane.formatScope, pane.manualFormat);
+        const std::string preview = Format::MapFormatToString(pane.manualFormat);
+        ImGui::SetNextItemWidth(140.0f);
+        if (ImGui::BeginCombo("##nativeFmt", preview.c_str()))
+        {
+            for (int f : items)
+            {
+                const bool selected = (f == pane.manualFormat);
+                const std::string name = Format::MapFormatToString(f);
+                if (ImGui::Selectable(name.c_str(), selected))
+                {
+                    pane.manualFormat = f;
+                    pane.formatScope = FormatScopeForFormat(f);
+                    changed = true;
+                }
+                if (selected)
+                    ImGui::SetItemDefaultFocus();
+            }
+            ImGui::EndCombo();
+        }
+
+        // ---- validation status ----
+        ImGui::SameLine();
+        unsigned int expected = 0;
+        const bool valid = ValidateNativeSize(pane.manualWidth, pane.manualHeight,
+            pane.manualFormat, pane.fileSize, &expected);
+        if (valid)
+        {
+            ImGui::TextColored(ImVec4(0.40f, 0.85f, 0.40f, 1.0f), "%s",
+                _T("OK"));
+        }
+        else if (pane.manualWidth <= 0 || pane.manualHeight <= 0)
+        {
+            ImGui::TextColored(ImVec4(0.95f, 0.80f, 0.30f, 1.0f), "%s",
+                _T("set W/H"));
+        }
+        else if (expected == 0)
+        {
+            ImGui::TextColored(ImVec4(0.90f, 0.35f, 0.30f, 1.0f), "%s",
+                _T("bad size"));
+        }
+        else
+        {
+            ImGui::TextColored(ImVec4(0.90f, 0.35f, 0.30f, 1.0f), "%s",
+                _T("size mismatch"));
+        }
+        if (ImGui::IsItemHovered() && !valid)
+        {
+            ImGui::SetTooltip(
+                _T("Expected %u bytes for %dx%d, file is %lu bytes"),
+                expected, pane.manualWidth, pane.manualHeight, pane.fileSize);
+        }
+
+        if (changed)
+            ApplyNativeSettings(cmp, tab, pane);
+
+        ImGui::PopID();
+    }
+
     static void RenderTab(CompareContext* cmp, CompareTab& tab)
     {
         ImGui::PushID((int)tab.id);
 
-        // ---- A file picker ----
+        // ---- A file picker row (native settings share the same line) ----
         if (ImGui::Button(_T("Open A...")))
         {
             tab.focusPane = 0;
@@ -1205,9 +1490,15 @@ namespace Application
                 _T("Open Image A"), ".*", config);
         }
         ImGui::SameLine();
-        RenderPathField(cmp, tab, tab.a, 0, "##pathA");
+        const bool aShowNative =
+            (tab.viewMode == CompareTab::VIEW_IMAGE) && tab.a.nativeFormat;
+        RenderPathField(cmp, tab, tab.a, 0, "##pathA",
+            aShowNative ? -NativeSettingsReserve() : -FLT_MIN);
+        if (aShowNative)
+            RenderNativeSettings(cmp, tab, tab.a, 0);
         const bool aFieldActive = tab.a.pathFieldActive;
-        // ---- B file picker ----
+
+        // ---- B file picker row (native settings share the same line) ----
         if (ImGui::Button(_T("Open B...")))
         {
             tab.focusPane = 1;
@@ -1218,7 +1509,12 @@ namespace Application
                 _T("Open Image B"), ".*", config);
         }
         ImGui::SameLine();
-        RenderPathField(cmp, tab, tab.b, 1, "##pathB");
+        const bool bShowNative =
+            (tab.viewMode == CompareTab::VIEW_IMAGE) && tab.b.nativeFormat;
+        RenderPathField(cmp, tab, tab.b, 1, "##pathB",
+            bShowNative ? -NativeSettingsReserve() : -FLT_MIN);
+        if (bShowNative)
+            RenderNativeSettings(cmp, tab, tab.b, 1);
         const bool bFieldActive = tab.b.pathFieldActive;
 
         // ---- actions ----

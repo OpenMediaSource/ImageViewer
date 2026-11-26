@@ -514,4 +514,32 @@ namespace Application
             *outFormat = format;
         return true;
     }
+
+    // Decode a compare pane with explicit native-format settings. The caller
+    // supplies width/height/format (raw pixel dumps carry no header) and the
+    // file size for the loader's size check.
+    bool LoadImageFileForCompare(const std::string& path,
+        int width, int height, int format, unsigned long fileSize,
+        Image::Mat* outDisplay, Image::Mat* outOri,
+        int* outFormat, std::string* outError)
+    {
+        AsyncLoadResult result = LoadImageDataAsync(path, width, height,
+            format, false, fileSize);
+
+        if (!result.success)
+        {
+            if (outError)
+                *outError = result.errorMessage.empty()
+                    ? std::string(_T("Load failed")) : result.errorMessage;
+            return false;
+        }
+
+        if (outDisplay)
+            *outDisplay = result.image;
+        if (outOri)
+            *outOri = result.oriImage;
+        if (outFormat)
+            *outFormat = format;
+        return true;
+    }
 }
