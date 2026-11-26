@@ -13,6 +13,9 @@
 //
 // Each tab owns an independent A/B pair. Both panes show the file's raw bytes
 // in a read-only hex editor, so unknown/raw files can always be compared.
+// The left pane (A) is the reference and never changes; the right pane (B)
+// highlights every byte that differs from A (and any extra bytes beyond A's
+// length), which can be toggled with the "Highlight differences" checkbox.
 // No image preview or GL texture is used. When both files can be probed and
 // decoded, PSNR is computed from the normalized 8-bit RGBA buffers on the
 // worker thread; decode failure does not hide the hex view. The raw file MD5
@@ -113,6 +116,31 @@ namespace Application
     };
 
     // ========================================================================
+    // Diff highlight for the right (B) pane.
+    // The left pane (A) is the reference and never changes. Pane B asks this
+    // callback for a background color of every visible byte; bytes that differ
+    // from A (or lie beyond A's length) are highlighted. A pointer to A's byte
+    // vector is stored, not its raw data, so reloads stay valid automatically.
+    // ========================================================================
+    struct HexDiffContext
+    {
+        const std::vector<unsigned char>* ref = nullptr;  // pane A raw bytes
+        ImU32 color = 0;                                  // diff highlight color
+    };
+
+    static ImU32 HexDiffBgColor(const ImU8* mem, size_t off, void* user_data)
+    {
+        HexDiffContext* ctx = (HexDiffContext*)user_data;
+        if (ctx == nullptr || ctx->ref == nullptr || ctx->ref->empty())
+            return 0;                                     // A not loaded: no highlight
+
+        const std::vector<unsigned char>& ref = *ctx->ref;
+        if (off >= ref.size() || mem[off] != ref[off])
+            return ctx->color;                            // differs or extra byte in B
+        return 0;                                         // identical
+    }
+
+    // ========================================================================
     // One compare tab
     // ========================================================================
     struct CompareTab
@@ -123,6 +151,12 @@ namespace Application
             dialogKeyB = "CmpOpenFileB_" + std::to_string(id);
             a.mem.ReadOnly = true;
             b.mem.ReadOnly = true;
+
+            // Pane B highlights bytes that differ from the left reference (A).
+            diffCtx.ref = &a.bytes;
+            diffCtx.color = IM_COL32(235, 80, 80, 110);
+            b.mem.BgColorFn = &HexDiffBgColor;
+            b.mem.UserData = &diffCtx;
         }
 
         uint64_t id = 0;
@@ -132,12 +166,15 @@ namespace Application
         ComparePane a;
         ComparePane b;
 
+        HexDiffContext diffCtx;             // highlight context for pane B
+
         bool valid = false;                 // both files loaded
         bool sizeMatch = false;
         bool psnrValid = false;
         double psnr = 0.0;
         double mse = 0.0;
         bool syncScroll = true;             // keep both hex panes aligned
+        bool highlightDiff = true;          // highlight differing bytes in pane B
         int focusPane = 0;                  // 0 = A, 1 = B (paste/copy target)
 
         bool dirty = true;                  // sources changed - re-run worker
@@ -995,6 +1032,8 @@ namespace Application
                 tab.b.mem.SetScrollY(tab.a.mem.LastScrollY);
         }
         ImGui::SameLine();
+        ImGui::Checkbox(_T("Highlight differences"), &tab.highlightDiff);
+        ImGui::SameLine();
         ImGui::TextUnformatted(tab.valid ? _T("Results below")
             : _T("Select two images to compare"));
 
@@ -1008,6 +1047,10 @@ namespace Application
         float paneW = (avail.x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
         if (paneW < 1.0f)
             paneW = 1.0f;
+
+        // Left pane A is the reference and never changes; only pane B asks for
+        // per-byte background colors, which highlight bytes differing from A.
+        tab.b.mem.BgColorFn = tab.highlightDiff ? &HexDiffBgColor : nullptr;
 
         RenderHexPane("##hexA", tab.a, ImVec2(paneW, paneH),
             tab.focusPane == 0);
