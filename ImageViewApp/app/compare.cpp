@@ -11,19 +11,27 @@
 //   | PSNR: xx.xx dB (MSE x.x)  MD5 A: <hex>  MD5 B: <hex>       |
 //   +-----------------------------------------------------------+
 //
-// Each tab owns an independent A/B pair. Both panes show the file's raw bytes
-// in a read-only hex editor, so unknown/raw files can always be compared.
-// The left pane (A) is the reference and never changes; the right pane (B)
-// highlights every byte that differs from A (and any extra bytes beyond A's
-// length), which can be toggled with the "Highlight differences" checkbox.
-// No image preview or GL texture is used. When both files can be probed and
-// decoded, PSNR is computed from the normalized 8-bit RGBA buffers on the
-// worker thread; decode failure does not hide the hex view. The raw file MD5
-// (bytes on disk) is always reported per pane so byte-identical files are
-// easy to spot.
+// Each tab owns an independent A/B pair and offers two sub-views:
+//   - Hex:   both panes show the raw file bytes in a read-only hex editor, so
+//            unknown/raw files can always be compared. The left pane (A) is
+//            the reference and never changes; the right pane (B) highlights
+//            every byte that differs from A (and extra bytes beyond A's
+//            length), toggled with the "Highlight differences" checkbox.
+//   - Image: the left pane shows the original reference image (A); the right
+//            pane shows the compared image (B) or, when toggled, the absolute
+//            per-channel difference |A-B| (RGB, alpha forced opaque). The
+//            difference requires two same-size, decodable images. The image
+//            view only supports normal (file) image formats; native/raw pixel
+//            formats (YUV/RGB/GRAY/BAYER dumps) are not decoded there and are
+//            meant to be compared with the Hex view instead.
+// When both files can be probed and decoded, PSNR plus the difference
+// statistics (MaxDiff/MeanDiff) are computed from the normalized 8-bit RGBA
+// buffers on the worker thread; decode failure does not hide the hex view.
+// The raw file MD5 (bytes on disk) is always reported per pane so
+// byte-identical files are easy to spot.
 //
 // Heavy work runs off the UI thread. The UI thread only pumps jobs, applies
-// finished results and draws the hex editors.
+// finished results, uploads textures and draws the editors/images.
 
 #include "compare.h"
 
@@ -35,6 +43,9 @@
 #include "imageformat.h"
 #include "imageutils.h"
 #include "imageeval.h"
+#include "image_gl.h"
+
+#include "zoomableImage/imgui_zoomable_image.h"
 
 #include "imGuiFileDialog/ImGuiFileDialog.h"
 #include "memoryEditor/imgui_memory_editor.h"
@@ -74,6 +85,9 @@ namespace Application
         Image::Mat rgba;                    // decoded RGBA (PSNR, optional)
         int width = 0;
         int height = 0;
+        // True when the file is a native/raw pixel format (YUV/RGB/GRAY/BAYER
+        // dump) that the image view does not support; the Hex view still works.
+        bool imageUnsupported = false;
     };
 
     struct CompareJob
@@ -85,6 +99,12 @@ namespace Application
         bool psnrValid = false;
         double psnr = 0.0;
         double mse = 0.0;
+
+        // Absolute difference image (|A-B|, RGBA opaque) for the image view.
+        Image::Mat diff;
+        bool diffValid = false;
+        int diffMax = 0;                    // max |A-B| over R/G/B (0..255)
+        double diffMean = 0.0;              // mean |A-B| over R/G/B
 
         std::atomic<bool> done{ false };
         std::atomic<bool> cancel{ false };
@@ -103,9 +123,13 @@ namespace Application
         Image::Mat rgba;                    // decoded RGBA (PSNR, optional)
         int width = 0;
         int height = 0;
+        bool imageUnsupported = false;      // native/raw format: no image view
         std::vector<char> pathBuf{ '\0' };  // read-only path field storage
 
         MemoryEditor mem;                   // independent read-only hex editor
+
+        GLuint textureId = 0;               // GL texture for rgba (image view)
+        ImGuiImage::State zoom;             // per-pane zoom/pan state (image view)
 
         ImVec2 rectMin = ImVec2(0.0f, 0.0f);
         ImVec2 rectMax = ImVec2(0.0f, 0.0f);
@@ -167,6 +191,18 @@ namespace Application
         ComparePane b;
 
         HexDiffContext diffCtx;             // highlight context for pane B
+
+        // ---- view mode ----
+        enum ViewMode { VIEW_HEX, VIEW_IMAGE };
+        ViewMode viewMode = VIEW_IMAGE;     // default: image comparison
+        bool showDiff = false;              // right pane: show |A-B| instead of B
+
+        // ---- absolute difference image (image view) ----
+        Image::Mat diff;                    // |A-B| RGBA opaque
+        bool diffValid = false;
+        int diffMax = 0;                    // max |A-B| over R/G/B
+        double diffMean = 0.0;              // mean |A-B| over R/G/B
+        GLuint diffTextureId = 0;           // GL texture for diff
 
         bool valid = false;                 // both files loaded
         bool sizeMatch = false;
@@ -251,6 +287,69 @@ namespace Application
         return dst;
     }
 
+    // Absolute per-channel difference |A-B| of two normalized RGBA(8U) buffers.
+    // Only R/G/B are compared; the result alpha is forced to 0xFF so the diff
+    // image is always opaque. Also reports the maximum and mean absolute
+    // difference across those three channels (0..255). Returns an empty Mat
+    // when the inputs cannot be subtracted (empty, wrong depth/channels or
+    // mismatched dimensions).
+    static Image::Mat MakeAbsDiffRgba(const Image::Mat& a, const Image::Mat& b,
+        int* outMax, double* outMean)
+    {
+        if (outMax != nullptr)
+            *outMax = 0;
+        if (outMean != nullptr)
+            *outMean = 0.0;
+
+        if (a.Empty() || b.Empty())
+            return Image::Mat();
+        if (a.Depth() != Image::CV_8U || b.Depth() != Image::CV_8U)
+            return Image::Mat();
+        if (a.Channels() != 4 || b.Channels() != 4)
+            return Image::Mat();
+        if (a.Cols() != b.Cols() || a.Rows() != b.Rows())
+            return Image::Mat();
+
+        const int w = a.Cols();
+        const int h = a.Rows();
+        Image::Mat dst(w, h, 4, Image::CV_8U);
+
+        int maxDiff = 0;
+        unsigned long long sumDiff = 0;
+        for (int r = 0; r < h; ++r)
+        {
+            const unsigned char* pa = a.ptr<unsigned char>(r);
+            const unsigned char* pb = b.ptr<unsigned char>(r);
+            unsigned char* pd = dst.Data() + (size_t)r * (size_t)dst.Step();
+            for (int x = 0; x < w; ++x)
+            {
+                const unsigned char* sa = pa + (size_t)x * 4;
+                const unsigned char* sb = pb + (size_t)x * 4;
+                unsigned char* d = pd + (size_t)x * 4;
+                for (int c = 0; c < 3; ++c)
+                {
+                    const int diff = (sa[c] > sb[c]) ? (sa[c] - sb[c])
+                        : (sb[c] - sa[c]);
+                    d[c] = (unsigned char)diff;
+                    sumDiff += (unsigned long long)diff;
+                    if (diff > maxDiff)
+                        maxDiff = diff;
+                }
+                d[3] = 0xFF;
+            }
+        }
+
+        if (outMax != nullptr)
+            *outMax = maxDiff;
+        if (outMean != nullptr)
+        {
+            const unsigned long long count =
+                (unsigned long long)w * (unsigned long long)h * 3ull;
+            *outMean = count > 0 ? (double)sumDiff / (double)count : 0.0;
+        }
+        return dst;
+    }
+
     // Read the complete file exactly as stored on disk.  The hex view must
     // not depend on image probing/decoding, so unknown or headerless files can
     // always be compared byte-for-byte.
@@ -317,6 +416,7 @@ namespace Application
 
     static void ClearPaneResult(ComparePane& p)
     {
+        GLTexture::Delete(p.textureId);
         p.fileLoaded = false;
         p.bytes.clear();
         p.md5.clear();
@@ -324,10 +424,16 @@ namespace Application
         p.error.clear();
         p.width = 0;
         p.height = 0;
+        p.imageUnsupported = false;
     }
 
     static void ClearTabResult(CompareTab& tab)
     {
+        GLTexture::Delete(tab.diffTextureId);
+        tab.diff = Image::Mat();
+        tab.diffValid = false;
+        tab.diffMax = 0;
+        tab.diffMean = 0.0;
         tab.valid = false;
         tab.sizeMatch = false;
         tab.psnrValid = false;
@@ -414,6 +520,21 @@ namespace Application
         if (cancel.load())
             return;
 
+        // Image comparison (view/PSNR/diff) only supports normal (file) image
+        // formats. Native/raw pixel formats (YUV/RGB/GRAY/BAYER dumps) are
+        // recognized from their extension but are not decoded here; their raw
+        // bytes are still compared in the Hex view.
+        int probeW = 0, probeH = 0, probeCh = 0;
+        int probeFormat = Format::IMAGE_FORMAT_NONE;
+        unsigned long probeSize = 0;
+        const bool probed = (Image::ImProbe(p.path, probeW, probeH, probeCh,
+            probeFormat, probeSize) == 0);
+        if (!probed || !Format::IsNormalFormat(probeFormat))
+        {
+            p.imageUnsupported = true;
+            return;
+        }
+
         // PSNR is optional: only when the file probes/decodes successfully.
         Image::Mat display;
         std::string loadError;
@@ -449,6 +570,7 @@ namespace Application
             job->a.rgba = tab.a.rgba;
             job->a.width = tab.a.width;
             job->a.height = tab.a.height;
+            job->a.imageUnsupported = tab.a.imageUnsupported;
         }
         if (HasPaneResult(tab.b))
         {
@@ -460,6 +582,7 @@ namespace Application
             job->b.rgba = tab.b.rgba;
             job->b.width = tab.b.width;
             job->b.height = tab.b.height;
+            job->b.imageUnsupported = tab.b.imageUnsupported;
         }
 
         tab.job = job;
@@ -492,6 +615,11 @@ namespace Application
                         p->mse = mse;
                         p->psnrValid = true;
                     }
+
+                    // ---- absolute difference image + statistics ----
+                    p->diff = MakeAbsDiffRgba(p->a.rgba, p->b.rgba,
+                        &p->diffMax, &p->diffMean);
+                    p->diffValid = !p->diff.Empty();
                 }
             }
 
@@ -505,12 +633,14 @@ namespace Application
     static void ApplyPane(ComparePane& pane, PaneJob& job)
     {
         pane.fileLoaded = job.fileLoaded;
+        GLTexture::Delete(pane.textureId);  // rgba may change: rebuild texture
         pane.bytes = std::move(job.bytes);
         pane.md5 = std::move(job.md5);
         pane.rgba = job.rgba;
         pane.width = job.width;
         pane.height = job.height;
         pane.error = job.error;
+        pane.imageUnsupported = job.imageUnsupported;
     }
 
     static void ReapJob(CompareContext* cmp, CompareTab& tab)
@@ -526,6 +656,12 @@ namespace Application
         {
             ApplyPane(tab.a, job->a);
             ApplyPane(tab.b, job->b);
+
+            GLTexture::Delete(tab.diffTextureId);  // diff may change: rebuild
+            tab.diff = std::move(job->diff);
+            tab.diffValid = job->diffValid;
+            tab.diffMax = job->diffMax;
+            tab.diffMean = job->diffMean;
 
             tab.valid = job->a.fileLoaded && job->b.fileLoaded;
             tab.sizeMatch = job->sizeMatch;
@@ -881,6 +1017,71 @@ namespace Application
             ImGui::PopStyleColor();
     }
 
+    // Draw one image pane. `mat` is the image to display (the pane's own RGBA
+    // or the difference image), uploaded lazily into `textureId`. Records the
+    // pane rect for drop routing and sets the hover flag used for focus.
+    static void RenderImagePane(const char* childId, ComparePane& pane,
+        GLuint& textureId, const Image::Mat& mat, ImGuiImage::State& zoom,
+        const ImVec2& size, bool focused)
+    {
+        if (focused)
+            ImGui::PushStyleColor(ImGuiCol_Border,
+                ImVec4(0.30f, 0.60f, 1.00f, 1.00f));
+
+        ImGui::BeginChild(childId, size, true);
+
+        pane.rectMin = ImGui::GetWindowPos();
+        pane.rectMax = ImVec2(pane.rectMin.x + ImGui::GetWindowSize().x,
+            pane.rectMin.y + ImGui::GetWindowSize().y);
+        pane.rectValid = true;
+
+        if (!pane.error.empty())
+        {
+            ImGui::TextColored(ImVec4(0.90f, 0.35f, 0.30f, 1.0f), "%s",
+                pane.error.c_str());
+        }
+        else if (!mat.Empty())
+        {
+            if (textureId == 0)
+                textureId = GLTexture::UploadImage(mat, 0, nullptr, nullptr);
+
+            if (textureId != 0)
+            {
+                zoom.textureSize = ImVec2((float)mat.Cols(), (float)mat.Rows());
+                zoom.maintainAspectRatio = true;
+                ImGuiImage::Zoomable(textureId,
+                    ImGui::GetContentRegionAvail(), &zoom);
+            }
+            else
+            {
+                ImGui::TextUnformatted(_T("No data"));
+            }
+        }
+        else if (pane.path.empty())
+        {
+            ImGui::TextUnformatted(_T("Drop an image here"));
+        }
+        else if (pane.imageUnsupported)
+        {
+            ImGui::TextWrapped(_T("Image view only supports normal image formats. "
+                "Native/raw pixel formats and unrecognized files are not shown "
+                "here -- use the Hex view to compare this file."));
+        }
+        else
+        {
+            ImGui::TextUnformatted(_T("No data"));
+        }
+
+        pane.hexHovered = ImGui::IsWindowHovered(
+            ImGuiHoveredFlags_ChildWindows |
+            ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
+
+        ImGui::EndChild();
+
+        if (focused)
+            ImGui::PopStyleColor();
+    }
+
     static void RenderBottomLine(const CompareTab& tab)
     {
         ImGui::Separator();
@@ -940,6 +1141,15 @@ namespace Application
             line += _T("N/A");
         else
             line += tab.b.md5;
+
+        // Difference statistics (only when a same-size difference exists).
+        if (tab.diffValid)
+        {
+            char diffBuf[96];
+            std::snprintf(diffBuf, sizeof(diffBuf),
+                "   MaxDiff: %d   MeanDiff: %.2f", tab.diffMax, tab.diffMean);
+            line += diffBuf;
+        }
 
         ImGui::TextUnformatted(line.c_str());
     }
@@ -1026,18 +1236,46 @@ namespace Application
         if (!canRun)
             ImGui::EndDisabled();
         ImGui::SameLine();
-        if (ImGui::Checkbox(_T("Sync scroll"), &tab.syncScroll) && tab.syncScroll)
-        {
-            if (PaneHasHex(tab.a) && PaneHasHex(tab.b))
-                tab.b.mem.SetScrollY(tab.a.mem.LastScrollY);
-        }
+        ImGui::TextUnformatted(_T("View:"));
         ImGui::SameLine();
-        ImGui::Checkbox(_T("Highlight differences"), &tab.highlightDiff);
+        if (ImGui::RadioButton(_T("Hex"),
+                tab.viewMode == CompareTab::VIEW_HEX))
+            tab.viewMode = CompareTab::VIEW_HEX;
+        ImGui::SameLine();
+        if (ImGui::RadioButton(_T("Image"),
+                tab.viewMode == CompareTab::VIEW_IMAGE))
+            tab.viewMode = CompareTab::VIEW_IMAGE;
+
+        if (tab.viewMode == CompareTab::VIEW_HEX)
+        {
+            ImGui::SameLine();
+            if (ImGui::Checkbox(_T("Sync scroll"), &tab.syncScroll) &&
+                tab.syncScroll)
+            {
+                if (PaneHasHex(tab.a) && PaneHasHex(tab.b))
+                    tab.b.mem.SetScrollY(tab.a.mem.LastScrollY);
+            }
+            ImGui::SameLine();
+            ImGui::Checkbox(_T("Highlight differences"), &tab.highlightDiff);
+        }
+        else
+        {
+            ImGui::SameLine();
+            ImGui::BeginDisabled(!tab.diffValid);
+            ImGui::Checkbox(_T("B: Difference"), &tab.showDiff);
+            ImGui::EndDisabled();
+            if (!tab.diffValid)
+            {
+                ImGui::SameLine();
+                HelpMarker(_T("The difference image needs two same-size images "
+                    "that both decode successfully."));
+            }
+        }
         ImGui::SameLine();
         ImGui::TextUnformatted(tab.valid ? _T("Results below")
             : _T("Select two images to compare"));
 
-        // ---- two hex panes (reserve the single PSNR/MD5 bottom line) ----
+        // ---- panes (reserve the single PSNR/MD5 bottom line) ----
         const float bottomH = ImGui::GetTextLineHeightWithSpacing() +
             ImGui::GetStyle().ItemSpacing.y;
         const ImVec2 avail = ImGui::GetContentRegionAvail();
@@ -1048,15 +1286,50 @@ namespace Application
         if (paneW < 1.0f)
             paneW = 1.0f;
 
-        // Left pane A is the reference and never changes; only pane B asks for
-        // per-byte background colors, which highlight bytes differing from A.
-        tab.b.mem.BgColorFn = tab.highlightDiff ? &HexDiffBgColor : nullptr;
+        if (tab.viewMode == CompareTab::VIEW_IMAGE)
+        {
+            // Left = reference original (A). Right = B original, or |A-B|.
+            const bool showDiff = tab.showDiff && tab.diffValid;
+            GLuint& rightTex = showDiff ? tab.diffTextureId : tab.b.textureId;
+            const Image::Mat& rightMat = showDiff ? tab.diff : tab.b.rgba;
 
-        RenderHexPane("##hexA", tab.a, ImVec2(paneW, paneH),
-            tab.focusPane == 0);
-        ImGui::SameLine();
-        RenderHexPane("##hexB", tab.b, ImVec2(paneW, paneH),
-            tab.focusPane == 1);
+            RenderImagePane("##imgA", tab.a, tab.a.textureId, tab.a.rgba,
+                tab.a.zoom, ImVec2(paneW, paneH), tab.focusPane == 0);
+            ImGui::SameLine();
+            RenderImagePane("##imgB", tab.b, rightTex, rightMat,
+                tab.b.zoom, ImVec2(paneW, paneH), tab.focusPane == 1);
+        }
+        else
+        {
+            // Left pane A is the reference and never changes; only pane B asks
+            // for per-byte background colors, which highlight differing bytes.
+            tab.b.mem.BgColorFn = tab.highlightDiff ? &HexDiffBgColor : nullptr;
+
+            RenderHexPane("##hexA", tab.a, ImVec2(paneW, paneH),
+                tab.focusPane == 0);
+            ImGui::SameLine();
+            RenderHexPane("##hexB", tab.b, ImVec2(paneW, paneH),
+                tab.focusPane == 1);
+
+            if (tab.syncScroll && PaneHasHex(tab.a) && PaneHasHex(tab.b))
+            {
+                const float aY = tab.a.mem.LastScrollY;
+                const float bY = tab.b.mem.LastScrollY;
+                const bool aScrolled = std::fabs(aY - tab.a.prevScrollY) > 0.5f;
+                const bool bScrolled = std::fabs(bY - tab.b.prevScrollY) > 0.5f;
+                if (tab.a.hexHovered && aScrolled)
+                    tab.b.mem.SetScrollY(aY);
+                else if (tab.b.hexHovered && bScrolled)
+                    tab.a.mem.SetScrollY(bY);
+                tab.a.prevScrollY = aY;
+                tab.b.prevScrollY = bY;
+            }
+            else
+            {
+                tab.a.prevScrollY = tab.a.mem.LastScrollY;
+                tab.b.prevScrollY = tab.b.mem.LastScrollY;
+            }
+        }
 
         if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
         {
@@ -1064,25 +1337,6 @@ namespace Application
                 tab.focusPane = 0;
             else if (tab.b.hexHovered)
                 tab.focusPane = 1;
-        }
-
-        if (tab.syncScroll && PaneHasHex(tab.a) && PaneHasHex(tab.b))
-        {
-            const float aY = tab.a.mem.LastScrollY;
-            const float bY = tab.b.mem.LastScrollY;
-            const bool aScrolled = std::fabs(aY - tab.a.prevScrollY) > 0.5f;
-            const bool bScrolled = std::fabs(bY - tab.b.prevScrollY) > 0.5f;
-            if (tab.a.hexHovered && aScrolled)
-                tab.b.mem.SetScrollY(aY);
-            else if (tab.b.hexHovered && bScrolled)
-                tab.a.mem.SetScrollY(bY);
-            tab.a.prevScrollY = aY;
-            tab.b.prevScrollY = bY;
-        }
-        else
-        {
-            tab.a.prevScrollY = tab.a.mem.LastScrollY;
-            tab.b.prevScrollY = tab.b.mem.LastScrollY;
         }
 
         // ---- bottom PSNR line ----
@@ -1121,6 +1375,11 @@ namespace Application
             ImGuiFileDialog::Instance()->Close();
         }
 
+        // Free this tab's GL textures before the tab object is erased.
+        GLTexture::Delete(tab->a.textureId);
+        GLTexture::Delete(tab->b.textureId);
+        GLTexture::Delete(tab->diffTextureId);
+
         const uint64_t closedId = tab->id;
         cmp->tabs.erase(
             std::remove_if(cmp->tabs.begin(), cmp->tabs.end(),
@@ -1156,6 +1415,15 @@ namespace Application
 
         // Close any file dialog the compare window may have opened.
         ImGuiFileDialog::Instance()->Close();
+
+        // Free all GL textures (must run with the GL context current, which is
+        // the case here -- CloseCompareWindow runs on the render thread).
+        for (std::unique_ptr<CompareTab>& tab : cmp->tabs)
+        {
+            GLTexture::Delete(tab->a.textureId);
+            GLTexture::Delete(tab->b.textureId);
+            GLTexture::Delete(tab->diffTextureId);
+        }
 
         cmp->tabs.clear();
         delete cmp;
