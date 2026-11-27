@@ -188,6 +188,10 @@ ImGui::TextUnformatted(_T("Recompute"));
 ## 提交与协作
 
 - 仅在用户明确要求时提交/推送；提交前检查 `git status`、`git diff`、`git log --oneline -10`。
+- 提交时固定使用作者 `starsgreen <starsgreen@sina.com>`，不要改动全局 git 配置：
+  ```bash
+  git -c user.name=starsgreen -c user.email=starsgreen@sina.com commit -m "<message>"
+  ```
 - 提交信息用 Conventional Commits，英文短句，scope 可用模块名，例如：
   - `feat(compare): decode native formats via inline size/format controls in image view`
   - `fix(compare): preserve native controls for raw panes and align A/B rows`
