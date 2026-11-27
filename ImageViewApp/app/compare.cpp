@@ -55,10 +55,12 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <string>
 #include <thread>
@@ -786,6 +788,40 @@ namespace Application
         return fileSize == 0 || (unsigned long)expected == fileSize;
     }
 
+    // Map a lowercase file extension (no dot) to the format that advertises
+    // it. Canonical format names win over secondary aliases, so e.g. "yuv"
+    // resolves to IMAGE_FORMAT_YUV rather than an arbitrary YUV variant.
+    // Returns IMAGE_FORMAT_NONE when the extension is unknown.
+    static int FormatForExtension(const std::string& extension)
+    {
+        if (extension.empty())
+            return Format::IMAGE_FORMAT_NONE;
+
+        static const std::map<std::string, int> s_extToFormat = [] {
+            std::map<std::string, int> map;
+            for (int f : Format::QuerySupportFormats())
+            {
+                std::string canonical = Format::MapFormatToString(f);
+                std::transform(canonical.begin(), canonical.end(),
+                    canonical.begin(),
+                    [](unsigned char c) { return (char)std::tolower(c); });
+                for (const std::string& ext : Format::GetExtensionsFromFormat(f))
+                {
+                    if (ext.empty())
+                        continue;
+                    auto it = map.find(ext);
+                    if (it == map.end() || ext == canonical)
+                        map[ext] = f;
+                }
+            }
+            return map;
+        }();
+
+        auto it = s_extToFormat.find(extension);
+        return it == s_extToFormat.end()
+            ? Format::IMAGE_FORMAT_NONE : it->second;
+    }
+
     // Probe the pane's file to decide normal vs native format and seed the
     // manual width/height/format controls for native formats.
     static void InitPaneFormatSettings(ComparePane& pane)
@@ -798,15 +834,33 @@ namespace Application
         pane.fileSize = sz;
         pane.probedFormat = probed ? fmt : Format::IMAGE_FORMAT_NONE;
 
-        if (probed && Format::IsNormalFormat(fmt))
+        // Content heuristics can misidentify a raw pixel dump as a normal
+        // image (e.g. TGA/PXM false positives). Only auto-decode when the
+        // extension AND the content probe agree on a normal image format;
+        // native/unknown extensions always keep the manual controls.
+        const int extFmt =
+            FormatForExtension(ImageUtils::GetFileExtension(pane.path));
+        const bool extIsNormal = (extFmt != Format::IMAGE_FORMAT_NONE)
+            && Format::IsNormalFormat(extFmt);
+
+        if (extIsNormal && probed && Format::IsNormalFormat(fmt))
         {
             pane.nativeFormat = false;
             return;
         }
 
         pane.nativeFormat = true;
-        pane.manualFormat = (probed && !Format::IsNormalFormat(fmt))
-            ? fmt : Format::IMAGE_FORMAT_NV12;
+        int seed = Format::IMAGE_FORMAT_NV12;
+        if (probed && fmt != Format::IMAGE_FORMAT_NONE
+            && !Format::IsNormalFormat(fmt))
+        {
+            seed = fmt;                       // explicit native probe result
+        }
+        else if (!extIsNormal && extFmt != Format::IMAGE_FORMAT_NONE)
+        {
+            seed = extFmt;                    // extension hint (nv12/rgba/...)
+        }
+        pane.manualFormat = seed;
         pane.manualWidth = 0;
         pane.manualHeight = 0;
         pane.formatScope = FormatScopeForFormat(pane.manualFormat);
@@ -1360,22 +1414,30 @@ namespace Application
         }
     }
 
-    // Approximate width reserved on the right of a pane's path field for the
-    // native-format settings controls (width/height/scope/format + status).
-    static float NativeSettingsReserve()
+    // Fixed width of the native-format settings block (width/height/scope/
+    // format + status) when it is pinned to the right edge of a pane's file
+    // row. The status slot is fixed so panes A and B always align.
+    static constexpr float kNativeStatusWidth = 130.0f;
+
+    static float NativeSettingsWidth()
     {
         const ImGuiStyle& st = ImGui::GetStyle();
-        return 70.0f + 70.0f + 80.0f + 140.0f + 130.0f
-            + st.ItemSpacing.x * 6.0f;
+        return 70.0f + 70.0f + 80.0f + 140.0f + kNativeStatusWidth
+            + st.ItemSpacing.x * 4.0f;
     }
 
-    // Inline width/height/scope/format controls for a native-format pane. The
-    // caller places the cursor on the same line (SameLine before) right after
-    // the path field. Any edit re-decodes the pane immediately.
+    // Inline width/height/scope/format controls for a native-format pane. This
+    // continues on the same row as the path field (SameLine here); the caller
+    // reserves horizontal room via -(NativeSettingsWidth() + spacing) so the
+    // block is right-aligned. Any edit re-decodes the pane immediately.
     static void RenderNativeSettings(CompareContext* cmp, CompareTab& tab,
         ComparePane& pane, int paneIndex)
     {
         ImGui::PushID(paneIndex);
+
+        // RenderPathField() ends with an InputText, which advances the cursor
+        // to the next line; continue on the path row inside the reserved space.
+        ImGui::SameLine();
 
         static std::vector<int> s_nativeFormats;
         if (s_nativeFormats.empty())
@@ -1437,31 +1499,40 @@ namespace Application
             ImGui::EndCombo();
         }
 
-        // ---- validation status ----
+        // ---- validation status (right-aligned like the settings block) ----
         ImGui::SameLine();
         unsigned int expected = 0;
         const bool valid = ValidateNativeSize(pane.manualWidth, pane.manualHeight,
             pane.manualFormat, pane.fileSize, &expected);
-        if (valid)
+
+        const char* statusText = _T("OK");
+        ImVec4 statusColor(0.40f, 0.85f, 0.40f, 1.0f);
+        if (!valid)
         {
-            ImGui::TextColored(ImVec4(0.40f, 0.85f, 0.40f, 1.0f), "%s",
-                _T("OK"));
+            if (pane.manualWidth <= 0 || pane.manualHeight <= 0)
+            {
+                statusText = _T("set W/H");
+                statusColor = ImVec4(0.95f, 0.80f, 0.30f, 1.0f);
+            }
+            else if (expected == 0)
+            {
+                statusText = _T("bad size");
+                statusColor = ImVec4(0.90f, 0.35f, 0.30f, 1.0f);
+            }
+            else
+            {
+                statusText = _T("size mismatch");
+                statusColor = ImVec4(0.90f, 0.35f, 0.30f, 1.0f);
+            }
         }
-        else if (pane.manualWidth <= 0 || pane.manualHeight <= 0)
-        {
-            ImGui::TextColored(ImVec4(0.95f, 0.80f, 0.30f, 1.0f), "%s",
-                _T("set W/H"));
-        }
-        else if (expected == 0)
-        {
-            ImGui::TextColored(ImVec4(0.90f, 0.35f, 0.30f, 1.0f), "%s",
-                _T("bad size"));
-        }
-        else
-        {
-            ImGui::TextColored(ImVec4(0.90f, 0.35f, 0.30f, 1.0f), "%s",
-                _T("size mismatch"));
-        }
+
+        // Pin the status text to the row's right edge so A and B line up
+        // regardless of message length.
+        const float statusW = ImGui::CalcTextSize(statusText).x;
+        const float rightEdgeX = ImGui::GetWindowContentRegionMax().x;
+        ImGui::SetCursorPosX(rightEdgeX - statusW);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(statusColor, "%s", statusText);
         if (ImGui::IsItemHovered() && !valid)
         {
             ImGui::SetTooltip(
@@ -1475,47 +1546,55 @@ namespace Application
         ImGui::PopID();
     }
 
+    // One pane's file row: [Open...] [path field] [native settings]. Both A
+    // and B are drawn through this helper so their layout is identical, with
+    // the native settings block pinned to the row's right edge.
+    static bool RenderPaneRow(CompareContext* cmp, CompareTab& tab,
+        ComparePane& pane, int paneIndex, const char* openLabel,
+        const char* dialogTitle, const std::string& dialogKey,
+        const char* pathId)
+    {
+        if (ImGui::Button(openLabel))
+        {
+            tab.focusPane = paneIndex;
+            IGFD::FileDialogConfig config;
+            config.path = ".";
+            config.countSelectionMax = 1;
+            ImGuiFileDialog::Instance()->OpenDialog(dialogKey.c_str(),
+                dialogTitle, ".*", config);
+        }
+        ImGui::SameLine();
+
+        const bool showNative =
+            (tab.viewMode == CompareTab::VIEW_IMAGE) && pane.nativeFormat;
+        if (showNative)
+        {
+            // Leave exactly the settings block plus one gap on the right; the
+            // negative width is relative to the space after the Open button.
+            const float spacing = ImGui::GetStyle().ItemSpacing.x;
+            RenderPathField(cmp, tab, pane, paneIndex, pathId,
+                -(NativeSettingsWidth() + spacing));
+        }
+        else
+        {
+            RenderPathField(cmp, tab, pane, paneIndex, pathId);
+        }
+
+        if (showNative)
+            RenderNativeSettings(cmp, tab, pane, paneIndex);
+
+        return pane.pathFieldActive;
+    }
+
     static void RenderTab(CompareContext* cmp, CompareTab& tab)
     {
         ImGui::PushID((int)tab.id);
 
-        // ---- A file picker row (native settings share the same line) ----
-        if (ImGui::Button(_T("Open A...")))
-        {
-            tab.focusPane = 0;
-            IGFD::FileDialogConfig config;
-            config.path = ".";
-            config.countSelectionMax = 1;
-            ImGuiFileDialog::Instance()->OpenDialog(tab.dialogKeyA,
-                _T("Open Image A"), ".*", config);
-        }
-        ImGui::SameLine();
-        const bool aShowNative =
-            (tab.viewMode == CompareTab::VIEW_IMAGE) && tab.a.nativeFormat;
-        RenderPathField(cmp, tab, tab.a, 0, "##pathA",
-            aShowNative ? -NativeSettingsReserve() : -FLT_MIN);
-        if (aShowNative)
-            RenderNativeSettings(cmp, tab, tab.a, 0);
-        const bool aFieldActive = tab.a.pathFieldActive;
-
-        // ---- B file picker row (native settings share the same line) ----
-        if (ImGui::Button(_T("Open B...")))
-        {
-            tab.focusPane = 1;
-            IGFD::FileDialogConfig config;
-            config.path = ".";
-            config.countSelectionMax = 1;
-            ImGuiFileDialog::Instance()->OpenDialog(tab.dialogKeyB,
-                _T("Open Image B"), ".*", config);
-        }
-        ImGui::SameLine();
-        const bool bShowNative =
-            (tab.viewMode == CompareTab::VIEW_IMAGE) && tab.b.nativeFormat;
-        RenderPathField(cmp, tab, tab.b, 1, "##pathB",
-            bShowNative ? -NativeSettingsReserve() : -FLT_MIN);
-        if (bShowNative)
-            RenderNativeSettings(cmp, tab, tab.b, 1);
-        const bool bFieldActive = tab.b.pathFieldActive;
+        // ---- A / B file picker rows (native settings on the same line) ----
+        const bool aFieldActive = RenderPaneRow(cmp, tab, tab.a, 0,
+            _T("Open A..."), _T("Open Image A"), tab.dialogKeyA, "##pathA");
+        const bool bFieldActive = RenderPaneRow(cmp, tab, tab.b, 1,
+            _T("Open B..."), _T("Open Image B"), tab.dialogKeyB, "##pathB");
 
         // ---- actions ----
         const bool canRun = PaneReady(tab.a) && PaneReady(tab.b);
