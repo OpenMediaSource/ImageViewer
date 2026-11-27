@@ -1,0 +1,212 @@
+# AGENTS.md — ImageViewer 开发指引
+
+本文件面向在本仓库中工作的 AI/自动化代理与开发者。开始修改前先读完本文件与
+`README.md`；细节文档见 `doc/`。
+
+## 项目概览
+
+ImageViewer 是一个 C++17 / CMake 的跨平台图像工具集：
+
+| 模块 | 产物 / 目标 | 说明 |
+|------|-------------|------|
+| `ImageViewLib/` | 静态库 `ImageView`（含 OBJECT 库 `ImageIO`、静态库 `ImageGL`） | 图像核心：`Mat`、格式体系、编解码、格式转换、缩放/旋转/降噪/GPU、日志/性能统计 |
+| `ImageViewApp/` | 可执行 `ImageViewApp` | Dear ImGui + OpenGL(GLFW/GLAD) 桌面查看器，多模式（见 `app.h` 的 `AppMode`） |
+| `ImageViewUtils/` | `formattrans` / `scale` / `rotate` / `imgproc` | 命令行工具，链接 `ImageView` |
+| `ImageViewUtils/licensetool/` | `ImageViewLicenseTool` | **内部**激活码签发工具，禁止随发行包分发 |
+| `ImageViewTest/` | `ImageViewTest`（gtest） | 单元测试，不随发行包分发 |
+
+依赖方向：`ImageViewApp -> ImageView -> ImageIO / ImageGL -> 第三方库`；
+`ImageViewTest -> ImageView + gtest`；CLI 工具 `-> ImageView`。
+
+## 目录速览
+
+```text
+CMakeLists.txt          顶层配置（默认静态 MSVC CRT、/utf-8、全局宏）
+cmake/                  config.cmake / package.cmake / 交叉编译工具链
+ImageViewLib/
+  common/               imagedefines.h：平台宏、错误码 (STATUS_*)、通用定义
+  image/                Mat (image.*)、格式枚举 (imageformat.*)、RGB/YUV/BAYER 转换
+  io/                   编解码与格式探测 (imageinfo.h)、第三方子模块
+  process/              格式转换、色彩空间、缩放、旋转、去噪
+  opengl/               GPU 路径；shaders/ + procshaders.py 生成 shaders_string.*
+  utils/                imageutils.*（文件/字符串）、log.*（LOGI/LOGE）、imagetrace.*
+  license/              离线授权（基础版/专业版）
+ImageViewApp/
+  app/                  应用层：app.*、各模式 .cpp、job_*.cpp、i18n.*、compare.*
+  res/i18n_zh_CN.lang   中文翻译（key=value）
+  imgui/                Dear ImGui 子模块
+  plugins/              文件对话框、可缩放图像、内存编辑器、Toast 等独立插件
+ImageViewUtils/         命令行工具与内部签发工具
+ImageViewTest/          gtest 子模块 + UnitTest/src/test*.cpp
+ThirdParty/             glad、glfw 子模块
+resource/               测试图片 (testImage/)、输出 (outImage/)、应用资源 (res/)
+doc/                    用户手册、编译指南、CODING_STYLE.md、API 文档等
+```
+
+## 构建
+
+### 子模块
+
+首次检出必须初始化子模块；部分编解码器（HEIF/AVIF/RAW/WebP/TIFF/GIF）缺失时会
+在配置阶段自动禁用：
+
+```bash
+git submodule update --init --recursive
+```
+
+### 本工作区（已验证）
+
+本工作区已有 `build-x64/`（CMake 生成器 `Visual Studio 17 2022`，平台 `x64`）。
+日常改 GUI/compare 用：
+
+```bash
+cmake --build build-x64 --config Release --target ImageViewApp
+```
+
+产物：`build-x64/ImageViewApp/Release/ImageViewApp.exe`。
+
+### 从零配置（Windows MSVC）
+
+```bash
+cmake -S . -B build-x64 -G "Visual Studio 17 2022" -A x64
+cmake --build build-x64 --config Debug --target ImageViewApp --parallel 8
+```
+
+### 单配置生成器（MinGW / Ninja / Unix Makefiles）
+
+```bash
+cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target ImageViewApp --parallel 8
+```
+
+未指定 `CMAKE_BUILD_TYPE` 时默认 `Release`（避免第三方库 `$<CONFIG>` 路径为空）。
+多配置生成器必须用 `--config Debug|Release` 明确配置。不同生成器/架构使用独立
+构建目录，例如 `build`、`build-x64`、`build-arm64`、`build-linux`。
+
+### 构建要点（改代码前必读）
+
+- MSVC 静态 CRT：`/MT`（Release）/`/MTd`（Debug），全局设定，**不要**按目标覆盖
+  `CMAKE_MSVC_RUNTIME_LIBRARY`，否则绿色包会重新依赖 VC++ 运行库。
+- `ImageViewLib` 使用 MSVC `/W3 /WX`，`ImageViewUtils` 使用 `/W4 /WX`：**新增警告会导致
+  编译失败**，提交前必须编译通过。
+- `ImageViewApp`、`ImageViewLib` 用 `file(GLOB ... CONFIGURE_DEPENDS)`，新增
+  `app/*.cpp` 或库内 `.cpp` 一般自动纳入。
+- `ImageViewUtils` 与 `ImageViewTest/UnitTest` 用 `aux_source_directory`：**新增源文件
+  后必须重新执行一次 `cmake -S . -B <build>`**。
+- 需要 Python 3：`procshaders.py` 生成 `ImageViewLib/opengl/shaders_string.*`。
+- 可选编解码器默认开启，可用 `-DWITH_GIFLIB=OFF -DWITH_LIBWEBP=OFF -DWITH_LIBHEIF=OFF -DWITH_LIBRAW=OFF` 精简构建。
+
+## 测试
+
+构建并运行测试（使用与本工作区一致的构建目录）：
+
+```bash
+cmake --build build-x64 --config Release --target ImageViewTest --parallel 8
+ctest --test-dir build-x64 -C Release --output-on-failure
+```
+
+直接运行（建议在源码目录，保证 `resource/` 相对路径可用）：
+
+```bash
+cd ImageViewTest/UnitTest/src
+../../../build-x64/ImageViewTest/UnitTest/Release/ImageViewTest.exe --gtest_filter=ImageCore.*
+```
+
+要点：
+
+- 4 个 CTest 项：全量 + BT.601/709/2020 YUV 矩阵各一（矩阵每进程解析一次，需独立进程）。
+- GPU 用例默认跳过；设置 `IMAGEVIEW_RUN_GPU_TESTS=1` 启用。
+- 新增测试：在 `ImageViewTest/UnitTest/src/` 新建 `testXxx.cpp`，用 `TEST(Suite, Case)`；
+  重新 configure 后构建。
+- 改动核心库/编解码/格式转换时**必须**跑相关测试；仅改 GUI 也至少保证 `ImageViewApp` 编译通过。
+
+## 代码约定
+
+完整规范见 `doc/CODING_STYLE.md`，要点：
+
+- 命名空间、类型、函数用 PascalCase；变量用 camelCase；缩写词全大写
+  （`YUV`/`RGB`/`MD5`/`PSNR`/`GL`）。
+- 枚举：`enum class` 值 PascalCase；传统 unscoped enum 用带前缀 SCREAMING_SNAKE
+  （`IMAGE_FORMAT_NV12`、`STATUS_OK`）。
+- 类/结构体私有成员 `camelCase_`（尾下划线，禁止 `m_`）；聚合结构体公开成员纯 camelCase。
+- 编译期/静态常量 `kPascalCase`（如 `kMaxRecentFiles`）；全局变量 `g_` 前缀；宏 SCREAMING_SNAKE。
+- 头文件 include guard 与文件名一致；头文件内禁止 `using namespace std;`。
+- 禁止改第三方代码：`Eigen`、`ImageViewLib/io/` 下的子模块、`ImageViewApp/imgui`、
+  `ImageViewApp/plugins`、`ImageViewTest/gtest`、`ThirdParty/`、`cmdline.h`、`xgetopt`。
+- 源码为 UTF-8（含中文注释）；MSVC 已全局 `/utf-8`。
+- 注释解释“为什么”而非复述代码；与周边文件风格保持一致。
+
+### UI 字符串与国际化
+
+所有面向用户的字符串用 `_T("English text")` 包裹（`_T` = `i18n::Translate`）。英文即
+key 本身；中文翻译写在 `ImageViewApp/res/i18n_zh_CN.lang`，格式 `英文原文=中文`：
+
+```cpp
+ImGui::TextUnformatted(_T("Recompute"));
+```
+
+新增可翻译文案时同步在 `.lang` 增加对应行（键需与 `_T()` 中的字符串完全一致；
+`#` 开头为注释，行内 `\n` 会被还原为换行）。
+
+### 日志与错误码
+
+- 日志：`LOGI` / `LOGE` / `LOGW` 等（`ImageViewLib/utils/log.h`）。
+- 返回值/状态：统一错误码 `STATUS_*`（`common/imagedefines.h`），不要自造裸整数错误码。
+
+## 关键领域知识
+
+- 图像容器 `Image::Mat`（类 OpenCV API），高层读写 `Image::ImRead` / `Image::ImWrite`；
+  格式转换 `ImageProcess::ImageBufferView` + `ImageProcess::*`。
+- 格式体系：`Format::ImgFormat`（`imageformat.h`）是唯一真源。`Format::IsNormalFormat(f)`
+  为 `f <= IMAGE_FORMAT_NORMAL_MAX`（注意 `IMAGE_FORMAT_NONE` 也会返回 true）；YUV/RGB/
+  GRAY/BAYER 原生格式在其后。能力查询用 `Format::QueryReadableFormats()` /
+  `Format::GetFormatCapability()` / `Format::GetExtensionsFromFormat()`。
+- 探测：`Image::ImProbe(path, w, h, channels, format, size)` 只解析头部，成功返回 0；
+  失败返回 -1（需要用户手动给定尺寸/格式）。它内部用 `imageinfo::Parse` + 扩展名猜测，
+  可能对裸数据产生误判——判定“普通图片 vs 原生格式”时不要只信内容探测。
+- App 模式：`AppContext::currentMode`（`AppMode`）：VIEWER / COMPARE / BATCH_FMTTRANS /
+  BATCH_SCALE / BATCH_RENAME / BATCH_WATERMARK / SUPER_RES / RESTORE / SDR2HDR / HDR2SDR。
+- 耗时操作走后台线程 + job 结构（`job_*.cpp`、`image_loader.cpp`）；UI 线程只负责
+  pump 结果、上传纹理和绘制。新增重活不要阻塞 UI 线程。
+- Compare 模式（`ImageViewApp/app/compare.cpp`）：A/B 两个 pane 的文件行通过
+  `RenderPaneRow` 共享布局；原生格式（raw 像素 dump）在文件行内显示
+  `W/H/Scope/Format` 控件，由 `pane.nativeFormat` 控制。`InitPaneFormatSettings`
+  用“扩展名 + 内容探测”共同判定普通图片，避免 raw 文件被启发式误判后丢失控件。
+- 版本/授权：基础版/专业版共用安装包，靠离线激活码切换；GPU/图像加速功能受授权门控。
+  细节见 `doc/edition-guide.md`，**不要**把 `ImageViewLicenseTool` 放进发行包。
+
+## 常见陷阱
+
+- 不要提交构建与本地产物：`build*/`、`out/`、`Release/`、`.vs/`、`app_debug.log`、
+  `resource/outImage/` 等（仓库根没有 `.gitignore`，务必手动 `git add` 指定文件）。
+- 不要修改或“顺手格式化”子模块/第三方目录；不要提交子模块指针的无意变更。
+- `ImageViewLib` 的 `/WX` 会让新警告变成错误；先本地构建再提交。
+- 不要复用/混用不同生成器或架构的构建目录，也不要从旧 `/MD` 目录增量构建。
+- UI 线程不要做文件 IO/解码等阻塞操作；沿用现有 job/异步模式。
+- 修改 `_T()` 字符串时同步更新 `.lang`，否则中文界面回退为英文。
+
+## 提交与协作
+
+- 仅在用户明确要求时提交/推送；提交前检查 `git status`、`git diff`、`git log --oneline -10`。
+- 提交信息用 Conventional Commits，英文短句，scope 可用模块名，例如：
+  - `feat(compare): decode native formats via inline size/format controls in image view`
+  - `fix(compare): preserve native controls for raw panes and align A/B rows`
+  - `build(tinytiff): compile bundled TinyTIFF as inline static library`
+- 一次提交聚焦一件事；不要提交无关格式化或生成物。
+
+## 验证清单（改完代码后）
+
+1. `cmake --build <build-dir> --config <cfg> --target ImageViewApp` 编译通过。
+2. 改动核心库/编解码：构建并运行 `ImageViewTest`（`ctest` 或 `--gtest_filter`）。
+3. 改 GUI：运行对应模式做一次基本交互验证（打开文件、切换视图/模式）。
+4. 确认未引入新警告（`ImageViewLib` 为 `/WX`）。
+5. `git diff` 复查，确保只包含预期改动、无生成物/密钥。
+
+## 关键文件索引
+
+- 顶层构建：`CMakeLists.txt`、`ImageViewApp/CMakeLists.txt`、`ImageViewLib/CMakeLists.txt`
+- 编译/测试/风格：`doc/build-guide.md`、`doc/imageviewtest-guide.md`、`doc/CODING_STYLE.md`
+- 核心 API：`doc/imageviewlib-api.md`；CLI：`doc/imageviewutils-guide.md`
+- GUI：`ImageViewApp/app/app.{h,cpp}`、各模式 `*.cpp`、`compare.cpp`、`image_loader.cpp`
+- 格式与探测：`ImageViewLib/image/imageformat.{h,cpp}`、`ImageViewLib/io/imageinfo.h`
+- 国际化：`ImageViewApp/app/i18n.{h,cpp}`、`ImageViewApp/res/i18n_zh_CN.lang`
