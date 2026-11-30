@@ -5,6 +5,7 @@
 #include "imagebuffer.h"
 #include "imagegif.h"
 #include "imagetiff.h"
+#include "imageheif.h"
 
 // ============================================================================
 // Unified image I/O interface.
@@ -15,6 +16,8 @@
 // Supported formats (via stb_image):  JPEG, PNG, BMP, TGA, PSD, HDR
 // Supported formats (native):         TIFF, PPM/PGM/PBM, GIF, XBM, XPM
 // Supported formats (via libwebp):    WebP (when WITH_LIBWEBP is enabled)
+// High-bit-depth (10/12-bit):         HEIF/AVIF via ReadFrame16/Write16
+//                                     (ImageBuffer bitDepth > 8 + ImageColorInfo)
 // ============================================================================
 
 namespace ImageIO
@@ -58,6 +61,10 @@ namespace ImageIO
         virtual int getChannels() const { return channels_; }
         virtual size_t GetFileSize() const { return fileSize_; }
         virtual std::string GetFileName() const { return fileName_; }
+        /// Bits per channel probed during Load() (8 for non-HBD formats).
+        virtual int GetBitsPerChannel() const { return bitsPerChannel_; }
+        /// True when the file carries more than 8 bits per channel.
+        virtual bool IsHighBitDepth() const { return bitsPerChannel_ > 8; }
         /// @}
 
         /**
@@ -96,11 +103,34 @@ namespace ImageIO
          */
         virtual int GetFrameDelay(int index) const;
 
+        /**
+         * @brief Decode the primary image at its native bit depth (10/12-bit).
+         *
+         * Only HEIF/AVIF are supported here; other formats and 8-bit sources
+         * return IMAGE_ERROR_FORMAT_NOT_SUPPORTED.  The result is an
+         * ImageBuffer with bitDepth > 8: interleaved uint16_t samples,
+         * right-aligned to bitDepth, rows addressed via stride/Row16().
+         * @param index              Frame index; only 0 (primary image) is valid.
+         * @param out                [out] Samples, dimensions and bitDepth.
+         * @param color              [out] Optional NCLX / HDR description.
+         * @param preferredChannels  3 (RGB) or 4 (RGBA); default 4.
+         * @return IMAGE_ERROR_OK on success.
+         */
+        virtual int ReadFrame16(int index, Image::ImageBuffer& out,
+                                Image::ImageColorInfo* color = nullptr,
+                                int preferredChannels = 4);
+
+        /// Convenience overload decoding the primary image (index 0).
+        virtual int ReadFrame16(Image::ImageBuffer& out,
+                                Image::ImageColorInfo* color = nullptr,
+                                int preferredChannels = 4);
+
     protected:
         int width_ = 0;
         int height_ = 0;
         int channels_ = 0;
         int format_ = 0;
+        int bitsPerChannel_ = 8;
         unsigned long long fileSize_ = 0;
         std::string fileName_;
     private:
@@ -150,12 +180,47 @@ namespace ImageIO
         /**
          * @brief Encode an ImageBuffer.  Non-tightly-packed buffers are
          *        copied row by row into a temporary tight buffer first.
+         *
+         * Buffers with bitDepth > 8 are dispatched to Write16() (AVIF only);
+         * all other formats are 8-bit.
          * @param filename  Output file path.
          * @param image     Pixels plus dimensions/stride/owner.
          * @return true on success, false on failure.
          */
         virtual bool Write(const std::string& filename,
             const Image::ImageBuffer& image);
+
+        /**
+         * @brief Whether 10/12-bit HEIF/AVIF writing is available.
+         *
+         * Mirrors HeifWrite16Supported(): AVIF needs the bundled AV1 encoder;
+         * HEVC (HEIF/HEIC) has no bundled encoder.
+         */
+        static bool SupportsHighBitDepthWrite();
+
+        /**
+         * @brief Encode 10/12-bit samples to an AVIF file.
+         *
+         * Samples are interleaved, tightly packed uint16_t right-aligned to
+         * options->bit_depth (e.g. 0..1023 for 10-bit).  Only `.avif` output
+         * is supported; pass nullptr options for SDR BT.709 10-bit defaults.
+         * @return true on success, false on failure.
+         */
+        virtual bool Write16(const std::string& filename, int width, int height,
+            const uint16_t* samples,
+            const HeifWrite16Options* options = nullptr);
+
+        /**
+         * @brief Encode a high-bit-depth ImageBuffer (bitDepth > 8) to AVIF.
+         *
+         * When `options` is null the buffer's own bitDepth/channels and the
+         * optional color description are used; otherwise `options` is passed
+         * through.  Padded rows are repacked into a tight scratch buffer.
+         */
+        virtual bool Write16(const std::string& filename,
+            const Image::ImageBuffer& image,
+            const Image::ImageColorInfo* color = nullptr,
+            const HeifWrite16Options* options = nullptr);
     private:
         std::string desc_ = "unknown";
     };

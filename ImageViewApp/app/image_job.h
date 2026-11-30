@@ -65,9 +65,9 @@ namespace Application
     };
 
     // Build a high-bit-depth source for `path`. When the source is HEIF/AVIF
-    // with >8-bit depth it is decoded with HeifRead16 (color metadata kept);
-    // otherwise `src8` (the 8-bit Mat) is expanded to `targetBits` as
-    // BT.709 SDR. `targetBits` is 10 or 12.
+    // with >8-bit depth it is decoded with ImageReader::ReadFrame16 into an
+    // ImageBuffer plus ImageColorInfo; otherwise `src8` (the 8-bit Mat) is
+    // expanded to `targetBits` as BT.709 SDR. `targetBits` is 10 or 12.
     bool BuildHbdSource(const std::string& path, int inFormat,
         Image::Mat& src8, int targetBits, HbdSourceData& out,
         int& errorCode, std::string& errorMessage);

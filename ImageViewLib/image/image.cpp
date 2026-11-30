@@ -289,7 +289,7 @@ namespace Image
                 LOGE("ImWrite: 10/12-bit AVIF direct write needs CV_8U data");
                 return IMAGE_ERROR_INVALID_FORMAT;
             }
-            if (!HeifWrite16Supported())
+            if (!ImageIO::ImageWriter::SupportsHighBitDepthWrite())
             {
                 LOGE("ImWrite: 10/12-bit AVIF encoder unavailable: %s",
                      HeifWrite16LastError());
@@ -358,12 +358,13 @@ namespace Image
             options.matrix_coefficients = 1;  // BT.709
             options.full_range = 1;
 
-            const int rc = HeifWrite16(path.c_str(), w, h, samples.data(),
-                                       &options);
-            if (rc != IMAGE_ERROR_OK)
-                LOGE("ImWrite: %d-bit AVIF write failed: %s", targetBits,
-                     HeifWrite16LastError());
-            return rc;
+            ImageIO::ImageWriter writer("avif");
+            if (!writer.Write16(path, w, h, samples.data(), &options))
+            {
+                LOGE("ImWrite: %d-bit AVIF write failed", targetBits);
+                return IMAGE_ERROR_FILE_WRITE_FAILED;
+            }
+            return IMAGE_ERROR_OK;
         }
         if (format == IMAGE_FORMAT_HEIF_10 || format == IMAGE_FORMAT_HEIF_12)
         {

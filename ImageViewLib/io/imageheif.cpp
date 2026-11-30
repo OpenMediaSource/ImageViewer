@@ -202,9 +202,12 @@ int HeifRead(const char* filename, Image::ImageBuffer& out)
     return IMAGE_ERROR_OK;
 }
 
-int HeifRead16(const char* filename, HeifImage16& out, int preferredChannels)
+int HeifRead16(const char* filename, Image::ImageBuffer& out,
+               Image::ImageColorInfo* color, int preferredChannels)
 {
-    out = HeifImage16{};
+    out.Reset();
+    if (color)
+        *color = Image::ImageColorInfo{};
     if (!filename)
         return IMAGE_ERROR_NULL_POINTER;
 
@@ -239,7 +242,16 @@ int HeifRead16(const char* filename, HeifImage16& out, int preferredChannels)
         return IMAGE_ERROR_INVALID_SIZE;
     }
 
+    // This entry point carries >8-bit data; 8-bit sources use HeifRead().
     const int lumaBits = heif_image_handle_get_luma_bits_per_pixel(handle);
+    if (lumaBits > 0 && lumaBits <= 8)
+    {
+        LOGE("HeifRead16: %s is only %d-bit; use HeifRead for 8-bit sources",
+             filename, lumaBits);
+        heif_image_handle_release(handle);
+        heif_context_free(ctx);
+        return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+    }
 
     struct heif_image* image = nullptr;
     heif_chroma chroma = (channels == 3) ? heif_chroma_interleaved_RRGGBB_LE
@@ -268,9 +280,9 @@ int HeifRead16(const char* filename, HeifImage16& out, int preferredChannels)
     const uint8_t* plane = heif_image_get_plane_readonly(
         image, heif_channel_interleaved, &stride);
     int bits = heif_image_get_bits_per_pixel_range(image, heif_channel_interleaved);
-    if (bits < 8 || bits > 16)
+    if (bits < 9 || bits > 16)
         bits = lumaBits;
-    if (bits < 8 || bits > 16)
+    if (bits < 9 || bits > 16)
         bits = 10;
 
     const std::size_t rowBytes =
@@ -287,90 +299,61 @@ int HeifRead16(const char* filename, HeifImage16& out, int preferredChannels)
     }
 
     // ---- Color description ------------------------------------------------
-    int transferCode = 0;
-    int colorPrimaries = 0;
-    int matrixCoefficients = 0;
-    bool fullRange = false;
-    bool bt2020Primaries = false;
-    heif_color_profile_nclx* nclx = nullptr;
-    if (heif_image_handle_get_nclx_color_profile(handle, &nclx).code ==
-            heif_error_Ok && nclx != nullptr)
+    if (color)
     {
-        transferCode = static_cast<int>(nclx->transfer_characteristics);
-        colorPrimaries = static_cast<int>(nclx->color_primaries);
-        matrixCoefficients = static_cast<int>(nclx->matrix_coefficients);
-        fullRange = nclx->full_range_flag != 0;
-        bt2020Primaries = nclx->color_primaries ==
-            heif_color_primaries_ITU_R_BT_2020_2_and_2100_0;
-        heif_nclx_color_profile_free(nclx);
+        heif_color_profile_nclx* nclx = nullptr;
+        if (heif_image_handle_get_nclx_color_profile(handle, &nclx).code ==
+                heif_error_Ok && nclx != nullptr)
+        {
+            color->transferCode = static_cast<int>(nclx->transfer_characteristics);
+            color->colorPrimaries = static_cast<int>(nclx->color_primaries);
+            color->matrixCoefficients = static_cast<int>(nclx->matrix_coefficients);
+            color->fullRange = nclx->full_range_flag != 0;
+            color->bt2020Primaries = nclx->color_primaries ==
+                heif_color_primaries_ITU_R_BT_2020_2_and_2100_0;
+            heif_nclx_color_profile_free(nclx);
+        }
+
+        heif_content_light_level cll = {};
+        if (heif_image_handle_get_content_light_level(handle, &cll))
+        {
+            color->maxContentLightLevel = cll.max_content_light_level;
+            color->maxPicAverageLightLevel = cll.max_pic_average_light_level;
+            if (cll.max_content_light_level > 0)
+                color->sourcePeakNits =
+                    static_cast<float>(cll.max_content_light_level);
+        }
+
+        heif_mastering_display_colour_volume mdcv = {};
+        if (heif_image_handle_get_mastering_display_colour_volume(handle, &mdcv))
+        {
+            color->maxDisplayMasteringLuminance =
+                static_cast<double>(mdcv.max_display_mastering_luminance);
+            color->minDisplayMasteringLuminance =
+                static_cast<double>(mdcv.min_display_mastering_luminance);
+            if (color->sourcePeakNits == 0.0f &&
+                color->maxDisplayMasteringLuminance > 0.0)
+                color->sourcePeakNits = static_cast<float>(
+                    color->maxDisplayMasteringLuminance / 10000.0);
+        }
     }
 
-    float sourcePeakNits = 0.0f;
-    unsigned maxCll = 0;
-    unsigned maxFall = 0;
-    double maxDml = 0.0;
-    double minDml = 0.0;
+    // Zero copy: keep the heif_image alive through ImageBuffer::owner.  Rows
+    // may be padded, so preserve libheif's byte stride.
+    std::shared_ptr<void> owner(image, [](void* p) {
+        heif_image_release(static_cast<struct heif_image*>(p));
+    });
+    out = Image::ImageBuffer::Wrap(
+        const_cast<uint8_t*>(plane),
+        static_cast<size_t>(stride) * static_cast<size_t>(height),
+        width, height, channels, static_cast<size_t>(stride),
+        std::move(owner), bits);
 
-    heif_content_light_level cll = {};
-    if (heif_image_handle_get_content_light_level(handle, &cll))
-    {
-        maxCll = cll.max_content_light_level;
-        maxFall = cll.max_pic_average_light_level;
-        if (cll.max_content_light_level > 0)
-            sourcePeakNits = static_cast<float>(cll.max_content_light_level);
-    }
-
-    heif_mastering_display_colour_volume mdcv = {};
-    if (heif_image_handle_get_mastering_display_colour_volume(handle, &mdcv))
-    {
-        maxDml = static_cast<double>(mdcv.max_display_mastering_luminance);
-        minDml = static_cast<double>(mdcv.min_display_mastering_luminance);
-        if (sourcePeakNits == 0.0f && maxDml > 0.0)
-            sourcePeakNits = static_cast<float>(maxDml / 10000.0);
-    }
-
-    const std::size_t sampleCount =
-        static_cast<std::size_t>(width) * static_cast<std::size_t>(height) *
-        static_cast<std::size_t>(channels);
-    try
-    {
-        out.samples.resize(sampleCount);
-    }
-    catch (const std::bad_alloc&)
-    {
-        heif_image_release(image);
-        heif_image_handle_release(handle);
-        heif_context_free(ctx);
-        return IMAGE_ERROR_OUT_OF_MEMORY;
-    }
-
-    const std::size_t rowSamples =
-        static_cast<std::size_t>(width) * static_cast<std::size_t>(channels);
-    for (int y = 0; y < height; ++y)
-    {
-        std::memcpy(out.samples.data() + static_cast<std::size_t>(y) * rowSamples,
-                    plane + static_cast<std::size_t>(y) * static_cast<std::size_t>(stride),
-                    rowBytes);
-    }
-
-    out.width = width;
-    out.height = height;
-    out.channels = channels;
-    out.bitsPerChannel = bits;
-    out.transferCode = transferCode;
-    out.colorPrimaries = colorPrimaries;
-    out.matrixCoefficients = matrixCoefficients;
-    out.fullRange = fullRange;
-    out.bt2020Primaries = bt2020Primaries;
-    out.sourcePeakNits = sourcePeakNits;
-    out.maxContentLightLevel = maxCll;
-    out.maxPicAverageLightLevel = maxFall;
-    out.maxDisplayMasteringLuminance = maxDml;
-    out.minDisplayMasteringLuminance = minDml;
-
-    heif_image_release(image);
     heif_image_handle_release(handle);
     heif_context_free(ctx);
+
+    if (!out.Valid())
+        return IMAGE_ERROR_INVALID_SIZE;
 
     LOGI("load HEIF %d-bit image: %s (%dx%d, %d ch)", bits, filename, width,
          height, channels);
@@ -570,7 +553,7 @@ int HeifProbeBitDepth(const char*)
     return 0;
 }
 
-int HeifRead16(const char*, HeifImage16&, int)
+int HeifRead16(const char*, Image::ImageBuffer&, Image::ImageColorInfo*, int)
 {
     LOGE("HeifRead16: libheif not available (rebuild with HAS_LIBHEIF)");
     return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;

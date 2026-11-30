@@ -18,6 +18,7 @@
 
 #include "imagedefines.h"
 #include "imageheif.h"
+#include "imageio.h"
 #include "imagepixel.h"
 #include "imageprocess.h"
 #include "log.h"
@@ -197,23 +198,39 @@ namespace Application
             return static_cast<uint16_t>((v * maxOut + maxIn / 2) / maxIn);
         }
 
-        void FillFromHeif(const HeifImage16& src, int targetBits,
-                          HbdSourceData& out)
+        void FillFromHbd(const Image::ImageBuffer& src,
+                         const Image::ImageColorInfo& color, int targetBits,
+                         HbdSourceData& out)
         {
             out.width = src.width;
             out.height = src.height;
             out.channels = src.channels;
             out.bits = targetBits;
-            out.transfer = src.transferCode > 0 ? src.transferCode : 1;
-            out.primaries = src.colorPrimaries > 0 ? src.colorPrimaries : 1;
-            out.matrix = src.matrixCoefficients > 0 ? src.matrixCoefficients : 1;
-            out.fullRange = src.fullRange;
+            out.transfer = color.transferCode > 0 ? color.transferCode : 1;
+            out.primaries = color.colorPrimaries > 0 ? color.colorPrimaries : 1;
+            out.matrix = color.matrixCoefficients > 0 ? color.matrixCoefficients : 1;
+            out.fullRange = color.fullRange;
             out.hdr = out.transfer == kTransferPq || out.transfer == kTransferHlg;
-            out.peakNits = src.sourcePeakNits;
-            out.samples.resize(src.samples.size());
-            for (std::size_t i = 0; i < src.samples.size(); ++i)
-                out.samples[i] = ScaleBitDepth(src.samples[i],
-                    src.bitsPerChannel, targetBits);
+            out.peakNits = color.sourcePeakNits;
+
+            const std::size_t channels = static_cast<std::size_t>(src.channels);
+            const std::size_t rowSamples =
+                static_cast<std::size_t>(src.width) * channels;
+            const std::size_t strideBytes = src.stride
+                ? src.stride : rowSamples * sizeof(uint16_t);
+            const std::size_t strideElems = strideBytes / sizeof(uint16_t);
+            const uint16_t* base = src.Data16();
+
+            out.samples.resize(rowSamples * static_cast<std::size_t>(src.height));
+            for (int y = 0; y < src.height; ++y)
+            {
+                const uint16_t* row =
+                    base + static_cast<std::size_t>(y) * strideElems;
+                const std::size_t dstRow = static_cast<std::size_t>(y) * rowSamples;
+                for (std::size_t i = 0; i < rowSamples; ++i)
+                    out.samples[dstRow + i] =
+                        ScaleBitDepth(row[i], src.bitDepth, targetBits);
+            }
         }
 
         void FillFrom8Bit(Image::Mat& src, int targetBits,
@@ -292,11 +309,14 @@ namespace Application
 
         if (Format::GetHighBitDepth(inFormat) > 0)
         {
-            HeifImage16 h;
-            if (HeifRead16(path.c_str(), h, 4) == IMAGE_ERROR_OK &&
-                h.bitsPerChannel > 8 && !h.samples.empty())
+            Image::ImageBuffer h;
+            Image::ImageColorInfo color;
+            ImageIO::ImageReader reader;
+            reader.Load(path);
+            if (reader.ReadFrame16(0, h, &color, 4) == IMAGE_ERROR_OK &&
+                h.bitDepth > 8 && h.Valid())
             {
-                FillFromHeif(h, targetBits, out);
+                FillFromHbd(h, color, targetBits, out);
                 return true;
             }
         }
@@ -340,7 +360,7 @@ namespace Application
             errorMessage = _T("Source image is not available");
             return false;
         }
-        if (!HeifWrite16Supported())
+        if (!ImageIO::ImageWriter::SupportsHighBitDepthWrite())
         {
             errorCode = IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
             errorMessage = HeifWrite16LastError();
@@ -365,14 +385,14 @@ namespace Application
             ? (data.peakNits > 0.0f ? data.peakNits : 1000.0f) : 0.0f;
         options.min_nits = 0.005f;
 
-        const int rc = HeifWrite16(path.c_str(), data.width, data.height,
-            data.samples.data(), &options);
-        if (rc != IMAGE_ERROR_OK)
+        ImageIO::ImageWriter writer("avif");
+        if (!writer.Write16(path, data.width, data.height,
+                data.samples.data(), &options))
         {
-            errorCode = rc;
+            errorCode = IMAGE_ERROR_FILE_WRITE_FAILED;
             errorMessage = HeifWrite16LastError();
             if (errorMessage.empty())
-                errorMessage = ImageErrorToString(rc);
+                errorMessage = ImageErrorToString(errorCode);
             return false;
         }
         return true;

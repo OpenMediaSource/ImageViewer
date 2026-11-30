@@ -582,6 +582,39 @@ bool ok = writer.Write("out.png", out);
 - 支持格式随编译选项（stb / TinyTIFF / giflib / libwebp / libheif / LibRaw）变化。
 - `ImageWriter` 按构造参数或扩展名选择编码器，输入必须是 8 位、1/3/4 通道的行主序数据。
 
+### 11.1 10/12-bit HEIF/AVIF（高比特深度）
+
+8-bit 的 `ReadFrame()` / `Write()` 语义不变。高比特深度数据由 `ImageBuffer`
+承载：`bitDepth` 为 8 时每样本 1 字节，10/12/16 时每样本 2 字节（交错
+`uint16_t`，右对齐到 `bitDepth`，行可能带 padding，用 `stride`/`Row16()`
+寻址）。颜色元数据单独放在 `ImageColorInfo` 里。
+
+```cpp
+ImageIO::ImageReader reader;
+reader.Load("photo.avif");
+if (reader.IsHighBitDepth())                    // 依据头部探测，8-bit 格式为 false
+{
+    Image::ImageBuffer img;
+    Image::ImageColorInfo color;
+    if (reader.ReadFrame16(0, img, &color, 4) == IMAGE_ERROR_OK)
+    {
+        // img.bitDepth: 10 或 12；img.Data16()/Row16() 为样本指针
+        // color: transferCode / colorPrimaries / matrixCoefficients /
+        //        fullRange / sourcePeakNits 等 NCLX/HDR 元数据
+    }
+}
+
+// 由 ImageBuffer 直接写回（bitDepth > 8 时 Write 自动转 Write16）
+ImageIO::ImageWriter writer("avif");
+bool ok = writer.Write("out.avif", img /* 10/12-bit */);
+```
+
+- `ReadFrame16()` 仅支持 HEIF/AVIF 主图（`index == 0`）且源必须 >8-bit；其他格式、8-bit 源或 `index != 0` 返回 `IMAGE_ERROR_FORMAT_NOT_SUPPORTED`。
+- `Write16()` 仅支持 `.avif`（AV1）；`SupportsHighBitDepthWrite()` 与 `HeifWrite16Supported()` 等价，无编码器时返回 false。
+- `Write(filename, const ImageBuffer&, color, nullptr)` 会用 buffer 自身的 `bitDepth`/`channels` 与 `ImageColorInfo` 推导编码参数；带 padding 的行会自动重排为紧致行。
+- 仍然保留 `Write16(filename, width, height, const uint16_t* samples, options)` 用于已有紧致样本数组。
+- 读取 10/12-bit 源时，`ImRead()` / `ReadFrame()` 仍返回 8-bit 显示数据（HDR 会 tone map）；保持精度请使用 `ReadFrame16()`。
+
 ## 12. GPU / OpenGL 模块
 
 GPU 功能通过**无窗口上下文**实现，调用方不需要创建窗口，函数内部会自动获取/恢复上下文。本模块所有公开接口位于 `namespace ImageGL`。

@@ -5,6 +5,7 @@
 
 #include "imagedefines.h"
 #include "imagebuffer.h"
+#include "imagecolorinfo.h"
 #include "imagemetadata.h"
 
 // ============================================================================
@@ -106,47 +107,30 @@ int HeifWriteHdrAvif(const char* filename, int width, int height,
                      const HeifHdrWriteOptions* options);
 
 // ============================================================================
-// 10/12-bit HEIF/AVIF I/O (library-level API; independent of the 8-bit
-// ImageBuffer pipeline). Samples are interleaved, tightly packed uint16_t in
-// little-endian byte order, right-aligned to bitsPerChannel
-// (e.g. 0..1023 for 10-bit).
+// 10/12-bit HEIF/AVIF I/O (library-level API). Decoded into an ImageBuffer
+// with bitDepth > 8: two bytes per sample, little-endian uint16_t, right
+// aligned to ImageBuffer::bitDepth (e.g. 0..1023 for 10-bit). Color metadata
+// is reported separately through ImageColorInfo.
 // ============================================================================
-
-/**
- * @brief Decoded high-bit-depth image plus its color description.
- */
-struct HeifImage16
-{
-    int width = 0;
-    int height = 0;
-    int channels = 0;              // 3 (RGB) or 4 (RGBA)
-    int bitsPerChannel = 0;        // actual decoded range (typically 10 or 12)
-    int transferCode = 0;          // nclx transfer_characteristics
-    int colorPrimaries = 0;        // nclx color_primaries
-    int matrixCoefficients = 0;    // nclx matrix_coefficients
-    bool fullRange = false;
-    bool bt2020Primaries = false;
-    float sourcePeakNits = 0.0f;   // from MaxCLL or ST 2086 mastering peak
-    unsigned maxContentLightLevel = 0;
-    unsigned maxPicAverageLightLevel = 0;
-    double maxDisplayMasteringLuminance = 0.0;
-    double minDisplayMasteringLuminance = 0.0;
-    std::vector<uint16_t> samples; // interleaved, tight, width*height*channels
-};
 
 /**
  * @brief Read a HEIF/AVIF file preserving its bit depth and color metadata.
  *
  * Decodes the primary image to 16-bit samples without tone mapping or
- * down-conversion, so 10/12-bit sources keep their precision. `preferredChannels`
- * selects 3 (RGB) or 4 (RGBA); any other value is treated as 4.
+ * down-conversion, so 10/12-bit sources keep their precision.  The returned
+ * ImageBuffer keeps the underlying heif_image alive (zero copy); rows may be
+ * padded, so use ImageBuffer::stride / Row16() rather than assuming tight
+ * rows.  Sources with 8 bits or fewer are rejected with
+ * IMAGE_ERROR_FORMAT_NOT_SUPPORTED; use HeifRead() for the 8-bit path.
  *
  * @param filename          Path to the HEIF/AVIF file.
- * @param out               [out] Samples and color metadata.
- * @param preferredChannels 3 or 4 (default 4).
+ * @param out               [out] Samples, dimensions and bitDepth.
+ * @param color             [out] Optional NCLX / HDR description.
+ * @param preferredChannels 3 (RGB) or 4 (RGBA); default 4.
  * @return IMAGE_ERROR_OK on success, negative error code on failure.
  */
-int HeifRead16(const char* filename, HeifImage16& out,
+int HeifRead16(const char* filename, Image::ImageBuffer& out,
+               Image::ImageColorInfo* color = nullptr,
                int preferredChannels = 4);
 
 /**
@@ -186,7 +170,8 @@ const char* HeifWrite16LastError(void);
  * @brief Write high-bit-depth AVIF (10/12-bit, RGB or RGBA).
  *
  * Only `.avif` (AV1) output is supported here; the bundled libheif has no
- * HEVC encoder. Samples must follow the same contract as HeifImage16::samples.
+ * HEVC encoder. Samples must follow the same contract as ImageBuffer with
+ * bitDepth > 8 (interleaved uint16_t, right-aligned, tight rows).
  * HDR (PQ/HLG) transfers derive MaxCLL/MaxFALL and the ST 2086 mastering
  * volume from peak_nits/min_nits.
  *

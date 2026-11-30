@@ -13,6 +13,7 @@
 #include "image.h"
 #include "imageformat.h"
 #include "imagehdr.h"
+#include "imageio.h"
 #include "imageutils.h"
 #include "imagemetadata.h"
 #include "log.h"
@@ -248,7 +249,7 @@ namespace Application
         unsigned long fileSize;
     };
 
-    // Background thread procedure — CPU-only, no OpenGL, platform-independent
+    // Background thread procedure 鈥?CPU-only, no OpenGL, platform-independent
     static void LoadThreadProc(LoadThreadParams* rawParams)
     {
         std::unique_ptr<LoadThreadParams> params(rawParams);
@@ -265,7 +266,7 @@ namespace Application
             result.success = false;
             result.errorCode = IMAGE_ERROR_OUT_OF_MEMORY;
             result.errorMessage = "Out of memory";
-            params->imgCtx->loadResult = result;
+            params->imgCtx->loadResult = std::move(result);
         }
         catch (const std::exception& e)
         {
@@ -273,7 +274,7 @@ namespace Application
             result.success = false;
             result.errorCode = IMAGE_ERROR_INTERNAL;
             result.errorMessage = e.what();
-            params->imgCtx->loadResult = result;
+            params->imgCtx->loadResult = std::move(result);
         }
         catch (...)
         {
@@ -281,7 +282,7 @@ namespace Application
             result.success = false;
             result.errorCode = IMAGE_ERROR_INTERNAL;
             result.errorMessage = "Unknown error";
-            params->imgCtx->loadResult = result;
+            params->imgCtx->loadResult = std::move(result);
         }
 
         // Always wake the main thread, even on failure; otherwise the window
@@ -290,7 +291,7 @@ namespace Application
     }
 
     // ========================================================================
-    // Background-thread image loader — NO OpenGL calls, NO imgCtx mutation
+    // Background-thread image loader 鈥?NO OpenGL calls, NO imgCtx mutation
     // ========================================================================
     AsyncLoadResult LoadImageDataAsync(
         std::string path, int width, int height,
@@ -322,9 +323,12 @@ namespace Application
         // path (HDR is tone-mapped; SDR code values are scaled to 8 bits).
         if (Format::GetHighBitDepth(format) > 0)
         {
-            HeifImage16 h;
-            if (HeifRead16(path.c_str(), h, 4) == IMAGE_ERROR_OK &&
-                h.bitsPerChannel > 8 && !h.samples.empty())
+            Image::ImageBuffer h;
+            Image::ImageColorInfo color;
+            ImageIO::ImageReader reader;
+            reader.Load(path);
+            if (reader.ReadFrame16(0, h, &color, 4) == IMAGE_ERROR_OK &&
+                h.bitDepth > 8 && h.Valid())
             {
                 const int w = h.width;
                 const int hgt = h.height;
@@ -332,46 +336,56 @@ namespace Application
                 Image::Mat display(w, hgt, Format::IMAGE_FORMAT_RGBA);
                 bool built = false;
 
-                const bool isPq = h.transferCode == 16;   // PQ
-                const bool isHlg = h.transferCode == 18;  // HLG
+                const std::size_t strideBytes = h.stride
+                    ? h.stride
+                    : static_cast<std::size_t>(w) * ch * sizeof(uint16_t);
+
+                const bool isPq = color.transferCode == 16;   // PQ
+                const bool isHlg = color.transferCode == 18;  // HLG
                 if ((isPq || isHlg) && !display.Empty() && ch >= 3)
                 {
                     const ImageHdr::TransferFunction tf =
                         isPq ? ImageHdr::TRANSFER_PQ : ImageHdr::TRANSFER_HLG;
-                    const int srcStride = w * ch *
-                        static_cast<int>(sizeof(uint16_t));
                     ImageHdr::ToneMapOptions topts =
                         ImageHdr::ResolveToneMapOptions();
-                    if (h.sourcePeakNits > 0.0f)
-                        topts.sourcePeakNits = h.sourcePeakNits;
+                    if (color.sourcePeakNits > 0.0f)
+                        topts.sourcePeakNits = color.sourcePeakNits;
                     built = ImageHdr::ToneMapHdr2Sdr(
-                        h.samples.data(), w, hgt, ch, srcStride,
-                        h.bitsPerChannel, h.bt2020Primaries, tf,
+                        h.Data16(), w, hgt, ch, static_cast<int>(strideBytes),
+                        h.bitDepth, color.bt2020Primaries, tf,
                         topts, display.Data(), 4) == IMAGE_ERROR_OK;
                 }
                 else if (!display.Empty() && ch >= 3)
                 {
-                    const uint32_t maxSample =
-                        (1u << h.bitsPerChannel) - 1u;
-                    const std::size_t pixels =
-                        static_cast<std::size_t>(w) * hgt;
+                    const uint32_t maxSample = (1u << h.bitDepth) - 1u;
+                    const uint16_t* src = h.Data16();
+                    const std::size_t strideElems =
+                        strideBytes / sizeof(uint16_t);
                     unsigned char* dst = display.Data();
-                    for (std::size_t i = 0; i < pixels; ++i)
+                    for (int y = 0; y < hgt; ++y)
                     {
-                        const std::size_t so = i * static_cast<std::size_t>(ch);
-                        const std::size_t doff = i * 4;
-                        for (int c = 0; c < 3; ++c)
+                        const uint16_t* row =
+                            src + static_cast<std::size_t>(y) * strideElems;
+                        for (int x = 0; x < w; ++x)
                         {
-                            const uint32_t v = std::min<uint32_t>(
-                                h.samples[so + c], maxSample);
-                            dst[doff + c] = static_cast<unsigned char>(
-                                (v * 255u + maxSample / 2u) / maxSample);
+                            const std::size_t so =
+                                static_cast<std::size_t>(x) *
+                                static_cast<std::size_t>(ch);
+                            const std::size_t doff =
+                                (static_cast<std::size_t>(y) * w + x) * 4;
+                            for (int c = 0; c < 3; ++c)
+                            {
+                                const uint32_t v = std::min<uint32_t>(
+                                    row[so + c], maxSample);
+                                dst[doff + c] = static_cast<unsigned char>(
+                                    (v * 255u + maxSample / 2u) / maxSample);
+                            }
+                            dst[doff + 3] = (ch >= 4)
+                                ? static_cast<unsigned char>(
+                                    (std::min<uint32_t>(row[so + 3],
+                                        maxSample) * 255u + maxSample / 2u) / maxSample)
+                                : 255;
                         }
-                        dst[doff + 3] = (ch >= 4)
-                            ? static_cast<unsigned char>(
-                                (std::min<uint32_t>(h.samples[so + 3],
-                                    maxSample) * 255u + maxSample / 2u) / maxSample)
-                            : 255;
                     }
                     built = true;
                 }
@@ -385,14 +399,15 @@ namespace Application
                     result.height = hgt;
                     result.channels = 4;
                     result.hbd = std::move(h);
-                    LOGI("load %d-bit HEIF image: %s (%dx%d)", 
-                        result.hbd.bitsPerChannel, path.c_str(), w, hgt);
+                    result.hbdColor = color;
+                    LOGI("load %d-bit HEIF image: %s (%dx%d)",
+                        result.hbd.bitDepth, path.c_str(), w, hgt);
                     return result;
                 }
             }
         }
 
-        // Size validation applies to raw pixel formats only — file formats
+        // Size validation applies to raw pixel formats only 鈥?file formats
         // carry headers, so their size never matches the pixel buffer. With
         // format == NONE the check rejects unverifiable inputs, matching the
         // previous behaviour for files whose probe failed.
@@ -462,7 +477,7 @@ namespace Application
     // ========================================================================
     bool LoadImageData(ImageContext* imgCtx)
     {
-        // Already loaded — ready to display
+        // Already loaded 鈥?ready to display
         if (!imgCtx->image.Empty())
         {
             return true;
@@ -490,7 +505,8 @@ namespace Application
         {
             imgCtx->isLoading = true;
             imgCtx->cancelLoad = false;
-            imgCtx->hbd = HeifImage16();
+            imgCtx->hbd = Image::ImageBuffer();
+            imgCtx->hbdColor = Image::ImageColorInfo();
             AsyncDoneReset(imgCtx->loadComplete);
 
             // Build parameter block (owned by the worker; freed on completion)
@@ -516,7 +532,7 @@ namespace Application
                 result.success = false;
                 result.errorCode = IMAGE_ERROR_OUT_OF_MEMORY;
                 result.errorMessage = "Out of memory";
-                imgCtx->loadResult = result;
+                imgCtx->loadResult = std::move(result);
                 AsyncDoneSignal(imgCtx->loadComplete);
             }
             catch (const std::exception& e)
@@ -525,12 +541,12 @@ namespace Application
                 result.success = false;
                 result.errorCode = IMAGE_ERROR_INTERNAL;
                 result.errorMessage = e.what();
-                imgCtx->loadResult = result;
+                imgCtx->loadResult = std::move(result);
                 AsyncDoneSignal(imgCtx->loadComplete);
             }
         }
 
-        return false; // No data yet — caller shows default/loading
+        return false; // No data yet 鈥?caller shows default/loading
     }
 
     // ========================================================================
@@ -554,10 +570,10 @@ namespace Application
             if (!AsyncDoneIsReady(imgCtx->loadComplete))
                 continue;
 
-            // Thread has finished — reap handle and take the result
+            // Thread has finished 鈥?reap handle and take the result
             AsyncThreadReap(imgCtx->loadThread);
 
-            auto result = imgCtx->loadResult;
+            auto result = std::move(imgCtx->loadResult);
             imgCtx->isLoading = false;
 
             // Keep metadata even when the decode failed, so the info panel can
@@ -565,6 +581,7 @@ namespace Application
             imgCtx->metadata = result.metadata;
             imgCtx->fileMtime = result.fileMtime;
             imgCtx->hbd = std::move(result.hbd);
+            imgCtx->hbdColor = result.hbdColor;
 
             // A manual width/height/format edit superseded this job while it
             // was still running.  Drop the stale result and let the next
@@ -572,7 +589,8 @@ namespace Application
             if (imgCtx->cancelLoad)
             {
                 imgCtx->cancelLoad = false;
-                imgCtx->hbd = HeifImage16();
+                imgCtx->hbd = Image::ImageBuffer();
+                imgCtx->hbdColor = Image::ImageColorInfo();
                 imgCtx->loadResult = AsyncLoadResult();
                 continue;
             }
@@ -607,7 +625,7 @@ namespace Application
     }
 
     // ========================================================================
-    // Compare window file bridge — reuses the shared read/convert core.
+    // Compare window file bridge 鈥?reuses the shared read/convert core.
     // ========================================================================
     bool LoadImageFileForCompare(const std::string& path,
         Image::Mat* outDisplay, Image::Mat* outOri,

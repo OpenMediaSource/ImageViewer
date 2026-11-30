@@ -39,7 +39,58 @@ namespace ImageIO
         }
         fileSize_ = ImageUtils::GetFileSize(filename);
         desc_ = ImageUtils::GetFileExtension(filename);
+
+        // Probe the luma depth for HEIF/AVIF so callers can pick the
+        // high-bit-depth path without a second header parse.
+        bitsPerChannel_ = 8;
+        if (format_ == imageinfo::kFormatHeic || format_ == imageinfo::kFormatAvif)
+        {
+            const int bits = HeifProbeBitDepth(filename.c_str());
+            if (bits > 8)
+                bitsPerChannel_ = bits;
+        }
         return (format_ != imageinfo::kFormatUnknown);
+    }
+
+    int ImageReader::ReadFrame16(int index, Image::ImageBuffer& out,
+                                 Image::ImageColorInfo* color,
+                                 int preferredChannels)
+    {
+        out.Reset();
+        if (color)
+            *color = Image::ImageColorInfo{};
+        if (index < 0)
+            return IMAGE_ERROR_INVALID_SIZE;
+        if (index != 0)
+        {
+            // libheif exposes only the primary image; multi-frame HBD is not
+            // supported through this facade.
+            return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+        }
+
+        const bool isHeif = desc_ == "heif" || desc_ == "heic" ||
+            desc_ == "hif" || format_ == imageinfo::kFormatHeic;
+        const bool isAvif = desc_ == "avif" || format_ == imageinfo::kFormatAvif;
+        if (!isHeif && !isAvif)
+            return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+
+        const int result = HeifRead16(fileName_.c_str(), out, color,
+                                      preferredChannels);
+        if (result == IMAGE_ERROR_OK)
+        {
+            width_ = out.width;
+            height_ = out.height;
+            channels_ = out.channels;
+            bitsPerChannel_ = out.bitDepth;
+        }
+        return result;
+    }
+
+    int ImageReader::ReadFrame16(Image::ImageBuffer& out,
+                                 Image::ImageColorInfo* color,
+                                 int preferredChannels)
+    {
+        return ReadFrame16(0, out, color, preferredChannels);
     }
 
     // Convenience: reads the first frame — delegates to ReadFrame(0).
@@ -319,6 +370,9 @@ namespace ImageIO
         if (!image.Valid())
             return false;
 
+        if (image.IsHighBitDepth())
+            return Write16(filename, image);
+
         const size_t rowBytes = Image::ImageBuffer::TightStride(
             image.width, image.channels);
         const size_t stride = image.stride ? image.stride : rowBytes;
@@ -334,5 +388,93 @@ namespace ImageIO
 
         return Write(filename, tight.data(), image.width, image.height,
                      image.channels);
+    }
+
+    bool ImageWriter::SupportsHighBitDepthWrite()
+    {
+        return HeifWrite16Supported();
+    }
+
+    bool ImageWriter::Write16(const std::string& filename, int width, int height,
+        const uint16_t* samples, const HeifWrite16Options* options)
+    {
+        const int ret = HeifWrite16(filename.c_str(), width, height, samples,
+                                    options);
+        if (ret != IMAGE_ERROR_OK)
+        {
+            const char* detail = HeifWrite16LastError();
+            LOGE("HeifWrite16 failed: %s (%s)", filename.c_str(),
+                 (detail && detail[0]) ? detail : ImageErrorToString(ret));
+            return false;
+        }
+        return true;
+    }
+
+    bool ImageWriter::Write16(const std::string& filename,
+        const Image::ImageBuffer& image, const Image::ImageColorInfo* color,
+        const HeifWrite16Options* options)
+    {
+        if (!image.Valid() || !image.IsHighBitDepth())
+            return false;
+        if (image.channels != 3 && image.channels != 4)
+            return false;
+
+        const std::size_t rowSamples =
+            static_cast<std::size_t>(image.width) *
+            static_cast<std::size_t>(image.channels);
+        const std::size_t tightRowBytes = rowSamples * sizeof(uint16_t);
+        const std::size_t stride = image.stride ? image.stride : tightRowBytes;
+        const std::size_t expectedBytes =
+            tightRowBytes * static_cast<std::size_t>(image.height);
+        if (stride < tightRowBytes || image.size < expectedBytes)
+            return false;
+
+        if (options != nullptr)
+        {
+            if (stride == tightRowBytes)
+                return Write16(filename, image.width, image.height,
+                               image.Data16(), options);
+
+            std::vector<uint16_t> tight(rowSamples *
+                                        static_cast<std::size_t>(image.height));
+            for (int y = 0; y < image.height; ++y)
+                memcpy(tight.data() + static_cast<std::size_t>(y) * rowSamples,
+                       image.Row16(y), tightRowBytes);
+            return Write16(filename, image.width, image.height,
+                           tight.data(), options);
+        }
+
+        // Derive options from the buffer so a HeifRead16 result round-trips
+        // without re-specifying its bit depth and color metadata.
+        HeifWrite16Options derived{};
+        derived.struct_size = static_cast<int>(sizeof(HeifWrite16Options));
+        derived.quality = 90;
+        derived.speed = 6;
+        derived.full_chroma = 1;
+        derived.bit_depth = (image.bitDepth == 12) ? 12 : 10;
+        derived.channels = image.channels;
+        const bool hasColorProfile = color != nullptr && color->transferCode > 0;
+        derived.transfer = hasColorProfile ? color->transferCode : 1;  // BT.709
+        derived.color_primaries = hasColorProfile ? color->colorPrimaries : 1;
+        derived.matrix_coefficients = hasColorProfile
+            ? color->matrixCoefficients : 1;
+        derived.full_range = hasColorProfile ? (color->fullRange ? 1 : 0) : 1;
+        derived.peak_nits = color ? color->sourcePeakNits : 0.0f;
+        derived.min_nits =
+            (color && color->minDisplayMasteringLuminance > 0.0)
+                ? static_cast<float>(color->minDisplayMasteringLuminance)
+                : 0.005f;
+
+        if (stride == tightRowBytes)
+            return Write16(filename, image.width, image.height,
+                           image.Data16(), &derived);
+
+        std::vector<uint16_t> tight(rowSamples *
+                                    static_cast<std::size_t>(image.height));
+        for (int y = 0; y < image.height; ++y)
+            memcpy(tight.data() + static_cast<std::size_t>(y) * rowSamples,
+                   image.Row16(y), tightRowBytes);
+        return Write16(filename, image.width, image.height,
+                       tight.data(), &derived);
     }
 }

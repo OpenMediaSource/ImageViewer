@@ -1268,7 +1268,8 @@ namespace Application
         imgCtx->hasImageLoaded = false;
         imgCtx->image = Image::Mat(0, 0, 0);
         imgCtx->oriImage = Image::Mat();
-        imgCtx->hbd = HeifImage16();
+        imgCtx->hbd = Image::ImageBuffer();
+        imgCtx->hbdColor = Image::ImageColorInfo();
         if (imgCtx->isLoading)
             imgCtx->cancelLoad = true;
     }
@@ -3151,12 +3152,12 @@ namespace Application
         if (!imgCtx->oriImage.Empty())
             InfoRow("Pixel depth",
                 MatDepthName(static_cast<Image::MatDepth>(imgCtx->oriImage.Depth())));
-        if (imgCtx->hbd.bitsPerChannel > 0)
+        if (imgCtx->hbd.bitDepth > 8)
         {
             char bd[32] = {};
-            snprintf(bd, sizeof(bd), "%d-bit", imgCtx->hbd.bitsPerChannel);
+            snprintf(bd, sizeof(bd), "%d-bit", imgCtx->hbd.bitDepth);
             InfoRow("Bit depth", bd);
-            const char* tf = HeifTransferName(imgCtx->hbd.transferCode);
+            const char* tf = HeifTransferName(imgCtx->hbdColor.transferCode);
             if (tf != nullptr)
                 InfoRow("Transfer", tf);
         }
