@@ -1,7 +1,10 @@
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <memory>
+#include <string>
 #include "log.h"
 #include "imagedefines.h"
 #include "imageraw.h"
@@ -97,11 +100,132 @@ int RawRead(const char* filename, Image::ImageBuffer& out)
     return IMAGE_ERROR_OK;
 }
 
+namespace
+{
+    std::string JsonSafeString(const char* s)
+    {
+        return s ? std::string(s) : std::string();
+    }
+
+    std::string FormatExposureSeconds(float seconds)
+    {
+        if (!(seconds > 0.0f)) return std::string();
+        if (seconds < 1.0f)
+        {
+            const long denom = std::lround(1.0 / static_cast<double>(seconds));
+            if (denom > 0)
+                return "1/" + std::to_string(denom);
+        }
+        char buf[64];
+        std::snprintf(buf, sizeof(buf), "%.6g", static_cast<double>(seconds));
+        return std::string(buf);
+    }
+
+    std::string FormatTimestamp(std::time_t ts)
+    {
+        if (ts <= 0) return std::string();
+        std::tm tmv = {};
+#ifdef _WIN32
+        localtime_s(&tmv, &ts);
+#else
+        localtime_r(&ts, &tmv);
+#endif
+        char buf[32] = {};
+        if (std::strftime(buf, sizeof(buf), "%Y:%m:%d %H:%M:%S", &tmv) == 0)
+            return std::string();
+        return std::string(buf);
+    }
+
+    std::string ColorSpaceName(int exifColorSpace)
+    {
+        if (exifColorSpace == 1) return "sRGB";
+        if (exifColorSpace == 2) return "Adobe RGB";
+        if (exifColorSpace == 0xFFFF) return "Uncalibrated";
+        return std::string();
+    }
+} // namespace
+
+int RawReadMetadata(const char* filename, Image::ImageMetadata& out)
+{
+    if (!filename) return IMAGE_ERROR_NULL_POINTER;
+
+    LibRaw rawProcessor;
+    int ret = rawProcessor.open_file(filename);
+    if (ret != LIBRAW_SUCCESS)
+    {
+        LOGE("RawReadMetadata: cannot open %s -- %s", filename,
+             libraw_strerror(ret));
+        return IMAGE_ERROR_FILE_OPEN_FAILED;
+    }
+
+    const libraw_iparams_t& idata = rawProcessor.imgdata.idata;
+    const libraw_imgother_t& other = rawProcessor.imgdata.other;
+    const libraw_lensinfo_t& lens = rawProcessor.imgdata.lens;
+
+    out.make = idata.make[0] ? JsonSafeString(idata.make)
+                             : JsonSafeString(idata.normalized_make);
+    out.model = idata.model[0] ? JsonSafeString(idata.model)
+                               : JsonSafeString(idata.normalized_model);
+    out.software = JsonSafeString(idata.software);
+    out.artist = JsonSafeString(other.artist);
+    out.description = JsonSafeString(other.desc);
+
+    out.lens = lens.Lens[0] ? JsonSafeString(lens.Lens)
+                            : JsonSafeString(lens.makernotes.Lens);
+    out.lensMake = JsonSafeString(lens.LensMake);
+
+    if (other.iso_speed > 0.0f)
+        out.isoSpeed = static_cast<int>(std::lround(static_cast<double>(other.iso_speed)));
+    if (other.aperture > 0.0f)
+        out.fNumber = static_cast<double>(other.aperture);
+    if (other.focal_len > 0.0f)
+        out.focalLength = static_cast<double>(other.focal_len);
+    out.exposureTime = FormatExposureSeconds(other.shutter);
+    out.dateTimeOriginal = FormatTimestamp(other.timestamp);
+
+    if (lens.FocalLengthIn35mmFormat > 0)
+        out.focalLength35 = static_cast<double>(lens.FocalLengthIn35mmFormat);
+
+    out.colorSpace = ColorSpaceName(rawProcessor.imgdata.color.ExifColorSpace);
+
+    const libraw_gps_info_t& gps = other.parsed_gps;
+    const bool hasLat = gps.latitude[0] != 0.0f || gps.latitude[1] != 0.0f ||
+                        gps.latitude[2] != 0.0f;
+    const bool hasLon = gps.longitude[0] != 0.0f || gps.longitude[1] != 0.0f ||
+                        gps.longitude[2] != 0.0f;
+    if (hasLat || hasLon)
+    {
+        out.gps.valid = true;
+        out.gps.latRef = gps.latref;
+        out.gps.lonRef = gps.longref;
+        out.gps.latitude = static_cast<double>(gps.latitude[0]) +
+                           static_cast<double>(gps.latitude[1]) / 60.0 +
+                           static_cast<double>(gps.latitude[2]) / 3600.0;
+        out.gps.longitude = static_cast<double>(gps.longitude[0]) +
+                            static_cast<double>(gps.longitude[1]) / 60.0 +
+                            static_cast<double>(gps.longitude[2]) / 3600.0;
+        if (gps.latref == 'S') out.gps.latitude = -out.gps.latitude;
+        if (gps.longref == 'W') out.gps.longitude = -out.gps.longitude;
+        out.gps.hasAltitude = gps.altitude != 0.0f;
+        out.gps.altitude = static_cast<double>(gps.altitude);
+        if (gps.altref == 1) out.gps.altitude = -out.gps.altitude;
+    }
+
+    out.hasExif = true;
+    rawProcessor.recycle();
+    return IMAGE_ERROR_OK;
+}
+
 #else  // !HAS_LIBRAW -- stubs
 
 int RawRead(const char*, Image::ImageBuffer&)
 {
     LOGE("RawRead: LibRaw not available (rebuild with WITH_LIBRAW=ON)");
+    return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+}
+
+int RawReadMetadata(const char*, Image::ImageMetadata&)
+{
     return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
 }
 

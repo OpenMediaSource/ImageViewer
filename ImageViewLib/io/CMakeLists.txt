@@ -117,15 +117,19 @@ if(WITH_LIBWEBP)
         # multi-config generators (VS) never mix Debug/Release CRT variants.
         set(WEBP_ARCHIVE_NAME     libwebp${CMAKE_STATIC_LIBRARY_SUFFIX})
         set(SHARPYUV_ARCHIVE_NAME libsharpyuv${CMAKE_STATIC_LIBRARY_SUFFIX})
+        set(WEBPDEMUX_ARCHIVE_NAME libwebpdemux${CMAKE_STATIC_LIBRARY_SUFFIX})
 
         add_library(sharpyuv_static STATIC IMPORTED GLOBAL)
         add_library(webp_static STATIC IMPORTED GLOBAL)
+        add_library(webpdemux_static STATIC IMPORTED GLOBAL)
         foreach(_cfg Debug Release RelWithDebInfo MinSizeRel)
             string(TOUPPER "${_cfg}" _cfgU)
             set_target_properties(sharpyuv_static PROPERTIES
                 IMPORTED_LOCATION_${_cfgU} "${WEBP_INSTALL_DIR}/${_cfg}/lib/${SHARPYUV_ARCHIVE_NAME}")
             set_target_properties(webp_static PROPERTIES
                 IMPORTED_LOCATION_${_cfgU} "${WEBP_INSTALL_DIR}/${_cfg}/lib/${WEBP_ARCHIVE_NAME}")
+            set_target_properties(webpdemux_static PROPERTIES
+                IMPORTED_LOCATION_${_cfgU} "${WEBP_INSTALL_DIR}/${_cfg}/lib/${WEBPDEMUX_ARCHIVE_NAME}")
         endforeach()
         # Any other config maps to the Release artifacts as a fallback.
         set_target_properties(sharpyuv_static PROPERTIES
@@ -135,6 +139,11 @@ if(WITH_LIBWEBP)
             INTERFACE_INCLUDE_DIRECTORIES ${WEBP_INSTALL_DIR}/$<CONFIG>/include
             INTERFACE_COMPILE_DEFINITIONS HAS_LIBWEBP
             INTERFACE_LINK_LIBRARIES sharpyuv_static)
+        set_target_properties(webpdemux_static PROPERTIES
+            IMPORTED_LOCATION "${WEBP_INSTALL_DIR}/Release/lib/${WEBPDEMUX_ARCHIVE_NAME}"
+            INTERFACE_INCLUDE_DIRECTORIES ${WEBP_INSTALL_DIR}/$<CONFIG>/include
+            INTERFACE_COMPILE_DEFINITIONS HAS_LIBWEBP
+            INTERFACE_LINK_LIBRARIES webp_static)
         if(NOT WIN32)
             find_package(Threads QUIET)
             # WEBP_USE_THREAD builds on pthreads for non-Windows
@@ -148,6 +157,13 @@ if(WITH_LIBWEBP)
         add_library(webp INTERFACE)
         target_link_libraries(webp INTERFACE webp_static)
         add_dependencies(webp webp_build)
+
+        # webpdemux is only needed for reading container chunks (EXIF/XMP).
+        # The standalone build installs it alongside libwebp (WEBP_BUILD_LIBWEBPMUX
+        # is OFF but the demuxer is part of INSTALLED_LIBRARIES).
+        add_library(webpdemux INTERFACE)
+        target_link_libraries(webpdemux INTERFACE webpdemux_static)
+        add_dependencies(webpdemux webp_build)
 
         message(STATUS "WebP support: ENABLED (bundled libwebp, static)")
     else()
@@ -712,6 +728,11 @@ if(TARGET webp)
     # target (usage requirements apply to OBJECT libraries too), and linking
     # enforces the webp_build -> ImageIO build order.
     target_link_libraries(ImageIO PRIVATE webp)
+endif()
+
+if(TARGET webpdemux)
+    # imagewebp.cpp uses WebPDemuxGetChunk() to read the EXIF chunk.
+    target_link_libraries(ImageIO PRIVATE webpdemux)
 endif()
 
 if(LibRaw_FOUND)

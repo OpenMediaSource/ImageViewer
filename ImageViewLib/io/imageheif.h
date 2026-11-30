@@ -3,6 +3,7 @@
 
 #include "imagedefines.h"
 #include "imagebuffer.h"
+#include "imagemetadata.h"
 
 // ============================================================================
 // HEIF / AVIF image I/O 鈥?requires libheif (optional, guarded by HAS_LIBHEIF).
@@ -21,6 +22,18 @@
  * @return IMAGE_ERROR_OK on success, negative error code on failure.
  */
 int HeifRead(const char* filename, Image::ImageBuffer& out);
+
+/**
+ * @brief Read EXIF metadata from a HEIF/AVIF file (no pixel decode).
+ *
+ * libheif exposes the EXIF item as a raw block; the 4-byte ISO BMFF offset
+ * header is handled by Image::ParseExifOffsetBlock().
+ *
+ * @param filename  Path to the HEIF/AVIF file.
+ * @param out       [out] Parsed EXIF fields.
+ * @return IMAGE_ERROR_OK on success, negative error code on failure.
+ */
+int HeifReadMetadata(const char* filename, Image::ImageMetadata& out);
 
 /**
  * @brief Write raw 8-bit pixel data to a HEIF file.

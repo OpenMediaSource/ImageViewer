@@ -13,6 +13,7 @@
 #include "image.h"
 #include "imageformat.h"
 #include "imageutils.h"
+#include "metadatareader.h"
 #include "log.h"
 #include "imagedefines.h"
 
@@ -23,6 +24,7 @@
 #include <mutex>
 #include <new>
 #include <system_error>
+#include <sys/stat.h>
 
 namespace Application
 {
@@ -277,6 +279,23 @@ namespace Application
         result.success = false;
         result.errorCode = IMAGE_ERROR_OK;
 
+        // Metadata is independent of the pixel decode. Parse it up front on the
+        // worker thread so the info panel still works when decoding fails.
+        {
+            struct stat st;
+            if (stat(path.c_str(), &st) == 0)
+                result.fileMtime = static_cast<long long>(st.st_mtime);
+            if (format != Format::IMAGE_FORMAT_NONE)
+            {
+                Image::ImageMetadata meta;
+                if (Image::ReadImageMetadata(path.c_str(), format, meta) ==
+                    IMAGE_ERROR_OK)
+                {
+                    result.metadata = meta;
+                }
+            }
+        }
+
         // Size validation applies to raw pixel formats only — file formats
         // carry headers, so their size never matches the pixel buffer. With
         // format == NONE the check rejects unverifiable inputs, matching the
@@ -443,6 +462,11 @@ namespace Application
 
             auto result = imgCtx->loadResult;
             imgCtx->isLoading = false;
+
+            // Keep metadata even when the decode failed, so the info panel can
+            // still show file / EXIF data for unreadable images.
+            imgCtx->metadata = result.metadata;
+            imgCtx->fileMtime = result.fileMtime;
 
             // A manual width/height/format edit superseded this job while it
             // was still running.  Drop the stale result and let the next

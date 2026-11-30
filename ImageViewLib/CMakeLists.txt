@@ -71,6 +71,14 @@ if(TARGET webp)
     target_link_libraries(ImageView PRIVATE webp)
 endif()
 
+# ---- libwebp demux linkage ----
+# ImageIO is an OBJECT library, so its PRIVATE link deps do not flow through
+# $<TARGET_OBJECTS:ImageIO>. imagewebp.cpp calls WebPDemux*, so ImageView (and
+# therefore the final executable) must link the demuxer archive too.
+if(TARGET webpdemux)
+    target_link_libraries(ImageView PRIVATE webpdemux)
+endif()
+
 # ---- TinyTIFF linkage ----
 # Same rule as webp/heif: ImageIO is an OBJECT library, so its PRIVATE link
 # dependencies do NOT flow through $<TARGET_OBJECTS:ImageIO> — a static

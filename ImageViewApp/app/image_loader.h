@@ -13,6 +13,7 @@
 #include "imgui_impl_opengl3_loader.h"        // GLuint
 #include "image.h"                            // Image::Mat
 #include "imageformat.h"                      // Format::IMAGE_FORMAT_*
+#include "imagemetadata.h"                    // Image::ImageMetadata
 #include "format_scope.h"                     // FormatScope UI filter
 #include "zoomableImage/imgui_zoomable_image.h" // ImGuiImage::State
 
@@ -31,6 +32,8 @@ namespace Application
         int channels;
         int errorCode;
         std::string errorMessage;
+        Image::ImageMetadata metadata;  // parsed EXIF / container metadata
+        long long fileMtime = 0;        // last-write time (unix seconds, 0 = unknown)
     };
 
     // Result of a background "Image Trans" job. Written by the worker under
@@ -78,6 +81,8 @@ namespace Application
         int channels = 4;
         int format = Format::IMAGE_FORMAT_RGBA;
         unsigned long fileSize = 0;
+        long long fileMtime = 0;          // last-write time (unix seconds)
+        Image::ImageMetadata metadata;    // parsed EXIF / container metadata
         ImGuiImage::State zoomState;
         GLuint textureId = 0;
         GLuint demoTextureId = 0;
@@ -110,6 +115,7 @@ namespace Application
         bool imgWindowOpen;
         bool ctrlWindowOpen;
         bool hexWindowOpen;
+        bool infoWindowOpen = false;
         bool formatTransOpen;
         bool denoiseOpen;
         bool scaleOpen;

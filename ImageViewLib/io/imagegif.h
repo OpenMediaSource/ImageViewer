@@ -2,6 +2,7 @@
 #define __IMAGE_GIF_H__
 
 #include "imagebuffer.h"
+#include "imagemetadata.h"
 
 // ============================================================================
 // GIF Image I/O — Public API (giflib-based)
@@ -91,6 +92,18 @@ int GifGetWidth(GifHandle handle);
 
 /** @brief Canvas height (Logical Screen Descriptor). */
 int GifGetHeight(GifHandle handle);
+
+/**
+ * @brief Read the GIF Comment Extension (no pixel decode).
+ *
+ * Concatenates all COMMENT_EXT_FUNC_CODE extension blocks into
+ * ImageMetadata::comment. GIF has no EXIF.
+ *
+ * @param path  Path to the GIF file.
+ * @param out   [out] Metadata (comment).
+ * @return IMAGE_ERROR_OK when a comment is found, otherwise a negative code.
+ */
+int GifReadMetadata(const char* path, Image::ImageMetadata& out);
 
 // ========================================================================
 //  Write API

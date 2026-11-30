@@ -3,6 +3,7 @@
 
 #include "imagedefines.h"
 #include "imagebuffer.h"
+#include "imagemetadata.h"
 
 // ============================================================================
 // Camera RAW image I/O 鈥?requires LibRaw (guarded by HAS_LIBRAW).
@@ -22,5 +23,13 @@
  * @return IMAGE_ERROR_OK on success, negative error code on failure.
  */
 int RawRead(const char* filename, Image::ImageBuffer& out);
+
+/**
+ * @brief Read camera metadata (make/model/exposure/GPS/lens) from a RAW file.
+ *
+ * Only opens the file (no pixel unpack / demosaic), so it is cheap relative
+ * to a decode. Returns IMAGE_ERROR_OK on success.
+ */
+int RawReadMetadata(const char* filename, Image::ImageMetadata& out);
 
 #endif

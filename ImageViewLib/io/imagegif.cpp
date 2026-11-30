@@ -114,6 +114,58 @@ void GifUnload(GifHandle handle)
     }
 }
 
+namespace
+{
+    void AppendCommentBlocks(const ExtensionBlock* blocks, int count,
+                             std::string& out)
+    {
+        if (!blocks || count <= 0) return;
+        for (int i = 0; i < count; ++i)
+        {
+            const ExtensionBlock& block = blocks[i];
+            if (block.Function == COMMENT_EXT_FUNC_CODE &&
+                block.Bytes && block.ByteCount > 0)
+            {
+                out.append(reinterpret_cast<const char*>(block.Bytes),
+                           static_cast<std::size_t>(block.ByteCount));
+            }
+        }
+    }
+} // namespace
+
+int GifReadMetadata(const char* path, Image::ImageMetadata& out)
+{
+    if (!path) return IMAGE_ERROR_NULL_POINTER;
+
+    int err = 0;
+    GifFileType* gif = DGifOpenFileName(path, &err);
+    if (!gif)
+    {
+        LOGE("GifReadMetadata: cannot open %s (%s)", path, GifErrorString(err));
+        return IMAGE_ERROR_FILE_OPEN_FAILED;
+    }
+
+    if (DGifSlurp(gif) != GIF_OK)
+    {
+        LOGE("GifReadMetadata: cannot slurp %s (%s)", path, GifErrorString(gif->Error));
+        int c = 0; DGifCloseFile(gif, &c);
+        return IMAGE_ERROR_FILE_READ_FAILED;
+    }
+
+    // Comments before the first image live on the file; per-frame comments
+    // live on each SavedImage.
+    AppendCommentBlocks(gif->ExtensionBlocks, gif->ExtensionBlockCount, out.comment);
+    for (int i = 0; i < gif->ImageCount; ++i)
+    {
+        const SavedImage& img = gif->SavedImages[i];
+        AppendCommentBlocks(img.ExtensionBlocks, img.ExtensionBlockCount, out.comment);
+    }
+
+    int c = 0;
+    DGifCloseFile(gif, &c);
+    return out.comment.empty() ? IMAGE_ERROR_FORMAT_NOT_SUPPORTED : IMAGE_ERROR_OK;
+}
+
 int GifDecodeFrame(GifHandle handle, int index, Image::ImageBuffer& out,
                    int& channels)
 {

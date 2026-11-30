@@ -16,6 +16,7 @@
 #ifdef HAS_LIBWEBP
 #include <webp/decode.h>
 #include <webp/encode.h>
+#include <webp/demux.h>
 
 int WebpRead(const char* filename, Image::ImageBuffer& out)
 {
@@ -62,6 +63,60 @@ int WebpRead(const char* filename, Image::ImageBuffer& out)
     return IMAGE_ERROR_OK;
 }
 
+int WebpReadMetadata(const char* filename, Image::ImageMetadata& out)
+{
+    if (!filename)
+        return IMAGE_ERROR_NULL_POINTER;
+
+    FILE* fp = fopen(filename, "rb");
+    if (!fp)
+    {
+        LOGE("WebpReadMetadata: cannot open %s", filename);
+        return IMAGE_ERROR_FILE_OPEN_FAILED;
+    }
+    fseek(fp, 0, SEEK_END);
+    const long fileSize = ftell(fp);
+    if (fileSize <= 0)
+    {
+        fclose(fp);
+        return IMAGE_ERROR_FILE_READ_FAILED;
+    }
+    rewind(fp);
+    std::vector<uint8_t> fileData(static_cast<std::size_t>(fileSize));
+    const bool readOk =
+        fread(fileData.data(), 1, fileData.size(), fp) == fileData.size();
+    fclose(fp);
+    if (!readOk)
+        return IMAGE_ERROR_FILE_READ_FAILED;
+
+    WebPData webpData;
+    webpData.bytes = fileData.data();
+    webpData.size = fileData.size();
+
+    WebPDemuxer* demux = WebPDemux(&webpData);
+    if (!demux)
+    {
+        LOGE("WebpReadMetadata: invalid WebP data in %s", filename);
+        return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+    }
+
+    int result = IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+    WebPChunkIterator it;
+    if (WebPDemuxGetChunk(demux, "EXIF", 1, &it))
+    {
+        if (it.chunk.bytes && it.chunk.size > 0 &&
+            Image::ParseExifTiff(static_cast<const uint8_t*>(it.chunk.bytes),
+                                 it.chunk.size, out))
+        {
+            result = IMAGE_ERROR_OK;
+        }
+        WebPDemuxReleaseChunkIterator(&it);
+    }
+
+    WebPDemuxDelete(demux);
+    return result;
+}
+
 int WebpWrite(const char* filename, int width, int height,
               int channels, unsigned char* image)
 {
@@ -96,6 +151,11 @@ int WebpWrite(const char* filename, int width, int height,
 int WebpRead(const char*, Image::ImageBuffer&)
 {
     LOGE("WebpRead: libwebp not available");
+    return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+}
+
+int WebpReadMetadata(const char*, Image::ImageMetadata&)
+{
     return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
 }
 

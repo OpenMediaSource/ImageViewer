@@ -2,8 +2,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <cctype>
+#include <cstdint>
 #include <string>
 #include <memory>
+#include <vector>
 #include "log.h"
 #include "imagedefines.h"
 #include "imageheif.h"
@@ -198,6 +200,63 @@ int HeifRead(const char* filename, Image::ImageBuffer& out)
     return IMAGE_ERROR_OK;
 }
 
+int HeifReadMetadata(const char* filename, Image::ImageMetadata& out)
+{
+    if (!filename)
+        return IMAGE_ERROR_NULL_POINTER;
+
+    struct heif_context* ctx = heif_context_alloc();
+    if (!ctx)
+        return IMAGE_ERROR_OUT_OF_MEMORY;
+
+    struct heif_error err = heif_context_read_from_file(ctx, filename, nullptr);
+    if (err.code != heif_error_Ok)
+    {
+        LOGE("HeifReadMetadata: cannot open %s -- %s", filename, err.message);
+        heif_context_free(ctx);
+        return IMAGE_ERROR_FILE_OPEN_FAILED;
+    }
+
+    struct heif_image_handle* handle = nullptr;
+    err = heif_context_get_primary_image_handle(ctx, &handle);
+    if (err.code != heif_error_Ok)
+    {
+        heif_context_free(ctx);
+        return IMAGE_ERROR_FILE_READ_FAILED;
+    }
+
+    int result = IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+    const int count = heif_image_handle_get_number_of_metadata_blocks(handle, "Exif");
+    if (count > 0)
+    {
+        std::vector<heif_item_id> ids(static_cast<std::size_t>(count));
+        const int got = heif_image_handle_get_list_of_metadata_block_IDs(
+            handle, "Exif", ids.data(), count);
+        for (int i = 0; i < got; ++i)
+        {
+            const std::size_t size =
+                heif_image_handle_get_metadata_size(handle, ids[i]);
+            if (size < 8 || size > 64u * 1024u * 1024u)
+                continue;
+
+            std::vector<uint8_t> buffer(size);
+            err = heif_image_handle_get_metadata(handle, ids[i], buffer.data());
+            if (err.code != heif_error_Ok)
+                continue;
+
+            if (Image::ParseExifOffsetBlock(buffer.data(), buffer.size(), out))
+            {
+                result = IMAGE_ERROR_OK;
+                break;
+            }
+        }
+    }
+
+    heif_image_handle_release(handle);
+    heif_context_free(ctx);
+    return result;
+}
+
 // AVIF containers store AV1; heif/heic store HEVC. The bundled aom encoder
 // plugin covers AV1; HEVC needs an x265-based encoder (not bundled).
 static bool EndsWithAvif(const char* filename)
@@ -289,6 +348,11 @@ int HeifWrite(const char* filename, int width, int height,
 int HeifRead(const char*, Image::ImageBuffer&)
 {
     LOGE("HeifRead: libheif not available (rebuild with HAS_LIBHEIF)");
+    return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+}
+
+int HeifReadMetadata(const char*, Image::ImageMetadata&)
+{
     return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
 }
 
