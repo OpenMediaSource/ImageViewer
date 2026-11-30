@@ -246,6 +246,7 @@ Binary(A)=二进制(A)
 Binary(B)=二进制(B)
 Recompute=重新计算
 Sync scroll=同步滚动
+Sync zoom=同步缩放
 Results below=结果如下
 Select two images to compare=请选择两张图像进行对比
 none=无

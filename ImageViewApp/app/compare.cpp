@@ -232,6 +232,7 @@ namespace Application
         double psnr = 0.0;
         double mse = 0.0;
         bool syncScroll = true;             // keep both hex panes aligned
+        bool syncZoom = true;               // keep both image panes' zoom/pan aligned
         bool highlightDiff = true;          // highlight differing bytes in pane B
         int focusPane = 0;                  // 0 = A, 1 = B (paste/copy target)
 
@@ -1238,6 +1239,27 @@ namespace Application
             ImGui::PopStyleColor();
     }
 
+    // Copy only the view (zoom + pan) from one pane to another. The texture
+    // size, display size and mouse position are pane-specific and must not be
+    // shared, so they are intentionally left untouched.
+    static void SyncZoomState(ImGuiImage::State& src, ImGuiImage::State& dst)
+    {
+        dst.zoomLevel = src.zoomLevel;
+        dst.panOffset = src.panOffset;
+    }
+
+    // True when the user (or a reset) changed the pane's zoom or pan. The pan
+    // offset range only depends on the zoom level, so syncing it across images
+    // of different sizes stays in bounds.
+    static bool ZoomStateChanged(const ImGuiImage::State& prev,
+        const ImGuiImage::State& cur)
+    {
+        constexpr float eps = 1e-5f;
+        return std::fabs(prev.zoomLevel - cur.zoomLevel) > eps ||
+            std::fabs(prev.panOffset.x - cur.panOffset.x) > eps ||
+            std::fabs(prev.panOffset.y - cur.panOffset.y) > eps;
+    }
+
     // Draw one image pane. `mat` is the image to display (the pane's own RGBA
     // or the difference image), uploaded lazily into `textureId`. Records the
     // pane rect for drop routing and sets the hover flag used for focus.
@@ -1639,6 +1661,16 @@ namespace Application
             ImGui::BeginDisabled(!tab.diffValid);
             ImGui::Checkbox(_T("B: Difference"), &tab.showDiff);
             ImGui::EndDisabled();
+            ImGui::SameLine();
+            if (ImGui::Checkbox(_T("Sync zoom"), &tab.syncZoom) && tab.syncZoom)
+            {
+                // Align immediately from the focused pane when the option is
+                // turned on, matching how "Sync scroll" behaves.
+                if (tab.focusPane == 1)
+                    SyncZoomState(tab.b.zoom, tab.a.zoom);
+                else
+                    SyncZoomState(tab.a.zoom, tab.b.zoom);
+            }
             if (!tab.diffValid)
             {
                 ImGui::SameLine();
@@ -1668,11 +1700,23 @@ namespace Application
             GLuint& rightTex = showDiff ? tab.diffTextureId : tab.b.textureId;
             const Image::Mat& rightMat = showDiff ? tab.diff : tab.b.rgba;
 
+            const ImGuiImage::State prevA = tab.a.zoom;
             RenderImagePane("##imgA", tab.a, tab.a.textureId, tab.a.rgba,
                 tab.a.zoom, ImVec2(paneW, paneH), tab.focusPane == 0);
+
+            // Sync A -> B before B is drawn so an interaction on the left pane
+            // is reflected on the right in the same frame.
+            if (tab.syncZoom && ZoomStateChanged(prevA, tab.a.zoom))
+                SyncZoomState(tab.a.zoom, tab.b.zoom);
+
             ImGui::SameLine();
+            const ImGuiImage::State prevB = tab.b.zoom;
             RenderImagePane("##imgB", tab.b, rightTex, rightMat,
                 tab.b.zoom, ImVec2(paneW, paneH), tab.focusPane == 1);
+
+            // Sync B -> A after B is drawn (takes effect next frame).
+            if (tab.syncZoom && ZoomStateChanged(prevB, tab.b.zoom))
+                SyncZoomState(tab.b.zoom, tab.a.zoom);
         }
         else
         {
