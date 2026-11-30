@@ -17,6 +17,7 @@
 #include "job_utils.h"
 
 #include "imagedefines.h"
+#include "imageheif.h"
 #include "imagepixel.h"
 #include "imageprocess.h"
 #include "log.h"
@@ -175,6 +176,209 @@ namespace Application
     }
 
     // ========================================================================
+    // High-bit-depth AVIF output
+    // ========================================================================
+    namespace
+    {
+        constexpr int kTransferPq = 16;    // nclx transfer_characteristics
+        constexpr int kTransferHlg = 18;
+
+        uint16_t ScaleBitDepth(uint32_t value, int inBits, int outBits)
+        {
+            if (inBits < 1) inBits = 1;
+            if (inBits > 16) inBits = 16;
+            if (outBits < 1) outBits = 1;
+            if (outBits > 16) outBits = 16;
+            const uint32_t maxIn = (1u << inBits) - 1u;
+            const uint32_t maxOut = (1u << outBits) - 1u;
+            if (maxIn == 0) return 0;
+            if (inBits == outBits) return static_cast<uint16_t>(value);
+            const uint32_t v = std::min<uint32_t>(value, maxIn);
+            return static_cast<uint16_t>((v * maxOut + maxIn / 2) / maxIn);
+        }
+
+        void FillFromHeif(const HeifImage16& src, int targetBits,
+                          HbdSourceData& out)
+        {
+            out.width = src.width;
+            out.height = src.height;
+            out.channels = src.channels;
+            out.bits = targetBits;
+            out.transfer = src.transferCode > 0 ? src.transferCode : 1;
+            out.primaries = src.colorPrimaries > 0 ? src.colorPrimaries : 1;
+            out.matrix = src.matrixCoefficients > 0 ? src.matrixCoefficients : 1;
+            out.fullRange = src.fullRange;
+            out.hdr = out.transfer == kTransferPq || out.transfer == kTransferHlg;
+            out.peakNits = src.sourcePeakNits;
+            out.samples.resize(src.samples.size());
+            for (std::size_t i = 0; i < src.samples.size(); ++i)
+                out.samples[i] = ScaleBitDepth(src.samples[i],
+                    src.bitsPerChannel, targetBits);
+        }
+
+        void FillFrom8Bit(Image::Mat& src, int targetBits,
+                          HbdSourceData& out)
+        {
+            const int w = src.Cols();
+            const int h = src.Rows();
+            const int ch = src.Channels();
+            const int outCh = (ch == 4 || ch == 2) ? 4 : 3;
+            const std::size_t step = src.Step();
+            const unsigned char* base = src.Data();
+
+            out.width = w;
+            out.height = h;
+            out.channels = outCh;
+            out.bits = targetBits;
+            out.transfer = 1;
+            out.primaries = 1;
+            out.matrix = 1;
+            out.fullRange = true;
+            out.hdr = false;
+            out.peakNits = 0.0f;
+            out.samples.resize(static_cast<std::size_t>(w) * h * outCh);
+
+            for (int y = 0; y < h; ++y)
+            {
+                const unsigned char* row = base + static_cast<std::size_t>(y) * step;
+                for (int x = 0; x < w; ++x)
+                {
+                    const unsigned char* px =
+                        row + static_cast<std::size_t>(x) * static_cast<std::size_t>(ch);
+                    unsigned char r8 = 0, g8 = 0, b8 = 0, a8 = 255;
+                    if (ch == 1)
+                    {
+                        r8 = g8 = b8 = px[0];
+                    }
+                    else if (ch == 2)
+                    {
+                        r8 = g8 = b8 = px[0];
+                        a8 = px[1];
+                    }
+                    else
+                    {
+                        r8 = px[0];
+                        g8 = px[1];
+                        b8 = px[2];
+                        if (ch >= 4) a8 = px[3];
+                    }
+
+                    const std::size_t o =
+                        (static_cast<std::size_t>(y) * w + x) * outCh;
+                    out.samples[o + 0] = ScaleBitDepth(r8, 8, targetBits);
+                    out.samples[o + 1] = ScaleBitDepth(g8, 8, targetBits);
+                    out.samples[o + 2] = ScaleBitDepth(b8, 8, targetBits);
+                    if (outCh == 4)
+                        out.samples[o + 3] = ScaleBitDepth(a8, 8, targetBits);
+                }
+            }
+        }
+    } // namespace
+
+    bool BuildHbdSource(const std::string& path, int inFormat,
+        Image::Mat& src8, int targetBits, HbdSourceData& out,
+        int& errorCode, std::string& errorMessage)
+    {
+        out = HbdSourceData();
+        errorCode = IMAGE_ERROR_OK;
+        errorMessage.clear();
+
+        if (targetBits != 10 && targetBits != 12)
+        {
+            errorCode = IMAGE_ERROR_INVALID_FORMAT;
+            errorMessage = _T("Unsupported output bit depth");
+            return false;
+        }
+
+        if (Format::GetHighBitDepth(inFormat) > 0)
+        {
+            HeifImage16 h;
+            if (HeifRead16(path.c_str(), h, 4) == IMAGE_ERROR_OK &&
+                h.bitsPerChannel > 8 && !h.samples.empty())
+            {
+                FillFromHeif(h, targetBits, out);
+                return true;
+            }
+        }
+
+        if (src8.Empty() || src8.Depth() != Image::CV_8U)
+        {
+            errorCode = IMAGE_ERROR_EMPTY_IMAGE;
+            errorMessage = _T("Source image is not available");
+            return false;
+        }
+
+        // Normalise any 8-bit input (RGBA/RGB/gray/raw) to interleaved RGBA so
+        // the 8-bit -> N-bit expansion can treat pixels uniformly.
+        if (src8.Format() == Format::IMAGE_FORMAT_RGBA)
+        {
+            FillFrom8Bit(src8, targetBits, out);
+            return true;
+        }
+
+        Image::Mat rgba = ConvertImageMat(src8, Format::IMAGE_FORMAT_RGBA,
+            errorCode, errorMessage);
+        if (rgba.Empty())
+        {
+            if (errorMessage.empty())
+                errorMessage = _T("Failed to convert source image");
+            return false;
+        }
+        FillFrom8Bit(rgba, targetBits, out);
+        return true;
+    }
+
+    bool WriteHbdImage(const std::string& path, const HbdSourceData& data,
+        int targetBits, int& errorCode, std::string& errorMessage)
+    {
+        errorCode = IMAGE_ERROR_OK;
+        errorMessage.clear();
+
+        if (data.samples.empty() || data.width <= 0 || data.height <= 0)
+        {
+            errorCode = IMAGE_ERROR_EMPTY_IMAGE;
+            errorMessage = _T("Source image is not available");
+            return false;
+        }
+        if (!HeifWrite16Supported())
+        {
+            errorCode = IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+            errorMessage = HeifWrite16LastError();
+            if (errorMessage.empty())
+                errorMessage = _T("10/12-bit AVIF output is not available");
+            return false;
+        }
+
+        HeifWrite16Options options{};
+        options.struct_size = static_cast<int>(sizeof(HeifWrite16Options));
+        options.quality = 90;
+        options.speed = 6;
+        options.threads = 0;
+        options.full_chroma = 1;
+        options.bit_depth = targetBits;
+        options.channels = data.channels;
+        options.transfer = data.transfer;
+        options.color_primaries = data.primaries;
+        options.matrix_coefficients = data.matrix;
+        options.full_range = data.fullRange ? 1 : 0;
+        options.peak_nits = data.hdr
+            ? (data.peakNits > 0.0f ? data.peakNits : 1000.0f) : 0.0f;
+        options.min_nits = 0.005f;
+
+        const int rc = HeifWrite16(path.c_str(), data.width, data.height,
+            data.samples.data(), &options);
+        if (rc != IMAGE_ERROR_OK)
+        {
+            errorCode = rc;
+            errorMessage = HeifWrite16LastError();
+            if (errorMessage.empty())
+                errorMessage = ImageErrorToString(rc);
+            return false;
+        }
+        return true;
+    }
+
+    // ========================================================================
     // Path / format helpers
     // ========================================================================
     bool IsRawInputFormat(int format)
@@ -319,14 +523,30 @@ namespace Application
             Image::Mat src = ReadSourceImage(inPath, settings.inputFormat,
                 settings.inputWidth, settings.inputHeight, 0,
                 errorCode, errorMessage);
-            Image::Mat out;
-            if (!src.Empty())
-                out = ConvertImageMat(src, settings.outputFormat,
-                    errorCode, errorMessage);
 
-            const bool success = !out.Empty() &&
-                WriteImageFile(outPath, out, settings.outputFormat,
-                    errorCode, errorMessage);
+            bool success = false;
+            if (!src.Empty())
+            {
+                const int hbdBits = Format::GetHighBitDepth(settings.outputFormat);
+                if (hbdBits > 0)
+                {
+                    HbdSourceData hbd;
+                    if (BuildHbdSource(inPath, settings.inputFormat, src,
+                            hbdBits, hbd, errorCode, errorMessage))
+                    {
+                        success = WriteHbdImage(outPath, hbd,
+                            hbdBits, errorCode, errorMessage);
+                    }
+                }
+                else
+                {
+                    Image::Mat out = ConvertImageMat(src,
+                        settings.outputFormat, errorCode, errorMessage);
+                    success = !out.Empty() &&
+                        WriteImageFile(outPath, out, settings.outputFormat,
+                            errorCode, errorMessage);
+                }
+            }
             if (success)
             {
                 {

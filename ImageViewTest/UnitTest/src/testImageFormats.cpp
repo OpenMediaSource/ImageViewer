@@ -538,6 +538,22 @@ TEST(ImageFormats, FormatCapabilityQuery)
     // Every listed format must report the corresponding capability.
     for (int f : writable) EXPECT_TRUE(Format::IsFormatWritable(f)) << f;
     for (int f : readable) EXPECT_TRUE(Format::IsFormatReadable(f)) << f;
+
+    // High-bit-depth HEIF/AVIF are explicit formats (not capability flags).
+    EXPECT_TRUE(Format::IsNormalFormat(Format::IMAGE_FORMAT_HEIF_10));
+    EXPECT_TRUE(Format::IsNormalFormat(Format::IMAGE_FORMAT_AVIF_12));
+    EXPECT_TRUE(Format::IsHighBitDepthFormat(Format::IMAGE_FORMAT_HEIF_10));
+    EXPECT_TRUE(Format::IsHighBitDepthFormat(Format::IMAGE_FORMAT_AVIF_12));
+    EXPECT_FALSE(Format::IsHighBitDepthFormat(Format::IMAGE_FORMAT_HEIF));
+    EXPECT_EQ(Format::GetHighBitDepth(Format::IMAGE_FORMAT_HEIF_10), 10);
+    EXPECT_EQ(Format::GetHighBitDepth(Format::IMAGE_FORMAT_AVIF_12), 12);
+    EXPECT_EQ(Format::GetHighBitDepth(Format::IMAGE_FORMAT_PNG), 0);
+    EXPECT_EQ(Format::GetBaseFormat(Format::IMAGE_FORMAT_HEIF_12),
+              Format::IMAGE_FORMAT_HEIF);
+    EXPECT_EQ(Format::GetBaseFormat(Format::IMAGE_FORMAT_AVIF_10),
+              Format::IMAGE_FORMAT_AVIF);
+    EXPECT_EQ(Format::GetImageDepth(Format::IMAGE_FORMAT_HEIF_10), 10u);
+    EXPECT_EQ(Format::GetImageDepth(Format::IMAGE_FORMAT_AVIF_12), 12u);
 }
 
 TEST(ImageFormats, ImProbeMapsNewFormats)

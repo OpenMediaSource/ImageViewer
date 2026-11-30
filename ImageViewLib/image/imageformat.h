@@ -45,6 +45,13 @@ namespace Format
         IMAGE_FORMAT_SVG,
         IMAGE_FORMAT_TGA,
         IMAGE_FORMAT_PSD,
+        // High-bit-depth file variants. They share the HEIF/AVIF extensions but
+        // carry an explicit 10/12-bit depth so the rest of the format system
+        // (capability list, dropdowns, dispatch) can distinguish them.
+        IMAGE_FORMAT_HEIF_10,
+        IMAGE_FORMAT_HEIF_12,
+        IMAGE_FORMAT_AVIF_10,
+        IMAGE_FORMAT_AVIF_12,
         IMAGE_FORMAT_NORMAL_MAX,
         // YUV444 series
         IMAGE_FORMAT_YUV,
@@ -205,6 +212,12 @@ namespace Format
 
     /** @return true if the format is a normal file-backed image (PNG, JPEG, etc.). */
     bool IsNormalFormat(int format);
+    /** @return true for the explicit 10/12-bit HEIF/AVIF variants. */
+    bool IsHighBitDepthFormat(int format);
+    /** @return 10/12 for high-bit-depth variants, 0 otherwise. */
+    int GetHighBitDepth(int format);
+    /** @return the base HEIF/AVIF format for a high-bit-depth variant, else format. */
+    int GetBaseFormat(int format);
     /** @return true if the format is an RGB-family packed/pixel format. */
     bool IsRGBFormat(int format);
     /** @return true if the format is a YUV sub-sampled format. */

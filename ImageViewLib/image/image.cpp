@@ -4,6 +4,7 @@
 #include <vector>
 #include "image.h"
 #include "imageinfo.h"
+#include "imageheif.h"
 #include "imageutils.h"
 #include "imageio.h"
 #include "imagepixel.h"
@@ -260,6 +261,7 @@ namespace Image
         }
         return writeMemToFile(path.c_str(), requireSize, image);
     }
+
     int ImWrite(std::string path, Mat image, int format = IMAGE_FORMAT_NONE)
     {
         // Guard BEFORE touching Data(): an empty Mat (failed/pending load)
@@ -275,6 +277,99 @@ namespace Image
         // the writer read the wrong bytes (or past the ROI).
         if (!image.IsContinuous())
             image = image.Clone();
+
+        // High-bit-depth variants: AVIF can be written at 10/12-bit; HEIC
+        // (HEVC) has no bundled encoder, so writing it is rejected. Upper
+        // layers use HeifWrite16 directly; here we expand the 8-bit Mat into
+        // right-aligned 10/12-bit samples.
+        if (format == IMAGE_FORMAT_AVIF_10 || format == IMAGE_FORMAT_AVIF_12)
+        {
+            if (image.Depth() != CV_8U)
+            {
+                LOGE("ImWrite: 10/12-bit AVIF direct write needs CV_8U data");
+                return IMAGE_ERROR_INVALID_FORMAT;
+            }
+            if (!HeifWrite16Supported())
+            {
+                LOGE("ImWrite: 10/12-bit AVIF encoder unavailable: %s",
+                     HeifWrite16LastError());
+                return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+            }
+
+            const int targetBits =
+                (format == IMAGE_FORMAT_AVIF_12) ? 12 : 10;
+            const int w = image.Cols();
+            const int h = image.Rows();
+            const int ch = image.Channels();
+            if (w <= 0 || h <= 0 || (ch != 1 && ch != 3 && ch != 4))
+                return IMAGE_ERROR_INVALID_FORMAT;
+
+            const int outCh = (ch == 4) ? 4 : 3;
+            const std::size_t step = image.Step();
+            const unsigned char* base = image.Data();
+            std::vector<uint16_t> samples(
+                static_cast<std::size_t>(w) * h * outCh);
+            const uint32_t maxOut = (1u << targetBits) - 1u;
+            auto scale8 = [maxOut](unsigned char v) -> uint16_t {
+                return static_cast<uint16_t>(
+                    (static_cast<uint32_t>(v) * maxOut + 127u) / 255u);
+            };
+
+            for (int y = 0; y < h; ++y)
+            {
+                const unsigned char* row =
+                    base + static_cast<std::size_t>(y) * step;
+                for (int x = 0; x < w; ++x)
+                {
+                    const unsigned char* px =
+                        row + static_cast<std::size_t>(x) * ch;
+                    unsigned char r = 0, g = 0, b = 0, a = 255;
+                    if (ch == 1)
+                    {
+                        r = g = b = px[0];
+                    }
+                    else
+                    {
+                        r = px[0];
+                        g = px[1];
+                        b = px[2];
+                        if (ch >= 4) a = px[3];
+                    }
+                    const std::size_t o =
+                        (static_cast<std::size_t>(y) * w + x) * outCh;
+                    samples[o + 0] = scale8(r);
+                    samples[o + 1] = scale8(g);
+                    samples[o + 2] = scale8(b);
+                    if (outCh == 4)
+                        samples[o + 3] = scale8(a);
+                }
+            }
+
+            HeifWrite16Options options{};
+            options.struct_size = static_cast<int>(sizeof(HeifWrite16Options));
+            options.quality = 90;
+            options.speed = 6;
+            options.threads = 0;
+            options.full_chroma = 1;
+            options.bit_depth = targetBits;
+            options.channels = outCh;
+            options.transfer = 1;             // BT.709
+            options.color_primaries = 1;      // BT.709
+            options.matrix_coefficients = 1;  // BT.709
+            options.full_range = 1;
+
+            const int rc = HeifWrite16(path.c_str(), w, h, samples.data(),
+                                       &options);
+            if (rc != IMAGE_ERROR_OK)
+                LOGE("ImWrite: %d-bit AVIF write failed: %s", targetBits,
+                     HeifWrite16LastError());
+            return rc;
+        }
+        if (format == IMAGE_FORMAT_HEIF_10 || format == IMAGE_FORMAT_HEIF_12)
+        {
+            LOGE("ImWrite: 10/12-bit HEIF (HEVC) writing is not supported");
+            return IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+        }
 
         // The normal-format writers are 8-bit only; writing a float/int Mat
         // would reinterpret its bytes as pixels.
@@ -692,6 +787,23 @@ namespace Image
         case imageinfo::kFormatRaw: { format = IMAGE_FORMAT_RAW; }break;
         default:
             break;
+        }
+
+        // Promote HEIF/AVIF to their explicit 10/12-bit variants so callers can
+        // pick the high-bit-depth path without a separate capability flag.
+        if (format == IMAGE_FORMAT_HEIF || format == IMAGE_FORMAT_AVIF)
+        {
+            const int bits = HeifProbeBitDepth(path.c_str());
+            if (format == IMAGE_FORMAT_HEIF)
+            {
+                if (bits >= 12) format = IMAGE_FORMAT_HEIF_12;
+                else if (bits >= 10) format = IMAGE_FORMAT_HEIF_10;
+            }
+            else
+            {
+                if (bits >= 12) format = IMAGE_FORMAT_AVIF_12;
+                else if (bits >= 10) format = IMAGE_FORMAT_AVIF_10;
+            }
         }
         ret = (format != IMAGE_FORMAT_NONE ? 0 : -1);
         return ret;

@@ -14,6 +14,7 @@
 // ScanFiles() / Start() / Cancel() / Join().
 
 #include <atomic>
+#include <cstdint>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -41,6 +42,39 @@ namespace Application
 
     bool WriteImageFile(const std::string& path, Image::Mat& mat,
         int dstFormat, int& errorCode, std::string& errorMessage);
+
+    // ------------------------------------------------------------------------
+    // High-bit-depth (10/12-bit) AVIF output.
+    // Samples are interleaved, tightly packed uint16_t, right-aligned to
+    // `bits` (0..(1<<bits)-1). Used by the single-image and batch conversion
+    // paths when the user picks a >8-bit AVIF output depth.
+    // ------------------------------------------------------------------------
+    struct HbdSourceData
+    {
+        std::vector<uint16_t> samples;
+        int width = 0;
+        int height = 0;
+        int channels = 0;       // 3 (RGB) or 4 (RGBA)
+        int bits = 0;           // sample range actually stored in `samples`
+        int transfer = 1;       // nclx transfer_characteristics (BT.709 default)
+        int primaries = 1;      // nclx color_primaries
+        int matrix = 1;         // nclx matrix_coefficients
+        bool fullRange = true;
+        float peakNits = 0.0f;  // HDR: MaxCLL/MDCV peak, 0 = default
+        bool hdr = false;       // PQ/HLG transfer
+    };
+
+    // Build a high-bit-depth source for `path`. When the source is HEIF/AVIF
+    // with >8-bit depth it is decoded with HeifRead16 (color metadata kept);
+    // otherwise `src8` (the 8-bit Mat) is expanded to `targetBits` as
+    // BT.709 SDR. `targetBits` is 10 or 12.
+    bool BuildHbdSource(const std::string& path, int inFormat,
+        Image::Mat& src8, int targetBits, HbdSourceData& out,
+        int& errorCode, std::string& errorMessage);
+
+    // Encode `data` as `targetBits`-deep AVIF (path must end in .avif).
+    bool WriteHbdImage(const std::string& path, const HbdSourceData& data,
+        int targetBits, int& errorCode, std::string& errorMessage);
 
     // ------------------------------------------------------------------------
     // Batch item / progress state shared by both batch modes.

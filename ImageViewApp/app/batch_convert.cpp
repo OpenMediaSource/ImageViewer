@@ -303,6 +303,7 @@ namespace Application
         }
         batchCtx->lastOutIdx = batchCtx->curOutIdx;
         ImGui::PopItemWidth();
+
         // ---- Scan files ----
         ImGui::SeparatorText(_T("Dir Operation"));
         if (running)

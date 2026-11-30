@@ -12,12 +12,15 @@
 
 #include "image.h"
 #include "imageformat.h"
+#include "imagehdr.h"
 #include "imageutils.h"
 #include "imagemetadata.h"
 #include "log.h"
 #include "imagedefines.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <exception>
 #include <filesystem>
 #include <memory>
@@ -25,6 +28,7 @@
 #include <new>
 #include <system_error>
 #include <sys/stat.h>
+#include <utility>
 
 namespace Application
 {
@@ -48,15 +52,28 @@ namespace Application
         int errorCode = IMAGE_ERROR_OK;
         std::string errorMessage;
         Image::Mat out;
+        HbdSourceData hbdData;
+        const int hbdBits = Format::GetHighBitDepth(job.dstFormat);
+        const bool hbd = hbdBits > 0;
+        bool prepared = false;
 
         if (!job.cancel.load())
         {
             job.progress.store(30);
-            Image::Mat src = job.src;
-            out = ConvertImageMat(src, job.dstFormat, errorCode, errorMessage);
+            if (hbd)
+            {
+                prepared = BuildHbdSource(res.srcPath, res.srcFormat, job.src,
+                    hbdBits, hbdData, errorCode, errorMessage);
+            }
+            else
+            {
+                Image::Mat src = job.src;
+                out = ConvertImageMat(src, job.dstFormat, errorCode, errorMessage);
+                prepared = !out.Empty();
+            }
         }
 
-        bool ok = !out.Empty();
+        bool ok = prepared;
         if (ok && job.cancel.load())
         {
             // Cancellation is checked before the write so a pending request
@@ -71,8 +88,12 @@ namespace Application
         if (ok)
         {
             job.progress.store(70);
-            ok = WriteImageFile(tempPath, out, job.dstFormat,
-                errorCode, errorMessage);
+            if (hbd)
+                ok = WriteHbdImage(tempPath, hbdData, hbdBits,
+                    errorCode, errorMessage);
+            else
+                ok = WriteImageFile(tempPath, out, job.dstFormat,
+                    errorCode, errorMessage);
         }
 
         if (ok)
@@ -105,8 +126,8 @@ namespace Application
         {
             res.success = true;
             res.dstFormat = job.dstFormat;
-            res.outWidth = out.Cols();
-            res.outHeight = out.Rows();
+            res.outWidth = hbd ? hbdData.width : out.Cols();
+            res.outHeight = hbd ? hbdData.height : out.Rows();
             res.outBytes = ImageUtils::GetFileSize(job.outPath);
         }
         else
@@ -296,6 +317,81 @@ namespace Application
             }
         }
 
+        // High-bit-depth HEIF/AVIF: decode once at 16-bit, keep the samples for
+        // info/export and build an 8-bit RGBA display Mat for the existing GL
+        // path (HDR is tone-mapped; SDR code values are scaled to 8 bits).
+        if (Format::GetHighBitDepth(format) > 0)
+        {
+            HeifImage16 h;
+            if (HeifRead16(path.c_str(), h, 4) == IMAGE_ERROR_OK &&
+                h.bitsPerChannel > 8 && !h.samples.empty())
+            {
+                const int w = h.width;
+                const int hgt = h.height;
+                const int ch = h.channels;
+                Image::Mat display(w, hgt, Format::IMAGE_FORMAT_RGBA);
+                bool built = false;
+
+                const bool isPq = h.transferCode == 16;   // PQ
+                const bool isHlg = h.transferCode == 18;  // HLG
+                if ((isPq || isHlg) && !display.Empty() && ch >= 3)
+                {
+                    const ImageHdr::TransferFunction tf =
+                        isPq ? ImageHdr::TRANSFER_PQ : ImageHdr::TRANSFER_HLG;
+                    const int srcStride = w * ch *
+                        static_cast<int>(sizeof(uint16_t));
+                    ImageHdr::ToneMapOptions topts =
+                        ImageHdr::ResolveToneMapOptions();
+                    if (h.sourcePeakNits > 0.0f)
+                        topts.sourcePeakNits = h.sourcePeakNits;
+                    built = ImageHdr::ToneMapHdr2Sdr(
+                        h.samples.data(), w, hgt, ch, srcStride,
+                        h.bitsPerChannel, h.bt2020Primaries, tf,
+                        topts, display.Data(), 4) == IMAGE_ERROR_OK;
+                }
+                else if (!display.Empty() && ch >= 3)
+                {
+                    const uint32_t maxSample =
+                        (1u << h.bitsPerChannel) - 1u;
+                    const std::size_t pixels =
+                        static_cast<std::size_t>(w) * hgt;
+                    unsigned char* dst = display.Data();
+                    for (std::size_t i = 0; i < pixels; ++i)
+                    {
+                        const std::size_t so = i * static_cast<std::size_t>(ch);
+                        const std::size_t doff = i * 4;
+                        for (int c = 0; c < 3; ++c)
+                        {
+                            const uint32_t v = std::min<uint32_t>(
+                                h.samples[so + c], maxSample);
+                            dst[doff + c] = static_cast<unsigned char>(
+                                (v * 255u + maxSample / 2u) / maxSample);
+                        }
+                        dst[doff + 3] = (ch >= 4)
+                            ? static_cast<unsigned char>(
+                                (std::min<uint32_t>(h.samples[so + 3],
+                                    maxSample) * 255u + maxSample / 2u) / maxSample)
+                            : 255;
+                    }
+                    built = true;
+                }
+
+                if (built)
+                {
+                    result.success = true;
+                    result.image = display;
+                    result.oriImage = display;
+                    result.width = w;
+                    result.height = hgt;
+                    result.channels = 4;
+                    result.hbd = std::move(h);
+                    LOGI("load %d-bit HEIF image: %s (%dx%d)", 
+                        result.hbd.bitsPerChannel, path.c_str(), w, hgt);
+                    return result;
+                }
+            }
+        }
+
         // Size validation applies to raw pixel formats only — file formats
         // carry headers, so their size never matches the pixel buffer. With
         // format == NONE the check rejects unverifiable inputs, matching the
@@ -394,6 +490,7 @@ namespace Application
         {
             imgCtx->isLoading = true;
             imgCtx->cancelLoad = false;
+            imgCtx->hbd = HeifImage16();
             AsyncDoneReset(imgCtx->loadComplete);
 
             // Build parameter block (owned by the worker; freed on completion)
@@ -467,6 +564,7 @@ namespace Application
             // still show file / EXIF data for unreadable images.
             imgCtx->metadata = result.metadata;
             imgCtx->fileMtime = result.fileMtime;
+            imgCtx->hbd = std::move(result.hbd);
 
             // A manual width/height/format edit superseded this job while it
             // was still running.  Drop the stale result and let the next
@@ -474,6 +572,7 @@ namespace Application
             if (imgCtx->cancelLoad)
             {
                 imgCtx->cancelLoad = false;
+                imgCtx->hbd = HeifImage16();
                 imgCtx->loadResult = AsyncLoadResult();
                 continue;
             }

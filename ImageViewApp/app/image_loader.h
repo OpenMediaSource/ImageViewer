@@ -13,6 +13,7 @@
 #include "imgui_impl_opengl3_loader.h"        // GLuint
 #include "image.h"                            // Image::Mat
 #include "imageformat.h"                      // Format::IMAGE_FORMAT_*
+#include "imageheif.h"                        // HeifImage16 (high bit depth)
 #include "imagemetadata.h"                    // Image::ImageMetadata
 #include "format_scope.h"                     // FormatScope UI filter
 #include "zoomableImage/imgui_zoomable_image.h" // ImGuiImage::State
@@ -34,6 +35,7 @@ namespace Application
         std::string errorMessage;
         Image::ImageMetadata metadata;  // parsed EXIF / container metadata
         long long fileMtime = 0;        // last-write time (unix seconds, 0 = unknown)
+        HeifImage16 hbd;                // 10/12-bit source (empty for 8-bit inputs)
     };
 
     // Result of a background "Image Trans" job. Written by the worker under
@@ -83,6 +85,7 @@ namespace Application
         unsigned long fileSize = 0;
         long long fileMtime = 0;          // last-write time (unix seconds)
         Image::ImageMetadata metadata;    // parsed EXIF / container metadata
+        HeifImage16 hbd;                  // 10/12-bit source, empty for 8-bit
         ImGuiImage::State zoomState;
         GLuint textureId = 0;
         GLuint demoTextureId = 0;

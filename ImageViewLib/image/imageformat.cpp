@@ -36,6 +36,7 @@ namespace Format
 #define CAP_HEIF_READ (FORMAT_CAP_NONE)
 #endif
 // HEIC writing needs an HEVC encoder; the bundled libheif only decodes HEVC.
+// The 10/12-bit variants are separate format values (HEIF_10/12, AVIF_10/12).
 #define CAP_HEIF (CAP_HEIF_READ)
 #if defined(HAS_LIBHEIF) && defined(HAS_AVIF_ENCODER)
 #define CAP_AVIF (CAP_HEIF_READ | FORMAT_CAP_WRITE)
@@ -62,6 +63,13 @@ namespace Format
 		{"WEBP", {IMAGE_FORMAT_WEBP,-1,8,1, {"webp"}, CAP_WEBP}},
 		{"HEIF", {IMAGE_FORMAT_HEIF,-1,8,1, {"heif", "heic", "hif"}, CAP_HEIF}},
 		{"AVIF", {IMAGE_FORMAT_AVIF,-1,8,1, {"avif"}, CAP_AVIF}},
+		// High-bit-depth variants share the container extensions but carry an
+		// explicit sample depth. HEIF (HEVC) remains decode-only; AVIF can be
+		// written at 10/12-bit when the AV1 encoder is available.
+		{"HEIF_10", {IMAGE_FORMAT_HEIF_10,-1,10,1, {"heif", "heic", "hif"}, CAP_HEIF}},
+		{"HEIF_12", {IMAGE_FORMAT_HEIF_12,-1,12,1, {"heif", "heic", "hif"}, CAP_HEIF}},
+		{"AVIF_10", {IMAGE_FORMAT_AVIF_10,-1,10,1, {"avif"}, CAP_AVIF}},
+		{"AVIF_12", {IMAGE_FORMAT_AVIF_12,-1,12,1, {"avif"}, CAP_AVIF}},
 		{"RAW", {IMAGE_FORMAT_RAW,-1,8,1, {"raw", "arw", "cr2", "cr3", "dng", "nef", "orf", "rw2", "srw", "pef", "raf", "crw"}, CAP_RAW}},
 		{"QOI", {IMAGE_FORMAT_QOI,-1,8,1, {"qoi"}, FORMAT_CAP_READ | FORMAT_CAP_WRITE}},
 		{"ICO", {IMAGE_FORMAT_ICO,-1,8,1, {"ico", "cur"}, FORMAT_CAP_READ}},
@@ -255,9 +263,43 @@ namespace Format
 		}
 		return -1;
 	}
+	bool IsHighBitDepthFormat(int format)
+	{
+		return format == IMAGE_FORMAT_HEIF_10 || format == IMAGE_FORMAT_HEIF_12 ||
+			format == IMAGE_FORMAT_AVIF_10 || format == IMAGE_FORMAT_AVIF_12;
+	}
+	int GetHighBitDepth(int format)
+	{
+		switch (format)
+		{
+		case IMAGE_FORMAT_HEIF_10:
+		case IMAGE_FORMAT_AVIF_10:
+			return 10;
+		case IMAGE_FORMAT_HEIF_12:
+		case IMAGE_FORMAT_AVIF_12:
+			return 12;
+		default:
+			return 0;
+		}
+	}
+	int GetBaseFormat(int format)
+	{
+		switch (format)
+		{
+		case IMAGE_FORMAT_HEIF_10:
+		case IMAGE_FORMAT_HEIF_12:
+			return IMAGE_FORMAT_HEIF;
+		case IMAGE_FORMAT_AVIF_10:
+		case IMAGE_FORMAT_AVIF_12:
+			return IMAGE_FORMAT_AVIF;
+		default:
+			return format;
+		}
+	}
 	bool IsNormalFormat(int format)
 	{
-		return (format >= IMAGE_FORMAT_NONE) && (format <= IMAGE_FORMAT_NORMAL_MAX);
+		return ((format >= IMAGE_FORMAT_NONE) && (format <= IMAGE_FORMAT_NORMAL_MAX))
+			|| IsHighBitDepthFormat(format);
 	}
 	bool IsYUVFormat(int format)
 	{

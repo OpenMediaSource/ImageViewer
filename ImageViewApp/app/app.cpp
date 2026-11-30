@@ -1268,6 +1268,7 @@ namespace Application
         imgCtx->hasImageLoaded = false;
         imgCtx->image = Image::Mat(0, 0, 0);
         imgCtx->oriImage = Image::Mat();
+        imgCtx->hbd = HeifImage16();
         if (imgCtx->isLoading)
             imgCtx->cancelLoad = true;
     }
@@ -3037,6 +3038,21 @@ namespace Application
         }
     }
 
+    // Human-readable NCLX transfer function (technical names, not translated).
+    static const char* HeifTransferName(int code)
+    {
+        switch (code)
+        {
+        case 1:  return "BT.709";
+        case 13: return "sRGB";
+        case 14: return "BT.2020 (10-bit)";
+        case 15: return "BT.2020 (12-bit)";
+        case 16: return "PQ (HDR10)";
+        case 18: return "HLG";
+        default: return nullptr;
+        }
+    }
+
     static std::string FormatUnixTime(long long seconds)
     {
         if (seconds <= 0) return std::string();
@@ -3135,6 +3151,15 @@ namespace Application
         if (!imgCtx->oriImage.Empty())
             InfoRow("Pixel depth",
                 MatDepthName(static_cast<Image::MatDepth>(imgCtx->oriImage.Depth())));
+        if (imgCtx->hbd.bitsPerChannel > 0)
+        {
+            char bd[32] = {};
+            snprintf(bd, sizeof(bd), "%d-bit", imgCtx->hbd.bitsPerChannel);
+            InfoRow("Bit depth", bd);
+            const char* tf = HeifTransferName(imgCtx->hbd.transferCode);
+            if (tf != nullptr)
+                InfoRow("Transfer", tf);
+        }
         InfoRow("Aspect ratio", AspectRatioString(imgCtx->width, imgCtx->height));
 
         if (!imgCtx->image.Empty())
