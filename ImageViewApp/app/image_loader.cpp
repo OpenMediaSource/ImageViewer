@@ -13,7 +13,7 @@
 #include "image.h"
 #include "imageformat.h"
 #include "imageutils.h"
-#include "metadatareader.h"
+#include "imagemetadata.h"
 #include "log.h"
 #include "imagedefines.h"
 
@@ -288,7 +288,7 @@ namespace Application
             if (format != Format::IMAGE_FORMAT_NONE)
             {
                 Image::ImageMetadata meta;
-                if (Image::ReadImageMetadata(path.c_str(), format, meta) ==
+                if (Image::ImReadMetaData(path, format, meta) ==
                     IMAGE_ERROR_OK)
                 {
                     result.metadata = meta;

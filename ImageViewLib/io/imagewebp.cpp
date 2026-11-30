@@ -6,6 +6,7 @@
 #include "log.h"
 #include "imagedefines.h"
 #include "imagewebp.h"
+#include "imagemetareader.h"
 
 // ============================================================================
 // WebP I/O via libwebp.
@@ -105,7 +106,7 @@ int WebpReadMetadata(const char* filename, Image::ImageMetadata& out)
     if (WebPDemuxGetChunk(demux, "EXIF", 1, &it))
     {
         if (it.chunk.bytes && it.chunk.size > 0 &&
-            Image::ParseExifTiff(static_cast<const uint8_t*>(it.chunk.bytes),
+            ImageIO::ParseExifTiff(static_cast<const uint8_t*>(it.chunk.bytes),
                                  it.chunk.size, out))
         {
             result = IMAGE_ERROR_OK;

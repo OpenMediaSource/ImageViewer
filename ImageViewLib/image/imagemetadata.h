@@ -4,9 +4,10 @@
 // ============================================================================
 // Image metadata: a small, format-independent view of EXIF / container data.
 //
-// The pure TIFF/EXIF parser here has no third-party dependency. Container
-// specific extraction (JPEG/PNG/TIFF/WebP/HEIF/RAW/GIF) lives in the io layer,
-// which forwards the raw EXIF block to ParseExifTiff().
+// This header holds the data model and the ImReadMetaData dispatcher declared
+// with the core image API. The TIFF/EXIF parser and JPEG/PNG/TIFF container
+// scanners live in the io layer (io/imagemetareader.*); per-codec extraction is
+// reused from LibRaw / libheif / webpdemux / giflib.
 // ============================================================================
 
 #include <cstddef>
@@ -50,19 +51,12 @@ namespace Image
         std::string comment;            // GIF comment / PNG Comment
         GpsInfo gps;
     };
-
-    // Parse a TIFF/EXIF byte block (IFD0 + Exif + GPS sub-IFDs) into out.
-    // `data` may point either at the TIFF header ("II*\0"/"MM\0*") or at an
-    // "Exif\0\0" prefixed block; the prefix is skipped automatically.
-    // Fields already set in `out` are preserved on failure (partial success).
-    // Returns true if a valid TIFF header + IFD0 was found.
-    bool ParseExifTiff(const uint8_t* data, std::size_t size, ImageMetadata& out);
-
-    // Parse the ISO BMFF (HEIF/AVIF) EXIF item payload: a 4-byte big-endian
-    // offset followed by the TIFF block. Both the "offset from payload start"
-    // and "offset after the 4-byte field" interpretations are tried.
-    bool ParseExifOffsetBlock(const uint8_t* data, std::size_t size,
-                              ImageMetadata& out);
+    // Read metadata for `path` without decoding pixels. `format` is a
+    // Format::ImgFormat value (normally from ImProbe). Dispatches to the
+    // matching codec / container scanner and fills `out` on success.
+    // Returns IMAGE_ERROR_OK when any metadata was parsed, otherwise a
+    // negative IMAGE_ERROR_* code. Basic file info is not part of `out`.
+    int ImReadMetaData(std::string path, int format, ImageMetadata& out);
 }
 
 #endif // IMAGE_METADATA_H

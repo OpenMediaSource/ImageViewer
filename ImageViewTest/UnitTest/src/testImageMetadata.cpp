@@ -1,6 +1,6 @@
 #include "test.h"
 #include "imagemetadata.h"
-#include "metadatareader.h"
+#include "imagemetareader.h"
 #include "imageformat.h"
 
 #include <cstdint>
@@ -134,7 +134,7 @@ TEST(ImageMetadata, ParsesLittleEndianTiff)
 {
     const std::vector<uint8_t> b = MakeTiff();
     Image::ImageMetadata m;
-    ASSERT_TRUE(Image::ParseExifTiff(b.data(), b.size(), m));
+    ASSERT_TRUE(ImageIO::ParseExifTiff(b.data(), b.size(), m));
     EXPECT_TRUE(m.hasExif);
     EXPECT_EQ(m.make, "ACME");
     EXPECT_EQ(m.model, "X1");
@@ -150,7 +150,7 @@ TEST(ImageMetadata, SkipsExifPrefix)
     b.insert(b.end(), tiff.begin(), tiff.end());
 
     Image::ImageMetadata m;
-    ASSERT_TRUE(Image::ParseExifTiff(b.data(), b.size(), m));
+    ASSERT_TRUE(ImageIO::ParseExifTiff(b.data(), b.size(), m));
     EXPECT_EQ(m.make, "ACME");
 }
 
@@ -162,7 +162,7 @@ TEST(ImageMetadata, ParsesEmptyBigEndianHeader)
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00
     };
     Image::ImageMetadata m;
-    EXPECT_TRUE(Image::ParseExifTiff(b.data(), b.size(), m));
+    EXPECT_TRUE(ImageIO::ParseExifTiff(b.data(), b.size(), m));
     EXPECT_TRUE(m.hasExif);
 }
 
@@ -170,12 +170,12 @@ TEST(ImageMetadata, RejectsMalformedInput)
 {
     Image::ImageMetadata m;
     const uint8_t garbage[4] = { 0x01, 0x02, 0x03, 0x04 };
-    EXPECT_FALSE(Image::ParseExifTiff(garbage, sizeof(garbage), m));
-    EXPECT_FALSE(Image::ParseExifTiff(nullptr, 0, m));
+    EXPECT_FALSE(ImageIO::ParseExifTiff(garbage, sizeof(garbage), m));
+    EXPECT_FALSE(ImageIO::ParseExifTiff(nullptr, 0, m));
 
     // Truncated header (claims IFD0 at 8 but stops early).
     const uint8_t truncated[8] = { 'I', 'I', 0x2A, 0x00, 0x08, 0x00, 0x00, 0x00 };
-    EXPECT_FALSE(Image::ParseExifTiff(truncated, sizeof(truncated), m));
+    EXPECT_FALSE(ImageIO::ParseExifTiff(truncated, sizeof(truncated), m));
 }
 
 TEST(ImageMetadata, DispatcherReadsTiff)
@@ -184,8 +184,7 @@ TEST(ImageMetadata, DispatcherReadsTiff)
     const std::string path = WriteTemp("scan.tif", tiff);
 
     Image::ImageMetadata m;
-    const int rc = Image::ReadImageMetadata(
-        path.c_str(), Format::IMAGE_FORMAT_TIFF, m);
+    const int rc = Image::ImReadMetaData(path, Format::IMAGE_FORMAT_TIFF, m);
     std::remove(path.c_str());
 
     EXPECT_EQ(rc, 0);
@@ -200,8 +199,7 @@ TEST(ImageMetadata, DispatcherReadsJpegApp1)
     const std::string path = WriteTemp("scan.jpg", jpeg);
 
     Image::ImageMetadata m;
-    const int rc = Image::ReadImageMetadata(
-        path.c_str(), Format::IMAGE_FORMAT_JPEG, m);
+    const int rc = Image::ImReadMetaData(path, Format::IMAGE_FORMAT_JPEG, m);
     std::remove(path.c_str());
 
     EXPECT_EQ(rc, 0);
@@ -215,8 +213,7 @@ TEST(ImageMetadata, DispatcherReadsPngExif)
     const std::string path = WriteTemp("scan.png", png);
 
     Image::ImageMetadata m;
-    const int rc = Image::ReadImageMetadata(
-        path.c_str(), Format::IMAGE_FORMAT_PNG, m);
+    const int rc = Image::ImReadMetaData(path, Format::IMAGE_FORMAT_PNG, m);
     std::remove(path.c_str());
 
     EXPECT_EQ(rc, 0);
@@ -227,7 +224,7 @@ TEST(ImageMetadata, DispatcherReadsPngExif)
 TEST(ImageMetadata, DispatcherRejectsUnknownFormat)
 {
     Image::ImageMetadata m;
-    const int rc = Image::ReadImageMetadata(
+    const int rc = Image::ImReadMetaData(
         "does_not_exist.bin", Format::IMAGE_FORMAT_BMP, m);
     EXPECT_NE(rc, 0);
     EXPECT_FALSE(m.hasExif);

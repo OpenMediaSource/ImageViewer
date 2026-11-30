@@ -27,7 +27,7 @@ int HeifRead(const char* filename, Image::ImageBuffer& out);
  * @brief Read EXIF metadata from a HEIF/AVIF file (no pixel decode).
  *
  * libheif exposes the EXIF item as a raw block; the 4-byte ISO BMFF offset
- * header is handled by Image::ParseExifOffsetBlock().
+ * header is handled by ImageIO::ParseExifOffsetBlock().
  *
  * @param filename  Path to the HEIF/AVIF file.
  * @param out       [out] Parsed EXIF fields.

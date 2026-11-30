@@ -27,7 +27,7 @@ int WebpRead(const char* filename, Image::ImageBuffer& out);
  * @brief Read EXIF metadata from a WebP file (no pixel decode).
  *
  * The EXIF chunk is located with libwebp's demux API; it is forwarded to
- * Image::ParseExifTiff() for field parsing.
+ * ImageIO::ParseExifTiff() for field parsing.
  *
  * @param filename  Path to the WebP file.
  * @param out       [out] Parsed EXIF fields.

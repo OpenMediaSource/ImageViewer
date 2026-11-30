@@ -10,6 +10,7 @@
 #include "imagedefines.h"
 #include "imageheif.h"
 #include "imagehdr.h"
+#include "imagemetareader.h"
 
 // ============================================================================
 // HEIF / AVIF I/O 鈥?libheif wrapper (optional, guarded by HAS_LIBHEIF).
@@ -244,7 +245,7 @@ int HeifReadMetadata(const char* filename, Image::ImageMetadata& out)
             if (err.code != heif_error_Ok)
                 continue;
 
-            if (Image::ParseExifOffsetBlock(buffer.data(), buffer.size(), out))
+            if (ImageIO::ParseExifOffsetBlock(buffer.data(), buffer.size(), out))
             {
                 result = IMAGE_ERROR_OK;
                 break;
