@@ -45,7 +45,9 @@ namespace ImageIO
         bitsPerChannel_ = 8;
         if (format_ == imageinfo::kFormatHeic || format_ == imageinfo::kFormatAvif)
         {
-            const int bits = HeifProbeBitDepth(filename.c_str());
+            int bits = static_cast<int>(info.GetBitDepth());
+            if (bits <= 0)
+                bits = HeifProbeBitDepth(filename.c_str());
             if (bits > 8)
                 bitsPerChannel_ = bits;
         }

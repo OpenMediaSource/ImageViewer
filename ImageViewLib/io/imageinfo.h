@@ -418,6 +418,8 @@ namespace imageinfo {
 
         inline void SetSize(int64_t width, int64_t height, int channels) { size_ = ImageSize(width, height);channels_ = channels; }
 
+        inline void SetBitDepth(int64_t bitDepth) { bit_depth_ = bitDepth; }
+
         inline void SetEntrySizes(const EntrySizes& entrySizes) { entry_sizes_ = entrySizes; }
 
         inline void AddEntrySize(const ImageSize& size) { entry_sizes_.emplace_back(size); }
@@ -446,6 +448,8 @@ namespace imageinfo {
 
         inline int64_t Channels() const { return channels_; }
 
+        inline int64_t GetBitDepth() const { return bit_depth_; }
+
         inline const char* GetExt() const { return ext_; }
 
         inline const char* GetFullExt() const { return full_ext_; }
@@ -463,6 +467,7 @@ namespace imageinfo {
         const char* mimetype_ = "";
         ImageSize size_;
         int64_t channels_ = 0;
+        int64_t bit_depth_ = 0;
         EntrySizes entry_sizes_;
         Error error_ = kNoError;
     };
@@ -521,7 +526,13 @@ namespace imageinfo {
             fullExt = "avif";
             mimetype = "image/avif";
         }
-        else if (compatibleBrands.find("heic") != compatibleBrands.end() || buffer.Cmp(8, 4, "heic")) {
+        else if (compatibleBrands.find("heic") != compatibleBrands.end() ||
+                 compatibleBrands.find("heix") != compatibleBrands.end() ||
+                 compatibleBrands.find("hevc") != compatibleBrands.end() ||
+                 compatibleBrands.find("hevx") != compatibleBrands.end() ||
+                 buffer.CmpAnyOf(8, 4, { "heic", "heix", "hevc", "hevx" })) {
+            // heix/hevc/hevx are HEVC (HEIC) brands that commonly carry 10-bit
+            // or 12-bit frames; treat them as HEIC so bit depth can be probed.
             format = kFormatHeic;
             ext = "heic";
             fullExt = "heic";
@@ -564,6 +575,11 @@ namespace imageinfo {
         uint8_t ipcoChildIndex = 1;
         std::unordered_map<uint8_t, ImageSize> ispeMap;
         std::unordered_map<uint8_t, uint8_t> irotMap;
+        // Bit depth per ipco property index. `pixi` is authoritative (actual
+        // pixel information); the AV1/HEVC codec config boxes are the fallback
+        // for files that omit it.
+        std::unordered_map<uint8_t, int> pixiBitDepthMap;
+        std::unordered_map<uint8_t, int> codecBitDepthMap;
         while (offset < end) {
             if (offset + 8 > end) {
                 break;
@@ -635,6 +651,42 @@ namespace imageinfo {
                 ipcoChildIndex++;
                 offset += boxSize;
             }
+            else if (buffer.Cmp(offset + 4, 4, "pixi")) {
+                // PixelInformationProperty (FullBox): num_channels at +12 and
+                // bits_per_channel[] starting at +13. Channel 0 is luma, which
+                // is what callers treat as the image's bit depth.
+                if (boxSize >= 13) {
+                    uint8_t numChannels = buffer.ReadU8(offset + 12);
+                    if (numChannels > 0 && boxSize >= 13u + numChannels) {
+                        pixiBitDepthMap[ipcoChildIndex] = buffer.ReadU8(offset + 13);
+                    }
+                }
+                ipcoChildIndex++;
+                offset += boxSize;
+            }
+            else if (buffer.Cmp(offset + 4, 4, "av1C")) {
+                // AV1CodecConfigurationBox: marker/version at +8, then
+                // seq_tier/high_bitdepth/twelve_bit packed at +10.
+                if (boxSize >= 11 && (buffer.ReadU8(offset + 8) & 0x80)) {
+                    uint8_t flags = buffer.ReadU8(offset + 10);
+                    const bool highBitDepth = (flags & 0x40) != 0;
+                    const bool twelveBit = (flags & 0x20) != 0;
+                    codecBitDepthMap[ipcoChildIndex] =
+                        !highBitDepth ? 8 : (twelveBit ? 12 : 10);
+                }
+                ipcoChildIndex++;
+                offset += boxSize;
+            }
+            else if (buffer.Cmp(offset + 4, 4, "hvcC")) {
+                // HEVCDecoderConfigurationRecord: bitDepthLumaMinus8 occupies
+                // the low 3 bits of the byte at +25.
+                if (boxSize >= 26) {
+                    codecBitDepthMap[ipcoChildIndex] =
+                        8 + (buffer.ReadU8(offset + 25) & 0x07);
+                }
+                ipcoChildIndex++;
+                offset += boxSize;
+            }
             else {
                 if (offset > ipcoStart && offset < ipcoEnd) {
                     ipcoChildIndex++;
@@ -665,6 +717,26 @@ namespace imageinfo {
                 }
                 info = ImageInfo(format, ext, fullExt, mimetype);
                 info.SetSize(size);
+
+                // Prefer pixi (actual pixel information), then fall back to the
+                // codec configuration box. Leave 0 when neither is associated
+                // with the primary item so callers can probe via libheif.
+                int bitDepth = 0;
+                for (const auto& depth : pixiBitDepthMap) {
+                    if (indices.find(depth.first) != indices.end()) {
+                        bitDepth = depth.second;
+                        break;
+                    }
+                }
+                if (bitDepth == 0) {
+                    for (const auto& depth : codecBitDepthMap) {
+                        if (indices.find(depth.first) != indices.end()) {
+                            bitDepth = depth.second;
+                            break;
+                        }
+                    }
+                }
+                info.SetBitDepth(bitDepth);
                 return true;
             }
         }

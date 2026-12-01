@@ -794,7 +794,11 @@ namespace Image
         // pick the high-bit-depth path without a separate capability flag.
         if (format == IMAGE_FORMAT_HEIF || format == IMAGE_FORMAT_AVIF)
         {
-            const int bits = HeifProbeBitDepth(path.c_str());
+            // imageinfo parses pixi/av1C/hvcC from the header; fall back to
+            // libheif only when the container does not expose the depth.
+            int bits = static_cast<int>(info.GetBitDepth());
+            if (bits <= 0)
+                bits = HeifProbeBitDepth(path.c_str());
             if (format == IMAGE_FORMAT_HEIF)
             {
                 if (bits >= 12) format = IMAGE_FORMAT_HEIF_12;

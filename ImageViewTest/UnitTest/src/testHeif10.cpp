@@ -6,6 +6,7 @@
 #include "imagecolorinfo.h"
 #include "imageformat.h"
 #include "imagedefines.h"
+#include "imageinfo.h"
 
 #include <algorithm>
 #include <cmath>
@@ -106,6 +107,17 @@ namespace
                         rowSamples,
                         out.begin() + static_cast<std::size_t>(y) * rowSamples);
         return out;
+    }
+
+    // Resolve a path under resource/testImage independent of the working
+    // directory (mirrors testImageCore.cpp's __FILE__-relative lookup).
+    std::string AssetPath(const char* name)
+    {
+        std::string file = __FILE__;
+        const std::size_t slash = file.find_last_of("/\\");
+        const std::string dir =
+            (slash == std::string::npos) ? "." : file.substr(0, slash);
+        return dir + "/../../../resource/testImage/" + name;
     }
 } // namespace
 
@@ -564,3 +576,49 @@ TEST_F(Heif10Test, RejectsInvalidWriteArguments)
               IMAGE_ERROR_INVALID_FORMAT);
 }
 #endif
+
+// ============================================================================
+// imageinfo-level bit-depth probing (no libheif required).
+// ============================================================================
+
+TEST(HeifInfoProbe, DetectsBitDepthFromSamples)
+{
+    struct Case { const char* name; int bits; };
+    const Case cases[] = {
+        { "hato.profile0.8bpc.yuv420.monochrome.avif",  8 },
+        { "hato.profile0.10bpc.yuv420.monochrome.avif", 10 },
+        { "hato.profile2.12bpc.yuv422.monochrome.avif", 12 },
+        { "sample-heif-10bit-1920x1080.heif",           10 },
+        { "heif-green-leaf.heif",                        8 },
+    };
+
+    for (const auto& c : cases)
+    {
+        const std::string path = AssetPath(c.name);
+        const imageinfo::ImageInfo info =
+            imageinfo::Parse<imageinfo::FilePathReader>(path);
+        ASSERT_TRUE(info.ok()) << c.name;
+        EXPECT_EQ(info.GetBitDepth(), c.bits) << c.name;
+    }
+}
+
+TEST(HeifInfoProbe, ImProbeMapsHighBitDepthVariants)
+{
+    struct Case { const char* name; int expect; };
+    const Case cases[] = {
+        { "hato.profile0.8bpc.yuv420.monochrome.avif",  Format::IMAGE_FORMAT_AVIF },
+        { "hato.profile0.10bpc.yuv420.monochrome.avif", Format::IMAGE_FORMAT_AVIF_10 },
+        { "hato.profile2.12bpc.yuv422.monochrome.avif", Format::IMAGE_FORMAT_AVIF_12 },
+        { "sample-heif-10bit-1920x1080.heif",           Format::IMAGE_FORMAT_HEIF_10 },
+        { "heif-green-leaf.heif",                       Format::IMAGE_FORMAT_HEIF },
+    };
+
+    for (const auto& c : cases)
+    {
+        int w = 0, h = 0, ch = 0, fmt = 0;
+        unsigned long size = 0;
+        ASSERT_EQ(Image::ImProbe(AssetPath(c.name), w, h, ch, fmt, size), 0)
+            << c.name;
+        EXPECT_EQ(fmt, c.expect) << c.name;
+    }
+}
