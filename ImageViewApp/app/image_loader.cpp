@@ -247,6 +247,8 @@ namespace Application
         int format;
         bool allowProbeFallback;
         unsigned long fileSize;
+        int frameStart;
+        int frameBatchCount;
     };
 
     // Background thread procedure 鈥?CPU-only, no OpenGL, platform-independent
@@ -258,7 +260,8 @@ namespace Application
         {
             params->imgCtx->loadResult = LoadImageDataAsync(
                 params->path, params->width, params->height,
-                params->format, params->allowProbeFallback, params->fileSize);
+                params->format, params->allowProbeFallback, params->fileSize,
+                params->frameStart, params->frameBatchCount);
         }
         catch (const std::bad_alloc&)
         {
@@ -295,7 +298,8 @@ namespace Application
     // ========================================================================
     AsyncLoadResult LoadImageDataAsync(
         std::string path, int width, int height,
-        int format, bool allowProbeFallback, unsigned long fileSize)
+        int format, bool allowProbeFallback, unsigned long fileSize,
+        int frameStart, int frameBatchCount)
     {
         AsyncLoadResult result;
         result.success = false;
@@ -411,6 +415,68 @@ namespace Application
         // carry headers, so their size never matches the pixel buffer. With
         // format == NONE the check rejects unverifiable inputs, matching the
         // previous behaviour for files whose probe failed.
+        // Native multi-frame: decode a small window of frames (up to
+        // frameBatchCount) and return them together. The viewer keeps at most
+        // three and switches between them without touching the disk again.
+        if (!Format::IsNormalFormat(format))
+        {
+            const unsigned int frameBytes = Format::CalculateImageSize(
+                static_cast<unsigned int>(width),
+                static_cast<unsigned int>(height), format);
+            if (frameBytes != 0 && fileSize != 0 && fileSize % frameBytes == 0)
+            {
+                const int totalFrames =
+                    static_cast<int>(fileSize / frameBytes);
+                if (totalFrames > 1)
+                {
+                    const int count = std::max(1, frameBatchCount);
+                    const int start = std::max(0,
+                        std::min(frameStart, totalFrames - 1));
+                    const int end = std::min(totalFrames, start + count);
+                    result.frameStart = start;
+
+                    int frameError = IMAGE_ERROR_OK;
+                    std::string frameErrorMsg;
+                    for (int i = start; i < end; ++i)
+                    {
+                        Image::Mat native = ReadNativeFrame(path, format,
+                            width, height, i, frameError, frameErrorMsg);
+                        if (native.Empty())
+                            break;
+
+                        FrameSlot slot;
+                        slot.index = i;
+                        slot.oriImage = native;
+                        if (Format::IsGRAYFormat(native.Format()) &&
+                            native.Channels() == 1)
+                        {
+                            slot.image = native;
+                        }
+                        else
+                        {
+                            slot.image = ConvertImageMat(native,
+                                Format::IMAGE_FORMAT_RGBA, frameError,
+                                frameErrorMsg);
+                            if (slot.image.Empty())
+                                break;
+                        }
+                        result.frames.push_back(std::move(slot));
+                    }
+
+                    if (!result.frames.empty())
+                    {
+                        result.success = true;
+                        result.image = result.frames.front().image;
+                        result.oriImage = result.frames.front().oriImage;
+                        result.width = width;
+                        result.height = height;
+                        result.channels = result.image.Channels();
+                        return result;
+                    }
+                }
+            }
+        }
+
         unsigned long expectSize = Format::IsNormalFormat(format) ? 0 : fileSize;
 
         int errorCode = IMAGE_ERROR_OK;
@@ -467,8 +533,11 @@ namespace Application
             static_cast<unsigned int>(imgCtx->height), imgCtx->format);
         if (expected == 0)
             return false;
+        // A native file may hold several back-to-back frames, so the file
+        // size only has to be an exact multiple of one frame.
         return imgCtx->fileSize == 0 ||
-            static_cast<unsigned long>(expected) == imgCtx->fileSize;
+            (static_cast<unsigned long>(expected) <= imgCtx->fileSize &&
+             (imgCtx->fileSize % expected) == 0);
     }
 
     // ========================================================================
@@ -477,14 +546,15 @@ namespace Application
     // ========================================================================
     bool LoadImageData(ImageContext* imgCtx)
     {
-        // Already loaded 鈥?ready to display
-        if (!imgCtx->image.Empty())
+        // Already loaded and no frame switch is pending.
+        if (!imgCtx->image.Empty() && imgCtx->pendingFrame < 0)
         {
             return true;
         }
 
         // Nothing to load or already attempted and failed
-        if (imgCtx->path.empty() || imgCtx->hasImageLoaded)
+        if (imgCtx->path.empty() ||
+            (imgCtx->hasImageLoaded && imgCtx->pendingFrame < 0))
         {
             return false;
         }
@@ -500,11 +570,44 @@ namespace Application
             return false;
         }
 
+        // Compute the frame count for native files that were not opened
+        // through the manual-settings dialog (e.g. a successful probe).
+        if (imgCtx->frameCount <= 1 && !Format::IsNormalFormat(imgCtx->format) &&
+            imgCtx->width > 0 && imgCtx->height > 0 && imgCtx->fileSize > 0)
+        {
+            const unsigned int frameBytes = Format::CalculateImageSize(
+                static_cast<unsigned int>(imgCtx->width),
+                static_cast<unsigned int>(imgCtx->height), imgCtx->format);
+            if (frameBytes != 0 && imgCtx->fileSize % frameBytes == 0)
+            {
+                unsigned long freeFrames = imgCtx->fileSize / frameBytes;
+                if (freeFrames > 0x7fffffffUL)
+                    freeFrames = 0x7fffffffUL;
+                imgCtx->frameCount = static_cast<int>(freeFrames);
+            }
+        }
+
         // Kick off async load if not already running
         if (!imgCtx->isLoading)
         {
+            int frameStart = 0;
+            int frameBatchCount = 1;
+            if (imgCtx->frameCount > 1)
+            {
+                // Cache at most three frames, centered on the target so the
+                // next/prev step usually hits the window.
+                const int count = std::min(3, imgCtx->frameCount);
+                int start = std::min(imgCtx->currentFrame - 1,
+                    imgCtx->frameCount - count);
+                if (start < 0)
+                    start = 0;
+                frameStart = start;
+                frameBatchCount = count;
+            }
+
             imgCtx->isLoading = true;
             imgCtx->cancelLoad = false;
+            imgCtx->pendingFrame = -1;
             imgCtx->hbd = Image::ImageBuffer();
             imgCtx->hbdColor = Image::ImageColorInfo();
             AsyncDoneReset(imgCtx->loadComplete);
@@ -522,6 +625,8 @@ namespace Application
                 // re-probe would override the dimensions the user just typed.
                 params->allowProbeFallback = false;
                 params->fileSize = imgCtx->fileSize;
+                params->frameStart = frameStart;
+                params->frameBatchCount = frameBatchCount;
 
                 imgCtx->loadThread = std::thread(LoadThreadProc, params.get());
                 params.release();
@@ -597,8 +702,31 @@ namespace Application
 
             if (result.success)
             {
-                imgCtx->image = result.image;
-                imgCtx->oriImage = result.oriImage;
+                if (!result.frames.empty())
+                {
+                    // Native multi-frame window: keep the decoded frames and
+                    // show the one matching the requested frame index.
+                    imgCtx->frameCache = std::move(result.frames);
+                    imgCtx->frameBatchStart = result.frameStart;
+                    int offset = imgCtx->currentFrame - imgCtx->frameBatchStart;
+                    if (offset < 0 ||
+                        offset >= static_cast<int>(imgCtx->frameCache.size()))
+                    {
+                        offset = 0;
+                    }
+                    const FrameSlot& slot = imgCtx->frameCache[offset];
+                    imgCtx->currentFrame = slot.index;
+                    imgCtx->image = slot.image;
+                    imgCtx->oriImage = slot.oriImage;
+                }
+                else
+                {
+                    imgCtx->frameCache.clear();
+                    imgCtx->frameBatchStart = -1;
+                    imgCtx->image = result.image;
+                    imgCtx->oriImage = result.oriImage;
+                }
+                imgCtx->pendingFrame = -1;
                 imgCtx->width = result.width;
                 imgCtx->height = result.height;
                 imgCtx->channels = result.channels;
@@ -608,9 +736,10 @@ namespace Application
                 imgCtx->textureId = GLTexture::UploadImage(imgCtx->image,
                     imgCtx->textureId, &imgCtx->grayPixelBuffer,
                     &imgCtx->dataPtr);
-                LOGI("image loaded: %s (%dx%d, %d ch)\n",
+                LOGI("image loaded: %s (%dx%d, %d ch, frame %d/%d)\n",
                     imgCtx->path.c_str(), imgCtx->width, imgCtx->height,
-                    imgCtx->channels);
+                    imgCtx->channels, imgCtx->currentFrame + 1,
+                    imgCtx->frameCount);
             }
             else
             {

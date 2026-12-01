@@ -151,6 +151,12 @@ namespace ImGuiImage
   constexpr ImVec4 kDefaultBackgroundColor(0, 0, 0, 0);
   constexpr ImVec4 kDefaultTintColor(1, 1, 1, 1);
 
+  // Optional overlay hook. It is invoked from inside the image child region
+  // after the texture is drawn, so the callback can draw widgets on top of the
+  // image (e.g. a floating control bar). The return value reports whether the
+  // pointer is over the overlay; when true, zoom/pan input is suppressed.
+  using OverlayCallback = bool (*)(void* userData);
+
   // Zoomable image display functions
   // ================================
   // There are three overloads of the `Zoomable()` function provided for
@@ -197,7 +203,18 @@ namespace ImGuiImage
     const ImVec2& uv1,
     const ImVec4& bgColor,
     const ImVec4& tintColor,
-    State* state = nullptr);
+    State* state = nullptr,
+    OverlayCallback overlay = nullptr,
+    void* overlayUserData = nullptr);
+
+  // Convenience overload that adds an overlay callback on top of the default
+  // UV/background/tint values used by the two simpler overloads above.
+  IMGUI_API void Zoomable(
+    ImTextureRef texRef,
+    const ImVec2& displaySize,
+    State* state,
+    OverlayCallback overlay,
+    void* overlayUserData);
 }
 
 // ----------------------------------- Implementation -------------------------
@@ -225,12 +242,26 @@ namespace ImGuiImage
 
   inline void Zoomable(
     ImTextureRef texRef,
+    const ImVec2& displaySize,
+    State* state,
+    OverlayCallback overlay,
+    void* overlayUserData)
+  {
+    Zoomable(texRef, displaySize, kDefaultUV0, kDefaultUV1,
+      kDefaultBackgroundColor, kDefaultTintColor, state, overlay,
+      overlayUserData);
+  }
+
+  inline void Zoomable(
+    ImTextureRef texRef,
     const ImVec2& imageSize,
     const ImVec2& uv0,
     const ImVec2& uv1,
     const ImVec4& bgColor,
     const ImVec4& tintColor,
-    State* state)
+    State* state,
+    OverlayCallback overlay,
+    void* overlayUserData)
   {
     // Check image size
     if (imageSize.x <= 0.0f || imageSize.y <= 0.0f)
@@ -296,9 +327,19 @@ namespace ImGuiImage
 
     // Display the texture
     ImGui::Image(texRef, displaySize, uv0New, uv1New, tintColor, bgColor);
+    const bool imageHovered{ ImGui::IsItemHovered() };
+
+    // Draw the optional overlay on top of the image. It is submitted while
+    // still inside the image child region, so its widgets render above the
+    // texture and receive mouse input.
+    bool overlayHovered{ false };
+    if (overlay)
+    {
+      overlayHovered = overlay(overlayUserData);
+    }
 
     // Handle mouse events
-    if(ImGui::IsItemHovered())
+    if(imageHovered && !overlayHovered)
     {
       auto& io = ImGui::GetIO();
 

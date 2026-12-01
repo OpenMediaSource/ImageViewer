@@ -23,6 +23,14 @@ namespace Application
 {
     struct AppContext; // fwd: PollAsyncLoads only needs a pointer
 
+    // One decoded native-format frame. The viewer caches at most three of
+    // these so prev/next navigation usually switches without re-decoding.
+    struct FrameSlot {
+        int index = -1;         // 0-based frame index in the file
+        Image::Mat image;       // RGBA (or gray) for OpenGL display
+        Image::Mat oriImage;    // original native pixel data
+    };
+
     // Result produced by background image loading thread.
     // No OpenGL calls — only CPU-side Mat construction/conversion.
     struct AsyncLoadResult {
@@ -38,6 +46,10 @@ namespace Application
         long long fileMtime = 0;        // last-write time (unix seconds, 0 = unknown)
         Image::ImageBuffer hbd;             // 10/12-bit source (empty for 8-bit)
         Image::ImageColorInfo hbdColor;     // NCLX/HDR metadata for hbd
+        // Native multi-frame window: up to three frames starting at
+        // frameStart. Empty for ordinary single-frame loads.
+        int frameStart = 0;
+        std::vector<FrameSlot> frames;
     };
 
     // Result of a background "Image Trans" job. Written by the worker under
@@ -153,6 +165,15 @@ namespace Application
         FmtTransResult fmtTransResult;
         std::vector<int> supportedFormats;
 
+        // Native multi-frame navigation (raw pixel dumps with >1 frame).
+        // frameCount <= 1 means single-frame; the cache holds at most three
+        // frames starting at frameBatchStart.
+        int frameCount = 0;
+        int currentFrame = 0;
+        int frameBatchStart = -1;
+        int pendingFrame = -1;      // target frame outside the cached window
+        std::vector<FrameSlot> frameCache;
+
         // Per-image denoise settings and worker (Operation > Denoise).
         DenoiseJob denoise;
         DenoiseResult denoiseResult;
@@ -192,7 +213,8 @@ namespace Application
     // ------------------------------------------------------------------------
     AsyncLoadResult LoadImageDataAsync(
         std::string path, int width, int height,
-        int format, bool allowProbeFallback, unsigned long fileSize);
+        int format, bool allowProbeFallback, unsigned long fileSize,
+        int frameStart = 0, int frameBatchCount = 1);
 
     // Validate manually entered width/height/format against the file size.
     // Normal file formats are not size-checked.

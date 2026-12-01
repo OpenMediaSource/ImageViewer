@@ -26,8 +26,11 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdint>
 #include <exception>
+#include <fstream>
 #include <mutex>
+#include <vector>
 
 namespace Application
 {
@@ -88,6 +91,72 @@ namespace Application
             errorMessage = _T("Failed to read source image");
         }
         return img;
+    }
+
+    Image::Mat ReadNativeFrame(const std::string& path, int format,
+        int width, int height, int frameIndex,
+        int& errorCode, std::string& errorMessage)
+    {
+        // Native multi-frame dumps are plain concatenated pixel buffers, so a
+        // frame is a fixed-size byte range. Serialize with the other raw
+        // readers for consistency with ReadSourceImage.
+        std::lock_guard<std::mutex> lock(g_imageReadMutex);
+
+        if (width <= 0 || height <= 0 || frameIndex < 0)
+        {
+            errorCode = IMAGE_ERROR_INVALID_SIZE;
+            errorMessage = _T("Invalid native frame request");
+            return Image::Mat();
+        }
+
+        const unsigned int frameBytes = Format::CalculateImageSize(
+            static_cast<unsigned int>(width), static_cast<unsigned int>(height),
+            format);
+        if (frameBytes == 0)
+        {
+            errorCode = IMAGE_ERROR_FORMAT_NOT_SUPPORTED;
+            errorMessage = _T("Unsupported native format size");
+            return Image::Mat();
+        }
+
+        const std::uint64_t offset =
+            static_cast<std::uint64_t>(frameIndex) * frameBytes;
+
+        std::ifstream in(path, std::ios::binary);
+        if (!in)
+        {
+            errorCode = IMAGE_ERROR_FILE_OPEN_FAILED;
+            errorMessage = ImageErrorToString(errorCode);
+            return Image::Mat();
+        }
+        in.seekg(static_cast<std::streamoff>(offset), std::ios::beg);
+        if (!in)
+        {
+            errorCode = IMAGE_ERROR_FILE_READ_FAILED;
+            errorMessage = _T("Frame offset is outside the file");
+            return Image::Mat();
+        }
+
+        std::vector<unsigned char> buffer(frameBytes);
+        in.read(reinterpret_cast<char*>(buffer.data()),
+            static_cast<std::streamsize>(frameBytes));
+        if (in.gcount() != static_cast<std::streamsize>(frameBytes))
+        {
+            errorCode = IMAGE_ERROR_FILE_READ_FAILED;
+            errorMessage = _T("Truncated native frame");
+            return Image::Mat();
+        }
+
+        try
+        {
+            return Image::Mat(width, height, format, buffer.data());
+        }
+        catch (const std::exception& e)
+        {
+            errorCode = IMAGE_ERROR_OUT_OF_MEMORY;
+            errorMessage = e.what();
+            return Image::Mat();
+        }
     }
 
     // CPU ImConvertFormat has no grayscale<->RGB branch (the GPU converter

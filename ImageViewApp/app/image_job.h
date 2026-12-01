@@ -37,6 +37,13 @@ namespace Application
         int& errorCode, std::string& errorMessage,
         bool allowProbeFallback = true);
 
+    // Read one frame from a native-format (raw pixel dump) file that stores
+    // several frames back to back. `frameIndex` selects the frame; the offset
+    // is frameIndex * CalculateImageSize(width, height, format).
+    Image::Mat ReadNativeFrame(const std::string& path, int format,
+        int width, int height, int frameIndex,
+        int& errorCode, std::string& errorMessage);
+
     Image::Mat ConvertImageMat(Image::Mat& src, int dstFormat,
         int& errorCode, std::string& errorMessage);
 

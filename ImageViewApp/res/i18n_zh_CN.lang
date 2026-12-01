@@ -489,3 +489,6 @@ Loading...=加载中...
 unknown=未知
 Bit depth=位深
 Transfer=传递函数
+Prev Frame=上一帧
+Next Frame=下一帧
+Frame %d / %d=第 %d / %d 帧
