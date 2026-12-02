@@ -141,6 +141,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "app_links.h"
 #include "version.h"
 #include "compare.h"
+#include "split.h"
 #include "image_gl.h"
 #include "image_loader.h"
 #include "glheadless.h"
@@ -3616,6 +3617,7 @@ namespace Application
                     ImGui::MenuItem(_T("Format Trans"), "", &imgCtx->formatTransOpen);
                     ImGui::MenuItem(_T("Denoise"), "", &imgCtx->denoiseOpen);
                     ImGui::MenuItem(_T("Scale"), "", &imgCtx->scaleOpen);
+                    ImGui::MenuItem(_T("Split Frames..."), "", &imgCtx->splitOpen);
                     ImGui::EndMenu();
                 }
                 RenderImageSettingMenu(imgCtx);
@@ -3766,6 +3768,9 @@ namespace Application
         }
         if (imgCtx->scaleOpen) {
             RenderScaleWindow(imgCtx);
+        }
+        if (imgCtx->splitOpen) {
+            RenderSplitWindow(imgCtx);
         }
         if (imgCtx->infoWindowOpen) {
             RenderImageInfoWindow(imgCtx);

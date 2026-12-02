@@ -10,6 +10,7 @@
 #include "image_job.h"                        // shared read/convert/write core
 #include "denoise_job.h"                      // per-image denoise worker
 #include "scale_job.h"                        // per-image scale worker
+#include "split_job.h"                        // native multi-frame split worker
 #include "imgui_impl_opengl3_loader.h"        // GLuint
 #include "image.h"                            // Image::Mat
 #include "imagebuffer.h"                      // Image::ImageBuffer (HBD)
@@ -137,6 +138,7 @@ namespace Application
         bool formatTransOpen;
         bool denoiseOpen;
         bool scaleOpen;
+        bool splitOpen = false;
         //window initial position (cascaded to avoid overlap)
         ImVec2 initialPos;
         ImVec2 initialSize;
@@ -187,6 +189,11 @@ namespace Application
         int scaleFactorIndex = 0;   // index into kScaleFactors
         int scaleFormat = 0;        // 0 = same as source
         std::string scaleOutDir;
+
+        // Per-image native multi-frame split (Operation > Split Frames).
+        // Uses the image's current width/height/format; only files with more
+        // than one frame can be split.
+        SplitJob split;
 
         ~ImageContext()
         {
