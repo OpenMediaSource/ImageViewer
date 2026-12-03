@@ -12,7 +12,6 @@ ImageViewer 是一个 C++17 / CMake 的跨平台图像工具集：
 | `ImageViewLib/` | 静态库 `ImageView`（含 OBJECT 库 `ImageIO`、静态库 `ImageGL`） | 图像核心：`Mat`、格式体系、编解码、格式转换、缩放/旋转/降噪/GPU、日志/性能统计 |
 | `ImageViewApp/` | 可执行 `ImageViewApp` | Dear ImGui + OpenGL(GLFW/GLAD) 桌面查看器，多模式（见 `app.h` 的 `AppMode`） |
 | `ImageViewUtils/` | `formattrans` / `scale` / `rotate` / `imgproc` | 命令行工具，链接 `ImageView` |
-| `ImageViewUtils/licensetool/` | `ImageViewLicenseTool` | **内部**激活码签发工具，禁止随发行包分发 |
 | `ImageViewTest/` | `ImageViewTest`（gtest） | 单元测试，不随发行包分发 |
 
 依赖方向：`ImageViewApp -> ImageView -> ImageIO / ImageGL -> 第三方库`；
@@ -30,7 +29,6 @@ ImageViewLib/
   process/              格式转换、色彩空间、缩放、旋转、去噪
   opengl/               GPU 路径；shaders/ + procshaders.py 生成 shaders_string.*
   utils/                imageutils.*（文件/字符串）、log.*（LOGI/LOGE）、imagetrace.*
-  license/              离线授权（基础版/专业版）
 ImageViewApp/
   app/                  应用层：app.*、各模式 .cpp、job_*.cpp、i18n.*、compare.*
   res/i18n_zh_CN.lang   中文翻译（key=value）
@@ -172,8 +170,6 @@ ImGui::TextUnformatted(_T("Recompute"));
   `RenderPaneRow` 共享布局；原生格式（raw 像素 dump）在文件行内显示
   `W/H/Scope/Format` 控件，由 `pane.nativeFormat` 控制。`InitPaneFormatSettings`
   用“扩展名 + 内容探测”共同判定普通图片，避免 raw 文件被启发式误判后丢失控件。
-- 版本/授权：基础版/专业版共用安装包，靠离线激活码切换；GPU/图像加速功能受授权门控。
-  细节见 `doc/edition-guide.md`，**不要**把 `ImageViewLicenseTool` 放进发行包。
 
 ## 常见陷阱
 

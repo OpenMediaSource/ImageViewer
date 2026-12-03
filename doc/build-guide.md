@@ -64,7 +64,6 @@ Windows 下产物为 `build/ImageViewApp/Debug/ImageViewApp.exe`。其他平台�
 | `rotate` | 可执行文件 | 命令行旋转工具 | `build/ImageViewUtils/<config>/rotate.exe` |
 | `imgproc` | 可执行文件 | 格式转换、旋转、缩放一站式工具 | `build/ImageViewUtils/<config>/imgproc.exe` |
 | `ImageViewTest` | 可执行文件 | Google Test 单元测试集 | `build/ImageViewTest/UnitTest/<config>/ImageViewTest.exe` |
-| `ImageViewLicenseTool` | 可执行文件 | **内部**激活码签发工具，禁止随发行包分发 | `build/ImageViewUtils/<config>/ImageViewLicenseTool.exe` |
 | `package_ImageViewApp_portable` | 自定义目标 | 生成绿色包，自动构建 App 和四个 CLI 工具 | `build/dist/ImageViewer-*-portable.*` |
 
 单配置生成器的产物示例：
@@ -102,7 +101,6 @@ build/ImageViewTest/UnitTest/ImageViewTest
 | 只改 GUI | `cmake --build build --config Debug --target ImageViewApp` |
 | 改核心库或 CLI | `cmake --build build --config Debug --target ImageViewApp formattrans scale rotate imgproc` |
 | 跑单元测试 | `cmake --build build --config Debug --target ImageViewTest` |
-| 生成内部签发工具 | `cmake --build build --config Release --target ImageViewLicenseTool` |
 | 出发布包 | `cmake --build build --config Release --target package_ImageViewApp_portable` |
 | 全量构建 | 省略 `--target`，构建当前生成器的全部默认目标 |
 
@@ -147,7 +145,7 @@ ImageViewer/
 ├── cmake/                  # 构建配置、打包、交叉编译工具链
 ├── ImageViewLib/           # 核心静态库 ImageView（含 ImageIO、ImageGL）
 ├── ImageViewApp/           # GUI 程序 ImageViewApp
-├── ImageViewUtils/         # 命令行工具与内部签发工具
+├── ImageViewUtils/         # 命令行工具
 └── ImageViewTest/          # Google Test 单元测试
 ```
 
@@ -156,7 +154,7 @@ ImageViewer/
 ```text
 ImageViewApp ──> ImageView ──> ImageIO / ImageGL ──> 第三方库
 ImageViewTest ─> ImageView + gtest
-formattrans / scale / rotate / imgproc / ImageViewLicenseTool ──> ImageView
+formattrans / scale / rotate / imgproc ──> ImageView
 ```
 
 ### 构建要点
@@ -432,7 +430,7 @@ IMAGEVIEW_RUN_GPU_TESTS=1 ctest --test-dir build -C Debug --output-on-failure
 - `ImageViewApp/res/*.lang`
 - 自动解析的非系统运行时依赖（MSVC 静态 CRT 构建下通常没有额外 DLL；Linux 仍会收集需要的非系统库）
 
-不包含 `ImageViewTest` 和内部 `ImageViewLicenseTool`。Windows 打包脚本会检查包内是否混入 `MSVCP140`、`VCRUNTIME140`、`ucrtbase` 等运行库 DLL，发现时直接报错。
+不包含 `ImageViewTest`。Windows 打包脚本会检查包内是否混入 `MSVCP140`、`VCRUNTIME140`、`ucrtbase` 等运行库 DLL，发现时直接报错。
 
 ### Windows
 

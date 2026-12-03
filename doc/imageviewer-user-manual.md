@@ -5,20 +5,20 @@
 > - 适用平台：Windows 10/11（64 位）；Linux（x64 / ARM64）
 > - 最后更新：2026 年 11 月 13 日
 
-ImageViewer 是一款完全离线运行的图像查看与处理工具。本手册介绍如何启动程序、查看与对比图像、进行单张和批量处理，以及如何激活专业版。
+ImageViewer 是一款完全离线运行的图像查看与处理工具。本手册介绍如何启动程序、查看与对比图像、进行单张和批量处理。
 
 ---
 
 ## 目录
 
 - [1. 快速开始](#1-快速开始)
-- [2. 基础版与专业版](#2-基础版与专业版)
+- [2. 版本说明](#2-版本说明)
 - [3. 界面与工作模式](#3-界面与工作模式)
 - [4. 查看图像](#4-查看图像)
 - [5. 对比模式](#5-对比模式)
 - [6. 单图处理](#6-单图处理)
 - [7. 批量处理](#7-批量处理)
-- [8. 图像加速（专业版）](#8-图像加速专业版)
+- [8. 图像加速](#8-图像加速)
 - [9. 命令行工具](#9-命令行工具)
 - [10. 设置、快捷键与本地文件](#10-设置快捷键与本地文件)
 - [11. 常见问题](#11-常见问题)
@@ -47,8 +47,6 @@ ImageViewer 是绿色软件，无需安装：
 | `ImageViewApp`（Windows 下为 `.exe`） | 图形界面主程序 |
 | `formattrans`、`scale`、`rotate`、`imgproc` | 命令行工具，见第 9 节 |
 | `i18n_zh_CN.lang` | 中文界面语言文件 |
-
-激活专业版后，程序目录中还会生成 `license.lic` 许可证文件。
 
 程序不会修改系统设置，也不会在系统中留下安装信息。卸载时直接删除整个程序目录即可。
 
@@ -91,60 +89,18 @@ ImageViewer 是绿色软件，无需安装：
 
 ### 1.5 批量处理与图像加速
 
-批量格式转换和批量缩放在基础版和专业版中都可以使用，且始终使用 CPU。Upscale to 4K、Restore、SDR to HDR、HDR to SDR 属于专业版功能：
+批量格式转换和批量缩放始终使用 CPU。Upscale to 4K、Restore、SDR to HDR、HDR to SDR 依赖 GPU，当前版本不提供（菜单项可见但置灰）：
 
 - 批量：`Batch > Batch Format Trans` / `Batch > Batch Scale`
 - 图像加速：`Image Accelerate > Upscale to 4K` / `Restore` / `SDR to HDR` / `HDR to SDR`
 
-基础版中图像加速菜单项可见但置灰，并显示 `Upgrade to Pro...` 入口；批量处理无需激活。
-
 ---
 
-## 2. 基础版与专业版
+## 2. 版本说明
 
-ImageViewer 使用同一个程序包，通过离线激活码在运行时切换版本。没有有效许可证时以基础版运行。
+ImageViewer 目前只提供单一版本，不需要激活码或联网授权。发行包中列出的功能均可直接使用。
 
-### 2.1 功能对照
-
-| 功能 | 基础版 | 专业版 |
-|------|:------:|:------:|
-| 图像查看、对比模式 | 支持 | 支持 |
-| 单图格式转换 | 支持（CPU） | 支持（CPU） |
-| 单图去噪 | 支持（CPU） | 支持（CPU） |
-| 单图缩放 | 支持（CPU） | 支持（CPU） |
-| 批量格式转换 | 支持（CPU） | 支持（CPU） |
-| 批量缩放 | 支持（CPU） | 支持（CPU） |
-| Upscale to 4K（Anime4K） | 不支持 | 支持 |
-| Restore（Anime4K） | 不支持 | 支持 |
-| SDR to HDR | 不支持 | 支持 |
-| HDR to SDR | 不支持 | 支持 |
-| 命令行 `--hw` | 回退 CPU 并提示 | 生效 |
-
-说明：
-
-- 基础版并非只能查看；单图格式转换、去噪、缩放以及批量格式转换和批量缩放仍然可用，只是全部使用 CPU。
-- 专业版的批量处理同样可用，批量格式转换与批量缩放始终使用 CPU。
-- 专业版的 GPU 加速是自动选择的，不需要额外开关。显卡或驱动不可用时，Upscale to 4K 可回退 CPU 双三次插值；Restore、SDR to HDR、HDR to SDR 没有 CPU 回退。
-- 基础版即使传入命令行 `--hw` 也不会报错退出，而是打印提示后使用 CPU。
-
-### 2.2 激活专业版
-
-1. 打开 `Help > License / Activate Pro`。
-2. 在窗口底部查看 `Machine ID`。如果供应方要求设备绑定，点击 `Copy Machine ID` 复制后提供给对方。
-3. 把收到的激活码粘贴到窗口中部的多行输入框。
-4. 点击 `Activate`。
-5. 成功后立即生效，窗口会显示 `Edition: Pro`、授权对象和到期时间（如有）。
-6. 许可证会保存在程序目录的 `license.lic` 中，下次启动自动加载。
-
-激活失败时，窗口会提示失败原因；常见原因包括激活码无效、已过期、与当前 Machine ID 不匹配。许可证无效不会阻止程序启动，程序会回退到基础版。
-
-### 2.3 查看当前版本
-
-`Help > About ImageViewer` 窗口会显示：
-
-- `ImageViewer Edition: Basic` 或 `ImageViewer Edition: Pro`
-- 专业版的 `Licensed to` 和 `License expires`
-- 基础版的许可证错误信息（如有）
+GPU 加速与图像加速不在本应用中提供；图像处理与命令行工具均使用 CPU。
 
 ---
 
@@ -154,21 +110,21 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 
 1. **主菜单栏**：File、Settings、View、Mode、Batch、Image Accelerate、Debug、Help。
 2. **工作区**：查看模式下显示多个图像窗口；对比、批量、图像加速模式下显示对应的全区域面板。
-3. **通知提示**：加载失败、转换完成、激活结果等信息以浮层提示显示。
+3. **通知提示**：加载失败、转换完成等信息以浮层提示显示。
 4. **状态信息**：开启 `Debug > Show FPS` 后，菜单栏右侧显示 FPS 和帧耗时。
 
 ### 3.2 工作模式
 
-| 模式 | 入口 | 用途 | 版本 |
-|------|------|------|------|
-| 查看模式（Viewer Mode） | `Mode > Viewer Mode` | 打开并查看一张或多张图像 | 基础版/专业版 |
-| 对比模式（Compare Mode） | `Mode > Compare Mode` | 并排比较两个文件的字节内容和 PSNR | 基础版/专业版 |
-| 批量格式转换（Batch Format Trans） | `Batch > Batch Format Trans` | 转换目录中的图像格式 | 基础版（CPU）/ 专业版 |
-| 批量缩放（Batch Scale） | `Batch > Batch Scale` | 按倍率批量缩放目录中的图像 | 基础版（CPU）/ 专业版 |
-| Upscale to 4K | `Image Accelerate > Upscale to 4K` | 将单张图像放大到 4K 范围 | 专业版 |
-| Restore | `Image Accelerate > Restore` | 同尺寸增强单张图像 | 专业版 |
-| SDR to HDR | `Image Accelerate > SDR to HDR` | 将 SDR 图像转换为 HDR10 AVIF | 专业版 |
-| HDR to SDR | `Image Accelerate > HDR to SDR` | 将 HDR 源图转换为 8-bit SDR 图片 | 专业版 |
+| 模式 | 入口 | 用途 |
+|------|------|------|
+| 查看模式（Viewer Mode） | `Mode > Viewer Mode` | 打开并查看一张或多张图像 |
+| 对比模式（Compare Mode） | `Mode > Compare Mode` | 并排比较两个文件的字节内容和 PSNR |
+| 批量格式转换（Batch Format Trans） | `Batch > Batch Format Trans` | 转换目录中的图像格式 |
+| 批量缩放（Batch Scale） | `Batch > Batch Scale` | 按倍率批量缩放目录中的图像 |
+| Upscale to 4K | `Image Accelerate > Upscale to 4K` | 将单张图像放大到 4K 范围 |
+| Restore | `Image Accelerate > Restore` | 同尺寸增强单张图像 |
+| SDR to HDR | `Image Accelerate > SDR to HDR` | 将 SDR 图像转换为 HDR10 AVIF |
+| HDR to SDR | `Image Accelerate > HDR to SDR` | 将 HDR 源图转换为 8-bit SDR 图片 |
 
 模式切换的行为：
 
@@ -407,7 +363,7 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 
 ## 7. 批量处理
 
-批量处理在基础版和专业版中都可以使用，且始终使用 CPU。
+批量处理始终使用 CPU。
 
 ### 7.1 批量格式转换（Batch Format Trans）
 
@@ -480,9 +436,11 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 
 ---
 
-## 8. 图像加速（专业版）
+## 8. 图像加速
 
-图像加速处理单张图像，入口在 `Image Accelerate` 菜单。基础版中菜单项置灰。
+> 说明：图像加速依赖 GPU，当前版本不提供（菜单项置灰）；以下为功能说明，供参考。
+
+图像加速处理单张图像，入口在 `Image Accelerate` 菜单。当前版本菜单项置灰。
 
 四个功能都处理**带文件头的图片**。Upscale to 4K、Restore 和 SDR to HDR 支持常规图片格式（如 PNG、JPEG、BMP、TIFF，以及当前版本支持的 WebP、HEIF、AVIF）；HDR to SDR 只接受 Radiance `.hdr`，以及 10/12-bit PQ/HLG 的 HEIF/HEIC/AVIF。原始像素格式（YUV、RGB、GRAY、BAYER）没有文件头，无法自动探测宽高，不能作为图像加速的输入。
 
@@ -675,12 +633,12 @@ Linux 下没有 `.exe` 后缀。
 
 ### 9.2 工具总览
 
-| 工具 | 用途 | 输入类型 | GPU |
-|------|------|----------|-----|
-| `formattrans` | 原始像素格式互转，可输出预览图 | 原始像素缓冲区，或 BMP/PPM/JPEG | `--hw` |
-| `scale` | 原始像素图像缩放 | 原始像素缓冲区 | `--hw` |
-| `rotate` | 原始像素图像旋转 | 原始像素缓冲区 | `--hw` |
-| `imgproc` | 普通图片文件的格式转换、旋转、缩放 | PNG/JPEG/BMP/TIFF/WebP 等 | 无 |
+| 工具 | 用途 | 输入类型 |
+|------|------|----------|
+| `formattrans` | 原始像素格式互转，可输出预览图 | 原始像素缓冲区，或 BMP/PPM/JPEG |
+| `scale` | 原始像素图像缩放 | 原始像素缓冲区 |
+| `rotate` | 原始像素图像旋转 | 原始像素缓冲区 |
+| `imgproc` | 普通图片文件的格式转换、旋转、缩放 | PNG/JPEG/BMP/TIFF/WebP 等 |
 
 `formattrans`、`scale`、`rotate` 必须显式给出输入尺寸和格式；`imgproc` 会自动识别普通图片格式，并从输出扩展名推断目标格式。
 
@@ -719,7 +677,7 @@ imgproc -i photo.jpg -o thumb.jpg --width 320
 | `-o, --out <file>` | 输出文件 |
 | `-s, --size WxH` | 输入图像尺寸，必填 |
 | `--if <FORMAT>` | 输入格式，如 `NV12`、`RGB24`、`RGBA` |
-| `--hw` | 启用 GPU 加速（专业版） |
+| `--hw` | 兼容保留；GPU 加速已移除，指定后仍使用 CPU |
 | `--cfg <file>` | 从 INI 文件读取参数 |
 | `--perf` | 结束后打印性能统计 |
 | `--perf-trace <file>` | 记录性能跟踪文件，可用 Chrome 浏览器打开查看 |
@@ -743,10 +701,10 @@ imgproc -i photo.jpg -o thumb.jpg --width 320
 
 > 注意：`imgproc` 中 `-h` 表示高度，不是帮助。查看帮助请使用 `-?` 或 `--help`。
 
-### 9.5 GPU 与性能统计
+### 9.5 性能统计
 
-- 专业版传入 `--hw` 时使用 GPU；基础版会打印提示并回退 CPU，不会报错退出。
-- `imgproc` 没有 `--hw` 参数，始终使用 CPU。
+- 所有命令行工具均使用 CPU；`--hw` 仅为兼容保留，指定后会打印提示并回退 CPU，不会报错退出。
+- `imgproc` 没有 `--hw` 参数。
 - 使用 `--perf` 可以打印本次运行的性能统计，使用 `--perf-trace <file>` 可以记录性能跟踪文件。
 - 如果在处理 YUV 或 RGB 原始像素时颜色异常，可以通过 `imageConfig.txt` 调整色彩矩阵（见 10.4 节）。
 
@@ -766,7 +724,7 @@ imgproc -i photo.jpg -o thumb.jpg --width 320
 
 - `View > Perf Stats Window`：打开 `Perf Stats` 窗口，查看程序运行时的性能统计信息。普通使用无需关注。
 - `Debug > Show FPS`：在菜单栏右侧显示 FPS 和帧耗时，用于了解刷新性能。
-- `Help > About ImageViewer`：查看程序版本、当前版本（基础版/专业版）和授权信息。
+- `Help > About ImageViewer`：查看程序版本信息。
 
 ### 10.3 快捷键与鼠标
 
@@ -791,7 +749,6 @@ ImageViewer 只在程序目录或当前工作目录中保存少量配置，不�
 |------|------|
 | `appConfig.txt` | 保存界面主题和最近打开的文件列表；退出时写入 |
 | `imgui.ini` | 保存窗口布局、大小和位置，由界面框架自动维护 |
-| `license.lic` | 专业版许可证；激活后生成，删除后回到基础版 |
 | `i18n_zh_CN.lang` | 中文界面语言文件；缺失时中文界面可能显示英文键名或方块 |
 | `imageConfig.txt` | 可选。用于设置 YUV/RGB 色彩矩阵和 HDR 色调映射；普通用户无需创建 |
 | 处理结果 | 由用户选择的输出目录决定 |
@@ -808,38 +765,17 @@ HDR 图片（Radiance `.hdr` 和 10/12 位 PQ/HLG 的 HEIF/AVIF）会自动转�
 
 ### 11.1 为什么图像加速菜单是灰的？
 
-图像加速（Upscale to 4K、Restore、SDR to HDR、HDR to SDR）是专业版功能。基础版中这些菜单项可见但不可用，旁边会显示 `Upgrade to Pro...`。批量格式转换和批量缩放无需激活，基础版即可使用，且始终使用 CPU。打开 `Help > License / Activate Pro` 激活后即可解锁图像加速与命令行 GPU 加速，无需重启。
+图像加速（Upscale to 4K、Restore、SDR to HDR、HDR to SDR）依赖 GPU，当前版本不提供，因此菜单项可见但不可用。批量格式转换和批量缩放始终使用 CPU，可直接使用。
 
-### 11.2 激活成功但 GPU 功能仍不可用？
-
-可能原因：
-
-- 显卡或驱动不支持程序需要的 OpenGL 3.3 环境。
-- 程序启动时创建 GPU 环境失败。
-- 当前使用的是基础版激活码，或激活码已过期、设备不匹配。
-
-可以先重启程序；仍不可用则更新显卡驱动。部分功能会回退 CPU，但 Restore、SDR to HDR 和 HDR to SDR 没有 CPU 回退。
-
-### 11.3 为什么 Upscale to 4K 显示 “CPU bicubic fallback”？
+### 11.2 为什么 Upscale to 4K 显示 “CPU bicubic fallback”？
 
 这通常不是错误。源图如果宽度超过 1920 或高度超过 1080，就无法在 4K 范围内再放大 2 倍，Anime4K 不适用，程序会自动使用 CPU 双三次插值把图像适配到 4K 范围。结果信息会明确标注。
 
-### 11.4 为什么 Restore 的 Start 按钮是灰的？
+### 11.3 为什么 Restore 的 Start 按钮是灰的？
 
-Restore 只支持 GPU。如果界面显示 `Anime4K is not available`，说明当前显卡环境不可用，按钮会保持禁用。先确认专业版已激活、显卡驱动正常，再重启程序。
+Restore 只支持 GPU。当前版本不提供图像加速，按钮会保持禁用。
 
-### 11.5 激活失败怎么办？
-
-检查：
-
-- 激活码是否完整粘贴，没有多余空格或换行。
-- 激活码是否已过期。
-- 供应方是否绑定了 Machine ID；如果绑定了，必须在对应机器上激活。
-- 窗口底部显示的 Machine ID 是否与提供给供应方的一致。
-
-失败原因会显示在通知中。许可证无效不会阻止程序以基础版启动。
-
-### 11.6 批量转换点击 Start Convert 没有反应？
+### 11.4 批量转换点击 Start Convert 没有反应？
 
 检查：
 
@@ -848,37 +784,37 @@ Restore 只支持 GPU。如果界面显示 `Anime4K is not available`，说明�
 - 输入格式标签页是否与目录中的文件扩展名匹配。
 - 是否在扫描后修改了设置；如果修改了，请重新 `Scan Files`。
 
-### 11.7 批量缩放提示 “Settings changed. Scan Files again before starting.”？
+### 11.5 批量缩放提示 “Settings changed. Scan Files again before starting.”？
 
 这是正常的保护机制。修改输入目录、输入格式、输出目录，或原始格式的宽高后，必须重新扫描，`Start Scale` 才会启用。只修改倍率或插值不需要重新扫描。
 
-### 11.8 输出文件在哪里？会覆盖源文件吗？
+### 11.6 输出文件在哪里？会覆盖源文件吗？
 
 单图去噪、缩放和图像加速默认输出到源文件所在目录，并添加固定后缀（如 `_denoise`、`_x2`、`_restore`、`_4k`、`_hdr`、`_sdr`），通常不会覆盖源文件。单图格式转换默认保留原文件名，但输出路径与源文件相同时会被拒绝。批量格式转换不添加后缀，如果在同一目录输出相同格式，会覆盖源文件；建议为批量任务使用独立输出目录。
 
-### 11.9 为什么 Ctrl+O 没有反应？
+### 11.7 为什么 Ctrl+O 没有反应？
 
 当前版本只在菜单中显示了 `Ctrl+O` 提示，并未绑定该快捷键。请使用 `File > Open` 或直接拖入文件。真正可用的全局快捷键是 `F11` 和 `Ctrl+F`。
 
-### 11.10 图像窗口最大化后看不到窗口菜单？
+### 11.8 图像窗口最大化后看不到窗口菜单？
 
 最大化会隐藏图像窗口的标题栏和菜单栏。按 `F11` 或 `Ctrl+F` 还原即可重新看到菜单。
 
-### 11.11 打开原始像素文件时提示 “Image settings required”？
+### 11.9 打开原始像素文件时提示 “Image settings required”？
 
 说明程序无法从文件头判断格式。请在图像窗口顶部填写正确的宽、高，并选择格式。普通图片不需要这一步；只有 YUV、RGB、GRAY、BAYER 等原始数据需要。
 
-### 11.12 中文界面显示为英文或方块？
+### 11.10 中文界面显示为英文或方块？
 
 确认 `i18n_zh_CN.lang` 位于程序目录或当前工作目录。如果系统缺少中文字体，界面文字可能显示为方块；安装中文字体后重启程序。
 
-### 11.13 主题、字号和语言会保存吗？
+### 11.11 主题、字号和语言会保存吗？
 
 - 主题会保存，下次启动恢复。
 - 字号和语言只在当前运行期间生效，重启后恢复默认（语言按系统语言重新选择）。
 - 最近文件列表会保存，最多 10 个。
 
-### 11.14 SDR to HDR 的输出为什么是 AVIF？
+### 11.12 SDR to HDR 的输出为什么是 AVIF？
 
 HDR 模式固定输出 10-bit HDR10（PQ10）AVIF，文件扩展名为 `.avif`。输出尺寸与源图相同，文件名添加 `_hdr` 后缀。需要支持 HDR AVIF 的查看器或播放器才能正确显示亮度效果。
 
@@ -894,10 +830,10 @@ HDR 模式固定输出 10-bit HDR10（PQ10）AVIF，文件扩展名为 `.avif`�
 | Settings | Background（Dark/Light/Classic）、FontSize（10–21）、Language（English/中文） |
 | View | Perf Stats Window |
 | Mode | Viewer Mode、Compare Mode |
-| Batch | Batch Format Trans、Batch Scale（基础版仅 CPU） |
-| Image Accelerate | Upscale to 4K、Restore、SDR to HDR、HDR to SDR；基础版额外显示 Upgrade to Pro... |
+| Batch | Batch Format Trans、Batch Scale（均使用 CPU） |
+| Image Accelerate | Upscale to 4K、Restore、SDR to HDR、HDR to SDR（当前版本不可用） |
 | Debug | Show FPS |
-| Help | About ImageViewer、License / Activate Pro |
+| Help | About ImageViewer |
 
 ### A.2 图像窗口菜单
 
@@ -911,8 +847,7 @@ HDR 模式固定输出 10-bit HDR10（PQ10）AVIF，文件扩展名为 `.avif`�
 
 ### A.3 其他窗口
 
-- `License / Activate Pro`：版本信息、激活码输入、Activate、Copy Machine ID。
-- `About ImageViewer`：ImageViewer 版本、当前版本、授权信息和相关链接。
+- `About ImageViewer`：ImageViewer 版本信息和相关链接。
 - `Perf Stats Window`：性能统计信息。
 
 ---
@@ -987,6 +922,5 @@ PSD、HEIC、ICO/CUR、ICNS、DDS、KTX、HDR、SVG 等只支持读取，不支�
 
 ## 附录 D. 相关文档
 
-- [基础版/专业版与离线授权说明](edition-guide.md)
 - [隐私策略](privacy-policy.md)
 - [ImageViewUtils 命令行工具使用说明](imageviewutils-guide.md)
