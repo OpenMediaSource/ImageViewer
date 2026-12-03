@@ -42,7 +42,6 @@ file(GLOB SRC_FILE CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/process/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/stb/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/utils/*.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/license/*.cpp
     )
 
 include_directories(
@@ -51,18 +50,13 @@ include_directories(
     ${CMAKE_CURRENT_SOURCE_DIR}/process
     ${CMAKE_CURRENT_SOURCE_DIR}/utils
     ${CMAKE_CURRENT_SOURCE_DIR}/common
-    ${CMAKE_CURRENT_SOURCE_DIR}/license
     ${CMAKE_CURRENT_SOURCE_DIR}/Eigen
     ${CMAKE_CURRENT_SOURCE_DIR}/io
     )
 
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/io)
 
-# OpenGL module (uses glad2 generated sources + GLFW submodule)
-add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/opengl)
-
 add_library(ImageView STATIC ${SRC_FILE} $<TARGET_OBJECTS:ImageIO>)
-target_link_libraries(ImageView PUBLIC ImageGL)
 
 # ---- libwebp linkage ----
 # The `webp` INTERFACE target (io/CMakeLists.txt) carries HAS_LIBWEBP, the

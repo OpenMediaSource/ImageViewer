@@ -4,9 +4,8 @@
 // per-image "Image Trans" action and both batch modes. The batch workers only
 // touch job state under BatchProgress::resultMutex.
 //
-// Basic edition batch processing is CPU-only (the app keeps the GPU switch
-// off). In the Pro edition the shared conversion core may still choose the
-// GPU for large images, while scaling remains a CPU pipeline.
+// Batch processing is CPU-only: the shared conversion core is CPU-only and
+// scaling remains a CPU pipeline.
 
 #include "image_job.h"
 

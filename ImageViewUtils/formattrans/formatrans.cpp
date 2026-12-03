@@ -11,10 +11,7 @@
 #include "image.h"
 #include "imageformat.h"
 #include "inireader.h"
-#include "glheadless.h"
-#include "glformattrans.h"
 #include "perfstat.h"
-#include "edition_cli.h"
 
 using namespace std;
 
@@ -158,12 +155,11 @@ std::string GetExtension(const std::string& filename)
 int main(int argc, char** argv)
 {
     ImageUtils::PerfInitFromEnv();
-    EditionCli::Initialize();
     MainContext* ctx = processCmdline(argc, argv);
 
-    if (ctx->hw && !EditionCli::IsPro())
+    if (ctx->hw)
     {
-        printf("GPU acceleration requires the Pro edition; falling back to CPU.\n");
+        printf("GPU acceleration has moved to imagegl-plugin; using CPU.\n");
         ctx->hw = false;
     }
 
@@ -205,7 +201,6 @@ int main(int argc, char** argv)
         {
             printf("transfer not supported format %s\n",
                    Format::MapFormatToString(sformat).c_str());
-            ImageGL::GlShutdownHeadless();
             return 1;
         }
     }
@@ -226,45 +221,7 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    if (ctx->hw)
-    {
-        // GPU-accelerated path: convert source → RGBA on GPU, then to destination
-        if (ImageGL::GlInitHeadless() == 0 && ImageGL::GlMakeHeadlessCurrent())
-        {
-            {
-                unsigned char* rgbaBuf = (unsigned char*)malloc(static_cast<size_t>(width) * height * 4);
-                if (rgbaBuf && ImageGL::GlFormatConvert(srcImage, sformat, width, height, rgbaBuf, Format::IMAGE_FORMAT_RGBA) == 0)
-                {
-                    if (dformat == Format::IMAGE_FORMAT_RGBA)
-                    {
-                        memcpy(dstImage, rgbaBuf, static_cast<size_t>(width) * height * 4);
-                    }
-                    else
-                    {
-                        Image::ImConvertFormat(width, height, Format::IMAGE_FORMAT_RGBA,
-                                           rgbaBuf, dformat, dstImage);
-                    }
-                }
-                else
-                {
-                    printf("GPU conversion failed, fallback to CPU\n");
-                    Image::ImConvertFormat(width, height, sformat, srcImage, dformat, dstImage);
-                }
-                free(rgbaBuf);
-            }
-            ImageGL::GlMakeHeadlessNotCurrent();
-        }
-        else
-        {
-            printf("GPU init failed, fallback to CPU\n");
-            Image::ImConvertFormat(width, height, sformat, srcImage, dformat, dstImage);
-        }
-        ImageGL::GlShutdownHeadless();
-    }
-    else
-    {
-        Image::ImConvertFormat(width, height, sformat, srcImage, dformat, dstImage);
-    }
+    Image::ImConvertFormat(width, height, sformat, srcImage, dformat, dstImage);
     Image::ImWrite(ctx->dstFile.c_str(), width, height, dformat, dstImage);
 
     if (!ctx->normalFile.empty())

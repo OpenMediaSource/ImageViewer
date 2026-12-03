@@ -13,10 +13,27 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 FILE(GLOB SRC_FILE CONFIGURE_DEPENDS "app/*.cpp")
 
+# OpenGL acceleration modes and the GPU-only batch watermark are disabled in the
+# app (their UI entries stay visible but greyed out). Keep the sources on disk
+# but exclude them from the build so no ImageGL symbol is required.
+list(FILTER SRC_FILE EXCLUDE REGEX "/(superres|restore|sdr2hdr|hdr2sdr)(_job)?\\.cpp$")
+list(FILTER SRC_FILE EXCLUDE REGEX "/(batch_watermark|watermark_job)\\.cpp$")
+
 set(ImageViewLibDir ${CMAKE_CURRENT_SOURCE_DIR}/../ImageViewLib)
 set(ImGuiLibDir ${CMAKE_CURRENT_SOURCE_DIR}/imgui)
 set(ImGuiPluginsDir ${CMAKE_CURRENT_SOURCE_DIR}/plugins)
 set(ThirdPartyDir ${CMAKE_CURRENT_SOURCE_DIR}/../ThirdParty)
+
+# GLFW is the windowing backend for the Dear ImGui OpenGL3 UI. The image
+# processing GPU module (ImageGL) moved to imagegl-plugin, so the app now links
+# GLFW directly instead of getting it transitively through ImageGL.
+set(GLFW_DIR ${ThirdPartyDir}/glfw)
+set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_WAYLAND OFF CACHE BOOL "" FORCE)
+set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+add_subdirectory(${GLFW_DIR} ${CMAKE_CURRENT_BINARY_DIR}/glfw EXCLUDE_FROM_ALL)
 
 # ---- Dear ImGui include paths ----
 # Core imgui (submodule)
@@ -45,10 +62,7 @@ include_directories(${ImageViewLibDir}/utils)
 include_directories(${ImageViewLibDir}/process)
 include_directories(${ImageViewLibDir}/io)
 include_directories(${ImageViewLibDir}/common)
-include_directories(${ImageViewLibDir}/license)
 include_directories(${ImageViewLibDir})
-# Public ImageGL headers (glscale.h etc.) for the Super Resolution mode
-include_directories(${ImageViewLibDir}/opengl)
 link_directories(${ImageViewLibDir})
 
 # ---- Inline imgui OBJECT library ----
@@ -103,7 +117,7 @@ add_executable(${TARGET} ${SRC_FILE})
 
 # Platform-specific libraries
 if(WIN32)
-    target_link_libraries(${TARGET} ImageView ImageGL opengl32 gdi32 dwmapi $<TARGET_OBJECTS:imgui>)
+    target_link_libraries(${TARGET} ImageView glfw opengl32 gdi32 dwmapi $<TARGET_OBJECTS:imgui>)
     set_target_properties(${TARGET} PROPERTIES WIN32_EXECUTABLE ON)
     if(MSVC)
         # GUI subsystem, but the program defines main() rather than WinMain().
@@ -139,7 +153,7 @@ if(WIN32)
     )
 elseif(UNIX)
     find_package(OpenGL REQUIRED)
-    target_link_libraries(${TARGET} ImageView ImageGL OpenGL::GL $<TARGET_OBJECTS:imgui>)
+    target_link_libraries(${TARGET} ImageView glfw OpenGL::GL $<TARGET_OBJECTS:imgui>)
 
     # Package name reflects the target architecture: native builds and
     # cross-compilation alike (a toolchain file setting CMAKE_SYSTEM_PROCESSOR

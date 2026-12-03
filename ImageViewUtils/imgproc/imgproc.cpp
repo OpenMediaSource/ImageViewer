@@ -14,7 +14,6 @@
 #include "image.h"
 #include "imageformat.h"
 #include "inireader.h"
-#include "edition_cli.h"
 
 using namespace std;
 
@@ -130,7 +129,6 @@ static MainContext* processCmdline(int argc, char* argv[])
 
 int main(int argc, char** argv)
 {
-    EditionCli::Initialize();
     MainContext* ctx = processCmdline(argc, argv);
 
     if (ctx->srcFile.empty() || ctx->dstFile.empty())

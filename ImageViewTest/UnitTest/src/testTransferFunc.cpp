@@ -1,5 +1,4 @@
 #include "test.h"
-#include "glformattrans.h"
 #include "image.h"
 #include "imagecolormatrix.h"
 #include "imageformat.h"
@@ -367,206 +366,6 @@ TEST(Nv21PixelOrder, RgbaMatchesNv12WithSwappedChroma)
     EXPECT_FALSE(rgba12 == wrong);
 }
 
-namespace {
-
-std::vector<unsigned char> MakeRedBlueRgb(int width, int height, int channels)
-{
-    std::vector<unsigned char> pixels(
-        static_cast<size_t>(width) * height * channels, 0);
-    for (int y = 0; y < height; ++y) {
-        for (int x = 0; x < width; ++x) {
-            unsigned char* p = pixels.data() +
-                (static_cast<size_t>(y) * width + x) * channels;
-            if (x < width / 2) {
-                p[0] = 255;
-            } else {
-                p[2] = 255;
-            }
-            if (channels == 4)
-                p[3] = 255;
-        }
-    }
-    return pixels;
-}
-
-} // namespace
-
-TEST(GlFormatTrans, SupportsRgbaAndRgb24ToYuv)
-{
-    const int destinations[] = {
-        Format::IMAGE_FORMAT_NV12,
-        Format::IMAGE_FORMAT_P010,
-        Format::IMAGE_FORMAT_YUY2,
-    };
-    for (int dst : destinations) {
-        EXPECT_TRUE(ImageGL::GlFormatConvertSupported(
-            Format::IMAGE_FORMAT_RGBA, dst));
-        EXPECT_TRUE(ImageGL::GlFormatConvertSupported(
-            Format::IMAGE_FORMAT_RGB24, dst));
-        EXPECT_FALSE(ImageGL::GlFormatConvertSupported(
-            Format::IMAGE_FORMAT_BGR24, dst));
-        EXPECT_FALSE(ImageGL::GlFormatConvertSupported(
-            Format::IMAGE_FORMAT_Y8, dst));
-    }
-}
-
-TEST(GlFormatTrans, RgbaAndRgb24ToNv12)
-{
-    const int width = 16;
-    const int height = 8;
-    const auto rgba = MakeRedBlueRgb(width, height, 4);
-    const auto rgb24 = MakeRedBlueRgb(width, height, 3);
-
-    const size_t size = ImageGL::GlFormatConvertOutputSize(
-        width, height, Format::IMAGE_FORMAT_NV12);
-    ASSERT_EQ(static_cast<size_t>(width) * height * 3 / 2, size);
-
-    std::vector<unsigned char> nv12(size, 0);
-    ASSERT_EQ(0, ImageGL::GlFormatConvert(
-        rgba.data(), Format::IMAGE_FORMAT_RGBA, width, height,
-        nv12.data(), Format::IMAGE_FORMAT_NV12))
-        << ImageGL::GlFormatLastError();
-
-    EXPECT_NEAR(81, nv12[0], 2);
-    EXPECT_NEAR(81, nv12[width / 2 - 1], 2);
-    EXPECT_NEAR(41, nv12[width / 2], 2);
-
-    const size_t uvOffset = static_cast<size_t>(width) * height;
-    EXPECT_NEAR(90, nv12[uvOffset + 0], 2);
-    EXPECT_NEAR(240, nv12[uvOffset + 1], 2);
-    EXPECT_NEAR(240, nv12[uvOffset + 8], 2);
-    EXPECT_NEAR(110, nv12[uvOffset + 9], 2);
-
-    std::vector<unsigned char> nv12FromRgb24(size, 0);
-    ASSERT_EQ(0, ImageGL::GlFormatConvert(
-        rgb24.data(), Format::IMAGE_FORMAT_RGB24, width, height,
-        nv12FromRgb24.data(), Format::IMAGE_FORMAT_NV12))
-        << ImageGL::GlFormatLastError();
-    EXPECT_EQ(nv12, nv12FromRgb24);
-}
-
-TEST(GlFormatTrans, RgbaToP010)
-{
-    const int width = 16;
-    const int height = 8;
-    const auto rgba = MakeRedBlueRgb(width, height, 4);
-
-    const size_t size = ImageGL::GlFormatConvertOutputSize(
-        width, height, Format::IMAGE_FORMAT_P010);
-    ASSERT_EQ(static_cast<size_t>(width) * height * 3, size);
-
-    std::vector<unsigned char> p010(size, 0);
-    ASSERT_EQ(0, ImageGL::GlFormatConvert(
-        rgba.data(), Format::IMAGE_FORMAT_RGBA, width, height,
-        p010.data(), Format::IMAGE_FORMAT_P010))
-        << ImageGL::GlFormatLastError();
-
-    auto word = [&](size_t index) {
-        uint16_t value = 0;
-        std::memcpy(&value, p010.data() + index * 2, sizeof(value));
-        return value;
-    };
-
-    EXPECT_NEAR(326, word(0) >> 6, 2);
-    EXPECT_NEAR(326, word(width / 2 - 1) >> 6, 2);
-    EXPECT_NEAR(164, word(width / 2) >> 6, 2);
-
-    const size_t uvWordOffset = static_cast<size_t>(width) * height;
-    EXPECT_NEAR(361, word(uvWordOffset + 0) >> 6, 2);
-    EXPECT_NEAR(960, word(uvWordOffset + 1) >> 6, 2);
-    EXPECT_NEAR(960, word(uvWordOffset + 8) >> 6, 2);
-    EXPECT_NEAR(439, word(uvWordOffset + 9) >> 6, 2);
-}
-
-TEST(GlFormatTrans, RgbaToYuy2)
-{
-    const int width = 16;
-    const int height = 8;
-    const auto rgba = MakeRedBlueRgb(width, height, 4);
-
-    const size_t size = ImageGL::GlFormatConvertOutputSize(
-        width, height, Format::IMAGE_FORMAT_YUY2);
-    ASSERT_EQ(static_cast<size_t>(width) * height * 2, size);
-
-    std::vector<unsigned char> yuy2(size, 0);
-    ASSERT_EQ(0, ImageGL::GlFormatConvert(
-        rgba.data(), Format::IMAGE_FORMAT_RGBA, width, height,
-        yuy2.data(), Format::IMAGE_FORMAT_YUY2))
-        << ImageGL::GlFormatLastError();
-
-    EXPECT_NEAR(81, yuy2[0], 2);
-    EXPECT_NEAR(90, yuy2[1], 2);
-    EXPECT_NEAR(81, yuy2[2], 2);
-    EXPECT_NEAR(240, yuy2[3], 2);
-
-    EXPECT_NEAR(41, yuy2[16], 2);
-    EXPECT_NEAR(240, yuy2[17], 2);
-    EXPECT_NEAR(41, yuy2[18], 2);
-    EXPECT_NEAR(110, yuy2[19], 2);
-}
-
-TEST(GlFormatTrans, YuvRoundTripToRgba)
-{
-    const int width = 16;
-    const int height = 8;
-    const auto rgba = MakeRedBlueRgb(width, height, 4);
-    const auto decoded = [&](int format, const std::vector<unsigned char>& in) {
-        std::vector<unsigned char> out(rgba.size(), 0);
-        EXPECT_EQ(0, ImageGL::GlFormatConvert(
-            in.data(), format, width, height,
-            out.data(), Format::IMAGE_FORMAT_RGBA))
-            << ImageGL::GlFormatLastError();
-        return out;
-    };
-
-    const int formats[] = {
-        Format::IMAGE_FORMAT_NV12,
-        Format::IMAGE_FORMAT_P010,
-        Format::IMAGE_FORMAT_YUY2,
-    };
-    for (int format : formats) {
-        std::vector<unsigned char> encoded(
-            ImageGL::GlFormatConvertOutputSize(width, height, format), 0);
-        ASSERT_EQ(0, ImageGL::GlFormatConvert(
-            rgba.data(), Format::IMAGE_FORMAT_RGBA, width, height,
-            encoded.data(), format))
-            << ImageGL::GlFormatLastError();
-
-        const auto out = decoded(format, encoded);
-        EXPECT_NEAR(255, out[0], 3);
-        EXPECT_NEAR(0, out[1], 3);
-        EXPECT_NEAR(0, out[2], 3);
-        EXPECT_NEAR(255, out[3], 3);
-
-        const size_t blue = (static_cast<size_t>(height - 1) * width +
-                             width - 1) * 4;
-        EXPECT_NEAR(0, out[blue + 0], 3);
-        EXPECT_NEAR(0, out[blue + 1], 3);
-        EXPECT_NEAR(255, out[blue + 2], 3);
-        EXPECT_NEAR(255, out[blue + 3], 3);
-    }
-}
-
-TEST(GlFormatTrans, RejectsOddYuvDimensions)
-{
-    EXPECT_EQ(0u, ImageGL::GlFormatConvertOutputSize(
-        15, 8, Format::IMAGE_FORMAT_NV12));
-    EXPECT_EQ(0u, ImageGL::GlFormatConvertOutputSize(
-        16, 7, Format::IMAGE_FORMAT_NV12));
-    EXPECT_EQ(0u, ImageGL::GlFormatConvertOutputSize(
-        15, 7, Format::IMAGE_FORMAT_P010));
-    EXPECT_EQ(0u, ImageGL::GlFormatConvertOutputSize(
-        15, 8, Format::IMAGE_FORMAT_YUY2));
-    EXPECT_NE(0u, ImageGL::GlFormatConvertOutputSize(
-        16, 7, Format::IMAGE_FORMAT_YUY2));
-
-    std::vector<unsigned char> src(15 * 8 * 4, 0);
-    std::vector<unsigned char> dst(15 * 8 * 3 / 2, 0);
-    EXPECT_NE(0, ImageGL::GlFormatConvert(
-        src.data(), Format::IMAGE_FORMAT_RGBA, 15, 8,
-        dst.data(), Format::IMAGE_FORMAT_NV12));
-}
-
 // ============================================================================
 // YUV <-> RGB color matrix suites (see imagecolormatrix.h).
 //
@@ -603,19 +402,6 @@ std::vector<unsigned char> MakeUniformRgb(int w, int h, int channels,
             pixels[i + 3] = 255;
     }
     return pixels;
-}
-
-std::vector<unsigned char> MakeUniformNv12(int w, int h, unsigned char y,
-                                           unsigned char u, unsigned char v)
-{
-    std::vector<unsigned char> buf(static_cast<size_t>(w) * h * 3 / 2, 0);
-    for (size_t i = 0; i < static_cast<size_t>(w) * h; i++)
-        buf[i] = y;
-    for (size_t i = static_cast<size_t>(w) * h; i < buf.size(); i += 2) {
-        buf[i] = u;
-        buf[i + 1] = v;
-    }
-    return buf;
 }
 
 struct RgbToYuvCase { unsigned char r, g, b, y, cb, cr; };
@@ -667,39 +453,6 @@ void RunRgbNv12RgbRoundTrip(void)
     }
 }
 
-void RunGlCpuNv12ToRgbConsistency(void)
-{
-    if (!ImageGL::GlFormatConvertSupported(
-            Format::IMAGE_FORMAT_NV12, Format::IMAGE_FORMAT_RGBA)) {
-        std::cout << "[  SKIPPED ] GL format converter unavailable\n";
-        return;
-    }
-    const int w = 16, h = 8;
-    // limited-range reference patterns: white, black, and saturated primaries
-    const unsigned char patterns[][3] = {
-        {235, 128, 128}, {16, 128, 128},
-        {81, 90, 240}, {145, 54, 34}, {41, 240, 110},
-    };
-    const size_t rgbaSize = static_cast<size_t>(w) * h * 4;
-    for (const auto& p : patterns) {
-        auto nv12 = MakeUniformNv12(w, h, p[0], p[1], p[2]);
-        std::vector<unsigned char> viaGl(rgbaSize, 0);
-        ASSERT_EQ(0, ImageGL::GlFormatConvert(
-            nv12.data(), Format::IMAGE_FORMAT_NV12, w, h,
-            viaGl.data(), Format::IMAGE_FORMAT_RGBA))
-            << ImageGL::GlFormatLastError();
-        std::vector<unsigned char> viaCpu(rgbaSize, 0);
-        ASSERT_EQ(0, Image::ImConvertFormat(
-            w, h, Format::IMAGE_FORMAT_NV12, nv12.data(),
-            Format::IMAGE_FORMAT_RGBA, viaCpu.data()));
-        for (size_t i = 0; i < rgbaSize; i += 4) {
-            EXPECT_NEAR(viaCpu[i + 0], viaGl[i + 0], 3) << "pixel " << i / 4 << " R";
-            EXPECT_NEAR(viaCpu[i + 1], viaGl[i + 1], 3) << "pixel " << i / 4 << " G";
-            EXPECT_NEAR(viaCpu[i + 2], viaGl[i + 2], 3) << "pixel " << i / 4 << " B";
-        }
-    }
-}
-
 } // namespace
 
 TEST(YuvMatrixFallback, DefaultResolvesToBt601)
@@ -738,13 +491,6 @@ TEST(YuvMatrixBt601, RoundTripPrimaries)
     RunRgbNv12RgbRoundTrip();
 }
 
-TEST(YuvMatrixBt601, GlCpuConsistency)
-{
-    if (!YuvMatrixMatches(YUV_MATRIX_BT601))
-        return;
-    RunGlCpuNv12ToRgbConsistency();
-}
-
 TEST(YuvMatrixBt709, RgbToYuvKnownValues)
 {
     if (!YuvMatrixMatches(YUV_MATRIX_BT709))
@@ -764,13 +510,6 @@ TEST(YuvMatrixBt709, RoundTripPrimaries)
     if (!YuvMatrixMatches(YUV_MATRIX_BT709))
         return;
     RunRgbNv12RgbRoundTrip();
-}
-
-TEST(YuvMatrixBt709, GlCpuConsistency)
-{
-    if (!YuvMatrixMatches(YUV_MATRIX_BT709))
-        return;
-    RunGlCpuNv12ToRgbConsistency();
 }
 
 TEST(YuvMatrixBt2020, RgbToYuvKnownValues)
@@ -794,9 +533,4 @@ TEST(YuvMatrixBt2020, RoundTripPrimaries)
     RunRgbNv12RgbRoundTrip();
 }
 
-TEST(YuvMatrixBt2020, GlCpuConsistency)
-{
-    if (!YuvMatrixMatches(YUV_MATRIX_BT2020))
-        return;
-    RunGlCpuNv12ToRgbConsistency();
-}
+

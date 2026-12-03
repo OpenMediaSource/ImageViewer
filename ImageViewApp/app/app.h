@@ -14,15 +14,6 @@ namespace Application
     struct BatchContext;
     struct BatchScaleContext;
     struct BatchRenameContext;
-    struct BatchWatermarkContext;
-    // Forward declaration — full definition in superres.h
-    struct SuperResContext;
-    // Forward declaration — full definition in restore.cpp
-    struct RestoreContext;
-    // Forward declaration — full definition in sdr2hdr.cpp
-    struct Sdr2HdrContext;
-    // Forward declaration — full definition in hdr2sdr.cpp
-    struct Hdr2SdrContext;
     // Forward declaration — full definition in compare.cpp
     struct CompareContext;
 
@@ -72,10 +63,6 @@ namespace Application
         AppTheme theme = THEME_DARK;
         bool showStyleEditor = false;
         bool showAbout = false;
-        // Edition state (Basic by default). Set during Initialize() from the
-        // offline license and refreshed after activation.
-        bool isPro = false;
-        bool showActivation = false;
         // Other data
         float showFontSize;
         bool disableSections = false;
@@ -93,11 +80,6 @@ namespace Application
         BatchContext* batchContext = nullptr;
         BatchScaleContext* batchScaleContext = nullptr;
         BatchRenameContext* batchRenameContext = nullptr;
-        BatchWatermarkContext* batchWatermarkContext = nullptr;
-        SuperResContext* superResContext = nullptr;
-        RestoreContext* restoreContext = nullptr;
-        Sdr2HdrContext* sdr2HdrContext = nullptr;
-        Hdr2SdrContext* hdr2SdrContext = nullptr;
 
         // Image Compare window state (nullptr while closed; see compare.cpp)
         struct CompareContext* compareCtx = nullptr;

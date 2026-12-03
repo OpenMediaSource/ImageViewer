@@ -4,10 +4,8 @@
 // Image jobs: the shared read/convert/write core plus the batch
 // format-conversion and batch-scaling workers.
 //
-// The batch workers run on the CPU. In the Basic edition the GPU switch is
-// never enabled, so the shared conversion core also stays on the CPU. In the
-// Pro edition the core may use the GPU for large format conversions, while
-// batch scaling always uses the CPU pipeline.
+// The batch workers run on the CPU: the shared conversion core is CPU-only and
+// scaling always uses the CPU pipeline.
 //
 // This header must stay free of ImGui / OpenGL dependencies. The ImGui panels
 // live in batch_convert.* and batch_scale.*; they only read job state and call

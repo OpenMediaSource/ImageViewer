@@ -132,11 +132,6 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "batch_convert.h"
 #include "batch_scale.h"
 #include "batch_rename.h"
-#include "batch_watermark.h"
-#include "superres.h"
-#include "restore.h"
-#include "sdr2hdr.h"
-#include "hdr2sdr.h"
 #include "i18n.h"
 #include "app_links.h"
 #include "version.h"
@@ -144,9 +139,6 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "split.h"
 #include "image_gl.h"
 #include "image_loader.h"
-#include "glheadless.h"
-#include "glbackend.h"
-#include "edition.h"
 
 #include "image.h"
 #include "imageformat.h"
@@ -759,101 +751,8 @@ namespace Application
         IMGUI_APP_MARKER("Help/About ImageViewer");
         ImGui::Text("ImageViewer v%s", IMAGEVIEWER_VERSION_STRING);
 
-        const Edition::Info& editionInfo = Edition::Get();
-        ImGui::Separator();
-        ImGui::Text(_T("ImageViewer Edition: %s"),
-                    editionInfo.level == Edition::Level::Pro
-                        ? _T("Pro") : _T("Basic"));
-        if (editionInfo.level == Edition::Level::Pro)
-        {
-            if (!editionInfo.licensee.empty())
-                ImGui::Text(_T("Licensed to: %s"), editionInfo.licensee.c_str());
-            if (!editionInfo.expires.empty())
-                ImGui::Text(_T("License expires: %s"), editionInfo.expires.c_str());
-        }
-        else if (!editionInfo.error.empty())
-        {
-            ImGui::TextDisabled(_T("License: %s"), editionInfo.error.c_str());
-        }
-
         ImGui::Separator();
         ImGui::TextLinkOpenURL(_T("Donate"), AppLinks::kDonateUrl);
-        ImGui::SameLine();
-        ImGui::TextLinkOpenURL(_T("Purchase Pro"), AppLinks::kPurchaseUrl);
-        ImGui::End();
-    }
-
-    static void RenderActivationWindow(AppContext* appCtx)
-    {
-        if (!appCtx->showActivation)
-            return;
-        if (!ImGui::Begin(_T("License / Activate Pro"), &appCtx->showActivation,
-                          ImGuiWindowFlags_AlwaysAutoResize))
-        {
-            ImGui::End();
-            return;
-        }
-
-        const Edition::Info& info = Edition::Get();
-        ImGui::Text(_T("Edition: %s"), appCtx->isPro ? _T("Pro") : _T("Basic"));
-        if (appCtx->isPro)
-        {
-            if (!info.licensee.empty())
-                ImGui::Text(_T("Licensed to: %s"), info.licensee.c_str());
-            if (!info.expires.empty())
-                ImGui::Text(_T("Expires: %s"), info.expires.c_str());
-            ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f),
-                               _T("Pro features are unlocked."));
-        }
-        else
-        {
-            if (!info.error.empty())
-                ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.2f, 1.0f),
-                                   _T("License: %s"), info.error.c_str());
-            else
-                ImGui::TextDisabled(_T("No Pro license installed."));
-        }
-
-        ImGui::Separator();
-        ImGui::TextWrapped(_T("Paste your activation code below. Activation is offline and does not require a network connection."));
-        static char codeBuf[2048] = {};
-        ImGui::InputTextMultiline("##activationCode", codeBuf, sizeof(codeBuf),
-                                  ImVec2(-1.0f, ImGui::GetTextLineHeight() * 5.0f));
-        if (ImGui::Button(_T("Activate"), ImVec2(140.0f, 0.0f)))
-        {
-            if (Edition::Activate(codeBuf))
-            {
-                appCtx->isPro = true;
-                ImageGL::SetGpuEnabled(true);
-                // The headless context is created on the main thread at
-                // startup only for Pro. When a Basic session is upgraded in
-                // place, create it here (still on the UI thread) so the GPU
-                // workers can bind to it.
-                if (ImageGL::GlInitHeadless() != 0)
-                {
-                    LOGE("headless OpenGL context init failed after activation; "
-                         "GPU operations will be unavailable\n");
-                }
-                AppNoticeMessage(_T("Activated"),
-                    _T("Pro edition activated. GPU acceleration is now available."),
-                    ImGuiToastType_Success, 4000);
-            }
-            else
-            {
-                const std::string error = Edition::Get().error;
-                char message[512];
-                snprintf(message, sizeof(message), _T("Activation failed: %s"),
-                         error.empty() ? _T("invalid license") : error.c_str());
-                AppNoticeMessage(_T("Activation Failed"), message,
-                    ImGuiToastType_Error, 5000);
-            }
-        }
-        ImGui::SameLine();
-        if (ImGui::Button(_T("Copy Machine ID"), ImVec2(160.0f, 0.0f)))
-            ImGui::SetClipboardText(Edition::CurrentMachineId().c_str());
-        ImGui::SameLine();
-        ImGui::TextDisabled(_T("Machine ID: %s"),
-                            Edition::CurrentMachineId().c_str());
         ImGui::End();
     }
 
@@ -955,36 +854,9 @@ namespace Application
         ImGui::End();
     }
 
-    // ---- Edition / license helpers ----
-    static bool ModeRequiresPro(AppMode mode)
-    {
-        switch (mode)
-        {
-        case MODE_SUPER_RES:
-        case MODE_RESTORE:
-        case MODE_SDR2HDR:
-        case MODE_HDR2SDR:
-        case MODE_BATCH_WATERMARK:
-            return true;
-        default:
-            return false;
-        }
-    }
-
-    static void ShowProUpgradeNotice()
-    {
-        AppNoticeMessage(_T("Pro Edition Required"),
-            _T("This feature is available in the Pro edition. Open Help > License / Activate Pro to upgrade."),
-            ImGuiToastType_Warning, 4000);
-    }
-
+    // ---- Mode helpers ----
     static bool TrySetMode(AppContext* appCtx, AppMode mode)
     {
-        if (ModeRequiresPro(mode) && !appCtx->isPro)
-        {
-            ShowProUpgradeNotice();
-            return false;
-        }
         appCtx->currentMode = mode;
         return true;
     }
@@ -1127,9 +999,8 @@ namespace Application
             if (ImGui::BeginMenu(_T("Batch")))
             {
                 IMGUI_APP_MARKER("Menu/Batch");
-                // Batch processing is available in both editions. The Basic
-                // edition keeps the GPU switch off, so its batch jobs run on
-                // the CPU only.
+                // Batch processing runs on the CPU. Batch watermark depends on
+                // the OpenGL acceleration library and is shown disabled.
                 bool isFmt = (appCtx->currentMode == MODE_BATCH_FMTTRANS);
                 bool isScale = (appCtx->currentMode == MODE_BATCH_SCALE);
                 bool isRename = (appCtx->currentMode == MODE_BATCH_RENAME);
@@ -1141,34 +1012,25 @@ namespace Application
                     TrySetMode(appCtx, MODE_BATCH_SCALE);
                 if (ImGui::MenuItem(_T("Batch Rename"), "", &isRename))
                     TrySetMode(appCtx, MODE_BATCH_RENAME);
-                if (ImGui::MenuItem(_T("Batch Watermark (Pro)"), "",
-                    &isWatermark, appCtx->isPro))
-                    TrySetMode(appCtx, MODE_BATCH_WATERMARK);
+                ImGui::MenuItem(_T("Batch Watermark (Pro)"), "", &isWatermark,
+                    false);
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu(_T("Image Accelerate")))
             {
                 IMGUI_APP_MARKER("Menu/Image Accelerate");
-                ImGui::BeginDisabled(!appCtx->isPro);
+                // GPU acceleration is not built into this app; keep the
+                // entries visible but permanently disabled.
+                ImGui::BeginDisabled(true);
                 bool isSuperRes = (appCtx->currentMode == MODE_SUPER_RES);
-                if (ImGui::MenuItem(_T("Upscale to 4K"), "", &isSuperRes))
-                    TrySetMode(appCtx, MODE_SUPER_RES);
+                ImGui::MenuItem(_T("Upscale to 4K"), "", &isSuperRes);
                 bool isRestore = (appCtx->currentMode == MODE_RESTORE);
-                if (ImGui::MenuItem(_T("Restore"), "", &isRestore))
-                    TrySetMode(appCtx, MODE_RESTORE);
+                ImGui::MenuItem(_T("Restore"), "", &isRestore);
                 bool isSdr2Hdr = (appCtx->currentMode == MODE_SDR2HDR);
-                if (ImGui::MenuItem(_T("SDR to HDR"), "", &isSdr2Hdr))
-                    TrySetMode(appCtx, MODE_SDR2HDR);
+                ImGui::MenuItem(_T("SDR to HDR"), "", &isSdr2Hdr);
                 bool isHdr2Sdr = (appCtx->currentMode == MODE_HDR2SDR);
-                if (ImGui::MenuItem(_T("HDR to SDR"), "", &isHdr2Sdr))
-                    TrySetMode(appCtx, MODE_HDR2SDR);
+                ImGui::MenuItem(_T("HDR to SDR"), "", &isHdr2Sdr);
                 ImGui::EndDisabled();
-                if (!appCtx->isPro)
-                {
-                    ImGui::Separator();
-                    if (ImGui::MenuItem(_T("Upgrade to Pro...")))
-                        appCtx->showActivation = true;
-                }
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu(_T("Debug")))
@@ -1187,8 +1049,6 @@ namespace Application
             {
                 IMGUI_APP_MARKER("Help");
                 ImGui::MenuItem(_T("About ImageViewer"), NULL, &appCtx->showAbout);
-                if (ImGui::MenuItem(_T("License / Activate Pro")))
-                    appCtx->showActivation = true;
                 ImGui::EndMenu();
             }
 
@@ -3878,31 +3738,11 @@ namespace Application
         LoadConfig(&appContext);
         ApplyTheme(appContext.theme);
 
-        // Resolve the edition from the offline license before touching the
-        // GPU. Basic mode keeps the GPU switch off so every acceleration path
-        // (including the implicit >1080p conversion) stays on the CPU.
-        Edition::Initialize();
-        appContext.isPro = Edition::IsPro();
-        ImageGL::SetGpuEnabled(appContext.isPro);
-
         appContext.imageBits.reset();
         memset(appContext.imageContext, 0, sizeof(appContext.imageContext));
         appContext.supportedFormats.reserve(256);
         appContext.supportedFormats = Format::QueryReadableFormats();
         appContext.writableFormats = Format::QueryWritableFormats();
-        // Create the headless OpenGL context on the main thread, up front.
-        // The hidden GLFW window behind it is bound to its creating thread's
-        // message queue; the GPU worker threads (restore / superres / denoise
-        // / format conversion) exit after each job, and a hidden window
-        // created lazily on such a short-lived thread makes every later
-        // wglMakeCurrent fail with WGL error 200. The main thread outlives
-        // the app, so the headless window must live here.
-        if (appContext.isPro && ImageGL::GlInitHeadless() != 0)
-        {
-            LOGE("headless OpenGL context init failed; GPU image "
-                 "operations (Anime4K restore/upscale, GPU convert) will be "
-                 "unavailable\n");
-        }
         // NOTE: debug batch open (openFiles.txt) is deferred to the first
         // rendered frame — see RenderUi(). Opening here would size windows
         // from a not-yet-initialized (0,0) main viewport.
@@ -3931,18 +3771,9 @@ namespace Application
 
         RenderWindowMenuBar(&appContext);
 
-        // Defense in depth: the menu already blocks Pro modes, but a stale
-        // mode restored from state must never enter a Pro-only panel.
-        if (!appContext.isPro && ModeRequiresPro(appContext.currentMode))
-        {
-            appContext.currentMode = MODE_VIEWER;
-            ShowProUpgradeNotice();
-        }
-
         if (appContext.showAbout) { RenderAboutWindow(&appContext.showAbout); }
         if (appContext.showPerf) { RenderPerfWindow(&appContext.showPerf); }
         if (appContext.showAppColorPicker) { RenderColorPicker(&appContext.showAppColorPicker); }
-        RenderActivationWindow(&appContext);
 
         if (appContext.currentMode == MODE_BATCH_FMTTRANS)
         {
@@ -3973,65 +3804,6 @@ namespace Application
             }
             RenderBatchRenameWindow(appContext.batchRenameContext,
                 &appContext);
-        }
-        else if (appContext.currentMode == MODE_BATCH_WATERMARK)
-        {
-            // ---- Batch Watermark Mode ----
-            if (!appContext.batchWatermarkContext)
-            {
-                const std::string lastDir =
-                    GetDirectoryFromFilePath(appContext.openPath);
-                appContext.batchWatermarkContext =
-                    CreateBatchWatermarkContext(
-                        appContext.supportedFormats,
-                        appContext.writableFormats,
-                        IsDirectoryPath(lastDir) ? lastDir : std::string());
-            }
-            RenderBatchWatermarkWindow(appContext.batchWatermarkContext);
-        }
-        else if (appContext.currentMode == MODE_SUPER_RES)
-        {
-            // ---- Super Resolution Mode (Anime4K to 4K) ----
-            if (!appContext.superResContext)
-            {
-                appContext.superResContext = CreateSuperResContext(
-                    appContext.supportedFormats,
-                    appContext.writableFormats);
-            }
-            RenderSuperResWindow(appContext.superResContext);
-        }
-        else if (appContext.currentMode == MODE_RESTORE)
-        {
-            // ---- Anime4K Restore Mode (same-size quality restore) ----
-            if (!appContext.restoreContext)
-            {
-                appContext.restoreContext = CreateRestoreContext(
-                    appContext.supportedFormats,
-                    appContext.writableFormats);
-            }
-            RenderRestoreWindow(appContext.restoreContext);
-        }
-        else if (appContext.currentMode == MODE_SDR2HDR)
-        {
-            // ---- SDR to HDR10 Mode ----
-            if (!appContext.sdr2HdrContext)
-            {
-                appContext.sdr2HdrContext = CreateSdr2HdrContext(
-                    appContext.supportedFormats,
-                    appContext.writableFormats);
-            }
-            RenderSdr2HdrWindow(appContext.sdr2HdrContext);
-        }
-        else if (appContext.currentMode == MODE_HDR2SDR)
-        {
-            // ---- HDR to SDR Mode ----
-            if (!appContext.hdr2SdrContext)
-            {
-                appContext.hdr2SdrContext = CreateHdr2SdrContext(
-                    appContext.supportedFormats,
-                    appContext.writableFormats);
-            }
-            RenderHdr2SdrWindow(appContext.hdr2SdrContext);
         }
         else if(appContext.currentMode == MODE_COMPARE)
         {
@@ -4116,11 +3888,6 @@ namespace Application
         DestroyBatchContext(appContext.batchContext);
         DestroyBatchScaleContext(appContext.batchScaleContext);
         DestroyBatchRenameContext(appContext.batchRenameContext);
-        DestroyBatchWatermarkContext(appContext.batchWatermarkContext);
-        DestroySuperResContext(appContext.superResContext);
-        DestroyRestoreContext(appContext.restoreContext);
-        DestroySdr2HdrContext(appContext.sdr2HdrContext);
-        DestroyHdr2SdrContext(appContext.hdr2SdrContext);
     }
 }; //namespace
 #endif

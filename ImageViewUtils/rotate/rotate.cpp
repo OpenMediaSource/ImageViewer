@@ -13,10 +13,7 @@
 #include "image.h"
 #include "imageformat.h"
 #include "inireader.h"
-#include "glheadless.h"
-#include "glformattrans.h"
 #include "perfstat.h"
-#include "edition_cli.h"
 
 using namespace std;
 
@@ -147,12 +144,11 @@ static MainContext* processCmdline(int argc, char* argv[])
 int main(int argc, char** argv)
 {
     ImageUtils::PerfInitFromEnv();
-    EditionCli::Initialize();
     MainContext* ctx = processCmdline(argc, argv);
 
-    if (ctx->hw && !EditionCli::IsPro())
+    if (ctx->hw)
     {
-        printf("GPU acceleration requires the Pro edition; falling back to CPU.\n");
+        printf("GPU acceleration has moved to imagegl-plugin; using CPU.\n");
         ctx->hw = false;
     }
 
@@ -190,54 +186,8 @@ int main(int argc, char** argv)
 
     Image::ImRead(ctx->srcFile, ctx->width, ctx->height, format, srcImage);
 
-    int ret = 0;
-    if (ctx->hw)
-    {
-        // GPU path: convert source → RGBA, rotate RGBA, convert back
-        if (ImageGL::GlInitHeadless() == 0 && ImageGL::GlMakeHeadlessCurrent())
-        {
-            {
-                size_t rgbaSrcSize = static_cast<size_t>(ctx->width) * ctx->height * 4;
-                size_t rgbaDstSize = static_cast<size_t>(ctx->dstWidth) * ctx->dstHeight * 4;
-                unsigned char* rgbaSrc = (unsigned char*)malloc(rgbaSrcSize);
-                unsigned char* rgbaDst = (unsigned char*)malloc(rgbaDstSize);
-
-                if (rgbaSrc && rgbaDst &&
-                    ImageGL::GlFormatConvert(srcImage, format, ctx->width, ctx->height, rgbaSrc, Format::IMAGE_FORMAT_RGBA) == 0)
-                {
-                    ret = Image::ImRotate(ctx->width, ctx->height, rgbaSrc,
-                        ctx->dstWidth, ctx->dstHeight, Format::IMAGE_FORMAT_RGBA,
-                        ctx->angle, rgbaDst);
-                    if (ret == 0)
-                    {
-                        ret = Image::ImConvertFormat(ctx->dstWidth, ctx->dstHeight,
-                            Format::IMAGE_FORMAT_RGBA, rgbaDst, format, dstImage);
-                    }
-                }
-                else
-                {
-                    printf("GPU conversion failed, fallback to CPU\n");
-                    ret = Image::ImRotate(ctx->width, ctx->height, srcImage,
-                        ctx->dstWidth, ctx->dstHeight, format, ctx->angle, dstImage);
-                }
-                free(rgbaSrc);
-                free(rgbaDst);
-            }
-            ImageGL::GlMakeHeadlessNotCurrent();
-        }
-        else
-        {
-            printf("GPU init failed, fallback to CPU\n");
-            ret = Image::ImRotate(ctx->width, ctx->height, srcImage,
-                ctx->dstWidth, ctx->dstHeight, format, ctx->angle, dstImage);
-        }
-        ImageGL::GlShutdownHeadless();
-    }
-    else
-    {
-        ret = Image::ImRotate(ctx->width, ctx->height, srcImage,
-            ctx->dstWidth, ctx->dstHeight, format, ctx->angle, dstImage);
-    }
+    int ret = Image::ImRotate(ctx->width, ctx->height, srcImage,
+        ctx->dstWidth, ctx->dstHeight, format, ctx->angle, dstImage);
     if (ret != 0)
     {
         printf("ImRotate failed: %d\n", ret);
