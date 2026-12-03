@@ -37,3 +37,6 @@
 [submodule "ImageViewTest/gtest"]
 	path = ImageViewTest/gtest
 	url = https://gitee.com/open-linux/googletest.git
+[submodule "ImageViewApp/plugins/image-plugin-sdk"]
+	path = ImageViewApp/plugins/image-plugin-sdk
+	url = https://gitee.com/OpenMedia/image-plugin-sdk.git

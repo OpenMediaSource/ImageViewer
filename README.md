@@ -120,14 +120,16 @@ ImageViewer/
 │   │   ├── imgui.cpp / imgui.h
 │   │   ├── backends/               # Win32 / OpenGL3 后端
 │   │   └── misc/                   # 杂项 (stdlib, freetype 等)
-│   └── plugins/                    # 独立插件 (已从 imgui 子模块中提取)
-│       ├── ImGuiFD/                # 文件拖放回调
-│       ├── imGuiFileDialog/        # 文件对话框
-│       ├── zoomableImage/          # 可缩放图像控件
-│       ├── memoryEditor/           # 内存十六进制编辑器
-│       ├── imgInspect/             # 像素探针
-│       ├── textEditor/             # 文本编辑器
-│       └── imGuiNotify/            # Toast 通知
+│   ├── uitools/                    # ImGui 控件 (已从 imgui 子模块中提取)
+│   │   ├── ImGuiFD/                # 文件拖放回调
+│   │   ├── imGuiFileDialog/        # 文件对话框
+│   │   ├── zoomableImage/          # 可缩放图像控件
+│   │   ├── memoryEditor/           # 内存十六进制编辑器
+│   │   ├── imgInspect/             # 像素探针
+│   │   ├── textEditor/             # 文本编辑器
+│   │   └── imGuiNotify/            # Toast 通知
+│   └── plugins/                    # 外部图像插件宿主
+│       └── image-plugin-sdk/       # C ABI + 独立进程插件契约 (子模块)
 │
 ├── ImageViewLib/                   # 图像处理核心库
 │   ├── CMakeLists.txt

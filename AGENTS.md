@@ -33,7 +33,8 @@ ImageViewApp/
   app/                  应用层：app.*、各模式 .cpp、job_*.cpp、i18n.*、compare.*
   res/i18n_zh_CN.lang   中文翻译（key=value）
   imgui/                Dear ImGui 子模块
-  plugins/              文件对话框、可缩放图像、内存编辑器、Toast 等独立插件
+  uitools/              ImGui 控件：文件对话框、可缩放图像、内存编辑器、Toast 等（原 plugins/）
+  plugins/              image-plugin-sdk 子模块与外部图像插件宿主（C ABI、独立进程）
 ImageViewUtils/         命令行工具与内部签发工具
 ImageViewTest/          gtest 子模块 + UnitTest/src/test*.cpp
 ThirdParty/             glad、glfw 子模块
@@ -130,7 +131,8 @@ cd ImageViewTest/UnitTest/src
 - 编译期/静态常量 `kPascalCase`（如 `kMaxRecentFiles`）；全局变量 `g_` 前缀；宏 SCREAMING_SNAKE。
 - 头文件 include guard 与文件名一致；头文件内禁止 `using namespace std;`。
 - 禁止改第三方代码：`Eigen`、`ImageViewLib/io/` 下的子模块、`ImageViewApp/imgui`、
-  `ImageViewApp/plugins`、`ImageViewTest/gtest`、`ThirdParty/`、`cmdline.h`、`xgetopt`。
+  `ImageViewApp/uitools`、`ImageViewApp/plugins/image-plugin-sdk`、`ImageViewTest/gtest`、
+  `ThirdParty/`、`cmdline.h`、`xgetopt`。
 - 源码为 UTF-8（含中文注释）；MSVC 已全局 `/utf-8`。
 - 注释解释“为什么”而非复述代码；与周边文件风格保持一致。
 

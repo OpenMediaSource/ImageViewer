@@ -65,7 +65,7 @@ MIT 许可证允许：
 | Anime4K 着色器 | `ImageViewLib/opengl/shaders/anime4k` | MIT | 允许 | 保留版权与许可声明 |
 | Google Test | v1.18.0（子模块），`ImageViewTest/gtest` | BSD-3-Clause | 允许 | 仅用于测试，不进入发布产物；保留声明 |
 | imageinfo | `ImageViewLib/io/imageinfo.h` | MIT | 允许 | 保留版权与许可声明 |
-| dirent | `ImageViewApp/plugins/imGuiFileDialog/dirent` | MIT | 允许 | 保留版权与许可声明 |
+| dirent | `ImageViewApp/uitools/imGuiFileDialog/dirent` | MIT | 允许 | 保留版权与许可声明 |
 
 ---
 

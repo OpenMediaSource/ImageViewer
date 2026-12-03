@@ -21,7 +21,7 @@ list(FILTER SRC_FILE EXCLUDE REGEX "/(batch_watermark|watermark_job)\\.cpp$")
 
 set(ImageViewLibDir ${CMAKE_CURRENT_SOURCE_DIR}/../ImageViewLib)
 set(ImGuiLibDir ${CMAKE_CURRENT_SOURCE_DIR}/imgui)
-set(ImGuiPluginsDir ${CMAKE_CURRENT_SOURCE_DIR}/plugins)
+set(UiToolsDir ${CMAKE_CURRENT_SOURCE_DIR}/uitools)
 set(ThirdPartyDir ${CMAKE_CURRENT_SOURCE_DIR}/../ThirdParty)
 
 # GLFW is the windowing backend for the Dear ImGui OpenGL3 UI. The image
@@ -43,19 +43,27 @@ include_directories(${ImGuiLibDir}/misc)
 include_directories(${ImGuiLibDir}/misc/cpp)
 # GLFW (needed by imgui_impl_glfw.h)
 include_directories(${ThirdPartyDir}/glfw/include)
-# Custom plugins (standalone, extracted from submodule)
-include_directories(${ImGuiPluginsDir})
-include_directories(${ImGuiPluginsDir}/imGuiFileDialog)
-include_directories(${ImGuiPluginsDir}/imGuiFileDialog/dirent)
+# UI tools (standalone ImGui widgets, extracted from submodule)
+include_directories(${UiToolsDir})
+include_directories(${UiToolsDir}/imGuiFileDialog)
+include_directories(${UiToolsDir}/imGuiFileDialog/dirent)
 # stb headers come from the shared submodule (ImageViewLib/io/stb) instead of a
 # plugin-local copy, so the app and ImageViewLib always agree on one version.
 include_directories(${ImageViewLibDir}/io/stb)
-include_directories(${ImGuiPluginsDir}/ImGuiFD)
-include_directories(${ImGuiPluginsDir}/imGuiNotify)
-include_directories(${ImGuiPluginsDir}/imgInspect)
-include_directories(${ImGuiPluginsDir}/memoryEditor)
-include_directories(${ImGuiPluginsDir}/textEditor)
-include_directories(${ImGuiPluginsDir}/zoomableImage)
+include_directories(${UiToolsDir}/ImGuiFD)
+include_directories(${UiToolsDir}/imGuiNotify)
+include_directories(${UiToolsDir}/imgInspect)
+include_directories(${UiToolsDir}/memoryEditor)
+include_directories(${UiToolsDir}/textEditor)
+include_directories(${UiToolsDir}/zoomableImage)
+
+# ---- Image plugin SDK (out-of-process C ABI) ----
+# Header-only interface target from the image-plugin-sdk submodule. The app's
+# plugin host code includes <imageplugin/...> and links this target; the sandbox
+# launcher/runtime live under plugins/.
+set(ImagePluginSdkDir ${CMAKE_CURRENT_SOURCE_DIR}/plugins/image-plugin-sdk)
+add_subdirectory(${ImagePluginSdkDir} ${CMAKE_CURRENT_BINARY_DIR}/image-plugin-sdk EXCLUDE_FROM_ALL)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugins)
 # ImageViewLib
 include_directories(${ImageViewLibDir}/image)
 include_directories(${ImageViewLibDir}/utils)
@@ -70,8 +78,8 @@ link_directories(${ImageViewLibDir})
 file(GLOB_RECURSE IMGUI_SRC
     ${ImGuiLibDir}/*.cpp
     ${ImGuiLibDir}/*.h
-    ${ImGuiPluginsDir}/*.cpp
-    ${ImGuiPluginsDir}/*.h
+    ${UiToolsDir}/*.cpp
+    ${UiToolsDir}/*.h
 )
 
 # Exclude examples, docs from imgui submodule
@@ -115,9 +123,12 @@ add_library(imgui OBJECT ${IMGUI_SRC})
 # ---- ImageViewApp executable ----
 add_executable(${TARGET} ${SRC_FILE})
 
+# PUBLIC headers and C++17 requirement for the out-of-process plugin contract.
+target_link_libraries(${TARGET} PRIVATE ImagePluginSdk)
+
 # Platform-specific libraries
 if(WIN32)
-    target_link_libraries(${TARGET} ImageView glfw opengl32 gdi32 dwmapi $<TARGET_OBJECTS:imgui>)
+    target_link_libraries(${TARGET} PRIVATE ImageView glfw opengl32 gdi32 dwmapi $<TARGET_OBJECTS:imgui>)
     set_target_properties(${TARGET} PROPERTIES WIN32_EXECUTABLE ON)
     if(MSVC)
         # GUI subsystem, but the program defines main() rather than WinMain().
@@ -153,7 +164,7 @@ if(WIN32)
     )
 elseif(UNIX)
     find_package(OpenGL REQUIRED)
-    target_link_libraries(${TARGET} ImageView glfw OpenGL::GL $<TARGET_OBJECTS:imgui>)
+    target_link_libraries(${TARGET} PRIVATE ImageView glfw OpenGL::GL $<TARGET_OBJECTS:imgui>)
 
     # Package name reflects the target architecture: native builds and
     # cross-compilation alike (a toolchain file setting CMAKE_SYSTEM_PROCESSOR
