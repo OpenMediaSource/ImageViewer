@@ -136,6 +136,10 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "app_links.h"
 #include "version.h"
 #include "compare.h"
+#include "superres.h"
+#include "restore.h"
+#include "imageplugin_client.h"
+#include "imageplugin/types.h"
 #include "split.h"
 #include "image_gl.h"
 #include "image_loader.h"
@@ -1019,18 +1023,23 @@ namespace Application
             if (ImGui::BeginMenu(_T("Image Accelerate")))
             {
                 IMGUI_APP_MARKER("Menu/Image Accelerate");
-                // GPU acceleration is not built into this app; keep the
-                // entries visible but permanently disabled.
-                ImGui::BeginDisabled(true);
+                Plugins::ImagePluginClient& plugin =
+                    Plugins::GetImagePluginClient();
+                const bool scaleReady =
+                    plugin.Available() && plugin.HasOp(IVP_OP_SCALE);
+                const bool restoreReady =
+                    plugin.Available() && plugin.HasOp(IVP_OP_RESTORE);
                 bool isSuperRes = (appCtx->currentMode == MODE_SUPER_RES);
-                ImGui::MenuItem(_T("Upscale to 4K"), "", &isSuperRes);
+                if (ImGui::MenuItem(_T("Upscale to 4K"), "", &isSuperRes,
+                    scaleReady))
+                    TrySetMode(appCtx, MODE_SUPER_RES);
                 bool isRestore = (appCtx->currentMode == MODE_RESTORE);
-                ImGui::MenuItem(_T("Restore"), "", &isRestore);
-                bool isSdr2Hdr = (appCtx->currentMode == MODE_SDR2HDR);
-                ImGui::MenuItem(_T("SDR to HDR"), "", &isSdr2Hdr);
-                bool isHdr2Sdr = (appCtx->currentMode == MODE_HDR2SDR);
-                ImGui::MenuItem(_T("HDR to SDR"), "", &isHdr2Sdr);
-                ImGui::EndDisabled();
+                if (ImGui::MenuItem(_T("Restore"), "", &isRestore,
+                    restoreReady))
+                    TrySetMode(appCtx, MODE_RESTORE);
+                // HDR modes are not wired to the plugin yet (M3).
+                ImGui::MenuItem(_T("SDR to HDR"), "", false, false);
+                ImGui::MenuItem(_T("HDR to SDR"), "", false, false);
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu(_T("Debug")))
@@ -3670,6 +3679,9 @@ namespace Application
         // Initialize translation system (detect system language)
         i18n::Init();
 
+        // Discover and start the out-of-process image plugin (optional).
+        Plugins::GetImagePluginClient().Initialize();
+
         // Perf monitoring: honor PERF_STAT / PERF_TRACE env vars, then sync
         // menu toggles with the resulting state.
         ImageUtils::PerfInitFromEnv();
@@ -3805,6 +3817,20 @@ namespace Application
             RenderBatchRenameWindow(appContext.batchRenameContext,
                 &appContext);
         }
+        else if (appContext.currentMode == MODE_SUPER_RES)
+        {
+            if (!appContext.superResContext)
+                appContext.superResContext = CreateSuperResContext(
+                    appContext.supportedFormats, appContext.writableFormats);
+            RenderSuperResWindow(appContext.superResContext);
+        }
+        else if (appContext.currentMode == MODE_RESTORE)
+        {
+            if (!appContext.restoreContext)
+                appContext.restoreContext = CreateRestoreContext(
+                    appContext.supportedFormats, appContext.writableFormats);
+            RenderRestoreWindow(appContext.restoreContext);
+        }
         else if(appContext.currentMode == MODE_COMPARE)
         {
             OpenCompareWindow(&appContext);
@@ -3888,6 +3914,9 @@ namespace Application
         DestroyBatchContext(appContext.batchContext);
         DestroyBatchScaleContext(appContext.batchScaleContext);
         DestroyBatchRenameContext(appContext.batchRenameContext);
+        DestroySuperResContext(appContext.superResContext);
+        DestroyRestoreContext(appContext.restoreContext);
+        Plugins::GetImagePluginClient().Shutdown();
     }
 }; //namespace
 #endif

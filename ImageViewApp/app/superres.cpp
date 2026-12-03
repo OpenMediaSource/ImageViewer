@@ -11,7 +11,8 @@
 #include "file_dialog_utils.h"
 #include "i18n.h"
 
-#include "glscale.h"
+#include "imageplugin_client.h"
+#include "imageplugin/types.h"
 #include "imageformat.h"
 
 #include "imGuiFileDialog/ImGuiFileDialog.h"
@@ -99,9 +100,7 @@ namespace Application
             return;
         ctx->job.Cancel();
         ctx->job.Join();
-        // Restore the global Anime4K configuration so other GPU paths keep
-        // their default (disabled) state.
-        ImageGL::GlScaleResetConfig();
+        Plugins::GetImagePluginClient().ResetScale();
         delete ctx;
         ctx = nullptr;
     }
@@ -133,7 +132,8 @@ namespace Application
             return;
         }
 
-        const bool anime4KAvailable = ImageGL::GlScaleIsAvailable();
+        const bool anime4KAvailable =
+            Plugins::GetImagePluginClient().HasOp(IVP_OP_SCALE);
 
         // ---- Input image ----
         ImGui::SeparatorText(_T("Input"));

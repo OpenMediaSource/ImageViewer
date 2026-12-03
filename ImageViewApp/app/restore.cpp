@@ -11,7 +11,9 @@
 #include "file_dialog_utils.h"
 #include "i18n.h"
 
-#include "glrestore.h"
+#include "imageplugin_client.h"
+#include "imageplugin/configs.h"
+#include "imageplugin/types.h"
 #include "imageformat.h"
 
 #include "imGuiFileDialog/ImGuiFileDialog.h"
@@ -27,16 +29,16 @@ namespace Application
         struct RestorePresetItem
         {
             const char* label;
-            ImageGL::GlRestoreMode mode;
+            int mode;   // IVP_RESTORE_*
         };
 
         const RestorePresetItem kRestorePresets[] = {
-            { "Restore CNN VL (quality)", ImageGL::GL_RESTORE_CNN_VL },
-            { "Restore CNN L",            ImageGL::GL_RESTORE_CNN_L },
-            { "Restore CNN M (fast)",     ImageGL::GL_RESTORE_CNN_M },
-            { "Restore CNN Soft VL",      ImageGL::GL_RESTORE_CNN_SOFT_VL },
-            { "Restore CNN Soft M",       ImageGL::GL_RESTORE_CNN_SOFT_M },
-            { "Restore GAN UL",           ImageGL::GL_RESTORE_GAN_UL },
+            { "Restore CNN VL (quality)", IVP_RESTORE_CNN_VL },
+            { "Restore CNN L",            IVP_RESTORE_CNN_L },
+            { "Restore CNN M (fast)",     IVP_RESTORE_CNN_M },
+            { "Restore CNN Soft VL",      IVP_RESTORE_CNN_SOFT_VL },
+            { "Restore CNN Soft M",       IVP_RESTORE_CNN_SOFT_M },
+            { "Restore GAN UL",           IVP_RESTORE_GAN_UL },
         };
         const int kRestorePresetCount =
             static_cast<int>(sizeof(kRestorePresets)
@@ -110,9 +112,7 @@ namespace Application
             return;
         ctx->job.Cancel();
         ctx->job.Join();
-        // Restore the global Anime4K configuration so other GPU paths keep
-        // their default (disabled) state.
-        ImageGL::GlRestoreResetConfig();
+        Plugins::GetImagePluginClient().ResetRestore();
         delete ctx;
         ctx = nullptr;
     }
@@ -144,7 +144,8 @@ namespace Application
             return;
         }
 
-        const bool restoreAvailable = ImageGL::GlRestoreIsAvailable();
+        const bool restoreAvailable =
+            Plugins::GetImagePluginClient().HasOp(IVP_OP_RESTORE);
 
         // ---- Input image ----
         ImGui::SeparatorText(_T("Input"));

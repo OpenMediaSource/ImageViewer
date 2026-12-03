@@ -16,6 +16,9 @@ namespace Application
     struct BatchRenameContext;
     // Forward declaration — full definition in compare.cpp
     struct CompareContext;
+    // Forward declarations — full definitions in superres.cpp / restore.cpp
+    struct SuperResContext;
+    struct RestoreContext;
 
     enum AppStatus
     {
@@ -83,6 +86,10 @@ namespace Application
 
         // Image Compare window state (nullptr while closed; see compare.cpp)
         struct CompareContext* compareCtx = nullptr;
+
+        // Plugin-backed single-image modes (out-of-process GPU plugin).
+        SuperResContext* superResContext = nullptr;
+        RestoreContext* restoreContext = nullptr;
 
         // Formats the app may present. supportedFormats == decodable formats
         // (used for input/format selectors); writableFormats == encodable

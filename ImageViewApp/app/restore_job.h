@@ -10,7 +10,7 @@
 
 #include <string>
 
-#include "glrestore.h"   // ImageGL::GlRestoreMode
+#include "imageplugin/configs.h"   // IVP_RESTORE_*
 #include "image_job.h"   // ReadSourceImage / ConvertImageMat / WriteImageFile
 #include "job_base.h"
 
@@ -28,8 +28,8 @@ namespace Application
         std::string outputDir;
         // 0 = encode with the source's own format.
         int outputFormat = 0;
-        // ImageGL::GlRestoreMode (GlRestoreMode enum value as int).
-        int restoreMode = ImageGL::GL_RESTORE_CNN_VL;
+    // IVP_RESTORE_* (plugin wire enum value as int).
+    int restoreMode = IVP_RESTORE_CNN_VL;
         // GPU intermediate texture budget in MB (0 = unlimited).
         int maxTextureMb = 0;
     };

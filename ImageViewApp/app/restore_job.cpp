@@ -10,7 +10,7 @@
 #include "i18n.h"
 #include "job_utils.h"
 
-#include "glrestore.h"
+#include "imageplugin_client.h"
 #include "imagedefines.h"
 #include "imageformat.h"
 #include "log.h"
@@ -118,31 +118,6 @@ namespace Application
         const int dstH = srcH;
 
         SetPhase("Restoring...");
-        ImageGL::GlRestoreConfig config = {};
-        config.struct_size = static_cast<int>(sizeof(config));
-        config.enabled = 1;
-        config.mode = static_cast<ImageGL::GlRestoreMode>(settings.restoreMode);
-        config.chain = nullptr;
-        config.backend = ImageGL::GL_GPU_BACKEND_AUTO;
-        config.max_texture_mb = settings.maxTextureMb;
-        config.debug_log = 0;
-        if (ImageGL::GlRestoreConfigure(&config) != 0)
-        {
-            Finish(JOB_STATUS_FAILED, std::string(),
-                ImageGL::GlRestoreLastError(), srcW, srcH, 0, 0,
-                0, 0, false);
-            return;
-        }
-        if (!ImageGL::GlRestoreIsAvailable())
-        {
-            const char* lastError = ImageGL::GlRestoreLastError();
-            Finish(JOB_STATUS_FAILED, std::string(),
-                lastError != nullptr && *lastError != '\0'
-                    ? lastError : _T("Anime4K is not available"),
-                srcW, srcH, 0, 0, 0, 0, false);
-            return;
-        }
-
         Image::Mat dst(dstW, dstH,
             static_cast<Format::ImgFormat>(Format::IMAGE_FORMAT_RGBA));
         if (dst.Empty())
@@ -153,15 +128,17 @@ namespace Application
             return;
         }
 
-        if (ImageGL::GlRestore(rgba.Data(), srcW, srcH, dst.Data()) != 0)
+        std::string pluginError;
+        if (!Plugins::GetImagePluginClient().Restore(
+                rgba.Data(), srcW, srcH, dst.Data(), settings.restoreMode,
+                pluginError))
         {
-            const char* lastError = ImageGL::GlRestoreLastError();
             Finish(JOB_STATUS_FAILED, std::string(),
-                lastError != nullptr && *lastError != '\0'
-                    ? lastError : _T("Anime4K restore failed"),
+                pluginError.empty() ? _T("Anime4K restore failed")
+                    : pluginError,
                 srcW, srcH, 0, 0, 0, 0, false);
-            LOGE("restore: GlRestore failed for %s (%s)", inPath.c_str(),
-                ImageGL::GlRestoreLastError());
+            LOGE("restore: plugin restore failed for %s (%s)",
+                inPath.c_str(), pluginError.c_str());
             return;
         }
 

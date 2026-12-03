@@ -13,10 +13,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 FILE(GLOB SRC_FILE CONFIGURE_DEPENDS "app/*.cpp")
 
-# OpenGL acceleration modes and the GPU-only batch watermark are disabled in the
-# app (their UI entries stay visible but greyed out). Keep the sources on disk
-# but exclude them from the build so no ImageGL symbol is required.
-list(FILTER SRC_FILE EXCLUDE REGEX "/(superres|restore|sdr2hdr|hdr2sdr)(_job)?\\.cpp$")
+# Super resolution and restore are re-enabled through the out-of-process GPU
+# plugin. SDR<->HDR and batch watermark remain disabled for now (M3) and stay
+# on disk but out of the build.
+list(FILTER SRC_FILE EXCLUDE REGEX "/(sdr2hdr|hdr2sdr)(_job)?\\.cpp$")
 list(FILTER SRC_FILE EXCLUDE REGEX "/(batch_watermark|watermark_job)\\.cpp$")
 
 set(ImageViewLibDir ${CMAKE_CURRENT_SOURCE_DIR}/../ImageViewLib)
@@ -64,6 +64,28 @@ include_directories(${UiToolsDir}/zoomableImage)
 set(ImagePluginSdkDir ${CMAKE_CURRENT_SOURCE_DIR}/plugins/image-plugin-sdk)
 add_subdirectory(${ImagePluginSdkDir} ${CMAKE_CURRENT_BINARY_DIR}/image-plugin-sdk EXCLUDE_FROM_ALL)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugins)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugins/src)
+
+# Optional imagegl_plugin.dll to stage next to the app (and package). Set to the
+# build output of the imagegl-plugin repo, e.g.
+#   -DIMAGEVIEWER_PLUGIN_DLL=D:/.../imagegl-plugin/build/Release/imagegl_plugin.dll
+set(IMAGEVIEWER_PLUGIN_DLL "" CACHE FILEPATH
+    "imagegl_plugin.dll to stage under <app>/plugins/imagegl")
+
+# ---- Out-of-process plugin host runtime + sandbox ----
+# plugins/src implements host.h; plugins/host is the generic sandbox executable
+# that loads a plugin DLL and bridges imageplugin/process.h.
+file(GLOB PLUGIN_RUNTIME_SRC CONFIGURE_DEPENDS "plugins/src/*.cpp")
+add_library(imageplugin_runtime STATIC ${PLUGIN_RUNTIME_SRC})
+target_link_libraries(imageplugin_runtime PUBLIC ImagePluginSdk)
+target_include_directories(imageplugin_runtime PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/plugins)
+
+add_executable(ivplugin-host plugins/host/ivplugin_host.cpp)
+target_link_libraries(ivplugin-host PRIVATE ImagePluginSdk)
+if(UNIX)
+    target_link_libraries(ivplugin-host PRIVATE ${CMAKE_DL_LIBS})
+endif()
 # ImageViewLib
 include_directories(${ImageViewLibDir}/image)
 include_directories(${ImageViewLibDir}/utils)
@@ -124,7 +146,17 @@ add_library(imgui OBJECT ${IMGUI_SRC})
 add_executable(${TARGET} ${SRC_FILE})
 
 # PUBLIC headers and C++17 requirement for the out-of-process plugin contract.
-target_link_libraries(${TARGET} PRIVATE ImagePluginSdk)
+target_link_libraries(${TARGET} PRIVATE ImagePluginSdk imageplugin_runtime)
+
+if(IMAGEVIEWER_PLUGIN_DLL AND EXISTS "${IMAGEVIEWER_PLUGIN_DLL}")
+    add_custom_command(TARGET ${TARGET} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory
+            "$<TARGET_FILE_DIR:${TARGET}>/plugins/imagegl"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${IMAGEVIEWER_PLUGIN_DLL}"
+            "$<TARGET_FILE_DIR:${TARGET}>/plugins/imagegl/imagegl_plugin.dll"
+        COMMENT "Staging imagegl_plugin.dll")
+endif()
 
 # Platform-specific libraries
 if(WIN32)
@@ -157,9 +189,10 @@ if(WIN32)
             -DOUTPUT_ROOT=${CMAKE_BINARY_DIR}/dist
             -DPACKAGE_NAME=${WIN_PACKAGE_NAME}
             -DRESOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/res
-            -DUTILS_EXES="$<TARGET_FILE:formattrans>|$<TARGET_FILE:scale>|$<TARGET_FILE:rotate>|$<TARGET_FILE:imgproc>"
+            -DUTILS_EXES="$<TARGET_FILE:formattrans>|$<TARGET_FILE:scale>|$<TARGET_FILE:rotate>|$<TARGET_FILE:imgproc>|$<TARGET_FILE:ivplugin-host>"
+            -DPLUGIN_DIR="$<TARGET_FILE_DIR:${TARGET}>/plugins"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/../cmake/package.cmake
-        DEPENDS ${TARGET} formattrans scale rotate imgproc
+        DEPENDS ${TARGET} formattrans scale rotate imgproc ivplugin-host
         COMMENT "Package ImageViewApp portable green package"
     )
 elseif(UNIX)
@@ -182,9 +215,10 @@ elseif(UNIX)
             -DPACKAGE_NAME=${LINUX_PACKAGE_NAME}
             -DPACKAGE_FORMAT=gnutar
             -DRESOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/res
-            -DUTILS_EXES="$<TARGET_FILE:formattrans>|$<TARGET_FILE:scale>|$<TARGET_FILE:rotate>|$<TARGET_FILE:imgproc>"
+            -DUTILS_EXES="$<TARGET_FILE:formattrans>|$<TARGET_FILE:scale>|$<TARGET_FILE:rotate>|$<TARGET_FILE:imgproc>|$<TARGET_FILE:ivplugin-host>"
+            -DPLUGIN_DIR="$<TARGET_FILE_DIR:${TARGET}>/plugins"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/../cmake/package.cmake
-        DEPENDS ${TARGET} formattrans scale rotate imgproc
+        DEPENDS ${TARGET} formattrans scale rotate imgproc ivplugin-host
         COMMENT "Package ImageViewApp portable package"
     )
 endif()

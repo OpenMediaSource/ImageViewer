@@ -10,7 +10,7 @@
 #include "i18n.h"
 #include "job_utils.h"
 
-#include "glscale.h"
+#include "imageplugin_client.h"
 #include "imagedefines.h"
 #include "imageformat.h"
 #include "imageprocess.h"
@@ -183,32 +183,6 @@ namespace Application
             }
 
             SetPhase("Upscaling to 4K...");
-            ImageGL::GlScaleConfig config = {};
-            config.struct_size = static_cast<int>(sizeof(config));
-            config.enabled = 1;
-            config.preset = settings.preset.c_str();
-            config.chain = nullptr;
-            config.backend = ImageGL::GL_GPU_BACKEND_AUTO;
-            config.allow_approximate = 1;
-            config.max_texture_mb = settings.maxTextureMb;
-            config.debug_log = 0;
-            if (ImageGL::GlScaleConfigure(&config) != 0)
-            {
-                Finish(JOB_STATUS_FAILED, std::string(),
-                    ImageGL::GlScaleLastError(), srcW, srcH, dstW, dstH,
-                    0, 0, false);
-                return;
-            }
-            if (!ImageGL::GlScaleIsAvailable())
-            {
-                const char* lastError = ImageGL::GlScaleLastError();
-                Finish(JOB_STATUS_FAILED, std::string(),
-                    lastError != nullptr && *lastError != '\0'
-                        ? lastError : _T("Anime4K is not available"),
-                    srcW, srcH, dstW, dstH, 0, 0, false);
-                return;
-            }
-
             Image::Mat dst(dstW, dstH,
                 static_cast<Format::ImgFormat>(Format::IMAGE_FORMAT_RGBA));
             if (dst.Empty())
@@ -219,13 +193,18 @@ namespace Application
                 return;
             }
 
-            if (ImageGL::GlScale(rgba.Data(), srcW, srcH, dst.Data(),
-                dstW, dstH) != 0)
+            Plugins::ScaleParams params;
+            params.preset = settings.preset;
+            params.allowApproximate = true;
+            params.maxTextureMb = settings.maxTextureMb;
+            std::string pluginError;
+            if (!Plugins::GetImagePluginClient().Scale(
+                    rgba.Data(), srcW, srcH, dst.Data(), dstW, dstH,
+                    params, pluginError))
             {
-                const char* lastError = ImageGL::GlScaleLastError();
                 Finish(JOB_STATUS_FAILED, std::string(),
-                    lastError != nullptr && *lastError != '\0'
-                        ? lastError : _T("Anime4K upscaling failed"),
+                    pluginError.empty() ? _T("Anime4K upscaling failed")
+                        : pluginError,
                     srcW, srcH, dstW, dstH, 0, 0, false);
                 return;
             }

@@ -83,6 +83,12 @@ if(DEFINED RESOURCE_DIR AND EXISTS "${RESOURCE_DIR}")
     endforeach()
 endif()
 
+# ---- Copy plugin directory (imagegl_plugin.dll + manifest) ----
+if(DEFINED PLUGIN_DIR AND EXISTS "${PLUGIN_DIR}")
+    file(COPY "${PLUGIN_DIR}/." DESTINATION "${PACKAGE_DIR}/plugins")
+    message(STATUS "Packaged plugins from: ${PLUGIN_DIR}")
+endif()
+
 # ---- Copy additional utility executables ----
 if(DEFINED UTILS_EXES)
     # Convert pipe-separated list to CMake list
