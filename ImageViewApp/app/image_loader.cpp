@@ -501,7 +501,7 @@ namespace Application
         else
         {
             // Convert to RGBA on this worker thread through the same shared
-            // core the batch converter uses; GPU is handled inside ImConvertFormat.
+            // core the batch converter uses.
             display = ConvertImageMat(src, Format::IMAGE_FORMAT_RGBA,
                 errorCode, errorMessage);
             if (display.Empty())

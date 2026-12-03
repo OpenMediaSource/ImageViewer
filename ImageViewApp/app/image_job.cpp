@@ -159,9 +159,9 @@ namespace Application
         }
     }
 
-    // CPU ImConvertFormat has no grayscale<->RGB branch (the GPU converter
-    // does, but only above 1080p). Expanding Y8/Y800/Y16 to RGBA keeps
-    // grayscale raw inputs usable for normal-format output (PNG/JPEG/...).
+    // ImConvertFormat has no grayscale<->RGB branch, so expanding Y8/Y800/Y16
+    // to RGBA keeps grayscale raw inputs usable for normal-format output
+    // (PNG/JPEG/...).
     static void ExpandGrayToRgba(Image::Mat& src, Image::Mat& dst)
     {
         const int width = src.Cols();

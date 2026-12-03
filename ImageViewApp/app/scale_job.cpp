@@ -148,8 +148,7 @@ namespace Application
             return;
         }
 
-        // Public API only: Image::ImScale picks its GPU or CPU path
-        // internally and falls back to CPU bicubic on GPU failure.
+        // Public API only: Image::ImScale performs CPU bicubic scaling.
         SetPhase("Scaling...", 45);
         Image::Mat output(dstW, dstH,
             static_cast<Format::ImgFormat>(Format::IMAGE_FORMAT_RGBA));

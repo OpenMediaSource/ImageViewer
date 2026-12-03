@@ -4,10 +4,10 @@
 // Single-image denoise worker for the viewer's image window.
 //
 // The source Mat is snapshotted on the UI thread; the worker runs the public
-// Image::ImDenoise API (GPU first for large RGBA images, CPU otherwise),
-// converts the result to the requested output format and writes it next to the
-// source (or into the chosen output directory). The ImGui panel lives in
-// app.cpp and only reads job state / calls Start() / Cancel() / Join().
+// Image::ImDenoise API (CPU filter), converts the result to the requested
+// output format and writes it next to the source (or into the chosen output
+// directory). The ImGui panel lives in app.cpp and only reads job state /
+// calls Start() / Cancel() / Join().
 
 #include <string>
 

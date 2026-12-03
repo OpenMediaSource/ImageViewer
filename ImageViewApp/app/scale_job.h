@@ -5,11 +5,10 @@
 //
 // The source Mat is snapshotted on the UI thread; the worker converts it to
 // RGBA and resizes it by a rational factor (2x/4x upscale, 1/2x/1/4x
-// downscale) through the public Image::ImScale API (the library decides
-// between its GPU and CPU paths). The result is converted to the requested
-// output format and written next to the source (or into the chosen output
-// directory). The ImGui panel lives in app.cpp and only reads job state /
-// calls Start() / Cancel() / Join().
+// downscale) through the public Image::ImScale API (CPU bicubic). The result
+// is converted to the requested output format and written next to the source
+// (or into the chosen output directory). The ImGui panel lives in app.cpp and
+// only reads job state / calls Start() / Cancel() / Join().
 
 #include <string>
 

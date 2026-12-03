@@ -343,8 +343,6 @@ int ImConvertFormat(int width, int height,
 - 支持 RGB↔YUV、YUV↔YUV、RGB↔RGB、RGB↔RAW、RAW↔RGB、RAW↔RAW；
 - 不支持的组合返回 `IMAGE_ERROR_UNSUPPORTED_CONVERSION`，转换失败返回 `IMAGE_ERROR_CONVERSION_FAILED`；
 - **不支持灰度源**（Y8/Y800/Y16）；
-- 像素数大于 1920×1080 且 `GlFormatConvertSupported(srcFormat, dstFormat)` 为真时，
-  会先尝试 GPU 路径（`GlFormatConvert`），失败自动回退 CPU；
 - 函数内部不做空指针/尺寸校验，参数非法属于调用方错误。
 
 示例：NV12 → RGB24
@@ -423,10 +421,9 @@ int ImDenoise(int width, int height, int format,
               unsigned char* src, unsigned char* dst, int algorithm);
 ```
 
-- `ImScale`：源/目标同格式。`RGBA` 先尝试 `GlScale`（未配置或失败时自动回退），CPU 路径固定为**双三次插值 + 边缘 Clamp**。目标尺寸任意。
+- `ImScale`：源/目标同格式。固定使用 CPU 路径：**双三次插值 + 边缘 Clamp**，目标尺寸任意。
 - `ImRotate`：`angle` 为角度，**正值为顺时针**。0/90/180/270 走快速路径；90/270 时 `dstW/dstH` 必须与源尺寸交换（`dstW == srcH && dstH == srcW`）。任意角度使用双线性采样，边界填充 0。
-- `ImDenoise`：`algorithm` 取值 `0/1 = 均值`、`2 = 中值`、`3 = 高斯`，核大小固定 3×3、边界 Clamp，源/目标同尺寸同格式。未知算法返回 -1。
-  与 `ImScale` 相同的 GPU 优先模式：`RGBA` 且像素数 **大于 1080p（1920×1080）** 时自动走 `GlDenoise` GPU 路径（均值→`BILATERAL_MEAN`、中值→`BILATERAL_MEDIAN`），失败自动回退 CPU；高斯无 GPU 等价，恒走 CPU。GPU 为 Anime4K 双边降噪，结果与 CPU 滤波器略有差异。
+- `ImDenoise`：`algorithm` 取值 `0/1 = 均值`、`2 = 中值`、`3 = 高斯`，核大小固定 3×3、边界 Clamp，源/目标同尺寸同格式。未知算法返回 -1。始终使用 CPU 滤波器。
 - 三者都只接受原始缓冲区，没有 `Mat` 重载；转换 `Mat` 时传 `mat.Data()` 与 `mat.Format()`。
 
 ```cpp
@@ -665,8 +662,7 @@ const char* GlFormatLastError();
 - `GlFormatConvertSupported()`：当前构建是否支持该组合（供调用方预判/门控）；
 - 成功返回 0，失败返回 -1，原因见 `GlFormatLastError()`。
 
-`Image::ImConvertFormat()` 在图像大于 1080p 且 `GlFormatConvertSupported(src, dst)`
-为真时会自动优先尝试 GPU 路径，失败回退 CPU。
+该接口需由调用方显式调用；高层 `Image::ImConvertFormat()` 为纯 CPU 实现，不会自动切到 GPU。
 
 GPU 路径与 CPU 路径共用同一色彩矩阵设置（`IMAGE_YUV_COLOR_MATRIX` 或
 `imageConfig.txt`，默认 BT.601），由 conv 着色器的 uniform 注入，见 6.3 节。
@@ -876,5 +872,5 @@ int  PerfInitFromEnv();             // PERF_STAT=1、PERF_TRACE=<path>
 6. **灰度**：`ImConvertFormat` 不支持灰度源；`ImRead` 的灰度结果需要先扩展。
 7. **平面 YUV**：不要用 `At`/`ptr`，改用 `Pixel` 接口；YUV 的 `Clone()` 要求连续缓冲区。
 8. **零拷贝生命周期**：`Mat::Adopt` 会接管 `ImageBuffer::owner`；不要手动释放已交给 `Adopt` 的内存，也不要在借用型 `ImageBuffer`（`owner == nullptr`）失效后继续使用对应 `Mat`。
-9. **GPU 路径**：GPU 失败会自动回退 CPU；`GlScale`/`GlDenoise`/`GlVideoPostProcess` 在未配置时返回 -1，属正常行为。
+9. **GPU 接口**：`GlScale`/`GlDenoise`/`GlVideoPostProcess` 在未配置时返回 -1，属正常行为；`ImConvertFormat`/`ImScale`/`ImDenoise` 等高层 `Im*` 接口为纯 CPU 实现，不会自动走 GPU。
 10. **线程**：无窗口 GL 上下文的获取是进程内串行的；`ImRead` 的裸指针重载使用函数内静态缓冲区，不适合多线程并发调用。

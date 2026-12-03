@@ -439,20 +439,6 @@ TEST(Anime4K, GpuPresetsWhenRequested)
     }
 
     ScopedScaleConfig fastA("fast-a");
-    std::vector<unsigned char> scaled(
-        static_cast<size_t>(srcW * 2) * (srcH * 2) * 4, 0);
-    EXPECT_EQ(Image::ImScale(srcW, srcH, src.data(), srcW * 2, srcH * 2,
-                             IMAGE_FORMAT_RGBA, scaled.data()),
-              0);
-    bool scaledNonzero = false;
-    for (unsigned char value : scaled) {
-        if (value != 0) {
-            scaledNonzero = true;
-            break;
-        }
-    }
-    EXPECT_TRUE(scaledNonzero);
-
     std::vector<unsigned char> opaqueSrc = src;
     for (size_t i = 3; i < opaqueSrc.size(); i += 4) {
         opaqueSrc[i] = 255;
@@ -576,7 +562,7 @@ TEST(Anime4K, GpuStateIsRestored)
     GlShutdownHeadless();
 }
 
-TEST(Anime4K, ImScaleFallsBackToCpuWhenDisabled)
+TEST(Anime4K, ImScaleUsesCpu)
 {
     GlScaleResetConfig();
 
@@ -1528,43 +1514,7 @@ TEST(Denoise, GpuDenoiseWhenRequested)
     GlDenoiseResetConfig();
 }
 
-// ImDenoise mirrors ImScale: RGBA buffers above 1080p go through the GPU
-// (Anime4K bilateral denoise) and fall back to the CPU filter on failure.
-TEST(Denoise, ImDenoiseGpuAbove1080pWhenRequested)
-{
-    if (!GpuTestsEnabled()) {
-        return;
-    }
-
-    const int width = 2048;   // 2048*1152 > 1920*1080 -> GPU path
-    const int height = 1152;
-    std::vector<unsigned char> src(
-        static_cast<size_t>(width) * height * 4, 0);
-    for (size_t i = 0; i < src.size(); ++i) {
-        src[i] = static_cast<unsigned char>((i * 29 + 11) & 0xFF);
-    }
-    for (size_t i = 3; i < src.size(); i += 4) {
-        src[i] = 255;
-    }
-    std::vector<unsigned char> dst(src.size(), 0);
-
-    // algorithm 1 = legacy average -> GL_DENOISE_BILATERAL_MEAN
-    EXPECT_EQ(Image::ImDenoise(width, height, IMAGE_FORMAT_RGBA,
-        src.data(), dst.data(), 1), 0);
-    EXPECT_TRUE(ContainsNonZero(dst));
-    EXPECT_NE(src, dst);
-    for (size_t i = 3; i < dst.size(); i += 4) {
-        EXPECT_EQ(dst[i], 255);
-    }
-
-    // algorithm 3 = gaussian has no GPU equivalent: always the CPU filter.
-    std::vector<unsigned char> dstCpu(src.size(), 0);
-    EXPECT_EQ(Image::ImDenoise(width, height, IMAGE_FORMAT_RGBA,
-        src.data(), dstCpu.data(), 3), 0);
-    EXPECT_TRUE(ContainsNonZero(dstCpu));
-}
-
-// Small RGBA buffers stay on the CPU filter (below the 1080p threshold).
+// ImDenoise is CPU-only; the fixtures below exercise the CPU filter path.
 TEST(Denoise, ImDenoiseSmallStaysCpu)
 {
     const int width = 64;

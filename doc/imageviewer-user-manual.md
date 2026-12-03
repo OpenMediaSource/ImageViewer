@@ -91,7 +91,7 @@ ImageViewer 是绿色软件，无需安装：
 
 ### 1.5 批量处理与图像加速
 
-批量格式转换和批量缩放在基础版和专业版中都可以使用；基础版只使用 CPU，专业版可能使用 GPU。Upscale to 4K、Restore、SDR to HDR、HDR to SDR 属于专业版功能：
+批量格式转换和批量缩放在基础版和专业版中都可以使用，且始终使用 CPU。Upscale to 4K、Restore、SDR to HDR、HDR to SDR 属于专业版功能：
 
 - 批量：`Batch > Batch Format Trans` / `Batch > Batch Scale`
 - 图像加速：`Image Accelerate > Upscale to 4K` / `Restore` / `SDR to HDR` / `HDR to SDR`
@@ -109,10 +109,10 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 | 功能 | 基础版 | 专业版 |
 |------|:------:|:------:|
 | 图像查看、对比模式 | 支持 | 支持 |
-| 单图格式转换 | 支持（CPU） | 支持（CPU + GPU） |
-| 单图去噪 | 支持（CPU） | 支持（CPU + GPU） |
-| 单图缩放 | 支持（CPU） | 支持（CPU + GPU） |
-| 批量格式转换 | 支持（CPU） | 支持（CPU + GPU 可选） |
+| 单图格式转换 | 支持（CPU） | 支持（CPU） |
+| 单图去噪 | 支持（CPU） | 支持（CPU） |
+| 单图缩放 | 支持（CPU） | 支持（CPU） |
+| 批量格式转换 | 支持（CPU） | 支持（CPU） |
 | 批量缩放 | 支持（CPU） | 支持（CPU） |
 | Upscale to 4K（Anime4K） | 不支持 | 支持 |
 | Restore（Anime4K） | 不支持 | 支持 |
@@ -123,8 +123,8 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 说明：
 
 - 基础版并非只能查看；单图格式转换、去噪、缩放以及批量格式转换和批量缩放仍然可用，只是全部使用 CPU。
-- 专业版的批量处理同样可用；批量缩放始终使用 CPU，批量格式转换在大尺寸图像上可能自动使用 GPU。
-- 专业版的 GPU 加速是自动选择的，不需要额外开关。显卡或驱动不可用时，部分功能可能仍然回退 CPU 或无法启动。
+- 专业版的批量处理同样可用，批量格式转换与批量缩放始终使用 CPU。
+- 专业版的 GPU 加速是自动选择的，不需要额外开关。显卡或驱动不可用时，Upscale to 4K 可回退 CPU 双三次插值；Restore、SDR to HDR、HDR to SDR 没有 CPU 回退。
 - 基础版即使传入命令行 `--hw` 也不会报错退出，而是打印提示后使用 CPU。
 
 ### 2.2 激活专业版
@@ -364,7 +364,7 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 
 - 去噪没有强度参数，只能选择算法。
 - 输出文件名后缀为 `_denoise`，例如 `photo.png` → `photo_denoise.png`。
-- 基础版强制使用 CPU。专业版下，`Average`/`Median` 对大于 1080p 的 RGBA 图像会优先尝试 GPU，失败时自动回退 CPU；`Gaussian` 始终使用 CPU。
+- 去噪始终使用 CPU 滤波器，`Average`/`Median`/`Gaussian` 均不受版本或图像尺寸影响。
 
 ### 6.4 单图缩放（Scale）
 
@@ -393,7 +393,7 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 - 输出后缀随倍率变化：`_x2`、`_x4`、`_half`、`_quarter`。例如 `photo.png` 选择 2x 后输出 `photo_x2.png`，选择 1/2x 后输出 `photo_half.png`。
 - 单边输出尺寸上限为 16384 像素；超过时无法开始缩放。
 - 单图缩放不提供插值算法选择；批量缩放才提供 `Nearest`、`Bilinear`、`Bicubic`。
-- 基础版使用 CPU；专业版可能自动使用 GPU。
+- 单图缩放始终使用 CPU 双三次插值。
 
 ### 6.5 单图处理注意事项
 
@@ -407,7 +407,7 @@ ImageViewer 使用同一个程序包，通过离线激活码在运行时切换�
 
 ## 7. 批量处理
 
-批量处理在基础版和专业版中都可以使用。基础版只使用 CPU；专业版的批量缩放同样使用 CPU，批量格式转换在大尺寸图像上可能自动使用 GPU。
+批量处理在基础版和专业版中都可以使用，且始终使用 CPU。
 
 ### 7.1 批量格式转换（Batch Format Trans）
 
@@ -808,7 +808,7 @@ HDR 图片（Radiance `.hdr` 和 10/12 位 PQ/HLG 的 HEIF/AVIF）会自动转�
 
 ### 11.1 为什么图像加速菜单是灰的？
 
-图像加速（Upscale to 4K、Restore、SDR to HDR、HDR to SDR）是专业版功能。基础版中这些菜单项可见但不可用，旁边会显示 `Upgrade to Pro...`。批量格式转换和批量缩放无需激活，基础版即可使用，但只使用 CPU。打开 `Help > License / Activate Pro` 激活后即可解锁图像加速和 GPU 加速，无需重启。
+图像加速（Upscale to 4K、Restore、SDR to HDR、HDR to SDR）是专业版功能。基础版中这些菜单项可见但不可用，旁边会显示 `Upgrade to Pro...`。批量格式转换和批量缩放无需激活，基础版即可使用，且始终使用 CPU。打开 `Help > License / Activate Pro` 激活后即可解锁图像加速与命令行 GPU 加速，无需重启。
 
 ### 11.2 激活成功但 GPU 功能仍不可用？
 
