@@ -17,6 +17,7 @@ ImageViewer 的 GPU 加速能力（Anime4K 超分、Restore、格式转换等）
 - [进程与句柄模型](#进程与句柄模型)
 - [数据传输：三代实现](#数据传输三代实现)
 - [共享 arena（零拷贝）](#共享-arena零拷贝)
+- [图像内存管理](#图像内存管理)
 - [一次调用的完整时序](#一次调用的完整时序)
 - [线程模型与错误处理](#线程模型与错误处理)
 - [应用侧接入](#应用侧接入)
@@ -312,12 +313,13 @@ host                                              sandbox
 宿主侧是一个 bump 分配器，两个水位：
 
 - `arenaPersistent`：应用通过 `ivp_host_arena_alloc` 长期持有的区域（一张图的输入/输出平面）。
-- `arenaTempEnd`：每次 invoke 的临时暂存高水位（调用者给的是堆内存时，host 仍要把它落到 arena 才能共享）。
+- `arenaTempEnd`：本次 invoke 的临时暂存高水位（调用者给的是堆内存时，host 仍要把它落到 arena 才能共享）。
 
 规则：
 
 - 临时区从 `max(arenaPersistent, arenaTempEnd)` 起算，`arenaMutex` 保护整个布局过程，因此两个 job 线程不会拿到同一段内存。
 - `arenaPersistent` 只在"租约归零"时回卷到 0，`arenaLeases` 由 `alloc/free` 成对维护。
+- **临时区在每次调用结束后立即回卷**（`arenaTempEnd = 0`）：RESULT 收完那一刻它就已经死了。否则一个"永远传堆内存"的调用方会把临时区一段段吃掉，十几次调用后静默降级成流式；回卷后下一次临时区从 `arenaPersistent` 之后重新开始，不会和应用持有的块重叠。
 - `ivp_host_arena_free` 先做 `ArenaPointer` 边界校验：来自上一个（因超时被销毁的）宿主的指针不会误减当前宿主的租约。
 - `ivp_host_destroy` 时若仍有租约，**故意不 unmap**——应用可能还持有指向该映射的 `Mat`，交给进程退出回收比踩已释放映射安全。
 
@@ -339,6 +341,113 @@ app 的 arena 目标 Mat ◀──0 拷贝── RESULT 描述符（像素原地
 
 - **消除的是**：跨进程的整帧搬运（host↔沙箱两个方向）。
 - **保留的是**：源图到 RGBA8 的格式转换（这是语义需要的，不是冗余拷贝），以及插件内部的 GPU 上传/回读（要消掉它得共享 GL 纹理，见"后续方向"）。
+
+---
+
+## 图像内存管理
+
+一次调用里其实有四种"图像内存"，很容易混在一起：应用自己的 `Mat`、跨进程的共享 arena、沙箱内部的暂存区、插件内部的显存。这一节把它们分开，按"谁分配、谁释放、活多久、能做/不能做什么"逐条说明。
+
+### 像素的完整旅程
+
+以 1080p → 4K 的 Upscale 为例，每一格都标出分配者与这次调用付出的拷贝次数：
+
+| # | 阶段 | 像素所在 | 分配者 | 本次调用拷贝 |
+|---|------|----------|--------|--------------|
+| 1 | 解码 | `Image::Mat`（ImageViewLib `ImageBuffer`，堆） | `Image::ImRead` | — |
+| 2 | 转 RGBA | arena 平面 A（`Mat` 背书） | `AllocatePluginTarget` → `ivp_host_arena_alloc` | 1 次写（格式转换，兼作搬运） |
+| 3 | 装描述符 | `IvpHostBuffer` / `IvpBufferDesc`（仅指针） | 调用栈 | 0（不拷像素） |
+| 4 | 上线 | 共享时：0 字节；非共享时：host 临时区 | host | 0 / 1 次 |
+| 5 | 沙箱接收 | 共享时：映射同一段；非共享时：`StagingArena` | 沙箱 | 0（共享）/ 由管道读入（非共享） |
+| 6 | 插件处理 | 就是第 5 步那块 | — | 0（GPU 上传是插件自己的事） |
+| 7 | 回程 | 共享时：arena 平面 B 原地；非共享时：管道流进调用者缓冲 | 宿主 / 沙箱 | 0 / 1 次 |
+| 8 | 作业结果 | arena 平面 B（`Mat` 持有租约） | 同上 | 0 |
+| 9 | 编码落盘 | 读第 8 步 | — | — |
+
+对比改造前：第 2 步原本是"新建一张 RGBA `Mat` + 转换"，随后第 4 步再整幅 `memcpy` 进 payload；第 7 步则是先回 arena 再整幅 `memcpy` 回调用者。现在这两次整幅搬运都不存在了。
+
+### 所有权总表
+
+| 内存 | 分配 | 释放 | 有效范围 | 铁律 |
+|------|------|------|----------|------|
+| 解码得到的 `Mat` | ImageIO / `ImRead` | `Mat` 析构（`shared_ptr` 引用计数） | 到 `Mat` 销毁 | 与插件无关，不会被跨进程引用 |
+| arena 平面（应用背书） | `ivp_host_arena_alloc` | `ImageBuffer` 的 owner deleter → `ivp_host_arena_free` | 到 `Mat` 销毁 | 转移路径唯一：`Wrap` → `Adopt`，只能释放一次 |
+| host 临时区 | 宿主内部 bump 分配 | 宿主自己（每次调用结束回卷） | 单次调用 | 调用者看不到，也不该看到 |
+| 沙箱 `StagingArena` | 沙箱进程 `new uint8_t[]` | 沙箱进程生命周期（高水位不收缩） | 跨调用复用 | 只装非共享缓冲 |
+| `IvpBuffer::data` | 以上其一（或映射） | 不是它的责任 | 仅 `invoke` 期间 | 插件不得 free、不得保存 |
+
+三条铁律展开：
+
+1. **插件对 `data` 只有读写权**：不 `free`/`delete`/`munmap`，不存进成员变量、不塞进异步队列、不交给别的线程延后使用。`invoke` 返回后这块内存随时可能被复用。
+2. **宿主不接管调用者缓冲的所有权**：它只写、只读，从不释放应用传进来的指针；应用侧的 arena 块也必须由应用自己归还。
+3. **arena 指针只属于创建它的那个 host**：host 因超时被销毁后，旧指针即使还映射着也不再被承认（`ivp_host_arena_free` 会做 `ArenaPointer` 边界校验后直接忽略），新 host 有自己的一份映射。
+
+### 分配策略与降级顺序
+
+应用申请目标平面时，按下面的顺序退化，任何一步失败都不会让作业失败，只是少一层优化：
+
+```text
+① 应用显式申请 arena 平面         AllocatePluginTarget → AllocateArena
+       │ arena 未就绪（旧沙箱 / Linux / IMAGEVIEWER_PLUGIN_ARENA_MB<0 / 装不下）
+       ▼
+② 普通堆 Mat                      Image::Mat(w, h, RGBA)
+       │ host 侧发现指针不在 arena
+       ▼
+③ host 落到自己的临时区 + memcpy   仍不发像素上管道
+       │ 连临时区也装不下（例如 8K→16K）
+       ▼
+④ 整帧流式                        像素走管道，功能不受影响，只是慢
+```
+
+判定"指针是否在 arena"用的是地址区间比较（`ArenaPointer`），不依赖任何标记位，因此应用不需要告诉宿主"我给的是不是共享内存"。
+
+### 对齐、stride 与尺寸约定
+
+- **基址 64 字节对齐**：`Align64` 分配，保证每个平面落在缓存行边界上，也满足后续可能的 SIMD/GPU 映射要求。
+- **stride 紧排**：`stride = width * 4`，RGBA8 无行尾填充。`FillRgbaBuffer` 与 `AllocatePluginTarget` 用的是同一个公式，不会错位。
+- **`desc.size` 的方向性**：输入描述符的 `size` 是**有效字节数**；输出描述符的 `size` 是**容量**，插件可以回填更小的 `size`/`stride`（例如只写了一部分行），宿主会把实际值夹到容量以内再回给调用方。
+- **`Mat::Adopt` 的接受条件**：1/3/4 通道、8 bit、`ImageBuffer::Valid()` 通过——`size >= stride*(h-1) + rowBytes`，且 `stride >= TightStride(w, ch)`。不满足就退回堆分配，不会产出半残的 `Mat`。
+- **插件侧假设 RGBA8**：`Anime4KPipeline` 与中间缓冲按 `w*h*4` 处理，所以源图必须转成 RGBA8；`RGB24`、`RGBA16` 等直传会算错行宽。
+
+### 生命周期与失效点
+
+| 时刻 | 什么会失效 |
+|------|------------|
+| `invoke` 返回 | `IvpBuffer::data` 全部失效（可能被子进程复用） |
+| 本次调用 RESULT 收完 | host 临时区回卷，下次调用从 `arenaPersistent` 之后重新分配 |
+| `Mat` 析构 | 对应 arena 块归还；当租约计数归零，`arenaPersistent` 与临时水位一起回卷到 0 |
+| host 超时被销毁 | 沙箱进程被杀、管道关闭；**已有映射故意不 unmap**，因为应用可能还持有指向它的 `Mat` |
+| app 退出 | `Shutdown` → destroy；仍有租约时映射交给操作系统回收 |
+
+"故意不 unmap"是刻意的取舍：立刻 unmap 会让仍在界面上的结果图变成野指针，而进程退出本来就会回收，泄漏一次比崩溃划算。
+
+### 并发
+
+- `arenaMutex` 保护分配器的**布局**过程（两个水位、租约计数、边界校验）；alloc 与"每次调用的临时暂存布局"互斥，两个 job 线程不会拿到同一段内存。
+- `invokeMutex` 串行化对同一个沙箱的调用；`writeMutex` 只保护管道写。
+- `Mat` 的析构可能发生在任意线程（job worker），因此 `ReleaseArena` 必须是线程安全的——它靠 `arenaMutex` 做到。
+- 但**插件实例本身不保证并发**：同一时刻只有一个 `invoke` 在飞，需要并行就得每个实例一个沙箱进程。
+
+### 容量规划与失败表现
+
+| 情形 | 结果 |
+|------|------|
+| 单次输入+输出 ≤ arena | 全零拷贝 |
+| 单次超过 arena | host 逐缓冲判断，装得下的仍共享，装不下的走流式；不会整体退化 |
+| 应用长期持有大 `Mat` | 租约不归零 → 水位上涨 → 后续申请可能失败 → 自动退回堆分配（功能正常，性能下降） |
+| arena 关闭（`-1`） | 全流式，校验和与零拷贝路径一致 |
+| 非共享缓冲单块 > 256 MiB | 超过协商的 `max_payload_bytes`，沙箱直接拒绝（错误帧）；**共享缓冲不受此限**，因为它不产出线上字节 |
+
+### 排查清单
+
+| 现象 | 常见原因 |
+|------|----------|
+| 结果图半幅/斜切 | 插件按 `w*4` 而不是 `desc.stride` 算行宽（或反过来改了 stride 却没回填） |
+| 输出全黑但 status OK | 插件没写共享缓冲就返回；或把容量当成了有效尺寸 |
+| 偶发崩溃在处理后 | 插件保存了 `data` 指针，`invoke` 返回后仍在用 |
+| 每次调用越来越慢 | 应用侧的 arena `Mat` 泄漏，租约不归零，水位持续上涨直到退回堆分配 |
+| 日志报 "arena unavailable" | 沙箱太旧、Linux 构建、或 `IMAGEVIEWER_PLUGIN_ARENA_MB` 为负 |
+| 内存占用只增不减 | `StagingArena` / arena 的高水位特性：只在不销毁进程的前提下复用，不主动还给系统 |
 
 ---
 
@@ -503,7 +612,7 @@ Image::Mat AllocatePluginTarget(int width, int height) {
 | 项 | 默认 | 说明 |
 |----|------|------|
 | arena 大小 | 512 MiB | `IMAGEVIEWER_PLUGIN_ARENA_MB` 调整；负数关闭 |
-| 单次载荷上限 | 256 MiB | HELLO 协商，双方取小 |
+| 单次载荷上限 | 256 MiB | HELLO 协商，双方取小；只约束上线字节，共享缓冲不计 |
 | 单次缓冲数 | 16 | `IVP_MAX_BUFFERS` |
 | 错误文本 | 256 字节 | `error_text` |
 | client 调用超时 | 120 s | `IvpHostOptions.invoke_timeout_ms` |
@@ -637,7 +746,7 @@ PowerShell 里设置环境变量用 `$env:IMAGEVIEWER_PLUGIN_ARENA_MB = "-1"`，
 - **Linux 没有共享内存**：POSIX 分支只有流式路径，未实现 `shm_open` + `mmap` 版本。
 - **取消不能打断在飞的 GL 调用**：见"取消的真实语义"，需要沙箱改成"工作线程跑 invoke、主线程读帧"。
 - **单实例、串行**：app 只用一个 host，批量作业排队执行；多实例并行需要每个实例一个进程（可做，但显存与启动成本要一起算）。
-- **arena 只增不减**：bump 分配器靠"租约归零"整体回卷。若某个 `Mat` 长期持有（例如作业结果一直留在界面上），水位会持续上涨，最终退回堆分配——安全但有性能抖动。
+- **arena 只增不减**：bump 分配器靠"租约归零"整体回卷（临时区每次调用都会回卷，长期不还的是应用持有的持久区）。若某个 `Mat` 长期持有（例如作业结果一直留在界面上），水位会持续上涨，最终退回堆分配——安全但有性能抖动。详见[图像内存管理](#图像内存管理)。
 - **`IVP_BUFFER_FLAG_QUERY_SIZE` 仍未实现**：目前输出容量由 app 自己算（`AllocatePluginTarget` 的 w×h×4），SDK 里的"先问大小"路径没有接。
 - **插件侧硬编码 RGBA8**：`Anime4KPipeline` 与中间缓冲按 `w*h*4` 处理，源图必须转 RGBA8；想省掉这次转换要改插件仓库。
 
