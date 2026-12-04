@@ -40,7 +40,7 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 
 基于 **Dear ImGui** + **OpenGL**（GLAD + GLFW）的跨平台桌面图像查看器，提供查看、对比、批量格式转换、批量缩放、超分（Anime4K 4K）、修复（Anime4K Restore）和 SDR 转 HDR 七种模式，支持多窗口、异步加载、缩放/平移、像素探针、十六进制查看和中英文界面。
 
-完整安装、操作流程、快捷键和常见问题见 [ImageViewer 用户手册](doc/imageviewer-user-manual.md)。
+完整安装、操作流程、快捷键和常见问题见 [ImageViewer 用户手册](doc/imageviewer-user-manual.md)。GPU 加速（超分/修复）由进程外插件提供，架构、协议与传输设计见 [插件方案设计](doc/imageviewer-plugin-design.md)。
 
 ### ImageViewLib — 图像处理核心库
 
@@ -78,6 +78,7 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 | [编译指南](doc/build-guide.md) | 构建目标列表、构建系统、各平台编译、WSL 构建 Linux 包、可选功能、单元测试与绿色包打包 |
 | [ImageViewer GUI 功能说明](doc/imageviewer-app-manual.md) | GUI 各模式、菜单、查看/对比/批量、快捷键（部分内容可能滞后） |
 | [ImageViewLib 公开 API 使用说明](doc/imageviewlib-api.md) | `Mat`、格式体系、读写、转换、处理、GPU、日志与性能统计 |
+| [插件方案设计（进程外插件与零拷贝）](doc/imageviewer-plugin-design.md) | 分层架构、C ABI 与线协议、共享内存 arena、线程与错误模型、性能实测 |
 | [ImageViewUtils 命令行工具使用说明](doc/imageviewutils-guide.md) | formattrans/scale/rotate/imgproc 参数、示例、INI 配置与色彩矩阵 |
 | [ImageViewTest 单元测试说明](doc/imageviewtest-guide.md) | 测试结构、构建、CTest、过滤与覆盖范围 |
 | [ImageViewLib 格式说明](ImageViewLib/README.md) | 各格式的位宽、有效位深与平面布局 |

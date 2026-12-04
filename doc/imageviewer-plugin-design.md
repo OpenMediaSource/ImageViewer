@@ -1,0 +1,659 @@
+# ImageViewer 插件方案设计（进程外插件与零拷贝图像传输）
+
+ImageViewer 的 GPU 加速能力（Anime4K 超分、Restore、格式转换等）不在主程序里，而是以**独立进程 + 动态库插件**的形式接入：主程序通过一根管道驱动一个沙箱进程，沙箱再加载插件 DLL 并调用它的 C ABI。本文说明这套方案的分层、契约、传输实现、线程与错误模型，以及 app 侧如何接入。
+
+---
+
+## 目录
+
+- [设计目标](#设计目标)
+- [为什么是进程外](#为什么是进程外)
+- [分层架构](#分层架构)
+- [目录与构建产物](#目录与构建产物)
+- [三层契约](#三层契约)
+  - [插件 C ABI](#插件-c-abi)
+  - [线上协议](#线上协议)
+  - [Host C ABI](#host-c-abi)
+- [进程与句柄模型](#进程与句柄模型)
+- [数据传输：三代实现](#数据传输三代实现)
+- [共享 arena（零拷贝）](#共享-arena零拷贝)
+- [一次调用的完整时序](#一次调用的完整时序)
+- [线程模型与错误处理](#线程模型与错误处理)
+- [应用侧接入](#应用侧接入)
+- [内存与资源预算](#内存与资源预算)
+- [配置项与环境变量](#配置项与环境变量)
+- [性能实测](#性能实测)
+- [诊断工具 ivplugin-bench](#诊断工具-ivplugin-bench)
+- [扩展指引](#扩展指引)
+- [兼容性与版本策略](#兼容性与版本策略)
+- [已知限制与后续方向](#已知限制与后续方向)
+- [相关文件索引](#相关文件索引)
+
+---
+
+## 设计目标
+
+- **崩溃与卡死隔离**：GPU 驱动、着色器编译、显存耗尽可能让进程直接崩掉。插件在独立进程里运行，最坏情况只损失这一次调用，查看器本体和用户未保存的作业状态不受影响。
+- **不共享 C++ 运行时**：插件仓库（`imagegl-plugin`）自带 glad/glfw 和一小份 ImageViewLib 核心代码副本，与主程序不共享任何 C++ 类型、STL 容器或 CRT 状态。跨边界的一切都是 POD + 固定宽度整数。
+- **传输开销可控**：图像动辄几十到上百 MB，4K/8K 场景下"每次调用把整幅图来回搬三遍"会直接吃掉几百毫秒。方案要求传输层不产生冗余拷贝，并最终在 Windows 上做到 app 内存与沙箱内存**同一块物理页**。
+- **可选依赖**：插件缺失、版本不匹配、沙箱启动失败时，查看器其余功能必须完整可用，只把相关菜单项置灰。
+- **可诊断**：传输性能不能靠 GUI 里的一个总耗时猜，需要一个能单独跑、能对比前后实现的基准工具。
+
+---
+
+## 为什么是进程外
+
+GPU 加速代码原本直接编译进 app（`ImageGL` 模块在 `ImageViewLib` 里）。把它拆成"独立进程 + DLL"不是免费的，代价就是跨边界传输图像——这也正是本文后半部分要解决的问题。收益端有三条：
+
+| 维度 | 进程内 DLL | 进程外插件（当前方案） |
+|------|------------|------------------------|
+| 插件崩溃/卡死 | 整个查看器一起挂 | 只丢一次调用，宿主可重建 |
+| C++ ABI | 必须与主程序同编译器、同 CRT、同 STL | 只需 POD + C ABI，插件可独立构建 |
+| 构建与分发 | 插件改动要重编整个 app | 插件 DLL 可单独替换（`IMAGEVIEWER_PLUGIN_DLL` 暂存） |
+| GPU 驱动状态 | 与主程序共享 GL 上下文，互相干扰 | 沙箱自带无头上下文，互不影响 |
+| 传输成本 | 0 | 需要设计（本文的流式 + 共享 arena） |
+
+结论：隔离与可替换性值得付出传输成本，但传输成本必须被压到"可忽略"——这就是第 5～7 节的全部内容。第三代实现下，1080p→4K 的跨进程开销已经小于 Anime4K 本身的 GPU 时间。
+
+---
+
+## 分层架构
+
+```text
+ImageViewApp.exe
+  ├ superres_job / restore_job      —— 作业线程：取图、转 RGBA、编码落盘
+  ├ app.cpp                         —— 菜单可用性（HasOp / Available）
+  ▼
+ImagePluginClient                   plugins/src/imageplugin_client.*
+  Scale / Restore / AllocateArena / ReleaseArena
+  ▼  host.h
+IvpHost 运行库                       plugins/src/imageplugin_host.cpp
+  spawn、握手、分帧收发、RESULT 流式落盘、arena 管理
+  ▼  stdin / stdout 管道（+ 共享内存 section）
+ivplugin-host.exe（沙箱）             plugins/host/ivplugin_host.cpp
+  通用桥接：帧解析 → IvpInvokeRequest → 插件 invoke() → RESULT
+  ▼  进程内 C ABI（plugin.h）
+imagegl_plugin.dll                   imagegl-plugin 仓库
+  ivPluginGetApiV2 → ImageGL::GlScale / GlRestore / ...
+  无头 OpenGL 上下文 + Anime4K 着色器
+```
+
+关键点：**沙箱是通用的**。它不认识 Anime4K，只把 `opcode + config blob + buffers` 转成 `IvpPluginApi::invoke`。换一个插件 DLL，沙箱代码一行不改。
+
+---
+
+## 目录与构建产物
+
+```text
+ImageViewApp/plugins/
+├── image-plugin-sdk/            # 子模块（禁止修改），C ABI + 线协议 + host 接口
+│   └── include/imageplugin/
+│       ├── types.h              # 状态码、角色、格式、opcode、描述符
+│       ├── process.h            # 帧头、消息类型、HELLO/INVOKE/RESULT/CANCEL 布局
+│       ├── plugin.h             # 插件导出表（ABI v2）
+│       ├── host.h               # 宿主侧 API（ivp_host_*）
+│       └── configs.h            # 定长配置 blob（Scale/Restore/Denoise/...）
+├── plugin_wire_ext.h            # 本仓库私有的协议扩展位（见下文）
+├── src/
+│   ├── imageplugin_host.cpp     # host.h 的实现：进程、管道、arena、收发
+│   └── imageplugin_client.*     # 面向 app 的高层封装 + arena 分配
+├── host/
+│   └── ivplugin_host.cpp        # 沙箱可执行文件（通用桥接）
+└── test/
+    └── ivplugin_bench.cpp       # 诊断基准（EXCLUDE_FROM_ALL，不进发行包）
+```
+
+CMake 产物与依赖关系：
+
+| 目标 | 类型 | 说明 |
+|------|------|------|
+| `imageplugin_runtime` | 静态库 | `plugins/src/*.cpp`，公开依赖 `ImagePluginSdk` |
+| `ivplugin-host` | 可执行 | 沙箱，随包分发，放在 app 同目录 |
+| `ivplugin-bench` | 可执行 | `EXCLUDE_FROM_ALL`，仅开发期构建 |
+| `ImageViewApp` | 可执行 | 链接 `ImagePluginSdk imageplugin_runtime` |
+
+插件 DLL 不打进主工程源码树，而是构建时"暂存"到输出目录：
+
+```bash
+cmake -S . -B build-x64 -G "Visual Studio 17 2022" -A x64 \
+      -DIMAGEVIEWER_PLUGIN_DLL=D:/code/imagegl-plugin/build/Release/imagegl_plugin.dll
+```
+
+`POST_BUILD` 会把它复制到 `<app>/plugins/imagegl/imagegl_plugin.dll`；打包脚本（`cmake/package.cmake`）通过 `UTILS_EXES`（含 `ivplugin-host`）与 `PLUGIN_DIR` 把沙箱和插件目录一起塞进绿色包。
+
+> `image-plugin-sdk` 是 pinned 子模块，本仓库对它只读。因此本方案需要的协议扩展位单独放在 `plugins/plugin_wire_ext.h`，由 host 运行库与沙箱共同包含。
+
+---
+
+## 三层契约
+
+### 插件 C ABI
+
+插件 DLL 只导出一个符号：
+
+```cpp
+extern "C" IVP_PLUGIN_EXPORT const IvpPluginApi* ivPluginGetApiV2(uint32_t host_abi_version);
+```
+
+- `IVP_PLUGIN_ABI_VERSION = 2`。宿主低于此版本、返回 NULL、或返回表的 `abi_version` 不匹配都被拒绝。
+- `IvpPluginApi`（56 字节）：`info / create / destroy / invoke / cancel / last_error`。
+- 调用语义：`create` 一次，之后每个 INVOKE 转一次 `invoke`；`cancel` 是尽力而为（沙箱在主线程解析帧，调用期间无法真正打断 `invoke`）。
+- 缓冲指针（`IvpBuffer::data`）**只在 `invoke` 调用期间有效**，插件不得保存。
+- 所有结构体带 `struct_size`，只能追加字段。
+
+opcode 与配置 kind 成对出现（`types.h` / `configs.h`）：
+
+| opcode | config | 缓冲约定 |
+|--------|--------|----------|
+| `IVP_OP_FORMAT_CONVERT` (1) | `IvpFormatConvertConfig` | [0] 输入，[1] 输出 |
+| `IVP_OP_SCALE` (2) | `IvpScaleConfig` | 同上 |
+| `IVP_OP_DENOISE` (3) | `IvpDenoiseConfig` | 同上 |
+| `IVP_OP_RESTORE` (4) | `IvpRestoreConfig` | 同上 |
+| `IVP_OP_DEBLUR` (5) | `IvpDeblurConfig` | 同上 |
+| `IVP_OP_POSTPROCESS` (6) | `IvpVideoPostConfig` | 同上 |
+| `IVP_OP_WATERMARK` (7) | `IvpWatermarkConfig` | 同上 |
+| `IVP_OP_SDR2HDR` (8) | `IvpSdr2HdrConfig` | 输出为 packed RGB10 LE |
+| `IVP_OP_HDR2SDR` (9) | `IvpHdr2SdrConfig` | 输出 RGB24/RGBA8 |
+
+当前参考实现 `imagegl_plugin.dll` 自报 `imageviewer.gpu 1.0.0`，capabilities 为 `0x000001ff`（9 个 op 全支持）。
+
+### 线上协议
+
+一帧 = 20 字节帧头 + `payload_size` 字节载荷：
+
+```c
+struct IvpFrameHeader {          // 20 字节
+    uint32_t magic;              // 'IVP1'
+    uint16_t protocol_version;   // 1
+    uint16_t header_size;
+    uint16_t message_type;
+    uint16_t flags;
+    uint32_t request_id;
+    uint32_t payload_size;
+};
+```
+
+消息类型：`HELLO(1) / HELLO_ACK(2) / INVOKE(3) / RESULT(4) / CANCEL(5) / PING(6) / PONG(7) / SHUTDOWN(8)`。
+
+INVOKE 载荷的布局（所有 offset 相对载荷首字节）：
+
+```text
+IvpInvokePayload (32)
+IvpBufferDesc[buffer_count] (48 each)
+config bytes        (config_size，位于 config_offset)
+buffer bytes        (每个 desc.offset / desc.size)
+```
+
+RESULT 载荷：
+
+```text
+IvpResultPayload (272，含 status + error_text[256])
+IvpBufferDesc[output_count]     # 只回输出，保持原始相对顺序
+output bytes                     # 每个 desc.offset / desc.size
+```
+
+握手协商的三项：`protocol_version`、`plugin_abi_version`、`max_payload_bytes`（默认 256 MiB，双方取小）；`capabilities` 由插件上报，宿主据此决定菜单是否可用。
+
+### Host C ABI
+
+`host.h` 的 API 是纯 C，`IvpHost` 不透明：
+
+```c
+IvpStatus ivp_host_create(const IvpHostOptions*, IvpHost**);
+IvpStatus ivp_host_info(IvpHost*, IvpHostInfo*);
+IvpStatus ivp_host_invoke(IvpHost*, const IvpInvokeCall*, IvpInvokeResult*);
+IvpStatus ivp_host_cancel(IvpHost*, uint32_t request_id);
+IvpStatus ivp_host_cancel_current(IvpHost*);
+IvpStatus ivp_host_shutdown(IvpHost*);
+void      ivp_host_destroy(IvpHost*);
+```
+
+一个 `IvpHost` 严格对应一个沙箱进程 + 一个插件实例。`ivp_host_invoke` 是同步阻塞的，内部用 `invokeMutex` 串行化；`ivp_host_cancel_current` 允许从其他线程调用（UI 的取消按钮）。
+
+本仓库在其之上补了两个**扩展函数**（`plugin_wire_ext.h`）：
+
+```c
+void* ivp_host_arena_alloc(IvpHost* host, size_t size);
+void  ivp_host_arena_free(IvpHost* host, void* ptr);
+```
+
+---
+
+## 进程与句柄模型
+
+Windows 侧的启动流程：
+
+1. 先创建共享 arena 的 section（必须在 spawn 之前，句柄才能被子进程继承）。
+2. `CreatePipe` 两根匿名管道：父写子读（stdin）、子写父读（stdout）。
+3. 打开 `NUL` 作为子进程 stderr——协议只走 stdin/stdout，日志写 stderr 不得混入字节。
+4. `STARTUPINFOEXA` + `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` 只列出四个句柄：stdin、stdout、stderr、arena section；配合 `EXTENDED_STARTUPINFO_PRESENT` 启动，其余可继承句柄一律不外泄。
+5. `CREATE_NO_WINDOW | CREATE_SUSPENDED` 创建，放进带 `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 的 Job 对象，再 `ResumeThread`——宿主进程崩溃时内核会连带杀掉沙箱，不留孤儿进程。
+6. 父进程立刻关掉自己那一端的子句柄。
+
+Linux 侧走 `fork/exec + dup2 + /dev/null`，`SIGKILL` + `waitpid` 兜底（此时不提供共享内存，只有流式路径）。
+
+---
+
+## 数据传输：三代实现
+
+### 第一代：整帧中转（已废弃）
+
+每次调用两个方向各走一遍"整帧 materialize"：
+
+```text
+app 内存 ──memcpy──▶ host payload vector ──WriteFile──▶ 管道
+                                   （内核拷贝）
+沙箱 fread ──memcpy──▶ body vector ──切片指针──▶ 插件
+插件写回 ──memcpy──▶ result vector ──fwrite──▶ 管道
+host ReadAll ──memcpy──▶ reply vector ──memcpy──▶ app 内存
+```
+
+即每个方向 **3 次 CPU 整幅拷贝 + 2 次内核管道拷贝**。除此之外还有几个实测出来的问题：
+
+- 输出缓冲的**容量**被当作数据上传并零初始化——1080p→4K 每次白写 33 MB。
+- 沙箱在 reader 线程里同步调 `api->invoke`，`CANCEL` 帧要等 `invoke` 返回才会被读到，取消实际不生效。
+- 调用超时后 `IvpHost::shutdownDone` 变成粘滞状态，client 从此刻起永久返回 transport error，只能重启 app。
+- `CreateProcessA(..., TRUE, ...)` 全量继承句柄。
+- `IVP_BUFFER_FLAG_QUERY_SIZE` 只存在于文档里，没有任何实现。
+
+### 第二代：流式收发（当前基线）
+
+改动集中在"帧不再 materialize"：
+
+- **host 侧**：`SendInvokeFrame` 分段写——帧头、`IvpInvokePayload + 描述符 + config` 拼成一个小 header 块一次写出，然后**每个输入缓冲直接从调用者内存 `WriteFile`**。输出只发描述符（`IVP_BUFFER_FLAG_OMIT_DATA`），容量不再上线。
+- **sandbox 侧**：`PayloadReader` 增量读（`SkipTo` / `Read` / `DrainRest`），配置和描述符先读，每个输入缓冲直接读进 `StagingArena` 的对应区域——插件拿到的指针就指向这块，切片本身就是零拷贝。RESULT 阶段直接从 arena `WriteExact` 回去，不再有第二份 result 缓冲。
+- **回程**：host 的 reader 线程通过 `IvpReplySink`（原子指针，`done` 由 `cvMutex` 保护）把 RESULT **直接 `RawRead` 进调用者的输出缓冲**。
+- **兼容协商**：沙箱在 HELLO_ACK 置 `IVP_ACK_FLAG_STREAM_OUTPUTS`，host 据此决定走新布局；旧沙箱不置位则退回旧布局（补零块）。
+- **超时自愈**：`TIMEOUT / IO_ERROR / PROTOCOL_ERROR` 时 client 直接 `ivp_host_destroy` 并复位 `host/available/initialized`，下次调用重新 spawn。
+
+`StagingArena` 的取舍：`new uint8_t[]` 分配（不零初始化）、高水位只增不减、64 字节对齐、进程内全局唯一。容量按本次调用的输入总长和输出总容量取最大值，重复调用不再分配。
+
+这一代已经取消了"整帧 materialize"，一个方向只剩管道本身的内核拷贝（读入时直接落进沙箱 arena）。再往下要让这一次也消失——两端跑在同一块 section 上，即下一节。
+
+---
+
+## 共享 arena（零拷贝）
+
+### 建立
+
+```text
+host                                              sandbox
+ ├ CreateFileMappingW(INVALID_HANDLE_VALUE, PAGE_READWRITE, 512MB)
+ ├ MapViewOfFile  ──► arenaBase / arenaSize
+ ├ CreateProcess(句柄白名单含 section)  ──────────► 进程启动
+ ├ HELLO ───────────────────────────────────────►
+ │◄────────────────────────── HELLO_ACK(flags |= SHARED_ARENA)
+ ├ ATTACH{IvpAttachPayload: handle, size} ──────►
+ │                                     MapViewOfFile(同一 section)
+ │◄────────────────────────────────────── PONG(0)
+ └ arenaReady = true
+```
+
+- 默认 512 MiB，`IMAGEVIEWER_PLUGIN_ARENA_MB` 覆盖；**负数表示关闭**（纯流式）。
+- section 是 pagefile 支撑的（`INVALID_HANDLE_VALUE`），不落盘、不需要文件路径。
+- `IVP_MSG_ATTACH = 0x0100`，避开 SDK 已用消息号；载荷 `IvpAttachPayload{struct_size, flags, handle, size}`。
+- 沙箱只有在**成功映射之后**才回 PONG；host 收到 PONG 才置 `arenaReady`。attach 失败只发错误帧，会话继续走流式。
+- 沙箱在 HELLO_ACK 里声明 `IVP_ACK_FLAG_SHARED_ARENA` 之前不会收到 ATTACH，因此旧沙箱不会看到未知消息。
+
+### 描述符语义
+
+复用 `IvpBufferDesc` 的两个已有字段，不新增结构：
+
+| 字段 | 普通缓冲 | 共享缓冲 |
+|------|----------|----------|
+| `flags` | 0（或 `OMIT_DATA`） | `IVP_BUFFER_FLAG_SHARED` (0x20000000) |
+| `offset` | 载荷内字节偏移 | **arena 内偏移** |
+| 线上字节 | 有 | **无**（输入输出都没有） |
+
+沙箱侧解析：`buffers[i].data = gArenaBase + desc.offset`，并做 `offset + size <= arenaSize` 边界检查；插件对这块内存读写就是直接读写宿主进程的映射。RESULT 里回显的描述符保留 `SHARED` 位与 arena 偏移，host 据此不再读线上字节。
+
+### 分配器
+
+宿主侧是一个 bump 分配器，两个水位：
+
+- `arenaPersistent`：应用通过 `ivp_host_arena_alloc` 长期持有的区域（一张图的输入/输出平面）。
+- `arenaTempEnd`：每次 invoke 的临时暂存高水位（调用者给的是堆内存时，host 仍要把它落到 arena 才能共享）。
+
+规则：
+
+- 临时区从 `max(arenaPersistent, arenaTempEnd)` 起算，`arenaMutex` 保护整个布局过程，因此两个 job 线程不会拿到同一段内存。
+- `arenaPersistent` 只在"租约归零"时回卷到 0，`arenaLeases` 由 `alloc/free` 成对维护。
+- `ivp_host_arena_free` 先做 `ArenaPointer` 边界校验：来自上一个（因超时被销毁的）宿主的指针不会误减当前宿主的租约。
+- `ivp_host_destroy` 时若仍有租约，**故意不 unmap**——应用可能还持有指向该映射的 `Mat`，交给进程退出回收比踩已释放映射安全。
+
+### 内存序
+
+管道的 `WriteFile`/`ReadFile` 本身提供同步，但代码里仍显式放了 `atomic_thread_fence(seq_cst)`：host 在发 INVOKE 之前发布 arena 写入，沙箱在发 RESULT 之前发布插件写入，回程 host 读完描述符后取回。
+
+### 零拷贝的边界
+
+必须说清楚"零"到哪一层：
+
+```text
+解码出的 Mat ──格式转换(必要)──▶ arena 中的 RGBA8 平面 ──0 拷贝──▶ 插件
+                                                              │
+                                         （插件内部 texture 上传 / 回读各一次）
+                                                              ▼
+app 的 arena 目标 Mat ◀──0 拷贝── RESULT 描述符（像素原地不动）
+```
+
+- **消除的是**：跨进程的整帧搬运（host↔沙箱两个方向）。
+- **保留的是**：源图到 RGBA8 的格式转换（这是语义需要的，不是冗余拷贝），以及插件内部的 GPU 上传/回读（要消掉它得共享 GL 纹理，见"后续方向"）。
+
+---
+
+## 一次调用的完整时序
+
+以 app 里"Upscale to 4K"为例（输入 1080p，输出 4K）：
+
+```text
+superres_job (worker thread)
+ 1. AllocatePluginTarget(srcW, srcH)        → arena 平面 A（64 字节对齐）
+ 2. ConvertImageMatInto(src, A, RGBA)       → 源图直接转进 A（无中间 Mat）
+ 3. AllocatePluginTarget(dstW, dstH)        → arena 平面 B（4K，33 MB）
+ 4. Scale(A.data, ..., B.data, ...)         → ImagePluginClient
+      │
+      ├─ ivp_host_invoke：
+      │    ArenaPointer(A) / ArenaPointer(B) 均为真 → 两个缓冲都标 SHARED
+      │    载荷只剩"帧头 + 描述符 + config"，payloadSize ≈ 700 字节
+      │    fence → SendInvokeFrame（不写任何像素字节）
+      │
+      ├─ 沙箱：读帧 → 解析描述符 → buffers[0].data = base+A_off
+      │        buffers[1].data = base+B_off → api->invoke(...)
+      │        插件（Anime4K）直接在 B 上写出 4K 结果
+      │        fence → 回 RESULT：272 + 2×48 字节描述符，无像素字节
+      │
+      └─ host reader 线程：StreamResult 识别 SHARED 输出，
+                          source == buffer.output → **不 memcpy**，
+                          只把 desc.size/stride 回填
+ 5. output = B（Mat 持有 arena owner）
+ 6. WriteImageFile(output, ...)             → 正常编码落盘
+ 7. Mat 析构 → owner deleter → ivp_host_arena_free → 租约归零 → 水位回卷
+```
+
+若第 4 步发现有一个缓冲不在 arena（例如 arena 装不下 8K 输出），host 会把它落到临时区并 `memcpy` 一次进 arena，仍不发像素上管道；若连临时区也装不下，整体退回流式布局（像素走管道），上层无感知。
+
+---
+
+## 线程模型与错误处理
+
+### 宿主侧
+
+| 线程 | 职责 |
+|------|------|
+| 调用线程（job worker） | 组装 INVOKE、注册 `IvpReplySink`、等待 `done`/超时 |
+| reader 线程（每 host 一个） | 循环读帧；命中当前 sink 的 RESULT 就地流式写出，其余入队并 `notify_all` |
+
+- `invokeMutex` 串行化调用；`writeMutex` 串行化写管道（控制帧与 INVOKE 不会交错）。
+- `sink` 是原子指针，只在调用线程还阻塞在 `ivp_host_invoke` 内时被 reader 解引用；超时路径**先清 sink 再 `StopHost`**（kill + join），避免 reader 写进已出栈的栈帧。
+- `broken` 标记管道已断或子进程退出；下一次调用直接返回 `IVP_STATUS_IO_ERROR`。
+
+### 沙箱侧
+
+- 单线程主循环：读帧 → 分发 → 回帧。`INVOKE` 走增量解析路径，其余消息整帧读入（都很小）。
+- 结构性错误（描述符越界、区域乱序、载荷超限）一律"发错误帧然后退出进程"，宁可让宿主重建，也不留一个字节流错位的会话。
+- 退出前 `api->destroy` + `UnmapViewOfFile` + 卸载 DLL。
+
+### 状态码分层
+
+插件用自己的 `IvpStatus` 表达业务失败（`IVP_STATUS_INVALID_ARGUMENT`、`IVP_STATUS_BACKEND_ERROR` 等），宿主侧只关心两类：
+
+- `IvpInvokeResult::transport_status`：进程/分帧层失败（`TIMEOUT`、`IO_ERROR`、`PROTOCOL_ERROR`）。
+- `IvpInvokeResult::plugin_status`：插件返回的状态，附 `error_text`。
+
+client 对 transport 失败做"销毁 + 复位"，对 plugin 失败只上报错误文本，不重建进程。
+
+### 取消的真实语义
+
+`ivp_host_cancel_current` 从 UI 线程发一个 `CANCEL` 帧。沙箱在主循环里解析它并调 `api->cancel(instance, request_id)`——但此时主线程正阻塞在 `invoke` 里，这个帧要等 `invoke` 返回才会被读到。所以当前实现中取消对**正在执行的 GPU 调用无效**，真正让作业停下来的是：
+
+- job 层的 `Cancelled()` 检查（在调用前后各一次），
+- `ivp_host_invoke` 的超时（client 配置 120 s）。
+
+要真正打断，需要沙箱把 `invoke` 放到工作线程、主线程专职读帧——这是后续可以做的改动，但会引入插件实例的并发约束（ABI 虽允许"不同实例重入"，同一实例仍可能串行）。
+
+---
+
+## 应用侧接入
+
+### 启动与可用性
+
+```cpp
+// app.cpp
+void Initialize() {
+    i18n::Init();
+    Plugins::GetImagePluginClient().Initialize();   // 尽力而为，失败不影响启动
+    ...
+}
+```
+
+`Initialize()` 解析沙箱与插件路径、spawn 沙箱、完成 HELLO（+ ATTACH），把 `capabilities` 存进 client state。菜单据此判断：
+
+```cpp
+const bool scaleReady   = plugin.Available() && plugin.HasOp(IVP_OP_SCALE);
+const bool restoreReady = plugin.Available() && plugin.HasOp(IVP_OP_RESTORE);
+```
+
+不可用时把 `enabled` 参数传 `false` 直接置灰（`MenuItem("Upscale to 4K", "", &isSuperRes, scaleReady)`）；`app.cpp` 退出时调用 `Shutdown()`（SHUTDOWN + destroy）。
+
+### 路径发现顺序
+
+1. 沙箱：`IMAGEVIEWER_PLUGIN_SANDBOX` → `<exe目录>/ivplugin-host.exe`。
+2. 插件：`IMAGEVIEWER_PLUGIN_DLL` → `IMAGEVIEWER_PLUGIN_DIR/imagegl_plugin.dll` → `<exe>/plugins/imagegl/` → `<exe>/plugins/`。
+
+找不到就返回 false，`LastError()` 是 "image plugin not found" / "ivplugin-host not found"，不抛异常。
+
+### 生命周期
+
+```text
+app 启动           Initialize() → 找路径 → spawn 沙箱 → HELLO →（ATTACH）→ 就绪
+打开加速菜单        Available() + HasOp() → 决定菜单项是否可点
+每次作业           Scale/Restore → 失败则上报；transport 失败则销毁 host 并复位
+下次作业           Initialize() 重新 spawn（用户无感）
+app 退出           Shutdown() → SHUTDOWN 帧 → destroy（kill 兜底）
+```
+
+沙箱是**常驻**的：第一次 `Initialize()` 就完成 spawn + 握手，之后每次调用只走 INVOKE/RESULT，不重复建进程。
+
+### Arena 目标分配
+
+```cpp
+// image_job.cpp（简化，实际带边界检查与错误码）
+Image::Mat AllocatePluginTarget(int width, int height) {
+    const size_t stride = static_cast<size_t>(width) * 4u;
+    const size_t bytes  = stride * static_cast<size_t>(height);
+    unsigned char* arena = Plugins::GetImagePluginClient().AllocateArena(bytes);
+    if (arena != nullptr) {
+        std::shared_ptr<void> owner(arena, [](void* p) {
+            Plugins::GetImagePluginClient().ReleaseArena(static_cast<unsigned char*>(p));
+        });
+        Image::ImageBuffer buf = Image::ImageBuffer::Wrap(
+            arena, bytes, width, height, 4, stride, std::move(owner));
+        Image::Mat adopted = Image::Mat::Adopt(std::move(buf));
+        if (!adopted.Empty()) return adopted;
+    }
+    return Image::Mat(width, height,
+        static_cast<Format::ImgFormat>(Format::IMAGE_FORMAT_RGBA));  // 堆兜底
+}
+```
+
+三个要点：
+
+- ownership 只经由 `ImageBuffer::Wrap` → `Mat::Adopt` → `DataExternal` 传递一次，**deleter 只会执行一次**（Adopt 拒绝时由 `Wrap` 形参析构释放，因此这里不需要也不应该再手动 `ReleaseArena`）。
+- Mat 销毁可能发生在任意线程（job worker），`ReleaseArena` 内部有 `arenaMutex`，且 client state 是永不 delete 的单例，不会悬垂。
+- 兜底路径是普通 `Mat`，调用方不需要区分——`Scale/Restore` 拿到非 arena 指针时 host 自动 `memcpy` 进临时区。
+
+配套的 `ConvertImageMatInto(src, dst, RGBA, ...)` 与 `ConvertImageMat` 的唯一区别是"写进调用者给的 Mat"而不是自己 `Mat(...)`：这样源图那一次格式转换也直接落在 arena 里，省掉一张中间图。
+
+### 两个作业
+
+| 作业 | 目标尺寸 | 关键约束 |
+|------|----------|----------|
+| `superres_job` | 固定 3840×2160（`kSuperResTargetWidth/Height`）；目标达到源图 2× 及以上才走 Anime4K，否则退回 CPU bicubic | Anime4K 管线要求 ≥2× |
+| `restore_job` | 与源图同尺寸 | 不做缩放，只跑 Restore 滤镜 |
+
+两者都在 worker 线程内完成"读 → 转 RGBA（进 arena）→ 插件 → 编码落盘"，UI 线程只读状态。
+
+> 注意：`Anime4KPipeline::Scale` 与 restore 的中间缓冲在插件侧**硬编码 `w*h*4`（RGBA8）**，所以源图必须转成 RGBA8 才能进插件，`RGB24` 直传不可行。这是插件侧的约束，不在本仓库改动范围内。
+
+---
+
+## 内存与资源预算
+
+| 项 | 默认 | 说明 |
+|----|------|------|
+| arena 大小 | 512 MiB | `IMAGEVIEWER_PLUGIN_ARENA_MB` 调整；负数关闭 |
+| 单次载荷上限 | 256 MiB | HELLO 协商，双方取小 |
+| 单次缓冲数 | 16 | `IVP_MAX_BUFFERS` |
+| 错误文本 | 256 字节 | `error_text` |
+| client 调用超时 | 120 s | `IvpHostOptions.invoke_timeout_ms` |
+| 连接超时 | 5 s | spawn + HELLO + ATTACH |
+
+典型占用（RGBA8）：
+
+| 场景 | 输入 | 输出 | 同存峰值 |
+|------|------|------|----------|
+| 1080p → 4K | 7.9 MiB | 31.6 MiB | ≈ 40 MiB |
+| 4K → 8K | 31.6 MiB | 126.6 MiB | ≈ 158 MiB |
+| 8K → 16K（外推，app 当前用不到） | 126.6 MiB | 506 MiB | **超出 512 MiB，自动退回堆 + 流式** |
+
+因此默认 512 MiB 覆盖到 4K→8K；更大规模要么调环境变量，要么就让它走兜底路径（正确性不受影响，只是回到有拷贝的传输）。
+
+句柄与进程资源：每个 host 常驻 1 个沙箱进程 + 1 个 Job 对象 + 2 根管道 + 1 个 section。app 全程只用一个 host（单插件、单实例、串行调用）。
+
+---
+
+## 配置项与环境变量
+
+| 名称 | 类型 | 作用 |
+|------|------|------|
+| `IMAGEVIEWER_PLUGIN_DLL` | env | 插件 DLL 绝对路径 |
+| `IMAGEVIEWER_PLUGIN_DIR` | env | 插件目录（与上者二选一） |
+| `IMAGEVIEWER_PLUGIN_SANDBOX` | env | 沙箱可执行文件路径 |
+| `IMAGEVIEWER_PLUGIN_ARENA_MB` | env | arena 大小（MiB），负数关闭 |
+| `IMAGEVIEWER_PLUGIN_DLL` | CMake cache | 构建期把 DLL 暂存到 `<app>/plugins/imagegl/` |
+
+---
+
+## 性能实测
+
+同机背靠背，`ivplugin-bench`，1080p → 4K RGBA8，preset `hq-a`，取稳定后的每轮耗时：
+
+| 传输实现 | 每轮耗时 | 校验和 |
+|----------|----------|--------|
+| 第一代：整帧中转 + 输出零填充 | 671 / 678 / 701 / 706 / 719 ms（中位 ≈ 700） | 1267463 |
+| 第二代：流式收发 | 506 / 508 / 511 / 543 / 550 / 553 / 555 ms（≈ −25%） | 1267463 |
+| 第三代：arena 零拷贝（`--client`） | 491 / 492 / 498 / 499 ms | 1267463 |
+| 第二代 + 旧沙箱（降级路径） | 630 / 637 ms | 1267463 |
+
+大载荷（4K → 8K，132 MB 输出）：
+
+| 传输实现 | 每轮耗时 | 校验和 |
+|----------|----------|--------|
+| host 中转进 arena（各一次拷贝进 / 出） | 2285 / 2287 / 2387 ms | 5067051 |
+| arena 零拷贝 | 2169 / 2235 / 2239 ms | 5067051 |
+
+解读：
+
+- 4K→8K 只快约 50 ms（≈2%），因为 Anime4K 的 GPU 时间占了绝大部分，被消掉的是 158 MB 的内存搬运。
+- 1080p→4K 三代累计快了约 30%，其中"不把 33 MB 零块推上管道"贡献最大。
+- 三组基准校验和（`1267463` / `1267266` / `5067051`）在所有实现下完全一致，是像素正确性的唯一硬指标。
+
+---
+
+## 诊断工具 ivplugin-bench
+
+```bash
+cd build-x64/ImageViewApp/Release
+./ivplugin-bench.exe --iters 6                 # 默认 1920x1080 → 4K
+./ivplugin-bench.exe --iters 4 --arena         # 两端缓冲放 arena（零拷贝）
+./ivplugin-bench.exe --client --iters 5        # 走 ImagePluginClient（app 真实路径）
+./ivplugin-bench.exe --w 3840 --h 2160 --scale 2 --iters 2
+IMAGEVIEWER_PLUGIN_ARENA_MB=-1 ./ivplugin-bench.exe --iters 3   # 强制流式
+```
+
+PowerShell 里设置环境变量用 `$env:IMAGEVIEWER_PLUGIN_ARENA_MB = "-1"`，跑完 `Remove-Item Env:\IMAGEVIEWER_PLUGIN_ARENA_MB` 还原。
+
+| 参数 | 说明 |
+|------|------|
+| `--plugin` / `--sandbox` | 覆盖默认路径（默认从 exe 目录解析） |
+| `--w` / `--h` | 源尺寸 |
+| `--scale` | 2 或 4 |
+| `--iters` | 轮数（第 0 轮含着色器编译与上下文创建，看第 1 轮起的稳态） |
+| `--preset` | `hq-a` … `fast-d` |
+| `--timeout` | 单次调用超时，用来验证超时路径 |
+| `--arena` | 输入/输出都从 arena 分配 |
+| `--client` | 走公共 client API，并用 arena 平面 |
+
+工具会打印插件信息、沙箱 pid、每轮耗时与采样校验和，最后一行说明本次实际走的传输路径（`zero copy` / `host stages pixels` / `streaming fallback`）。
+
+---
+
+## 扩展指引
+
+### 新增一个算子（例如批量去噪接插件）
+
+1. `configs.h` 里确认已有 `IVP_CONFIG_*` 与 opcode；没有则走 vendor 段（`IVP_OP_VENDOR_BASE`）。
+2. 插件侧在 `PluginInvoke` 的 `switch` 里加分支，实现 `InvokeXxx`（参考 `InvokeScale`：读 config → 配置 ImageGL → 检查 available → 调用 → 映射错误码）。
+3. client 加一个薄封装（照 `Scale` 的样子填 `IvpHostBuffer`，`FillRgbaBuffer` 支持 RGBA8）。
+4. UI/作业侧用 `HasOp(IVP_OP_XXX)` 决定菜单可用性，并用 `AllocatePluginTarget` 申请目标平面以吃到零拷贝。
+5. `ivplugin-bench` 加对应 opcode 的压测分支（或直接复用 `--client`）。
+
+### 换一个插件实现
+
+只要导出一个符合 `plugin.h` 的 `ivPluginGetApiV2`，沙箱与宿主一行不用改。注意：
+
+- 不要跨边界持有宿主内存；不要抛异常；
+- 所有结构体只追加字段，破坏性修改必须升 `IVP_PLUGIN_ABI_VERSION`；
+- 只使用 `IVP_FORMAT_*`，不要依赖 ImageViewLib 的 `Format::ImgFormat` 数值；
+- 需要新协议位时，先扩 `plugin_wire_ext.h` 并在 HELLO_ACK 里协商，**不要**直接改 pinned 的 SDK。
+
+---
+
+## 兼容性与版本策略
+
+| 版本 | 位置 | 破坏性变更时 |
+|------|------|--------------|
+| 线协议 `IVP_PROTOCOL_VERSION` | `types.h` | 升版本，HELLO 阶段拒绝 |
+| 插件 ABI `IVP_PLUGIN_ABI_VERSION` | `types.h` | 升版本，`ivPluginGetApiV2` 参数不匹配即返回 NULL |
+| 协议扩展位 | `plugins/plugin_wire_ext.h` | 只加位，全部经 HELLO_ACK 协商 |
+
+兼容矩阵：
+
+| host | sandbox | 行为 | 验证 |
+|------|---------|------|------|
+| 新 | 新 | 流式 + arena（若平台支持） | 实测 |
+| 新 | 旧 | 旧沙箱不回 `STREAM_OUTPUTS` → 退回整帧布局（可用，慢约 20%） | 实测 |
+| 新 | 新但 arena 失败 | `arenaReady=false` → 流式 | 实测（`IMAGEVIEWER_PLUGIN_ARENA_MB=-1`） |
+| 旧 | 新 | 新沙箱多回的标志位被旧 host 忽略 | 按协议推导 |
+
+设计原则：**任何一个新特性都必须能被"对端不支持"降级掉**，且降级路径的像素结果必须与最优路径完全一致。
+
+---
+
+## 已知限制与后续方向
+
+- **GPU 纹理仍要上传/回读**：真正的端到端零拷贝需要跨进程共享 D3D11 texture + `WGL_NV_DX_interop2`（Windows）或 dmabuf + EGL（Linux），与驱动强相关，属于后续阶段；当前方案止步于"系统内存零拷贝"。
+- **Linux 没有共享内存**：POSIX 分支只有流式路径，未实现 `shm_open` + `mmap` 版本。
+- **取消不能打断在飞的 GL 调用**：见"取消的真实语义"，需要沙箱改成"工作线程跑 invoke、主线程读帧"。
+- **单实例、串行**：app 只用一个 host，批量作业排队执行；多实例并行需要每个实例一个进程（可做，但显存与启动成本要一起算）。
+- **arena 只增不减**：bump 分配器靠"租约归零"整体回卷。若某个 `Mat` 长期持有（例如作业结果一直留在界面上），水位会持续上涨，最终退回堆分配——安全但有性能抖动。
+- **`IVP_BUFFER_FLAG_QUERY_SIZE` 仍未实现**：目前输出容量由 app 自己算（`AllocatePluginTarget` 的 w×h×4），SDK 里的"先问大小"路径没有接。
+- **插件侧硬编码 RGBA8**：`Anime4KPipeline` 与中间缓冲按 `w*h*4` 处理，源图必须转 RGBA8；想省掉这次转换要改插件仓库。
+
+---
+
+## 相关文件索引
+
+| 关注点 | 文件 |
+|--------|------|
+| 协议/ABI/配置定义 | `ImageViewApp/plugins/image-plugin-sdk/include/imageplugin/{types,process,plugin,host,configs}.h` |
+| 协议扩展位 | `ImageViewApp/plugins/plugin_wire_ext.h` |
+| 宿主运行库 | `ImageViewApp/plugins/src/imageplugin_host.cpp` |
+| app 高层封装 | `ImageViewApp/plugins/src/imageplugin_client.{h,cpp}` |
+| 沙箱 | `ImageViewApp/plugins/host/ivplugin_host.cpp` |
+| 基准工具 | `ImageViewApp/plugins/test/ivplugin_bench.cpp` |
+| 构建与打包 | `ImageViewApp/CMakeLists.txt`、`cmake/package.cmake` |
+| app 接入 | `ImageViewApp/app/{superres_job,restore_job}.cpp`、`ImageViewApp/app/image_job.{h,cpp}`、`ImageViewApp/app/app.cpp` |
+| 插件实现（独立仓库） | `imagegl-plugin/src/imagegl_plugin_entry.cpp` |
+| 参考实现文档 | [ImageViewLib 公开 API](imageviewlib-api.md)、[编译指南](build-guide.md) |
