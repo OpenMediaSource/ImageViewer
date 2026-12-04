@@ -58,6 +58,23 @@ namespace Application
     // separate fallback path.
     Image::Mat AllocatePluginTarget(int width, int height);
 
+    // Same contract as AllocatePluginTarget(), for a raw pixel format that the
+    // plugin can write directly (RGBA8 / RGB24 / Y8). Arena-backed when
+    // possible, heap otherwise; an empty Mat when the format has no simple
+    // packed layout.
+    Image::Mat AllocatePluginTargetForFormat(int width, int height,
+        int format);
+
+    // Format conversion with the GPU plugin as the fast path and the CPU path
+    // (ConvertImageMat) as the fallback. `usedPlugin` reports which one ran, so
+    // callers can log or measure it. The plugin is only tried when the pair has
+    // a conversion shader, the dimensions fit a sub-sampled layout, the source
+    // rows are tight and the plugin is actually present; every failure falls
+    // back to the CPU without surfacing an error.
+    Image::Mat ConvertImageMatAuto(Image::Mat& src, int dstFormat,
+        int& errorCode, std::string& errorMessage,
+        bool* usedPlugin = nullptr);
+
     bool WriteImageFile(const std::string& path, Image::Mat& mat,
         int dstFormat, int& errorCode, std::string& errorMessage);
 

@@ -3,13 +3,17 @@
 #include "imageplugin/configs.h"
 #include "imageplugin/host.h"
 #include "imageplugin/types.h"
+#include "plugin_format.h"
 #include "plugin_wire_ext.h"
 
+#include <cstddef>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <map>
 #include <mutex>
 #include <string>
+#include <utility>
 
 #ifdef _WIN32
 #  ifndef WIN32_LEAN_AND_MEAN
@@ -32,6 +36,12 @@ namespace Application
             IvpHost* host = nullptr;
             std::string error;
             std::mutex invokeMutex;
+            // Format pairs that already failed in this process, so a batch does
+            // not pay a sandbox round trip per file. Guarded separately from
+            // invokeMutex so a support query never queues behind a long invoke.
+            // 1 = supported, -1 = known failure.
+            std::mutex supportMutex;
+            std::map<uint64_t, int8_t> convertPairs;
         };
 
         namespace
@@ -101,25 +111,45 @@ namespace Application
                 return IVP_SCALE_PRESET_HQ_A;
             }
 
-            bool FillRgbaBuffer(IvpHostBuffer& buffer, uint32_t role,
-                const unsigned char* data, int width, int height)
+            bool FillBuffer(IvpHostBuffer& buffer, uint32_t role,
+                const void* in, void* out, size_t bytes, int width, int height,
+                uint32_t format, size_t stride)
             {
-                if (width <= 0 || height <= 0)
+                if (width <= 0 || height <= 0 || bytes == 0)
                     return false;
                 std::memset(&buffer, 0, sizeof(buffer));
                 buffer.struct_size = sizeof(buffer);
                 buffer.desc.struct_size = sizeof(IvpBufferDesc);
                 buffer.desc.role = role;
-                buffer.desc.format = IVP_FORMAT_RGBA8;
+                buffer.desc.format = format;
                 buffer.desc.width = width;
                 buffer.desc.height = height;
-                buffer.desc.channels = 4;
-                buffer.desc.stride = width * 4;
-                buffer.desc.size = static_cast<uint64_t>(width) * height * 4ull;
-                buffer.input = role == IVP_ROLE_INPUT ? data : nullptr;
-                buffer.output = role == IVP_ROLE_OUTPUT
-                    ? const_cast<unsigned char*>(data) : nullptr;
+                buffer.desc.channels = IvpChannelsForFormat(format);
+                buffer.desc.stride = stride;
+                buffer.desc.size = static_cast<uint64_t>(bytes);
+                buffer.input = role == IVP_ROLE_INPUT ? in : nullptr;
+                buffer.output = role == IVP_ROLE_OUTPUT ? out : nullptr;
                 return true;
+            }
+
+            bool FillRgbaBuffer(IvpHostBuffer& buffer, uint32_t role,
+                const unsigned char* data, int width, int height)
+            {
+                if (width <= 0 || height <= 0)
+                    return false;
+                const size_t stride = static_cast<size_t>(width) * 4u;
+                const size_t bytes = stride * static_cast<size_t>(height);
+                return FillBuffer(buffer, role,
+                    role == IVP_ROLE_INPUT ? data : nullptr,
+                    role == IVP_ROLE_OUTPUT
+                        ? const_cast<unsigned char*>(data) : nullptr,
+                    bytes, width, height, IVP_FORMAT_RGBA8, stride);
+            }
+
+            uint64_t FormatPairKey(uint32_t src, uint32_t dst)
+            {
+                return (static_cast<uint64_t>(src) << 32) |
+                    static_cast<uint64_t>(dst);
             }
 
             bool Invoke(ImagePluginClientState* state, IvpInvokeCall& call,
@@ -361,6 +391,112 @@ namespace Application
             IvpInvokeResult result{};
             result.struct_size = sizeof(result);
             return Invoke(state_, call, result, error);
+        }
+
+        bool ImagePluginClient::FormatConvert(const unsigned char* src,
+            size_t srcBytes, int width, int height, uint32_t srcFormat,
+            unsigned char* dst, size_t dstBytes, uint32_t dstFormat,
+            std::string& error, uint32_t timeoutMs)
+        {
+            if (!Initialize() || !HasOp(IVP_OP_FORMAT_CONVERT))
+            {
+                error = LastError().empty()
+                    ? "format convert plugin unavailable" : LastError();
+                return false;
+            }
+            if (src == nullptr || dst == nullptr)
+            {
+                error = "invalid buffer";
+                return false;
+            }
+            if (!IvpFormatDimOk(srcFormat, dstFormat, width, height))
+            {
+                error = "unsupported dimensions for this format";
+                return false;
+            }
+
+            IvpFormatConvertConfig config{};
+            config.struct_size = sizeof(config);
+            config.src_format = static_cast<int32_t>(srcFormat);
+            config.dst_format = static_cast<int32_t>(dstFormat);
+            config.width = width;
+            config.height = height;
+
+            // Tight rows only: the plugin rejects a padded planar source and
+            // callers hand in exactly-sized buffers.
+            IvpHostBuffer buffers[2];
+            if (!FillBuffer(buffers[0], IVP_ROLE_INPUT, src, nullptr, srcBytes,
+                    width, height, srcFormat, 0) ||
+                !FillBuffer(buffers[1], IVP_ROLE_OUTPUT, nullptr, dst, dstBytes,
+                    width, height, dstFormat, 0))
+            {
+                error = "invalid buffer size";
+                return false;
+            }
+
+            IvpInvokeCall call{};
+            call.struct_size = sizeof(call);
+            call.opcode = IVP_OP_FORMAT_CONVERT;
+            call.config_kind = IVP_CONFIG_FORMAT_CONVERT;
+            call.config_size = sizeof(config);
+            call.config = &config;
+            call.buffer_count = 2;
+            call.buffers = buffers;
+            call.timeout_ms = timeoutMs;
+
+            IvpInvokeResult result{};
+            result.struct_size = sizeof(result);
+            if (!Invoke(state_, call, result, error))
+            {
+                // The plugin rejected this pair: it will keep rejecting it
+                // until the sandbox respawns, so remember it. When the failure
+                // was transport-level Invoke already dropped the host and
+                // state_->host == nullptr, and no cache is written.
+                if (state_ != nullptr && state_->host != nullptr)
+                {
+                    std::lock_guard<std::mutex> lock(state_->supportMutex);
+                    state_->convertPairs[FormatPairKey(srcFormat, dstFormat)] = -1;
+                }
+                return false;
+            }
+            if (state_ != nullptr)
+            {
+                std::lock_guard<std::mutex> lock(state_->supportMutex);
+                state_->convertPairs[FormatPairKey(srcFormat, dstFormat)] = 1;
+            }
+            return true;
+        }
+
+        bool ImagePluginClient::FormatConvertSupport(uint32_t srcFormat,
+            uint32_t dstFormat, std::string* reason)
+        {
+            if (!IvpFormatConvertSupported(srcFormat, dstFormat))
+            {
+                if (reason != nullptr)
+                    *reason = "format pair has no conversion shader";
+                return false;
+            }
+            if (!Initialize() || !HasOp(IVP_OP_FORMAT_CONVERT))
+            {
+                if (reason != nullptr)
+                    *reason = LastError().empty()
+                        ? "format convert plugin unavailable" : LastError();
+                return false;
+            }
+            if (state_ != nullptr)
+            {
+                std::lock_guard<std::mutex> lock(state_->supportMutex);
+                std::map<uint64_t, int8_t>::const_iterator it =
+                    state_->convertPairs.find(
+                        FormatPairKey(srcFormat, dstFormat));
+                if (it != state_->convertPairs.end() && it->second < 0)
+                {
+                    if (reason != nullptr)
+                        *reason = "format pair failed earlier in this session";
+                    return false;
+                }
+            }
+            return true;
         }
 
         void ImagePluginClient::ResetScale() {}

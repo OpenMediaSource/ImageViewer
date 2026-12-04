@@ -69,7 +69,15 @@ namespace Application
             else
             {
                 Image::Mat src = job.src;
-                out = ConvertImageMat(src, job.dstFormat, errorCode, errorMessage);
+                bool usedPlugin = false;
+                out = ConvertImageMatAuto(src, job.dstFormat, errorCode,
+                    errorMessage, &usedPlugin);
+                if (usedPlugin)
+                {
+                    LOGD("format convert %s -> %s used the gpu plugin\n",
+                        Format::MapFormatToString(src.Format()).c_str(),
+                        Format::MapFormatToString(job.dstFormat).c_str());
+                }
                 prepared = !out.Empty();
             }
         }

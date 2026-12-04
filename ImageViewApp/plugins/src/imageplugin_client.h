@@ -42,6 +42,28 @@ namespace Application
             bool Restore(const unsigned char* rgba, int width, int height,
                 unsigned char* out, int mode, std::string& error);
 
+            // GPU format conversion (IVP_OP_FORMAT_CONVERT). `srcFormat` and
+            // `dstFormat` are IVP_FORMAT_* values; `srcBytes` / `dstBytes` are
+            // the tight byte counts of the two buffers, i.e. what the plugin
+            // uses as its input size and output capacity. Both buffers must be
+            // tightly packed (stride == 0); pass an arena pointer as `dst` to
+            // let the plugin write the result in place. A 4:2:0 source with a
+            // padded stride is rejected by the plugin, so callers must compact
+            // first. `timeoutMs` of 0 uses the host's 120s default; a shorter
+            // value is worth it for the first call, because a failure destroys
+            // the host and the next call respawns the sandbox.
+            bool FormatConvert(const unsigned char* src, size_t srcBytes,
+                int width, int height, uint32_t srcFormat,
+                unsigned char* dst, size_t dstBytes, uint32_t dstFormat,
+                std::string& error, uint32_t timeoutMs = 0);
+
+            // Cheap pre-flight for FormatConvert: the static src/dst rule plus
+            // a cache of pairs this sandbox has already failed (so a batch does
+            // not pay the sandbox round trip for every file). When this returns
+            // false the caller must convert on the CPU instead.
+            bool FormatConvertSupport(uint32_t srcFormat, uint32_t dstFormat,
+                std::string* reason = nullptr);
+
             // Pixel scratch that lives in the sandbox's shared arena. A buffer
             // returned here can be filled in place by the app and then passed as
             // Scale/Restore's `out`: the sandbox reads and writes that memory

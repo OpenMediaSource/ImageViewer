@@ -21,6 +21,7 @@
 #include "imageio.h"
 #include "imagepixel.h"
 #include "imageplugin_client.h"
+#include "plugin_format.h"
 #include "imageprocess.h"
 #include "log.h"
 
@@ -285,12 +286,63 @@ namespace Application
         return true;
     }
 
-    Image::Mat AllocatePluginTarget(int width, int height)
+    namespace
     {
-        if (width <= 0 || height <= 0)
+        // Packed formats the plugin can write straight into a Mat. The channel
+        // count also becomes the Mat's format tag (Adopt: 1 -> Y8, 3 -> RGB24,
+        // 4 -> RGBA), so only tags derived that way are accepted here;
+        // BGRA/BGR24 targets stay on the CPU path rather than returning a Mat
+        // whose Format() disagrees with its pixels.
+        bool PluginTargetChannels(int format, int& channels)
+        {
+            switch (format)
+            {
+            case Format::IMAGE_FORMAT_RGBA:
+                channels = 4;
+                return true;
+            case Format::IMAGE_FORMAT_RGB24:
+                channels = 3;
+                return true;
+            case Format::IMAGE_FORMAT_Y8:
+            case Format::IMAGE_FORMAT_Y800:
+                channels = 1;
+                return true;
+            default:
+                return false;
+            }
+        }
+
+        // Format::ImgFormat -> IVP_FORMAT_*, UNKNOWN for layouts the plugin
+        // does not implement (tiled NV12 variants, Y16/P010 variants with a
+        // different packing, RAW, file formats, ...).
+        uint32_t ToIvpFormat(int format)
+        {
+            switch (format)
+            {
+            case Format::IMAGE_FORMAT_RGBA:  return IVP_FORMAT_RGBA8;
+            case Format::IMAGE_FORMAT_BGRA:  return IVP_FORMAT_BGRA8;
+            case Format::IMAGE_FORMAT_RGB24: return IVP_FORMAT_RGB8;
+            case Format::IMAGE_FORMAT_BGR24: return IVP_FORMAT_BGR8;
+            case Format::IMAGE_FORMAT_Y8:
+            case Format::IMAGE_FORMAT_Y800:  return IVP_FORMAT_GRAY8;
+            case Format::IMAGE_FORMAT_NV12:  return IVP_FORMAT_NV12;
+            case Format::IMAGE_FORMAT_NV21:  return IVP_FORMAT_NV21;
+            case Format::IMAGE_FORMAT_I420:  return IVP_FORMAT_I420;
+            case Format::IMAGE_FORMAT_YUY2:  return IVP_FORMAT_YUY2;
+            case Format::IMAGE_FORMAT_P010:  return IVP_FORMAT_P010;
+            default:                         return IVP_FORMAT_UNKNOWN;
+            }
+        }
+    } // namespace
+
+    Image::Mat AllocatePluginTargetForFormat(int width, int height, int format)
+    {
+        int channels = 0;
+        if (width <= 0 || height <= 0 ||
+            !PluginTargetChannels(format, channels))
             return Image::Mat();
 
-        const size_t stride = static_cast<size_t>(width) * 4u;
+        const size_t stride = static_cast<size_t>(width) * channels;
         const size_t bytes = stride * static_cast<size_t>(height);
         unsigned char* arena =
             Plugins::GetImagePluginClient().AllocateArena(bytes);
@@ -304,13 +356,93 @@ namespace Application
                     static_cast<unsigned char*>(ptr));
             });
             Image::ImageBuffer buffer = Image::ImageBuffer::Wrap(arena, bytes,
-                width, height, 4, stride, std::move(owner));
+                width, height, channels, stride, std::move(owner));
             Image::Mat adopted = Image::Mat::Adopt(std::move(buffer));
             if (!adopted.Empty())
                 return adopted;
         }
         return Image::Mat(width, height,
-            static_cast<Format::ImgFormat>(Format::IMAGE_FORMAT_RGBA));
+            static_cast<Format::ImgFormat>(format));
+    }
+
+    Image::Mat AllocatePluginTarget(int width, int height)
+    {
+        return AllocatePluginTargetForFormat(width, height,
+            Format::IMAGE_FORMAT_RGBA);
+    }
+
+    Image::Mat ConvertImageMatAuto(Image::Mat& src, int dstFormat,
+        int& errorCode, std::string& errorMessage, bool* usedPlugin)
+    {
+        if (usedPlugin != nullptr)
+            *usedPlugin = false;
+        if (src.Empty())
+        {
+            errorCode = IMAGE_ERROR_NULL_POINTER;
+            errorMessage = _T("Empty source image");
+            return Image::Mat();
+        }
+        if (src.Format() == dstFormat)
+            return src;
+
+        // Same target selection as ConvertImageMat(): file formats are
+        // encoded from RGBA, raw formats are written as requested.
+        const int convertFormat = Format::IsNormalFormat(dstFormat)
+            ? Format::IMAGE_FORMAT_RGBA : dstFormat;
+        int targetChannels = 0;
+        const uint32_t srcIvp = ToIvpFormat(src.Format());
+        const uint32_t dstIvp = ToIvpFormat(convertFormat);
+        const int width = src.Cols();
+        const int height = src.Rows();
+        const unsigned int srcBytes =
+            Format::CalculateImageSize(width, height, src.Format());
+        const unsigned int dstBytes =
+            Format::CalculateImageSize(width, height, convertFormat);
+
+        // IsContinuous() is the tight-row test the plugin needs: any stride
+        // padding (Mat::Adopt with a padded buffer, a cropped view) makes it
+        // false, and a padded multi-plane source is rejected outright.
+        // A source that already matches the target layout is left to the CPU
+        // path: an identity round trip through the GPU costs more than the
+        // memcpy it replaces.
+        if (src.Format() != convertFormat &&
+            srcIvp != IVP_FORMAT_UNKNOWN && dstIvp != IVP_FORMAT_UNKNOWN &&
+            PluginTargetChannels(convertFormat, targetChannels) &&
+            Plugins::IvpFormatDimOk(srcIvp, dstIvp, width, height) &&
+            src.IsContinuous() && srcBytes != 0 && dstBytes != 0)
+        {
+            Plugins::ImagePluginClient& client =
+                Plugins::GetImagePluginClient();
+            std::string reason;
+            if (client.FormatConvertSupport(srcIvp, dstIvp, &reason))
+            {
+                Image::Mat dst = AllocatePluginTargetForFormat(width, height,
+                    convertFormat);
+                if (!dst.Empty())
+                {
+                    std::string pluginError;
+                    // 10s instead of the host's 120s default: a first call
+                    // that cannot get a GL context (or fails the license gate)
+                    // would otherwise freeze this worker for two minutes.
+                    if (client.FormatConvert(src.Data(), srcBytes, width, height,
+                            srcIvp, dst.Data(), dstBytes, dstIvp, pluginError,
+                            10000))
+                    {
+                        if (usedPlugin != nullptr)
+                            *usedPlugin = true;
+                        return dst;
+                    }
+                    LOGW("format convert fell back to cpu: %s\n",
+                        pluginError.c_str());
+                }
+            }
+            else if (!reason.empty())
+            {
+                LOGD("format convert skipped: %s\n", reason.c_str());
+            }
+        }
+
+        return ConvertImageMat(src, dstFormat, errorCode, errorMessage);
     }
 
     bool WriteImageFile(const std::string& path, Image::Mat& mat,
@@ -714,7 +846,7 @@ namespace Application
                 }
                 else
                 {
-                    Image::Mat out = ConvertImageMat(src,
+                    Image::Mat out = ConvertImageMatAuto(src,
                         settings.outputFormat, errorCode, errorMessage);
                     success = !out.Empty() &&
                         WriteImageFile(outPath, out, settings.outputFormat,
@@ -924,8 +1056,8 @@ namespace Application
         Image::Mat output;
         if (yuvInput)
         {
-            Image::Mat rgba = ConvertImageMat(src, Format::IMAGE_FORMAT_RGBA,
-                errorCode, readError);
+            Image::Mat rgba = ConvertImageMatAuto(src,
+                Format::IMAGE_FORMAT_RGBA, errorCode, readError);
             if (rgba.Empty())
             {
                 errorMessage = readError.empty()
@@ -940,7 +1072,7 @@ namespace Application
                 return false;
             }
 
-            output = ConvertImageMat(scaledRgba, src.Format(),
+            output = ConvertImageMatAuto(scaledRgba, src.Format(),
                 errorCode, readError);
             if (output.Empty())
             {

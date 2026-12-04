@@ -89,23 +89,101 @@ namespace
         return IVP_SCALE_PRESET_HQ_A;
     }
 
-    void FillRgba(IvpHostBuffer& buffer, uint32_t role, unsigned char* data,
-                  int width, int height, size_t stride = 0)
+    // One wire pixel format, described by what the byte math needs instead of
+    // assuming 4 channels: `bppBits` drives both the buffer size and the row
+    // pitch, and `planar` marks the sub-sampled 4:2:0 layouts whose rows are
+    // not pixels.
+    struct FormatSpec
     {
-        const size_t rowBytes = static_cast<size_t>(width) * 4;
-        const size_t rowStride = stride != 0 ? stride : rowBytes;
+        uint32_t format = IVP_FORMAT_RGBA8;
+        int channels = 4;
+        int bppBits = 32;
+        bool planar = false;
+    };
+
+    bool ParseFormat(const std::string& name, FormatSpec& spec)
+    {
+        if (name == "rgba8") spec = {IVP_FORMAT_RGBA8, 4, 32, false};
+        else if (name == "rgb8" || name == "rgb24") spec = {IVP_FORMAT_RGB8, 3, 24, false};
+        else if (name == "bgra8") spec = {IVP_FORMAT_BGRA8, 4, 32, false};
+        else if (name == "bgr8" || name == "bgr24") spec = {IVP_FORMAT_BGR8, 3, 24, false};
+        else if (name == "gray8" || name == "y8") spec = {IVP_FORMAT_GRAY8, 1, 8, false};
+        else if (name == "gray16" || name == "y16") spec = {IVP_FORMAT_GRAY16, 1, 16, false};
+        else if (name == "nv12") spec = {IVP_FORMAT_NV12, 0, 12, true};
+        else if (name == "nv21") spec = {IVP_FORMAT_NV21, 0, 12, true};
+        else if (name == "i420") spec = {IVP_FORMAT_I420, 0, 12, true};
+        else if (name == "p010") spec = {IVP_FORMAT_P010, 0, 24, true};
+        else if (name == "yuy2") spec = {IVP_FORMAT_YUY2, 0, 16, true};
+        else return false;
+        return true;
+    }
+
+    size_t TotalBytes(const FormatSpec& spec, int w, int h)
+    {
+        if (w <= 0 || h <= 0)
+            return 0;
+        return static_cast<size_t>(spec.bppBits) * static_cast<size_t>(w) *
+            static_cast<size_t>(h) / 8u;
+    }
+
+    // Row pitch for single-plane formats; planar layouts are always tight here
+    // because the plugin rejects a padded multi-plane source.
+    size_t PlaneStride(const FormatSpec& spec, int w)
+    {
+        return static_cast<size_t>(spec.bppBits) * static_cast<size_t>(w) / 8u;
+    }
+
+    void FillBuffer(IvpHostBuffer& buffer, uint32_t role,
+                    unsigned char* data, int width, int height,
+                    const FormatSpec& spec, size_t stride)
+    {
+        const size_t bytes = TotalBytes(spec, width, height);
         std::memset(&buffer, 0, sizeof(buffer));
         buffer.struct_size = sizeof(buffer);
         buffer.desc.struct_size = sizeof(IvpBufferDesc);
         buffer.desc.role = role;
-        buffer.desc.format = IVP_FORMAT_RGBA8;
+        buffer.desc.format = spec.format;
         buffer.desc.width = width;
         buffer.desc.height = height;
-        buffer.desc.channels = 4;
-        buffer.desc.stride = rowStride;
-        buffer.desc.size = static_cast<uint64_t>(rowStride) * height;
+        buffer.desc.channels = spec.channels > 0 ? spec.channels : 1;
+        buffer.desc.stride = stride;
+        buffer.desc.size = static_cast<uint64_t>(bytes);
         buffer.input = role == IVP_ROLE_INPUT ? data : nullptr;
         buffer.output = role == IVP_ROLE_OUTPUT ? data : nullptr;
+    }
+
+    // Plausible pixel content for every layout: a luma ramp plus neutral chroma
+    // for the planar formats, an RGB(A) gradient otherwise. Deterministic, so a
+    // run can be compared with another run or another transfer mode.
+    void FillPixels(unsigned char* base, int w, int h, const FormatSpec& spec,
+                    size_t stride)
+    {
+        const size_t bytes = TotalBytes(spec, w, h);
+        if (spec.planar)
+        {
+            const size_t luma = static_cast<size_t>(w) * h;
+            for (size_t k = 0; k < luma && k < bytes; ++k)
+                base[k] = static_cast<unsigned char>(((k * 251) / (luma + 1)) & 0xff);
+            for (size_t k = luma; k < bytes; ++k)
+                base[k] = 128;
+            return;
+        }
+        std::memset(base, 0, bytes);
+        for (int y = 0; y < h; ++y)
+        {
+            unsigned char* row = base + static_cast<size_t>(y) * stride;
+            for (int x = 0; x < w; ++x)
+            {
+                unsigned char* p = row + static_cast<size_t>(x) * spec.channels;
+                p[0] = static_cast<unsigned char>((x * 255) / w);
+                if (spec.channels > 1)
+                    p[1] = static_cast<unsigned char>((y * 255) / h);
+                if (spec.channels > 2)
+                    p[2] = static_cast<unsigned char>(((x ^ y) * 255) / w);
+                if (spec.channels > 3)
+                    p[3] = 255;
+            }
+        }
     }
 
     double NowMs()
@@ -124,24 +202,6 @@ namespace
             for (int x = 0; x < w; ++x)
             {
                 unsigned char* p = base + (static_cast<size_t>(y) * w + x) * 4;
-                p[0] = static_cast<unsigned char>((x * 255) / w);
-                p[1] = static_cast<unsigned char>((y * 255) / h);
-                p[2] = static_cast<unsigned char>(((x ^ y) * 255) / w);
-                p[3] = 255;
-            }
-        }
-    }
-
-    // Same pattern with an arbitrary row pitch; padding bytes are left as-is so
-    // a stray read of the padding cannot masquerade as valid pixels.
-    void FillPatternStrided(unsigned char* base, size_t stride, int w, int h)
-    {
-        for (int y = 0; y < h; ++y)
-        {
-            unsigned char* row = base + static_cast<size_t>(y) * stride;
-            for (int x = 0; x < w; ++x)
-            {
-                unsigned char* p = row + static_cast<size_t>(x) * 4;
                 p[0] = static_cast<unsigned char>((x * 255) / w);
                 p[1] = static_cast<unsigned char>((y * 255) / h);
                 p[2] = static_cast<unsigned char>(((x ^ y) * 255) / w);
@@ -240,6 +300,75 @@ namespace
         client.Shutdown();
         return failures == 0 ? 0 : 4;
     }
+
+    // The convert op through the client API: exactly the call the app's
+    // format-convert jobs make, with both planes in the shared arena.
+    int RunClientConvert(int width, int height, int iters,
+        const FormatSpec& srcSpec, const FormatSpec& dstSpec)
+    {
+        using namespace Application::Plugins;
+
+        ImagePluginClient& client = GetImagePluginClient();
+        if (!client.Initialize())
+        {
+            std::fprintf(stderr, "ivplugin-bench: %s\n",
+                client.LastError().c_str());
+            return 3;
+        }
+        std::string reason;
+        if (!client.FormatConvertSupport(srcSpec.format, dstSpec.format,
+                &reason))
+        {
+            std::fprintf(stderr, "ivplugin-bench: no gpu path for this pair: %s\n",
+                reason.c_str());
+            return 2;
+        }
+
+        const size_t srcBytes = TotalBytes(srcSpec, width, height);
+        const size_t dstBytes = TotalBytes(dstSpec, width, height);
+        unsigned char* in = client.AllocateArena(srcBytes);
+        unsigned char* out = client.AllocateArena(dstBytes);
+        if (in == nullptr || out == nullptr)
+        {
+            std::fprintf(stderr,
+                "ivplugin-bench: shared arena unavailable "
+                "(set IMAGEVIEWER_PLUGIN_ARENA_MB to enable it)\n");
+            return 5;
+        }
+
+        FillPixels(in, width, height, srcSpec, PlaneStride(srcSpec, width));
+
+        std::printf("job      : %dx%d %08x -> %08x, iters %d\n", width, height,
+            static_cast<unsigned>(srcSpec.format),
+            static_cast<unsigned>(dstSpec.format), iters);
+        std::printf("transfer : client API, arena-backed planes (zero copy)\n");
+
+        int failures = 0;
+        for (int i = 0; i < iters; ++i)
+        {
+            std::memset(out, 0, dstBytes);
+            std::string error;
+            const double t0 = NowMs();
+            const bool ok = client.FormatConvert(in, srcBytes, width, height,
+                srcSpec.format, out, dstBytes, dstSpec.format, error, 10000);
+            const double t1 = NowMs();
+            if (!ok)
+            {
+                std::fprintf(stderr, "ivplugin-bench: call %d failed: %s\n",
+                    i, error.c_str());
+                ++failures;
+                break;
+            }
+            std::printf("iter %2d: %8.2f ms  checksum=%llu\n", i, t1 - t0,
+                static_cast<unsigned long long>(
+                    SampleChecksum(out, dstBytes)));
+        }
+
+        client.ReleaseArena(in);
+        client.ReleaseArena(out);
+        client.Shutdown();
+        return failures == 0 ? 0 : 4;
+    }
 } // namespace
 
 int main(int argc, char** argv)
@@ -259,6 +388,8 @@ int main(int argc, char** argv)
     int padIn = 0;
     int padOut = 0;
     bool opConvert = false;
+    std::string srcFormatName = "rgba8";
+    std::string dstFormatName = "rgba8";
 
     for (int i = 1; i < argc; ++i)
     {
@@ -290,6 +421,37 @@ int main(int argc, char** argv)
         else if (std::strcmp(argv[i], "--op") == 0 && hasNext &&
                  std::strcmp(argv[++i], "convert") == 0)
             opConvert = true;
+        else if (std::strcmp(argv[i], "--src-format") == 0 && hasNext)
+            srcFormatName = argv[++i];
+        else if (std::strcmp(argv[i], "--dst-format") == 0 && hasNext)
+            dstFormatName = argv[++i];
+    }
+
+    FormatSpec srcSpec;
+    FormatSpec dstSpec;
+    if (!ParseFormat(srcFormatName, srcSpec) ||
+        !ParseFormat(dstFormatName, dstSpec))
+    {
+        std::fprintf(stderr,
+            "ivplugin-bench: unknown format (use rgba8/rgb8/bgra8/bgr8/gray8/"
+            "gray16/nv12/nv21/i420/yuy2/p010)\n");
+        return 2;
+    }
+    if (!opConvert &&
+        (srcSpec.format != IVP_FORMAT_RGBA8 ||
+            dstSpec.format != IVP_FORMAT_RGBA8))
+    {
+        std::fprintf(stderr,
+            "ivplugin-bench: --src-format/--dst-format apply to --op convert\n");
+        return 2;
+    }
+    if (opConvert && (srcSpec.planar || dstSpec.planar) &&
+        (padIn != 0 || padOut != 0))
+    {
+        std::fprintf(stderr,
+            "ivplugin-bench: planar formats must be tightly packed "
+            "(drop --pad/--padout)\n");
+        return 2;
     }
     if (srcW <= 0 || srcH <= 0 || (factor != 2 && factor != 4) || iters <= 0 ||
         padIn < 0 || padOut < 0)
@@ -303,11 +465,14 @@ int main(int argc, char** argv)
             "ivplugin-bench: --pad/--padout only apply to the streaming path\n");
         return 2;
     }
+    if (useClient && opConvert)
+        return RunClientConvert(srcW, srcH, iters, srcSpec, dstSpec);
     if (useClient)
         return RunClient(srcW, srcH, factor, iters, preset);
 
-    const int dstW = srcW * factor;
-    const int dstH = srcH * factor;
+    // The convert op never rescales: the destination matches the source.
+    const int dstW = opConvert ? srcW : srcW * factor;
+    const int dstH = opConvert ? srcH : srcH * factor;
 
     IvpHostOptions options{};
     options.struct_size = sizeof(options);
@@ -334,25 +499,33 @@ int main(int argc, char** argv)
         info.plugin_name, info.plugin_version, info.plugin_abi_version,
         info.capabilities);
     std::printf("sandbox  : pid %u\n", info.child_pid);
-    std::printf("job      : %dx%d -> %dx%d %s, iters %d%s\n",
-        srcW, srcH, dstW, dstH,
-        opConvert ? "RGBA8 format convert" : "RGBA8 scale",
-        iters, opConvert ? "" : (", preset " + preset).c_str());
+    if (opConvert)
+        std::printf("job      : %dx%d convert 0x%08x -> 0x%08x, iters %d\n",
+            srcW, srcH, static_cast<unsigned>(srcSpec.format),
+            static_cast<unsigned>(dstSpec.format), iters);
+    else
+        std::printf(
+            "job      : %dx%d -> %dx%d RGBA8 scale, iters %d, preset %s\n",
+            srcW, srcH, dstW, dstH, iters, preset.c_str());
 
-    const size_t srcRowBytes = static_cast<size_t>(srcW) * 4;
-    const size_t dstRowBytes = static_cast<size_t>(dstW) * 4;
-    const size_t srcStride = (padIn != 0) ? srcRowBytes + padIn * 4 : srcRowBytes;
-    const size_t dstStride = (padOut != 0) ? dstRowBytes + padOut * 4 : dstRowBytes;
+    // PlaneStride() yields w*bpp/8, which is the total byte count per source
+    // row for a single-plane format and the total bytes per height for the
+    // planar ones - in both cases stride * height sizes the buffer exactly.
+    const size_t srcRowBytes = PlaneStride(srcSpec, srcW);
+    const size_t dstRowBytes = PlaneStride(dstSpec, dstW);
+    const size_t srcPixelBytes = static_cast<size_t>(srcSpec.bppBits / 8);
+    const size_t dstPixelBytes = static_cast<size_t>(dstSpec.bppBits / 8);
+    const size_t srcStride = padIn != 0
+        ? srcRowBytes + padIn * srcPixelBytes : srcRowBytes;
+    const size_t dstStride = padOut != 0
+        ? dstRowBytes + padOut * dstPixelBytes : dstRowBytes;
     if (padIn != 0 || padOut != 0)
         std::printf("stride   : in %llu B/row, out %llu B/row (padded)\n",
             static_cast<unsigned long long>(srcStride),
             static_cast<unsigned long long>(dstStride));
 
     std::vector<unsigned char> src(srcStride * static_cast<size_t>(srcH));
-    if (padIn != 0)
-        FillPatternStrided(src.data(), srcStride, srcW, srcH);
-    else
-        FillPattern(src.data(), srcW, srcH);
+    FillPixels(src.data(), srcW, srcH, srcSpec, srcStride);
     std::vector<unsigned char> dst(dstStride * static_cast<size_t>(dstH), 0);
 
     unsigned char* srcPixels = src.data();
@@ -367,7 +540,7 @@ int main(int argc, char** argv)
         {
             srcPixels = arenaIn;
             dstPixels = arenaOut;
-            FillPattern(srcPixels, srcW, srcH);
+            FillPixels(srcPixels, srcW, srcH, srcSpec, srcStride);
         }
         else
         {
@@ -391,14 +564,18 @@ int main(int argc, char** argv)
 
     IvpFormatConvertConfig convertConfig{};
     convertConfig.struct_size = sizeof(convertConfig);
-    convertConfig.src_format = IVP_FORMAT_RGBA8;
-    convertConfig.dst_format = IVP_FORMAT_RGBA8;
+    convertConfig.src_format = static_cast<int32_t>(srcSpec.format);
+    convertConfig.dst_format = static_cast<int32_t>(dstSpec.format);
     convertConfig.width = srcW;
     convertConfig.height = srcH;
 
+    // Planar layouts must cross the wire tightly packed; only single-plane
+    // formats can carry a padded pitch.
     IvpHostBuffer buffers[2];
-    FillRgba(buffers[0], IVP_ROLE_INPUT, srcPixels, srcW, srcH, srcStride);
-    FillRgba(buffers[1], IVP_ROLE_OUTPUT, dstPixels, dstW, dstH, dstStride);
+    FillBuffer(buffers[0], IVP_ROLE_INPUT, srcPixels, srcW, srcH, srcSpec,
+        srcSpec.planar ? 0 : srcStride);
+    FillBuffer(buffers[1], IVP_ROLE_OUTPUT, dstPixels, dstW, dstH, dstSpec,
+        dstSpec.planar ? 0 : dstStride);
 
     IvpInvokeCall call{};
     call.struct_size = sizeof(call);
@@ -415,8 +592,13 @@ int main(int argc, char** argv)
 
     for (int i = 0; i < iters; ++i)
     {
-        FillRgba(buffers[0], IVP_ROLE_INPUT, srcPixels, srcW, srcH, srcStride);
-        FillRgba(buffers[1], IVP_ROLE_OUTPUT, dstPixels, dstW, dstH, dstStride);
+        // Re-fill the descriptors every iteration: the host updates desc.size
+        // and desc.stride on outputs, so a stale one would leak into the next
+        // call.
+        FillBuffer(buffers[0], IVP_ROLE_INPUT, srcPixels, srcW, srcH, srcSpec,
+            srcSpec.planar ? 0 : srcStride);
+        FillBuffer(buffers[1], IVP_ROLE_OUTPUT, dstPixels, dstW, dstH, dstSpec,
+            dstSpec.planar ? 0 : dstStride);
         std::memset(dstPixels, 0, dst.size());
 
         IvpInvokeResult result{};
@@ -437,10 +619,12 @@ int main(int argc, char** argv)
         }
 
         // Coarse sanity check: an all-zero or unmodified buffer means the
-        // pixels did not survive the round trip. Only valid pixels count, so the
-        // value stays comparable when rows are padded.
-        const uint64_t sum = SampleChecksumRows(dstPixels, dstRowBytes,
-            dstStride, dstH);
+        // pixels did not survive the round trip. Row-wise sampling only makes
+        // sense for a single-plane destination, so planar outputs use the
+        // whole-buffer variant.
+        const uint64_t sum = dstSpec.planar
+            ? SampleChecksum(dstPixels, TotalBytes(dstSpec, dstW, dstH))
+            : SampleChecksumRows(dstPixels, dstRowBytes, dstStride, dstH);
 
         std::printf(
             "iter %2d: %8.2f ms  out.size=%llu  checksum=%llu\n",
