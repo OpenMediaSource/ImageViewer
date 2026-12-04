@@ -195,6 +195,7 @@ ImGui::TextUnformatted(_T("Recompute"));
   - `fix(compare): preserve native controls for raw panes and align A/B rows`
   - `build(tinytiff): compile bundled TinyTIFF as inline static library`
 - 一次提交聚焦一件事；不要提交无关格式化或生成物。
+- 新写的说明/方案类文档默认只留在本地工作区：**未经用户明确指令，不要把新增文档推送到远端**。代码与代码强相关的同步更新（如 `AGENTS.md`、`README.md` 的改动）不在此列。
 
 ## 验证清单（改完代码后）
 
