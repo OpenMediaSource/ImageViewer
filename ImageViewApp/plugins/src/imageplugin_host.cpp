@@ -1198,6 +1198,16 @@ IvpStatus ivp_host_invoke(IvpHost* host, const IvpInvokeCall* call,
     }
 
     host->sink.store(nullptr, std::memory_order_release);
+
+    // The per-invoke staging region is dead now that the copy-out finished.
+    // Rewinding it keeps a caller that always passes heap buffers from walking
+    // through the whole arena (and silently degrading to streaming) after a
+    // dozen calls. Application blocks are unaffected: the next staging pass
+    // starts at max(arenaPersistent, arenaTempEnd), so it can never overlap one.
+    {
+        std::lock_guard<std::mutex> arenaLock(host->arenaMutex);
+        host->arenaTempEnd = 0;
+    }
     return IVP_STATUS_OK;
 }
 
