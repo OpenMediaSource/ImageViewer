@@ -45,6 +45,19 @@ namespace Application
     Image::Mat ConvertImageMat(Image::Mat& src, int dstFormat,
         int& errorCode, std::string& errorMessage);
 
+    // Same conversion, but into storage the caller already allocated (must have
+    // the source's dimensions, 8-bit, and the layout dstFormat implies). Used to
+    // convert straight into a plugin-arena target so the pixels never have to be
+    // copied a second time on their way to the sandbox.
+    bool ConvertImageMatInto(Image::Mat& src, Image::Mat& dst, int dstFormat,
+        int& errorCode, std::string& errorMessage);
+
+    // Allocate an RGBA8 Mat for a plugin result. The memory comes from the
+    // sandbox's shared arena when it is available - the plugin then writes the
+    // result directly into it - and from the heap otherwise, so callers need no
+    // separate fallback path.
+    Image::Mat AllocatePluginTarget(int width, int height);
+
     bool WriteImageFile(const std::string& path, Image::Mat& mat,
         int dstFormat, int& errorCode, std::string& errorMessage);
 

@@ -16,9 +16,11 @@
 #include "job_utils.h"
 
 #include "imagedefines.h"
+#include "imagebuffer.h"
 #include "imageheif.h"
 #include "imageio.h"
 #include "imagepixel.h"
+#include "imageplugin_client.h"
 #include "imageprocess.h"
 #include "log.h"
 
@@ -26,8 +28,10 @@
 #include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <exception>
 #include <fstream>
+#include <memory>
 #include <mutex>
 #include <vector>
 
@@ -225,6 +229,88 @@ namespace Application
             return Image::Mat();
         }
         return dst;
+    }
+
+    bool ConvertImageMatInto(Image::Mat& src, Image::Mat& dst, int dstFormat,
+        int& errorCode, std::string& errorMessage)
+    {
+        if (src.Empty() || dst.Empty())
+        {
+            errorCode = IMAGE_ERROR_NULL_POINTER;
+            errorMessage = _T("Empty source image");
+            return false;
+        }
+        if (dst.Cols() != src.Cols() || dst.Rows() != src.Rows())
+        {
+            errorCode = IMAGE_ERROR_INVALID_SIZE;
+            errorMessage = _T("Target buffer size mismatch");
+            return false;
+        }
+
+        const int convertFormat = Format::IsNormalFormat(dstFormat)
+            ? Format::IMAGE_FORMAT_RGBA : dstFormat;
+        if (src.Format() == convertFormat)
+        {
+            // src already matches: copy rows into the supplied storage. Kept
+            // simple (row memcpy) because this path is only used for the small
+            // source image on its way into the plugin.
+            const size_t rowBytes = static_cast<size_t>(src.Step());
+            if (rowBytes == 0)
+            {
+                errorCode = IMAGE_ERROR_INVALID_SIZE;
+                errorMessage = _T("Unsupported source layout");
+                return false;
+            }
+            const int rows = src.Rows();
+            for (int y = 0; y < rows; ++y)
+                std::memcpy(dst.Data() + static_cast<size_t>(y) * rowBytes,
+                    src.Data() + static_cast<size_t>(y) * rowBytes, rowBytes);
+            return true;
+        }
+
+        int ret = Image::ImConvertFormat(src.Cols(), src.Rows(), src.Format(),
+            src.Data(), convertFormat, dst.Data());
+        if (ret != 0 && Format::IsGRAYFormat(src.Format()) &&
+            convertFormat == Format::IMAGE_FORMAT_RGBA)
+        {
+            ExpandGrayToRgba(src, dst);
+            ret = IMAGE_ERROR_OK;
+        }
+        if (ret != 0)
+        {
+            errorCode = ret;
+            errorMessage = ImageErrorToString(ret);
+            return false;
+        }
+        return true;
+    }
+
+    Image::Mat AllocatePluginTarget(int width, int height)
+    {
+        if (width <= 0 || height <= 0)
+            return Image::Mat();
+
+        const size_t stride = static_cast<size_t>(width) * 4u;
+        const size_t bytes = stride * static_cast<size_t>(height);
+        unsigned char* arena =
+            Plugins::GetImagePluginClient().AllocateArena(bytes);
+        if (arena != nullptr)
+        {
+            // Ownership moves through ImageBuffer into the Mat, so the block
+            // returns to the arena exactly once - when the Mat dies (or right
+            // away, if Adopt rejects the buffer).
+            std::shared_ptr<void> owner(arena, [](void* ptr) {
+                Plugins::GetImagePluginClient().ReleaseArena(
+                    static_cast<unsigned char*>(ptr));
+            });
+            Image::ImageBuffer buffer = Image::ImageBuffer::Wrap(arena, bytes,
+                width, height, 4, stride, std::move(owner));
+            Image::Mat adopted = Image::Mat::Adopt(std::move(buffer));
+            if (!adopted.Empty())
+                return adopted;
+        }
+        return Image::Mat(width, height,
+            static_cast<Format::ImgFormat>(Format::IMAGE_FORMAT_RGBA));
     }
 
     bool WriteImageFile(const std::string& path, Image::Mat& mat,

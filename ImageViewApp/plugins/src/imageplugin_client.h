@@ -42,6 +42,18 @@ namespace Application
             bool Restore(const unsigned char* rgba, int width, int height,
                 unsigned char* out, int mode, std::string& error);
 
+            // Pixel scratch that lives in the sandbox's shared arena. A buffer
+            // returned here can be filled in place by the app and then passed as
+            // Scale/Restore's `out`: the sandbox reads and writes that memory
+            // directly, so the pixels never touch a pipe or a staging copy.
+            //
+            // Returns nullptr when the arena is unavailable (sandbox too old,
+            // Linux build, IMAGEVIEWER_PLUGIN_ARENA_MB=0); the caller must then
+            // fall back to ordinary memory. Release exactly once - the arena is
+            // only rewound when every outstanding block is gone.
+            unsigned char* AllocateArena(size_t bytes);
+            void ReleaseArena(unsigned char* ptr);
+
             // No-ops kept for parity with the old ImageGL reset calls.
             void ResetScale();
             void ResetRestore();

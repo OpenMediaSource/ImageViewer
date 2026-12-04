@@ -151,9 +151,12 @@ namespace Application
         }
 
         SetPhase("Converting to RGBA...");
-        Image::Mat rgba = ConvertImageMat(src, Format::IMAGE_FORMAT_RGBA,
-            errorCode, errorMessage);
-        if (rgba.Empty())
+        // Convert directly into arena-backed storage: the sandbox then reads the
+        // pixels where they already are instead of through a pipe.
+        Image::Mat rgba = AllocatePluginTarget(srcW, srcH);
+        if (rgba.Empty() ||
+            !ConvertImageMatInto(src, rgba, Format::IMAGE_FORMAT_RGBA,
+                errorCode, errorMessage))
         {
             Finish(JOB_STATUS_FAILED, std::string(),
                 errorMessage.empty()
@@ -183,8 +186,9 @@ namespace Application
             }
 
             SetPhase("Upscaling to 4K...");
-            Image::Mat dst(dstW, dstH,
-                static_cast<Format::ImgFormat>(Format::IMAGE_FORMAT_RGBA));
+            // Arena-backed when possible: Anime4K writes the result in place,
+            // so no full-frame copy crosses the process boundary.
+            Image::Mat dst = AllocatePluginTarget(dstW, dstH);
             if (dst.Empty())
             {
                 Finish(JOB_STATUS_FAILED, std::string(),

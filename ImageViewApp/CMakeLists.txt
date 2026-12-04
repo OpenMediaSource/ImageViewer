@@ -83,9 +83,17 @@ target_include_directories(imageplugin_runtime PUBLIC
 
 add_executable(ivplugin-host plugins/host/ivplugin_host.cpp)
 target_link_libraries(ivplugin-host PRIVATE ImagePluginSdk)
+# plugins/plugin_wire_ext.h holds ImageViewer-local wire flag bits shared by the
+# host runtime and the sandbox; both need this include dir.
+target_include_directories(ivplugin-host PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/plugins)
 if(UNIX)
     target_link_libraries(ivplugin-host PRIVATE ${CMAKE_DL_LIBS})
 endif()
+
+# Diagnostic only: measures the transfer path (never part of a normal build).
+add_executable(ivplugin-bench EXCLUDE_FROM_ALL plugins/test/ivplugin_bench.cpp)
+target_link_libraries(ivplugin-bench PRIVATE imageplugin_runtime)
 # ImageViewLib
 include_directories(${ImageViewLibDir}/image)
 include_directories(${ImageViewLibDir}/utils)

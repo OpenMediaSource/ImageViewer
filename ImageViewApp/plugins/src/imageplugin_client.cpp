@@ -3,6 +3,7 @@
 #include "imageplugin/configs.h"
 #include "imageplugin/host.h"
 #include "imageplugin/types.h"
+#include "plugin_wire_ext.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -133,7 +134,26 @@ namespace Application
                 IvpStatus status = ivp_host_invoke(state->host, &call, &result);
                 if (status != IVP_STATUS_OK)
                 {
-                    error = "plugin transport error";
+                    // A timeout kills the sandbox and a broken pipe means the
+                    // child died; either way this IvpHost can never work again
+                    // (shutdownDone is sticky). Drop it so the next Scale /
+                    // Restore respawns a fresh sandbox instead of returning
+                    // "transport error" until the app restarts.
+                    if (status == IVP_STATUS_TIMEOUT ||
+                        status == IVP_STATUS_IO_ERROR ||
+                        status == IVP_STATUS_PROTOCOL_ERROR)
+                    {
+                        ivp_host_destroy(state->host);
+                        state->host = nullptr;
+                        state->available = false;
+                        state->initialized = false;
+                        state->error = status == IVP_STATUS_TIMEOUT
+                            ? "image plugin timed out"
+                            : "image plugin sandbox exited";
+                    }
+                    error = state->error.empty()
+                        ? std::string("plugin transport error")
+                        : state->error;
                     return false;
                 }
                 if (result.plugin_status != IVP_STATUS_OK)
@@ -345,6 +365,21 @@ namespace Application
 
         void ImagePluginClient::ResetScale() {}
         void ImagePluginClient::ResetRestore() {}
+
+        unsigned char* ImagePluginClient::AllocateArena(size_t bytes)
+        {
+            if (!Initialize() || state_->host == nullptr || bytes == 0)
+                return nullptr;
+            return static_cast<unsigned char*>(
+                ivp_host_arena_alloc(state_->host, bytes));
+        }
+
+        void ImagePluginClient::ReleaseArena(unsigned char* ptr)
+        {
+            if (state_ == nullptr || state_->host == nullptr || ptr == nullptr)
+                return;
+            ivp_host_arena_free(state_->host, ptr);
+        }
 
         void ImagePluginClient::CancelCurrent()
         {
