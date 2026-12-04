@@ -166,6 +166,22 @@ if(IMAGEVIEWER_PLUGIN_DLL AND EXISTS "${IMAGEVIEWER_PLUGIN_DLL}")
         COMMENT "Staging imagegl_plugin.dll")
 endif()
 
+# The imagegl plugin checks a licchk-signed license file next to its DLL and
+# refuses every INVOKE without one (falling back to the CPU path). Point this at
+# the issued imagegl_plugin.lic so the staged plugin - and the portable package,
+# which copies the whole plugins/ tree - carries its license.
+set(IMAGEVIEWER_PLUGIN_LICENSE "" CACHE FILEPATH
+    "imagegl_plugin.lic to stage next to the plugin DLL")
+if(IMAGEVIEWER_PLUGIN_LICENSE AND EXISTS "${IMAGEVIEWER_PLUGIN_LICENSE}")
+    add_custom_command(TARGET ${TARGET} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory
+            "$<TARGET_FILE_DIR:${TARGET}>/plugins/imagegl"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${IMAGEVIEWER_PLUGIN_LICENSE}"
+            "$<TARGET_FILE_DIR:${TARGET}>/plugins/imagegl/imagegl_plugin.lic"
+        COMMENT "Staging imagegl_plugin.lic")
+endif()
+
 # Platform-specific libraries
 if(WIN32)
     target_link_libraries(${TARGET} PRIVATE ImageView glfw opengl32 gdi32 dwmapi $<TARGET_OBJECTS:imgui>)
