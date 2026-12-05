@@ -10,8 +10,11 @@
 // Threading: invokes are serialized internally; CancelCurrent() may be called
 // from another thread while an invoke is blocked.
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
+
+#include "imageplugin/configs.h"
 
 namespace Application
 {
@@ -24,6 +27,55 @@ namespace Application
             std::string preset = "hq-a";
             bool allowApproximate = true;
             int maxTextureMb = 0;
+        };
+
+        struct DenoiseParams
+        {
+            int mode = IVP_DENOISE_BILATERAL_MEAN;
+            int maxTextureMb = 0;
+        };
+
+        struct WatermarkParams
+        {
+            std::string text;
+            int fontPixelHeight = 64;
+            float color[3] = { 1.0f, 1.0f, 1.0f };
+            float opacity = 1.0f;
+            float centerX = 0.5f;
+            float centerY = 0.5f;
+            float height = 0.2f;
+            float rotationDegrees = 0.0f;
+            bool tile = false;
+            float tileSpacing = 0.0f;
+            int maxTextureMb = 0;
+        };
+
+        struct Sdr2HdrParams
+        {
+            float sdrWhiteNits = 100.0f;
+            float diffuseWhiteNits = 203.0f;
+            float peakNits = 1000.0f;
+            float highlightKnee = 0.5f;
+            float highlightGamma = 1.0f;
+        };
+
+        // HDR->SDR input has no IVP_FORMAT_* value: it is a raw sample array,
+        // so the wire descriptor gets an explicit channel count (and row stride
+        // for the uint16 variants). `srcStride` is bytes per row and must be 0
+        // for the Radiance float variant, which has no stride parameter.
+        struct Hdr2SdrParams
+        {
+            int op = IVP_HDR2SDR_OP_BT2390;
+            int variant = IVP_HDR2SDR_VARIANT_UINT16;
+            int transfer = IVP_HDR2SDR_TRANSFER_PQ;
+            int bitsPerChannel = 10;
+            bool bt2020Primaries = false;
+            int dstChannels = 4;
+            float targetNits = 100.0f;
+            float sourcePeakNits = 0.0f;
+            float exposure = 0.0f;
+            int srcChannels = 3;
+            int srcStride = 0;
         };
 
         class ImagePluginClient
@@ -41,6 +93,33 @@ namespace Application
 
             bool Restore(const unsigned char* rgba, int width, int height,
                 unsigned char* out, int mode, std::string& error);
+
+            // GPU bilateral denoise (IVP_OP_DENOISE). RGBA8 in and out at the
+            // same size; `out` may point into the shared arena.
+            bool Denoise(const unsigned char* rgba, int width, int height,
+                unsigned char* out, const DenoiseParams& params,
+                std::string& error);
+
+            // GPU text watermark (IVP_OP_WATERMARK). RGBA8 in and out, same
+            // size. The text must fit IvpWatermarkConfig::text and stay
+            // printable ASCII - the caller validates before getting here.
+            bool Watermark(const unsigned char* rgba, int width, int height,
+                unsigned char* out, const WatermarkParams& params,
+                std::string& error);
+
+            // SDR -> HDR (IVP_OP_SDR2HDR). RGBA8 in, packed RGB10LE out
+            // (3 x uint16 per pixel), i.e. `rgb10Bytes` must cover
+            // width * height * 6.
+            bool Sdr2Hdr(const unsigned char* rgba, int width, int height,
+                unsigned char* rgb10, size_t rgb10Bytes,
+                const Sdr2HdrParams& params, std::string& error);
+
+            // HDR -> SDR (IVP_OP_HDR2SDR). `src` carries raw samples
+            // (uint16 or float, see Hdr2SdrParams::variant); output is
+            // `params.dstChannels` bytes per pixel (3 = RGB24, 4 = RGBA8).
+            bool Hdr2Sdr(const void* src, size_t srcBytes, int width, int height,
+                const Hdr2SdrParams& params, unsigned char* dst,
+                size_t dstBytes, std::string& error);
 
             // GPU format conversion (IVP_OP_FORMAT_CONVERT). `srcFormat` and
             // `dstFormat` are IVP_FORMAT_* values; `srcBytes` / `dstBytes` are

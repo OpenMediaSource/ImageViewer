@@ -91,6 +91,7 @@ namespace Application
                 return 4;
             case IVP_FORMAT_RGB8:
             case IVP_FORMAT_BGR8:
+            case IVP_FORMAT_RGB10LE:
                 return 3;
             case IVP_FORMAT_GRAY8:
             case IVP_FORMAT_GRAY16:

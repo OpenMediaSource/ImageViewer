@@ -113,10 +113,14 @@ namespace Application
 
             bool FillBuffer(IvpHostBuffer& buffer, uint32_t role,
                 const void* in, void* out, size_t bytes, int width, int height,
-                uint32_t format, size_t stride)
+                uint32_t format, size_t stride, int channels = 0)
             {
                 if (width <= 0 || height <= 0 || bytes == 0)
                     return false;
+                // Formats outside the IVP_FORMAT_* table (raw HDR samples) have
+                // no derivable channel count, so callers pass it explicitly.
+                if (channels <= 0)
+                    channels = IvpChannelsForFormat(format);
                 std::memset(&buffer, 0, sizeof(buffer));
                 buffer.struct_size = sizeof(buffer);
                 buffer.desc.struct_size = sizeof(IvpBufferDesc);
@@ -124,7 +128,7 @@ namespace Application
                 buffer.desc.format = format;
                 buffer.desc.width = width;
                 buffer.desc.height = height;
-                buffer.desc.channels = IvpChannelsForFormat(format);
+                buffer.desc.channels = channels;
                 buffer.desc.stride = stride;
                 buffer.desc.size = static_cast<uint64_t>(bytes);
                 buffer.input = role == IVP_ROLE_INPUT ? in : nullptr;
@@ -194,6 +198,28 @@ namespace Application
                     return false;
                 }
                 return true;
+            }
+
+            // Shared tail of every op: build the call from the already-filled
+            // buffers and hand it to the sandbox. Keeps the four newer ops from
+            // repeating the same plumbing.
+            bool InvokeOp(ImagePluginClientState* state, uint32_t opcode,
+                uint32_t configKind, const void* config, size_t configSize,
+                IvpHostBuffer* buffers, uint32_t timeoutMs, std::string& error)
+            {
+                IvpInvokeCall call{};
+                call.struct_size = sizeof(call);
+                call.opcode = opcode;
+                call.config_kind = configKind;
+                call.config_size = configSize;
+                call.config = config;
+                call.buffer_count = 2;
+                call.buffers = buffers;
+                call.timeout_ms = timeoutMs;
+
+                IvpInvokeResult result{};
+                result.struct_size = sizeof(result);
+                return Invoke(state, call, result, error);
             }
         } // namespace
 
@@ -334,18 +360,8 @@ namespace Application
                 return false;
             }
 
-            IvpInvokeCall call{};
-            call.struct_size = sizeof(call);
-            call.opcode = IVP_OP_SCALE;
-            call.config_kind = IVP_CONFIG_SCALE;
-            call.config_size = sizeof(config);
-            call.config = &config;
-            call.buffer_count = 2;
-            call.buffers = buffers;
-
-            IvpInvokeResult result{};
-            result.struct_size = sizeof(result);
-            return Invoke(state_, call, result, error);
+            return InvokeOp(state_, IVP_OP_SCALE, IVP_CONFIG_SCALE, &config,
+                sizeof(config), buffers, 0, error);
         }
 
         bool ImagePluginClient::Restore(const unsigned char* rgba, int width,
@@ -379,18 +395,237 @@ namespace Application
                 return false;
             }
 
-            IvpInvokeCall call{};
-            call.struct_size = sizeof(call);
-            call.opcode = IVP_OP_RESTORE;
-            call.config_kind = IVP_CONFIG_RESTORE;
-            call.config_size = sizeof(config);
-            call.config = &config;
-            call.buffer_count = 2;
-            call.buffers = buffers;
+            return InvokeOp(state_, IVP_OP_RESTORE, IVP_CONFIG_RESTORE, &config,
+                sizeof(config), buffers, 0, error);
+        }
 
-            IvpInvokeResult result{};
-            result.struct_size = sizeof(result);
-            return Invoke(state_, call, result, error);
+        bool ImagePluginClient::Denoise(const unsigned char* rgba, int width,
+            int height, unsigned char* out, const DenoiseParams& params,
+            std::string& error)
+        {
+            if (!Initialize() || !HasOp(IVP_OP_DENOISE))
+            {
+                error = LastError().empty() ? "denoise plugin unavailable"
+                    : LastError();
+                return false;
+            }
+            if (rgba == nullptr || out == nullptr)
+            {
+                error = "invalid buffer";
+                return false;
+            }
+
+            IvpDenoiseConfig config{};
+            config.struct_size = sizeof(config);
+            config.enabled = 1;
+            config.mode = params.mode;
+            config.backend = IVP_BACKEND_AUTO;
+            config.max_texture_mb = params.maxTextureMb;
+            config.debug_log = 0;
+
+            IvpHostBuffer buffers[2];
+            if (!FillRgbaBuffer(buffers[0], IVP_ROLE_INPUT, rgba, width, height) ||
+                !FillRgbaBuffer(buffers[1], IVP_ROLE_OUTPUT, out, width, height))
+            {
+                error = "invalid dimensions";
+                return false;
+            }
+            return InvokeOp(state_, IVP_OP_DENOISE, IVP_CONFIG_DENOISE, &config,
+                sizeof(config), buffers, 10000, error);
+        }
+
+        bool ImagePluginClient::Watermark(const unsigned char* rgba, int width,
+            int height, unsigned char* out, const WatermarkParams& params,
+            std::string& error)
+        {
+            if (!Initialize() || !HasOp(IVP_OP_WATERMARK))
+            {
+                error = LastError().empty() ? "watermark plugin unavailable"
+                    : LastError();
+                return false;
+            }
+            if (rgba == nullptr || out == nullptr)
+            {
+                error = "invalid buffer";
+                return false;
+            }
+            if (params.text.size() >= IVP_WATERMARK_TEXT_MAX)
+            {
+                error = "watermark text is too long";
+                return false;
+            }
+
+            IvpWatermarkConfig config{};
+            config.struct_size = sizeof(config);
+            config.enabled = 1;
+            config.font_pixel_height = params.fontPixelHeight;
+            config.tile = params.tile ? 1 : 0;
+            config.backend = IVP_BACKEND_AUTO;
+            config.max_texture_mb = params.maxTextureMb;
+            config.debug_log = 0;
+            config.color[0] = params.color[0];
+            config.color[1] = params.color[1];
+            config.color[2] = params.color[2];
+            config.opacity = params.opacity;
+            config.center_x = params.centerX;
+            config.center_y = params.centerY;
+            config.height = params.height;
+            config.rotation_degrees = params.rotationDegrees;
+            config.tile_spacing = params.tileSpacing;
+            std::memcpy(config.text, params.text.c_str(),
+                params.text.size() + 1);
+
+            IvpHostBuffer buffers[2];
+            if (!FillRgbaBuffer(buffers[0], IVP_ROLE_INPUT, rgba, width, height) ||
+                !FillRgbaBuffer(buffers[1], IVP_ROLE_OUTPUT, out, width, height))
+            {
+                error = "invalid dimensions";
+                return false;
+            }
+            return InvokeOp(state_, IVP_OP_WATERMARK, IVP_CONFIG_WATERMARK,
+                &config, sizeof(config), buffers, 10000, error);
+        }
+
+        bool ImagePluginClient::Sdr2Hdr(const unsigned char* rgba, int width,
+            int height, unsigned char* rgb10, size_t rgb10Bytes,
+            const Sdr2HdrParams& params, std::string& error)
+        {
+            if (!Initialize() || !HasOp(IVP_OP_SDR2HDR))
+            {
+                error = LastError().empty() ? "sdr2hdr plugin unavailable"
+                    : LastError();
+                return false;
+            }
+            if (rgba == nullptr || rgb10 == nullptr)
+            {
+                error = "invalid buffer";
+                return false;
+            }
+            if (width <= 0 || height <= 0)
+            {
+                error = "invalid dimensions";
+                return false;
+            }
+
+            // The plugin writes 3 x uint16 per pixel and never looks at the
+            // output descriptor, so the capacity check has to happen here.
+            const size_t need = static_cast<size_t>(width) *
+                static_cast<size_t>(height) * 6u;
+            if (rgb10Bytes < need)
+            {
+                error = "output buffer too small";
+                return false;
+            }
+
+            IvpSdr2HdrConfig config{};
+            config.struct_size = sizeof(config);
+            config.enabled = 1;
+            config.sdr_white_nits = params.sdrWhiteNits;
+            config.diffuse_white_nits = params.diffuseWhiteNits;
+            config.peak_nits = params.peakNits;
+            config.highlight_knee = params.highlightKnee;
+            config.highlight_gamma = params.highlightGamma;
+
+            const size_t srcStride = static_cast<size_t>(width) * 4u;
+            const size_t srcBytes = srcStride * static_cast<size_t>(height);
+            IvpHostBuffer buffers[2];
+            // Input: RGBA8 (tight rows). Output: no IVP_FORMAT_* value matches
+            // packed RGB10 as this op writes it, so the descriptor stays
+            // UNKNOWN and the plugin's stride guard skips it.
+            if (!FillBuffer(buffers[0], IVP_ROLE_INPUT, rgba, nullptr, srcBytes,
+                    width, height, IVP_FORMAT_RGBA8, srcStride) ||
+                !FillBuffer(buffers[1], IVP_ROLE_OUTPUT, nullptr, rgb10, need,
+                    width, height, IVP_FORMAT_UNKNOWN, 0, 3))
+            {
+                error = "invalid dimensions";
+                return false;
+            }
+            return InvokeOp(state_, IVP_OP_SDR2HDR, IVP_CONFIG_SDR2HDR, &config,
+                sizeof(config), buffers, 10000, error);
+        }
+
+        bool ImagePluginClient::Hdr2Sdr(const void* src, size_t srcBytes,
+            int width, int height, const Hdr2SdrParams& params,
+            unsigned char* dst, size_t dstBytes, std::string& error)
+        {
+            if (!Initialize() || !HasOp(IVP_OP_HDR2SDR))
+            {
+                error = LastError().empty() ? "hdr2sdr plugin unavailable"
+                    : LastError();
+                return false;
+            }
+            if (src == nullptr || dst == nullptr)
+            {
+                error = "invalid buffer";
+                return false;
+            }
+            if (width <= 0 || height <= 0)
+            {
+                error = "invalid dimensions";
+                return false;
+            }
+            if (params.srcChannels != 3 && params.srcChannels != 4)
+            {
+                error = "unsupported source channel count";
+                return false;
+            }
+
+            const bool radiance =
+                params.variant == IVP_HDR2SDR_VARIANT_RADIANCE;
+            const int dstChannels = params.dstChannels == 3 ? 3 : 4;
+            const size_t elemBytes = radiance ? sizeof(float)
+                : sizeof(uint16_t);
+            const size_t tightStride = static_cast<size_t>(width) *
+                static_cast<size_t>(params.srcChannels) * elemBytes;
+            // The Radiance entry point has no stride argument, so its buffer
+            // must be compact and the descriptor must say "tight" (0).
+            const size_t srcStride = radiance ? 0
+                : (params.srcStride > 0
+                    ? static_cast<size_t>(params.srcStride) : tightStride);
+            const size_t srcNeed = (radiance ? tightStride : srcStride) *
+                static_cast<size_t>(height);
+            if (srcBytes < srcNeed)
+            {
+                error = "source buffer too small";
+                return false;
+            }
+            const size_t dstStride = static_cast<size_t>(width) *
+                static_cast<size_t>(dstChannels);
+            if (dstBytes < dstStride * static_cast<size_t>(height))
+            {
+                error = "output buffer too small";
+                return false;
+            }
+
+            IvpHdr2SdrConfig config{};
+            config.struct_size = sizeof(config);
+            config.enabled = 1;
+            config.op = params.op;
+            config.variant = params.variant;
+            config.transfer = params.transfer;
+            config.bits_per_channel = params.bitsPerChannel;
+            config.bt2020_primaries = params.bt2020Primaries ? 1 : 0;
+            config.dst_channels = dstChannels;
+            config.target_nits = params.targetNits > 1.0f
+                ? params.targetNits : 1.0f;
+            config.source_peak_nits = params.sourcePeakNits > 0.0f
+                ? params.sourcePeakNits : 0.0f;
+            config.exposure = params.exposure;
+
+            IvpHostBuffer buffers[2];
+            if (!FillBuffer(buffers[0], IVP_ROLE_INPUT, src, nullptr, srcBytes,
+                    width, height, IVP_FORMAT_UNKNOWN, srcStride,
+                    params.srcChannels) ||
+                !FillBuffer(buffers[1], IVP_ROLE_OUTPUT, nullptr, dst, dstBytes,
+                    width, height,
+                    dstChannels == 3 ? IVP_FORMAT_RGB8 : IVP_FORMAT_RGBA8,
+                    dstStride, dstChannels))
+            {
+                error = "invalid dimensions";
+                return false;
+            }
+            return InvokeOp(state_, IVP_OP_HDR2SDR, IVP_CONFIG_HDR2SDR, &config,
+                sizeof(config), buffers, 10000, error);
         }
 
         bool ImagePluginClient::FormatConvert(const unsigned char* src,
