@@ -75,7 +75,7 @@ ivplugin-host.exe（沙箱）             plugins/host/ivplugin_host.cpp
   通用桥接：帧解析 → IvpInvokeRequest → 插件 invoke() → RESULT
   ▼  进程内 C ABI（plugin.h）
 imagegl_plugin.dll                   imagegl-plugin 仓库
-  ivPluginGetApiV2 → ImageGL::GlScale / GlRestore / ...
+  ivPluginGetApiV1 → ImageGL::GlScale / GlRestore / ...
   无头 OpenGL 上下文 + Anime4K 着色器
 ```
 
@@ -91,7 +91,7 @@ ImageViewApp/plugins/
 │   └── include/imageplugin/
 │       ├── types.h              # 状态码、角色、格式、opcode、描述符
 │       ├── process.h            # 帧头、消息类型、HELLO/INVOKE/RESULT/CANCEL 布局
-│       ├── plugin.h             # 插件导出表（ABI v2）
+│       ├── plugin.h             # 插件导出表（ABI v1，SDK 1.0.0）
 │       ├── host.h               # 宿主侧 API（ivp_host_*）
 │       └── configs.h            # 定长配置 blob（Scale/Restore/Denoise/...）
 ├── plugin_wire_ext.h            # 本仓库私有的协议扩展位（见下文）
@@ -133,10 +133,10 @@ cmake -S . -B build-x64 -G "Visual Studio 17 2022" -A x64 \
 插件 DLL 只导出一个符号：
 
 ```cpp
-extern "C" IVP_PLUGIN_EXPORT const IvpPluginApi* ivPluginGetApiV2(uint32_t host_abi_version);
+extern "C" IVP_PLUGIN_EXPORT const IvpPluginApi* ivPluginGetApiV1(uint32_t host_abi_version);
 ```
 
-- `IVP_PLUGIN_ABI_VERSION = 2`。宿主低于此版本、返回 NULL、或返回表的 `abi_version` 不匹配都被拒绝。
+- `IVP_PLUGIN_ABI_VERSION = 1`（SDK 1.0.0 三条契约同为 v1）。宿主低于此版本、返回 NULL、或返回表的 `abi_version` 不匹配都被拒绝。
 - `IvpPluginApi`（56 字节）：`info / create / destroy / invoke / cancel / last_error`。
 - 调用语义：`create` 一次，之后每个 INVOKE 转一次 `invoke`；`cancel` 是尽力而为（沙箱在主线程解析帧，调用期间无法真正打断 `invoke`）。
 - 缓冲指针（`IvpBuffer::data`）**只在 `invoke` 调用期间有效**，插件不得保存。
@@ -710,7 +710,7 @@ PowerShell 里设置环境变量用 `$env:IMAGEVIEWER_PLUGIN_ARENA_MB = "-1"`，
 
 ### 换一个插件实现
 
-只要导出一个符合 `plugin.h` 的 `ivPluginGetApiV2`，沙箱与宿主一行不用改。注意：
+只要导出一个符合 `plugin.h` 的 `ivPluginGetApiV1`，沙箱与宿主一行不用改。注意：
 
 - 不要跨边界持有宿主内存；不要抛异常；
 - 所有结构体只追加字段，破坏性修改必须升 `IVP_PLUGIN_ABI_VERSION`；
@@ -724,8 +724,10 @@ PowerShell 里设置环境变量用 `$env:IMAGEVIEWER_PLUGIN_ARENA_MB = "-1"`，
 | 版本 | 位置 | 破坏性变更时 |
 |------|------|--------------|
 | 线协议 `IVP_PROTOCOL_VERSION` | `types.h` | 升版本，HELLO 阶段拒绝 |
-| 插件 ABI `IVP_PLUGIN_ABI_VERSION` | `types.h` | 升版本，`ivPluginGetApiV2` 参数不匹配即返回 NULL |
+| 插件 ABI `IVP_PLUGIN_ABI_VERSION` | `types.h` | 升版本，`ivPluginGetApiV1` 参数不匹配即返回 NULL |
 | 协议扩展位 | `plugins/plugin_wire_ext.h` | 只加位，全部经 HELLO_ACK 协商 |
+
+SDK 发布版本（`project(ImagePluginSdk VERSION)`）为 **1.0.0**：线协议、插件 ABI 与 SDK 自身同为 v1，插件只导出 `ivPluginGetApiV1`。0.x 时代的 in-process 表（`abi.h` / `ivPluginGetApi`）已删除——沙箱从未实现过它，因此不再作为兼容路径对外承诺；导出符号缺失会在加载阶段报具名错误，而不是静默降级。
 
 兼容矩阵：
 

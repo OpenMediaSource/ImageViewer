@@ -233,6 +233,12 @@ namespace
 
     typedef const IvpPluginApi* (*GetApiFn)(uint32_t);
 
+    // The SDK 1.0.0 contract has exactly one entry point. Keep the name in one
+    // place so a future contract rename touches a single line, and so the
+    // "library opened but exports nothing" case can be reported apart from
+    // "library did not load at all".
+    const char* const kPluginEntrySymbol = "ivPluginGetApiV1";
+
     struct Library
     {
 #ifdef _WIN32
@@ -241,6 +247,8 @@ namespace
         void* handle = nullptr;
 #endif
         GetApiFn getApi = nullptr;
+        // True when the library opened but did not export kPluginEntrySymbol.
+        bool symbolMissing = false;
 
         bool Load(const std::string& path)
         {
@@ -249,13 +257,14 @@ namespace
             if (handle == nullptr)
                 return false;
             getApi = reinterpret_cast<GetApiFn>(
-                GetProcAddress(handle, "ivPluginGetApiV2"));
+                GetProcAddress(handle, kPluginEntrySymbol));
 #else
             handle = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
             if (handle == nullptr)
                 return false;
-            getApi = reinterpret_cast<GetApiFn>(dlsym(handle, "ivPluginGetApiV2"));
+            getApi = reinterpret_cast<GetApiFn>(dlsym(handle, kPluginEntrySymbol));
 #endif
+            symbolMissing = getApi == nullptr;
             return getApi != nullptr;
         }
 
@@ -551,8 +560,14 @@ int main(int argc, char** argv)
     Library library;
     if (!library.Load(pluginPath))
     {
-        std::fprintf(stderr, "ivplugin-host: cannot load plugin %s\n",
-            pluginPath.c_str());
+        if (library.symbolMissing)
+            std::fprintf(stderr,
+                "ivplugin-host: %s exports no %s (SDK 1.0.0 contract)\n",
+                pluginPath.c_str(), kPluginEntrySymbol);
+        else
+            std::fprintf(stderr, "ivplugin-host: cannot load plugin %s\n",
+                pluginPath.c_str());
+        library.Unload();
         return 3;
     }
 
