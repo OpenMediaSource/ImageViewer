@@ -189,6 +189,9 @@ namespace Application
         int scaleFactorIndex = 0;   // index into kScaleFactors
         int scaleFormat = 0;        // 0 = same as source
         std::string scaleOutDir;
+        // Anime4K controls for 2x/4x upscales.
+        std::string scalePreset = "hq-a";
+        bool scaleUseGpu = true;
 
         // Per-image native multi-frame split (Operation > Split Frames).
         // Uses the image's current width/height/format; only files with more

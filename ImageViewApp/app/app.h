@@ -19,6 +19,11 @@ namespace Application
     // Forward declarations — full definitions in superres.cpp / restore.cpp
     struct SuperResContext;
     struct RestoreContext;
+    // Forward declarations — full definitions in batch_watermark.cpp /
+    // sdr2hdr.cpp / hdr2sdr.cpp
+    struct BatchWatermarkContext;
+    struct Sdr2HdrContext;
+    struct Hdr2SdrContext;
 
     enum AppStatus
     {
@@ -83,6 +88,7 @@ namespace Application
         BatchContext* batchContext = nullptr;
         BatchScaleContext* batchScaleContext = nullptr;
         BatchRenameContext* batchRenameContext = nullptr;
+        BatchWatermarkContext* batchWatermarkContext = nullptr;
 
         // Image Compare window state (nullptr while closed; see compare.cpp)
         struct CompareContext* compareCtx = nullptr;
@@ -90,6 +96,8 @@ namespace Application
         // Plugin-backed single-image modes (out-of-process GPU plugin).
         SuperResContext* superResContext = nullptr;
         RestoreContext* restoreContext = nullptr;
+        Sdr2HdrContext* sdr2hdrContext = nullptr;
+        Hdr2SdrContext* hdr2sdrContext = nullptr;
 
         // Formats the app may present. supportedFormats == decodable formats
         // (used for input/format selectors); writableFormats == encodable

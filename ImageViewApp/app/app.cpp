@@ -138,6 +138,9 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "compare.h"
 #include "superres.h"
 #include "restore.h"
+#include "batch_watermark.h"
+#include "sdr2hdr.h"
+#include "hdr2sdr.h"
 #include "imageplugin_client.h"
 #include "imageplugin/types.h"
 #include "split.h"
@@ -1003,8 +1006,8 @@ namespace Application
             if (ImGui::BeginMenu(_T("Batch")))
             {
                 IMGUI_APP_MARKER("Menu/Batch");
-                // Batch processing runs on the CPU. Batch watermark depends on
-                // the OpenGL acceleration library and is shown disabled.
+                // Batch processing runs on the CPU except the watermark, which
+                // is an imagegl plugin op and is gated on that capability.
                 bool isFmt = (appCtx->currentMode == MODE_BATCH_FMTTRANS);
                 bool isScale = (appCtx->currentMode == MODE_BATCH_SCALE);
                 bool isRename = (appCtx->currentMode == MODE_BATCH_RENAME);
@@ -1016,8 +1019,12 @@ namespace Application
                     TrySetMode(appCtx, MODE_BATCH_SCALE);
                 if (ImGui::MenuItem(_T("Batch Rename"), "", &isRename))
                     TrySetMode(appCtx, MODE_BATCH_RENAME);
-                ImGui::MenuItem(_T("Batch Watermark (Pro)"), "", &isWatermark,
-                    false);
+                const bool watermarkReady =
+                    Plugins::GetImagePluginClient().Available() &&
+                    Plugins::GetImagePluginClient().HasOp(IVP_OP_WATERMARK);
+                if (ImGui::MenuItem(_T("Batch Watermark (Pro)"), "",
+                        &isWatermark, watermarkReady))
+                    TrySetMode(appCtx, MODE_BATCH_WATERMARK);
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu(_T("Image Accelerate")))
@@ -1029,6 +1036,10 @@ namespace Application
                     plugin.Available() && plugin.HasOp(IVP_OP_SCALE);
                 const bool restoreReady =
                     plugin.Available() && plugin.HasOp(IVP_OP_RESTORE);
+                const bool sdr2hdrReady =
+                    plugin.Available() && plugin.HasOp(IVP_OP_SDR2HDR);
+                const bool hdr2sdrReady =
+                    plugin.Available() && plugin.HasOp(IVP_OP_HDR2SDR);
                 bool isSuperRes = (appCtx->currentMode == MODE_SUPER_RES);
                 if (ImGui::MenuItem(_T("Upscale to 4K"), "", &isSuperRes,
                     scaleReady))
@@ -1037,9 +1048,14 @@ namespace Application
                 if (ImGui::MenuItem(_T("Restore"), "", &isRestore,
                     restoreReady))
                     TrySetMode(appCtx, MODE_RESTORE);
-                // HDR modes are not wired to the plugin yet (M3).
-                ImGui::MenuItem(_T("SDR to HDR"), "", false, false);
-                ImGui::MenuItem(_T("HDR to SDR"), "", false, false);
+                bool isSdr2Hdr = (appCtx->currentMode == MODE_SDR2HDR);
+                if (ImGui::MenuItem(_T("SDR to HDR"), "", &isSdr2Hdr,
+                    sdr2hdrReady))
+                    TrySetMode(appCtx, MODE_SDR2HDR);
+                bool isHdr2Sdr = (appCtx->currentMode == MODE_HDR2SDR);
+                if (ImGui::MenuItem(_T("HDR to SDR"), "", &isHdr2Sdr,
+                    hdr2sdrReady))
+                    TrySetMode(appCtx, MODE_HDR2SDR);
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu(_T("Debug")))
@@ -2100,10 +2116,14 @@ namespace Application
         ImGui::BeginDisabled(running);
 
         static const char* const kAlgoNames[] = {
-            "Average", "Median", "Gaussian"
+            "Average", "Median", "Gaussian",
+            "Bilateral (GPU) - Mean", "Bilateral (GPU) - Median",
+            "Bilateral (GPU) - Mode"
         };
         static const int kAlgoCodes[] = {
-            DENOISE_ALGO_AVERAGE, DENOISE_ALGO_MEDIAN, DENOISE_ALGO_GAUSSIAN
+            DENOISE_ALGO_AVERAGE, DENOISE_ALGO_MEDIAN, DENOISE_ALGO_GAUSSIAN,
+            DENOISE_ALGO_GPU_MEAN, DENOISE_ALGO_GPU_MEDIAN,
+            DENOISE_ALGO_GPU_MODE
         };
         int algoIdx = 0;
         for (int i = 0; i < IM_COUNTOF(kAlgoCodes); ++i)
@@ -2131,6 +2151,17 @@ namespace Application
                 IM_COUNTOF(kAlgoNames)))
             {
                 imgCtx->denoiseAlgorithm = kAlgoCodes[algoIdx];
+            }
+            if (imgCtx->denoiseAlgorithm >= DENOISE_ALGO_GPU_MEAN)
+            {
+                Plugins::ImagePluginClient& denoisePlugin =
+                    Plugins::GetImagePluginClient();
+                if (!denoisePlugin.Available() ||
+                    !denoisePlugin.HasOp(IVP_OP_DENOISE))
+                {
+                    ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.35f, 1.0f), "%s",
+                        _T("GPU denoise unavailable - falls back to Average"));
+                }
             }
 
             ImGui::TableNextRow();
@@ -2562,6 +2593,47 @@ namespace Application
                     factorNames, kScaleFactorCount);
             }
 
+            // Anime4K only replaces bicubic on 2x/4x upscales.
+            {
+                const ScaleFactor& factor =
+                    kScaleFactors[imgCtx->scaleFactorIndex];
+                const bool upscaleFactor = factor.den == 1 &&
+                    (factor.num == 2 || factor.num == 4);
+                Plugins::ImagePluginClient& scalePlugin =
+                    Plugins::GetImagePluginClient();
+                const bool anime4kReady = scalePlugin.Available() &&
+                    scalePlugin.HasOp(IVP_OP_SCALE);
+
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextUnformatted(_T("Preset"));
+                ImGui::TableSetColumnIndex(1);
+                int presetIndex = ScalePresetIndex(imgCtx->scalePreset);
+                ImGui::BeginDisabled(!upscaleFactor);
+                ImGui::SetNextItemWidth(-1.0f);
+                if (ImGui::Combo("##scalePreset", &presetIndex,
+                        kScalePresetNames, kScalePresetCount))
+                {
+                    imgCtx->scalePreset = kScalePresetNames[presetIndex];
+                }
+
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextUnformatted(_T("Use GPU (Anime4K)"));
+                ImGui::TableSetColumnIndex(1);
+                ImGui::Checkbox("##scaleUseGpu", &imgCtx->scaleUseGpu);
+                ImGui::EndDisabled();
+                if (upscaleFactor && !anime4kReady)
+                {
+                    ImGui::PushStyleColor(ImGuiCol_Text,
+                        ImVec4(1.0f, 0.45f, 0.35f, 1.0f));
+                    ImGui::TextUnformatted(_T("Anime4K is not available"));
+                    ImGui::PopStyleColor();
+                }
+            }
+
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
             ImGui::AlignTextToFramePadding();
@@ -2788,6 +2860,8 @@ namespace Application
                 settings.outputPath = outPath;
                 settings.factorNum = activeFactor.num;
                 settings.factorDen = activeFactor.den;
+                settings.preset = imgCtx->scalePreset;
+                settings.useGpu = imgCtx->scaleUseGpu;
 
                 Image::Mat src;
                 if (imgCtx->image.Format() == settings.outputFormat)
@@ -3831,6 +3905,34 @@ namespace Application
                     appContext.supportedFormats, appContext.writableFormats);
             RenderRestoreWindow(appContext.restoreContext);
         }
+        else if (appContext.currentMode == MODE_BATCH_WATERMARK)
+        {
+            // ---- Batch Watermark Mode (plugin WATERMARK op) ----
+            if (!appContext.batchWatermarkContext)
+            {
+                const std::string lastDir =
+                    GetDirectoryFromFilePath(appContext.openPath);
+                appContext.batchWatermarkContext =
+                    CreateBatchWatermarkContext(appContext.supportedFormats,
+                        appContext.writableFormats,
+                        IsDirectoryPath(lastDir) ? lastDir : std::string());
+            }
+            RenderBatchWatermarkWindow(appContext.batchWatermarkContext);
+        }
+        else if (appContext.currentMode == MODE_SDR2HDR)
+        {
+            if (!appContext.sdr2hdrContext)
+                appContext.sdr2hdrContext = CreateSdr2HdrContext(
+                    appContext.supportedFormats, appContext.writableFormats);
+            RenderSdr2HdrWindow(appContext.sdr2hdrContext);
+        }
+        else if (appContext.currentMode == MODE_HDR2SDR)
+        {
+            if (!appContext.hdr2sdrContext)
+                appContext.hdr2sdrContext = CreateHdr2SdrContext(
+                    appContext.supportedFormats, appContext.writableFormats);
+            RenderHdr2SdrWindow(appContext.hdr2sdrContext);
+        }
         else if(appContext.currentMode == MODE_COMPARE)
         {
             OpenCompareWindow(&appContext);
@@ -3914,8 +4016,11 @@ namespace Application
         DestroyBatchContext(appContext.batchContext);
         DestroyBatchScaleContext(appContext.batchScaleContext);
         DestroyBatchRenameContext(appContext.batchRenameContext);
+        DestroyBatchWatermarkContext(appContext.batchWatermarkContext);
         DestroySuperResContext(appContext.superResContext);
         DestroyRestoreContext(appContext.restoreContext);
+        DestroySdr2HdrContext(appContext.sdr2hdrContext);
+        DestroyHdr2SdrContext(appContext.hdr2sdrContext);
         Plugins::GetImagePluginClient().Shutdown();
     }
 }; //namespace
