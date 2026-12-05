@@ -1,16 +1,18 @@
 // Single-image SDR to HDR10 (PQ10) worker.
 //
-// Reads the source image, converts it to RGBA, runs the public
-// ImageGL::GlSdr2Hdr pipeline, and writes a 10-bit HDR10 AVIF. There is no CPU
-// fallback: a missing OpenGL 3.3 environment or AV1 encoder surfaces as a
-// normal failure.
+// Reads the source image, converts it to RGBA, runs the GPU SDR->HDR pass in
+// the imagegl plugin sandbox, and writes a 10-bit HDR10 AVIF. There is no CPU
+// fallback: a missing plugin, an invalid license or a missing AV1 encoder
+// surfaces as a normal failure.
 
 #include "sdr2hdr_job.h"
 
+#include "image_job.h"
 #include "i18n.h"
 #include "job_utils.h"
 
-#include "glsdr2hdr.h"
+#include "imageplugin_client.h"
+
 #include "imagedefines.h"
 #include "imageheif.h"
 #include "imageformat.h"
@@ -95,9 +97,12 @@ namespace Application
         }
 
         SetPhase("Converting to RGBA...");
-        Image::Mat rgba = ConvertImageMat(src, Format::IMAGE_FORMAT_RGBA,
-            errorCode, errorMessage);
-        if (rgba.Empty())
+        // Arena-backed when possible: the plugin then reads the RGBA pixels
+        // where ConvertImageMatInto already wrote them.
+        Image::Mat rgba = AllocatePluginTarget(srcW, srcH);
+        if (rgba.Empty() ||
+            !ConvertImageMatInto(src, rgba, Format::IMAGE_FORMAT_RGBA,
+                errorCode, errorMessage))
         {
             Finish(JOB_STATUS_FAILED, std::string(),
                 errorMessage.empty()
@@ -115,35 +120,21 @@ namespace Application
         }
 
         SetPhase("Converting to HDR...");
-        ImageGL::GlSdr2HdrConfig config = {};
-        config.struct_size = static_cast<int>(sizeof(config));
-        config.enabled = 1;
-        config.sdr_white_nits = settings.sdrWhiteNits;
-        config.diffuse_white_nits = settings.diffuseWhiteNits;
-        config.peak_nits = settings.peakNits;
-        config.highlight_knee = settings.highlightKnee;
-        config.highlight_gamma = settings.highlightGamma;
-        if (ImageGL::GlSdr2HdrConfigure(&config) != 0)
+        Plugins::ImagePluginClient& client = Plugins::GetImagePluginClient();
+        if (!client.Initialize() || !client.HasOp(IVP_OP_SDR2HDR))
         {
-            const char* lastError = ImageGL::GlSdr2HdrLastError();
+            const std::string& lastError = client.LastError();
             Finish(JOB_STATUS_FAILED, std::string(),
-                lastError != nullptr && *lastError != '\0'
-                    ? lastError : _T("HDR conversion is not available"),
-                srcW, srcH, 0, 0, 0, 0, false, settings.peakNits);
-            return;
-        }
-        if (!ImageGL::GlSdr2HdrIsAvailable())
-        {
-            const char* lastError = ImageGL::GlSdr2HdrLastError();
-            Finish(JOB_STATUS_FAILED, std::string(),
-                lastError != nullptr && *lastError != '\0'
-                    ? lastError : _T("HDR conversion is not available"),
+                lastError.empty()
+                    ? _T("HDR conversion is not available") : lastError,
                 srcW, srcH, 0, 0, 0, 0, false, settings.peakNits);
             return;
         }
 
-        const size_t outSize =
-            ImageGL::GlSdr2HdrConvertOutputSize(srcW, srcH);
+        // Packed RGB10: 3 x uint16 per pixel. The plugin writes straight into
+        // this buffer, so keep it arena-backed when the sandbox exposes one.
+        const size_t outSize = static_cast<size_t>(srcW) *
+            static_cast<size_t>(srcH) * 6u;
         if (outSize == 0)
         {
             Finish(JOB_STATUS_FAILED, std::string(),
@@ -151,22 +142,42 @@ namespace Application
                 0, 0, false, settings.peakNits);
             return;
         }
-        std::vector<unsigned char> rgb10(outSize);
-        if (ImageGL::GlSdr2HdrConvert(rgba.Data(), Format::IMAGE_FORMAT_RGBA,
-            srcW, srcH, rgb10.data()) != 0)
+        std::vector<unsigned char> fallback;
+        unsigned char* arena = client.AllocateArena(outSize);
+        unsigned char* rgb10 = arena;
+        if (rgb10 == nullptr)
         {
-            const char* lastError = ImageGL::GlSdr2HdrLastError();
+            fallback.resize(outSize);
+            rgb10 = fallback.data();
+        }
+
+        Plugins::Sdr2HdrParams params;
+        params.sdrWhiteNits = settings.sdrWhiteNits;
+        params.diffuseWhiteNits = settings.diffuseWhiteNits;
+        params.peakNits = settings.peakNits;
+        params.highlightKnee = settings.highlightKnee;
+        params.highlightGamma = settings.highlightGamma;
+
+        std::string pluginError;
+        const bool converted = client.Sdr2Hdr(rgba.Data(), srcW, srcH, rgb10,
+            outSize, params, pluginError);
+        if (!converted)
+        {
+            if (arena != nullptr)
+                client.ReleaseArena(arena);
             Finish(JOB_STATUS_FAILED, std::string(),
-                lastError != nullptr && *lastError != '\0'
-                    ? lastError : _T("HDR conversion failed"),
+                pluginError.empty()
+                    ? _T("HDR conversion failed") : pluginError,
                 srcW, srcH, 0, 0, 0, 0, false, settings.peakNits);
-            LOGE("sdr2hdr: GlSdr2HdrConvert failed for %s (%s)",
-                inPath.c_str(), ImageGL::GlSdr2HdrLastError());
+            LOGE("sdr2hdr: plugin convert failed for %s (%s)",
+                inPath.c_str(), pluginError.c_str());
             return;
         }
 
         if (Cancelled())
         {
+            if (arena != nullptr)
+                client.ReleaseArena(arena);
             Finish(JOB_STATUS_CANCELLED, std::string(),
                 _T("Cancelled"), srcW, srcH, 0, 0, 0, 0, false,
                 settings.peakNits);
@@ -187,7 +198,9 @@ namespace Application
         options.min_nits = 0.005;
 
         const int writeResult = HeifWriteHdrAvif(outPath.c_str(),
-            srcW, srcH, rgb10.data(), &options);
+            srcW, srcH, rgb10, &options);
+        if (arena != nullptr)
+            client.ReleaseArena(arena);
         if (writeResult != IMAGE_ERROR_OK)
         {
             const char* lastError = HeifHdrLastError();

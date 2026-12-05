@@ -6,7 +6,7 @@
 #include "file_dialog_utils.h"
 #include "i18n.h"
 
-#include "glhdr2sdr.h"
+#include "imageplugin_client.h"
 #include "imageformat.h"
 #include "image.h"
 
@@ -76,7 +76,9 @@ namespace Application
                 ctx->writableFormats.push_back(writableFormats[i]);
         }
 
-        ctx->toneMapAvailable = ImageGL::GlHdr2SdrIsAvailable();
+        Plugins::ImagePluginClient& client = Plugins::GetImagePluginClient();
+        ctx->toneMapAvailable =
+            client.Initialize() && client.HasOp(IVP_OP_HDR2SDR);
         ctx->outputAvailable = !ctx->writableFormats.empty();
 
         if (ctx->outputAvailable)
@@ -96,7 +98,6 @@ namespace Application
             return;
         ctx->job.Cancel();
         ctx->job.Join();
-        ImageGL::GlHdr2SdrResetConfig();
         delete ctx;
         ctx = nullptr;
     }

@@ -4,14 +4,12 @@
 #include "i18n.h"
 #include "job_utils.h"
 
-#include "glhdr2sdr.h"
+#include "imageplugin_client.h"
 #include "imagehdr.h"
 #include "imagedefines.h"
 #include "log.h"
 
-#include <cstring>
 #include <utility>
-#include <vector>
 
 namespace Application
 {
@@ -92,82 +90,74 @@ namespace Application
         }
 
         SetPhase("Converting to SDR...");
-        ImageGL::GlHdr2SdrConfig config = {};
-        config.struct_size = static_cast<int>(sizeof(config));
-        config.enabled = 1;
-        config.op = static_cast<ImageGL::GlHdr2SdrOperator>(
-            settings.tonemapOperator >= 0 && settings.tonemapOperator <= 2
-                ? settings.tonemapOperator : 0);
-        config.target_nits = settings.targetNits;
-        if (config.target_nits < 1.0f)
-            config.target_nits = 1.0f;
-        if (config.target_nits > 10000.0f)
-            config.target_nits = 10000.0f;
-        config.source_peak_nits = settings.sourcePeakNits;
-        if (config.source_peak_nits < 0.0f)
-            config.source_peak_nits = 0.0f;
-        if (config.source_peak_nits == 0.0f && source.sourcePeakNits > 0.0f)
-            config.source_peak_nits = source.sourcePeakNits;
-        config.exposure = settings.exposure;
-
-        if (ImageGL::GlHdr2SdrConfigure(&config) != 0)
+        Plugins::ImagePluginClient& client = Plugins::GetImagePluginClient();
+        if (!client.Initialize() || !client.HasOp(IVP_OP_HDR2SDR))
         {
-            const char* lastError = ImageGL::GlHdr2SdrLastError();
+            const std::string& lastError = client.LastError();
             Finish(JOB_STATUS_FAILED, std::string(),
-                lastError != nullptr && *lastError != '\0'
-                    ? lastError : _T("HDR to SDR conversion is not available"),
-                srcW, srcH, 0, 0, srcFormat, 0, false, 0.0f);
-            return;
-        }
-        if (!ImageGL::GlHdr2SdrIsAvailable())
-        {
-            const char* lastError = ImageGL::GlHdr2SdrLastError();
-            Finish(JOB_STATUS_FAILED, std::string(),
-                lastError != nullptr && *lastError != '\0'
-                    ? lastError : _T("HDR to SDR conversion is not available"),
+                lastError.empty()
+                    ? _T("HDR to SDR conversion is not available") : lastError,
                 srcW, srcH, 0, 0, srcFormat, 0, false, 0.0f);
             return;
         }
 
-        const size_t outSize =
-            ImageGL::GlHdr2SdrOutputSize(srcW, srcH, 4);
-        if (outSize == 0)
+        Plugins::Hdr2SdrParams params;
+        params.op = settings.tonemapOperator >= 0 &&
+            settings.tonemapOperator <= 2 ? settings.tonemapOperator
+                : IVP_HDR2SDR_OP_BT2390;
+        params.variant = source.IsLinear()
+            ? IVP_HDR2SDR_VARIANT_RADIANCE : IVP_HDR2SDR_VARIANT_UINT16;
+        params.transfer = source.transfer == ImageHdr::TRANSFER_HLG
+            ? IVP_HDR2SDR_TRANSFER_HLG : IVP_HDR2SDR_TRANSFER_PQ;
+        params.bitsPerChannel = source.bitsPerChannel;
+        params.bt2020Primaries = source.bt2020Primaries;
+        params.dstChannels = 4;
+        params.targetNits = settings.targetNits;
+        if (params.targetNits < 1.0f)
+            params.targetNits = 1.0f;
+        if (params.targetNits > 10000.0f)
+            params.targetNits = 10000.0f;
+        params.sourcePeakNits = settings.sourcePeakNits;
+        if (params.sourcePeakNits < 0.0f)
+            params.sourcePeakNits = 0.0f;
+        if (params.sourcePeakNits == 0.0f && source.sourcePeakNits > 0.0f)
+            params.sourcePeakNits = source.sourcePeakNits;
+        params.exposure = settings.exposure;
+        params.srcChannels = source.channels;
+        // The Radiance entry point has no stride argument, so its samples must
+        // stay compact; ReadHdr2SdrSource already produces compact planes.
+        params.srcStride = source.IsLinear() ? 0 : source.stride;
+
+        const void* samples = source.IsLinear()
+            ? static_cast<const void*>(source.samplesFloat.data())
+            : static_cast<const void*>(source.samples16.data());
+        const size_t sampleBytes = source.IsLinear()
+            ? source.samplesFloat.size() * sizeof(float)
+            : source.samples16.size() * sizeof(uint16_t);
+
+        // RGBA target, arena-backed when the sandbox exposes one: the plugin
+        // writes the tone-mapped pixels in place and no copy follows.
+        Image::Mat output = AllocatePluginTarget(srcW, srcH);
+        if (output.Empty())
         {
             Finish(JOB_STATUS_FAILED, std::string(),
                 _T("Failed to allocate target image"), srcW, srcH, 0, 0,
                 srcFormat, 0, false, 0.0f);
             return;
         }
+        const size_t outSize = static_cast<size_t>(srcW) *
+            static_cast<size_t>(srcH) * 4u;
 
-        std::vector<unsigned char> sdr(outSize);
-        int toneResult = 0;
-        if (source.IsLinear())
+        std::string pluginError;
+        if (!client.Hdr2Sdr(samples, sampleBytes, srcW, srcH, params,
+                output.Data(), outSize, pluginError))
         {
-            toneResult = ImageGL::GlToneMapRadiance2Sdr(
-                source.samplesFloat.data(), srcW, srcH,
-                source.channels, sdr.data(), 4);
-        }
-        else
-        {
-            const ImageGL::GlHdr2SdrTransfer transfer =
-                source.transfer == ImageHdr::TRANSFER_HLG
-                    ? ImageGL::GL_HDR2SDR_TRANSFER_HLG
-                    : ImageGL::GL_HDR2SDR_TRANSFER_PQ;
-            toneResult = ImageGL::GlToneMapHdr2Sdr(
-                source.samples16.data(), srcW, srcH, source.channels,
-                source.stride, source.bitsPerChannel,
-                source.bt2020Primaries, transfer, sdr.data(), 4);
-        }
-
-        if (toneResult != 0)
-        {
-            const char* lastError = ImageGL::GlHdr2SdrLastError();
             Finish(JOB_STATUS_FAILED, std::string(),
-                lastError != nullptr && *lastError != '\0'
-                    ? lastError : _T("HDR to SDR conversion failed"),
+                pluginError.empty()
+                    ? _T("HDR to SDR conversion failed") : pluginError,
                 srcW, srcH, 0, 0, srcFormat, 0, false, 0.0f);
-            LOGE("hdr2sdr: tone mapping failed for %s (%s)",
-                inPath.c_str(), ImageGL::GlHdr2SdrLastError());
+            LOGE("hdr2sdr: plugin tone map failed for %s (%s)",
+                inPath.c_str(), pluginError.c_str());
             return;
         }
 
@@ -183,18 +173,6 @@ namespace Application
         const std::string outPath = BuildHdr2SdrOutputPath(inPath,
             settings.outputDir, settings.outputFormat);
 
-        Image::Mat output(srcW, srcH,
-            static_cast<Format::ImgFormat>(Format::IMAGE_FORMAT_RGBA));
-        if (output.Empty() ||
-            static_cast<size_t>(output.Total()) * output.ElemSize() < outSize)
-        {
-            Finish(JOB_STATUS_FAILED, outPath,
-                _T("Failed to allocate target image"), srcW, srcH, 0, 0,
-                srcFormat, 0, false, 0.0f);
-            return;
-        }
-        std::memcpy(output.Data(), sdr.data(), outSize);
-
         int errorCode = IMAGE_ERROR_OK;
         std::string errorMessage;
         if (!WriteImageFile(outPath, output, settings.outputFormat,
@@ -204,7 +182,7 @@ namespace Application
                 errorMessage.empty()
                     ? _T("Failed to write output image") : errorMessage,
                 srcW, srcH, srcW, srcH, srcFormat, settings.outputFormat,
-                false, config.source_peak_nits);
+                false, params.sourcePeakNits);
             LOGE("hdr2sdr: write failed %s (%d %s)", outPath.c_str(),
                 errorCode, errorMessage.c_str());
             return;
@@ -212,9 +190,9 @@ namespace Application
 
         Finish(JOB_STATUS_SUCCESS, outPath, std::string(),
             srcW, srcH, srcW, srcH, srcFormat, settings.outputFormat,
-            false, config.source_peak_nits);
+            false, params.sourcePeakNits);
         LOGI("hdr2sdr: %s %dx%d peak %.0f nits", outPath.c_str(),
-            srcW, srcH, config.source_peak_nits);
+            srcW, srcH, params.sourcePeakNits);
     }
 
 } // namespace Application

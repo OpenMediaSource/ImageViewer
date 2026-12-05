@@ -1,7 +1,7 @@
 // SDR to HDR10 mode - ImGui panel only.
 //
-// The worker lives in sdr2hdr_job.cpp (ImageGL::GlSdr2Hdr + HeifWriteHdrAvif); this
-// file never touches the image pipeline directly.
+// The worker lives in sdr2hdr_job.cpp (imagegl plugin SDR2HDR + HeifWriteHdrAvif);
+// this file never touches the image pipeline directly.
 
 #include "sdr2hdr.h"
 
@@ -11,7 +11,7 @@
 #include "file_dialog_utils.h"
 #include "i18n.h"
 
-#include "glsdr2hdr.h"
+#include "imageplugin_client.h"
 #include "imageformat.h"
 #include "imageheif.h"
 
@@ -63,7 +63,9 @@ namespace Application
         Sdr2HdrContext* ctx = new Sdr2HdrContext();
         ctx->supportedFormats = supportedFormats;
         ctx->writableFormats = writableFormats;
-        ctx->hdrAvailable = ImageGL::GlSdr2HdrIsAvailable();
+        Plugins::ImagePluginClient& client = Plugins::GetImagePluginClient();
+        ctx->hdrAvailable =
+            client.Initialize() && client.HasOp(IVP_OP_SDR2HDR);
         ctx->avifAvailable = HeifHdrWriteSupported();
         return ctx;
     }
@@ -74,9 +76,6 @@ namespace Application
             return;
         ctx->job.Cancel();
         ctx->job.Join();
-        // Restore the global HDR configuration so other GPU paths keep
-        // their default (disabled) state.
-        ImageGL::GlSdr2HdrResetConfig();
         delete ctx;
         ctx = nullptr;
     }
