@@ -11,13 +11,10 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Super resolution, restore, batch watermark and SDR<->HDR all run through the
+# out-of-process GPU plugin now. The sources stay in app/ so the ImGui panels
+# and the job classes keep living next to the modes they serve.
 FILE(GLOB SRC_FILE CONFIGURE_DEPENDS "app/*.cpp")
-
-# Super resolution and restore are re-enabled through the out-of-process GPU
-# plugin. SDR<->HDR and batch watermark remain disabled for now (M3) and stay
-# on disk but out of the build.
-list(FILTER SRC_FILE EXCLUDE REGEX "/(sdr2hdr|hdr2sdr)(_job)?\\.cpp$")
-list(FILTER SRC_FILE EXCLUDE REGEX "/(batch_watermark|watermark_job)\\.cpp$")
 
 set(ImageViewLibDir ${CMAKE_CURRENT_SOURCE_DIR}/../ImageViewLib)
 set(ImGuiLibDir ${CMAKE_CURRENT_SOURCE_DIR}/imgui)
