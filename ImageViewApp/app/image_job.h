@@ -201,6 +201,11 @@ namespace Application
         int factorNum = 2;
         int factorDen = 1;
         int interpolation = SCALE_INTERPOLATION_BICUBIC;
+        // 2x/4x upscales prefer the plugin's Anime4K scale op; downscales and
+        // an unavailable plugin stay on the CPU (ImageProcess::ScaleImage).
+        bool useGpu = true;
+        std::string preset = "hq-a";
+        int maxTextureMb = 0;
     };
 
     struct BatchScaleJob

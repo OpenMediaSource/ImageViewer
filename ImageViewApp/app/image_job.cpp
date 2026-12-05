@@ -1054,37 +1054,90 @@ namespace Application
         }
 
         Image::Mat output;
-        if (yuvInput)
+        bool gpuScaled = false;
+        // 2x/4x upscales prefer Anime4K; the CPU bicubic path below stays as
+        // the fallback (and as the only path for 1/2x and 1/4x, which the
+        // plugin does not implement).
+        const bool upscale = settings.factorDen == 1 &&
+            (settings.factorNum == 2 || settings.factorNum == 4);
+        Plugins::ImagePluginClient& client = Plugins::GetImagePluginClient();
+        if (settings.useGpu && upscale && client.Available() &&
+            client.HasOp(IVP_OP_SCALE))
         {
             Image::Mat rgba = ConvertImageMatAuto(src,
                 Format::IMAGE_FORMAT_RGBA, errorCode, readError);
-            if (rgba.Empty())
+            if (!rgba.Empty() && rgba.IsContinuous())
             {
-                errorMessage = readError.empty()
-                    ? _T("Failed to convert source image") : readError;
-                return false;
-            }
-
-            Image::Mat scaledRgba;
-            if (!ScaleMat(rgba, dstWidth, dstHeight,
-                settings.interpolation, scaledRgba, errorMessage))
-            {
-                return false;
-            }
-
-            output = ConvertImageMatAuto(scaledRgba, src.Format(),
-                errorCode, readError);
-            if (output.Empty())
-            {
-                errorMessage = readError.empty()
-                    ? _T("Failed to convert scaled image") : readError;
-                return false;
+                Image::Mat dst = AllocatePluginTarget(dstWidth, dstHeight);
+                if (!dst.Empty())
+                {
+                    Plugins::ScaleParams params;
+                    params.preset = settings.preset;
+                    params.allowApproximate = true;
+                    params.maxTextureMb = settings.maxTextureMb;
+                    std::string pluginError;
+                    if (client.Scale(rgba.Data(), rgba.Cols(), rgba.Rows(),
+                            dst.Data(), dstWidth, dstHeight, params,
+                            pluginError))
+                    {
+                        // The batch writes back in the input layout, so undo
+                        // the RGBA round trip before the file is encoded.
+                        Image::Mat back = ConvertImageMatAuto(dst, src.Format(),
+                            errorCode, readError);
+                        if (!back.Empty())
+                        {
+                            output = back;
+                            gpuScaled = true;
+                        }
+                        else
+                        {
+                            LOGW("batch scale: output conversion failed (%s)\n",
+                                readError.c_str());
+                        }
+                    }
+                    else
+                    {
+                        LOGW("batch scale: plugin failed (%s), using cpu\n",
+                            pluginError.c_str());
+                    }
+                }
             }
         }
-        else if (!ScaleMat(src, dstWidth, dstHeight,
-            settings.interpolation, output, errorMessage))
+
+        if (!gpuScaled)
         {
-            return false;
+            if (yuvInput)
+            {
+                Image::Mat rgba = ConvertImageMatAuto(src,
+                    Format::IMAGE_FORMAT_RGBA, errorCode, readError);
+                if (rgba.Empty())
+                {
+                    errorMessage = readError.empty()
+                        ? _T("Failed to convert source image") : readError;
+                    return false;
+                }
+
+                Image::Mat scaledRgba;
+                if (!ScaleMat(rgba, dstWidth, dstHeight,
+                    settings.interpolation, scaledRgba, errorMessage))
+                {
+                    return false;
+                }
+
+                output = ConvertImageMatAuto(scaledRgba, src.Format(),
+                    errorCode, readError);
+                if (output.Empty())
+                {
+                    errorMessage = readError.empty()
+                        ? _T("Failed to convert scaled image") : readError;
+                    return false;
+                }
+            }
+            else if (!ScaleMat(src, dstWidth, dstHeight,
+                settings.interpolation, output, errorMessage))
+            {
+                return false;
+            }
         }
 
         if (!WriteImageFile(item.outFile, output,

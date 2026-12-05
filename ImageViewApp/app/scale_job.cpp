@@ -6,6 +6,8 @@
 #include "i18n.h"
 #include "job_utils.h"
 
+#include "imageplugin_client.h"
+
 #include "imagedefines.h"
 #include "imageformat.h"
 #include "log.h"
@@ -118,9 +120,12 @@ namespace Application
         SetPhase("Converting to RGBA...", 20);
         int errorCode = IMAGE_ERROR_OK;
         std::string errorMessage;
-        Image::Mat rgba = ConvertImageMat(src, Format::IMAGE_FORMAT_RGBA,
-            errorCode, errorMessage);
-        if (rgba.Empty())
+        // Arena-backed when possible: the plugin reads the RGBA pixels where
+        // they already are instead of through the pipe.
+        Image::Mat rgba = AllocatePluginTarget(srcW, srcH);
+        if (rgba.Empty() ||
+            !ConvertImageMatInto(src, rgba, Format::IMAGE_FORMAT_RGBA,
+                errorCode, errorMessage))
         {
             Finish(JOB_STATUS_FAILED, outPath,
                 errorMessage.empty()
@@ -148,15 +153,52 @@ namespace Application
             return;
         }
 
-        // Public API only: Image::ImScale performs CPU bicubic scaling.
+        // 2x/4x upscales prefer Anime4K; everything else (downscales, an
+        // unavailable plugin, a failed invoke) uses CPU bicubic.
         SetPhase("Scaling...", 45);
-        Image::Mat output(dstW, dstH,
-            static_cast<Format::ImgFormat>(Format::IMAGE_FORMAT_RGBA));
-        if (output.Empty()
-            || Image::ImScale(srcW, srcH, rgba.Data(), dstW, dstH,
-                Format::IMAGE_FORMAT_RGBA, output.Data()) != 0)
+        Image::Mat output;
+        bool usedAnime4K = false;
+        const bool gpuCandidate = settings.useGpu && settings.factorDen == 1 &&
+            (settings.factorNum == 2 || settings.factorNum == 4);
+        if (gpuCandidate)
         {
-            output = Image::Mat();
+            Plugins::ImagePluginClient& client =
+                Plugins::GetImagePluginClient();
+            if (client.Available() && client.HasOp(IVP_OP_SCALE))
+            {
+                Image::Mat dst = AllocatePluginTarget(dstW, dstH);
+                if (!dst.Empty())
+                {
+                    Plugins::ScaleParams params;
+                    params.preset = settings.preset;
+                    params.allowApproximate = true;
+                    params.maxTextureMb = settings.maxTextureMb;
+                    std::string pluginError;
+                    if (client.Scale(rgba.Data(), srcW, srcH, dst.Data(),
+                            dstW, dstH, params, pluginError))
+                    {
+                        output = dst;
+                        usedAnime4K = true;
+                    }
+                    else
+                    {
+                        LOGW("scale: plugin failed (%s), using cpu bicubic\n",
+                            pluginError.c_str());
+                    }
+                }
+            }
+        }
+
+        if (output.Empty())
+        {
+            output = Image::Mat(dstW, dstH,
+                static_cast<Format::ImgFormat>(Format::IMAGE_FORMAT_RGBA));
+            if (output.Empty()
+                || Image::ImScale(srcW, srcH, rgba.Data(), dstW, dstH,
+                    Format::IMAGE_FORMAT_RGBA, output.Data()) != 0)
+            {
+                output = Image::Mat();
+            }
         }
         if (output.Empty())
         {
@@ -215,7 +257,7 @@ namespace Application
         }
 
         Finish(JOB_STATUS_SUCCESS, outPath, std::string(),
-            srcW, srcH, dstW, dstH, srcFormat, outFormat);
+            srcW, srcH, dstW, dstH, srcFormat, outFormat, usedAnime4K);
         LOGI("scale: %s %dx%d x%d/%d -> %s",
             settings.inputPath.c_str(), srcW, srcH, settings.factorNum,
             settings.factorDen, outPath.c_str());

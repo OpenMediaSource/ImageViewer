@@ -11,6 +11,7 @@
 #include "file_dialog_utils.h"
 #include "i18n.h"
 
+#include "imageplugin_client.h"
 #include "imageformat.h"
 #include "scale_job.h"
 
@@ -273,6 +274,35 @@ namespace Application
         ImGui::Combo("##batchScaleInterpolation", &job.settings.interpolation,
             interpolationItems, IM_COUNTOF(interpolationItems));
         ImGui::PopItemWidth();
+
+        // Anime4K only replaces bicubic on 2x/4x upscales; the checkbox and the
+        // preset are therefore disabled for the downscale factors and when the
+        // plugin is not usable.
+        const bool upscaleFactor = job.settings.factorDen == 1 &&
+            (job.settings.factorNum == 2 || job.settings.factorNum == 4);
+        Plugins::ImagePluginClient& scalePlugin =
+            Plugins::GetImagePluginClient();
+        const bool anime4kReady = scalePlugin.Available() &&
+            scalePlugin.HasOp(IVP_OP_SCALE);
+        ImGui::SameLine();
+        ImGui::BeginDisabled(!upscaleFactor);
+        ImGui::Checkbox(_T("Use GPU (Anime4K)"), &job.settings.useGpu);
+        ImGui::SameLine();
+        int presetIndex = ScalePresetIndex(job.settings.preset);
+        ImGui::PushItemWidth(110);
+        if (ImGui::Combo("##batchScalePreset", &presetIndex,
+            kScalePresetNames, kScalePresetCount))
+        {
+            job.settings.preset = kScalePresetNames[presetIndex];
+        }
+        ImGui::PopItemWidth();
+        ImGui::EndDisabled();
+        if (upscaleFactor && !anime4kReady)
+        {
+            ImGui::SameLine();
+            ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.35f, 1.0f), "%s",
+                _T("Anime4K is not available"));
+        }
 
         // ---- Output settings ----
         ImGui::SeparatorText(_T("Dst Settings"));
