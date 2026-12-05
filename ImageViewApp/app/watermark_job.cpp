@@ -4,7 +4,7 @@
 #include "i18n.h"
 #include "job_utils.h"
 
-#include "glwatermark.h"
+#include "imageplugin_client.h"
 
 #include "imagedefines.h"
 #include "imageformat.h"
@@ -253,32 +253,15 @@ namespace Application
         }
         progress.Reset(static_cast<int>(items.size()));
 
-        ImageGL::GlWatermarkConfig config = {};
-        config.struct_size = static_cast<int>(sizeof(config));
-        config.enabled = 1;
-        config.text = settings.text.c_str();
-        config.font_pixel_height = settings.fontPixelHeight;
-        config.color[0] = settings.color[0];
-        config.color[1] = settings.color[1];
-        config.color[2] = settings.color[2];
-        config.opacity = settings.opacity;
-        config.center_x = settings.centerX;
-        config.center_y = settings.centerY;
-        config.height = settings.height;
-        config.rotation_degrees = settings.rotationDegrees;
-        config.tile = settings.tile;
-        config.tile_spacing = settings.tileSpacing;
-        config.backend = ImageGL::GL_GPU_BACKEND_AUTO;
-        config.max_texture_mb = settings.maxTextureMb;
-        config.debug_log = settings.debugLog;
-        if (ImageGL::GlWatermarkConfigure(&config) != 0)
+        // The watermark itself runs in the plugin sandbox. Availability is the
+        // capability bit, not a license check: an unlicensed plugin still
+        // advertises WATERMARK and fails per invoke with the license reason,
+        // which is what the file rows below report.
+        Plugins::ImagePluginClient& client = Plugins::GetImagePluginClient();
+        if (!client.Initialize() || !client.HasOp(IVP_OP_WATERMARK))
         {
-            jobError = ImageGL::GlWatermarkLastError();
-            return;
-        }
-        if (!ImageGL::GlWatermarkIsAvailable())
-        {
-            jobError = ImageGL::GlWatermarkLastError();
+            jobError = client.LastError().empty()
+                ? _T("Watermark is not available") : client.LastError();
             return;
         }
 
@@ -377,21 +360,39 @@ namespace Application
             Image::Mat dst;
             if (errorMessage.empty())
             {
-                dst = Image::Mat(rgba.Cols(), rgba.Rows(),
-                    static_cast<Format::ImgFormat>(
-                        Format::IMAGE_FORMAT_RGBA));
+                // Arena-backed when possible: the sandbox writes the result
+                // straight into the memory the Mat hands to the encoder.
+                dst = AllocatePluginTarget(rgba.Cols(), rgba.Rows());
                 if (dst.Empty())
                 {
                     errorMessage = _T("Failed to allocate target image");
                 }
             }
-            if (errorMessage.empty() &&
-                ImageGL::GlWatermark(rgba.Data(), rgba.Cols(), rgba.Rows(),
-                    dst.Data()) != 0)
+            if (errorMessage.empty())
             {
-                const char* lastError = ImageGL::GlWatermarkLastError();
-                errorMessage = lastError != nullptr && *lastError != '\0'
-                    ? lastError : _T("Watermark failed");
+                Plugins::WatermarkParams params;
+                params.text = settings.text;
+                params.fontPixelHeight = settings.fontPixelHeight;
+                params.color[0] = settings.color[0];
+                params.color[1] = settings.color[1];
+                params.color[2] = settings.color[2];
+                params.opacity = settings.opacity;
+                params.centerX = settings.centerX;
+                params.centerY = settings.centerY;
+                params.height = settings.height;
+                params.rotationDegrees = settings.rotationDegrees;
+                params.tile = settings.tile != 0;
+                params.tileSpacing = settings.tileSpacing;
+                params.maxTextureMb = settings.maxTextureMb;
+
+                std::string pluginError;
+                if (!Plugins::GetImagePluginClient().Watermark(
+                        rgba.Data(), rgba.Cols(), rgba.Rows(), dst.Data(),
+                        params, pluginError))
+                {
+                    errorMessage = pluginError.empty()
+                        ? _T("Watermark failed") : pluginError;
+                }
             }
             if (errorMessage.empty() &&
                 !WriteImageFile(outPath, dst, outFormat, errorCode, readError))

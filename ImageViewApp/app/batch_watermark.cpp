@@ -6,7 +6,7 @@
 #include "file_dialog_utils.h"
 #include "i18n.h"
 
-#include "glwatermark.h"
+#include "imageplugin_client.h"
 #include "imageformat.h"
 
 #include "imGuiFileDialog/ImGuiFileDialog.h"
@@ -53,13 +53,13 @@ namespace Application
         strncpy(batchCtx->textBuf, batchCtx->job.settings.text.c_str(),
             sizeof(batchCtx->textBuf) - 1);
 
-        batchCtx->watermarkAvailable = ImageGL::GlWatermarkIsAvailable();
+        Plugins::ImagePluginClient& client = Plugins::GetImagePluginClient();
+        batchCtx->watermarkAvailable =
+            client.Initialize() && client.HasOp(IVP_OP_WATERMARK);
         if (!batchCtx->watermarkAvailable)
         {
-            const char* lastError = ImageGL::GlWatermarkLastError();
-            batchCtx->availabilityMessage =
-                lastError != nullptr && *lastError != '\0'
-                    ? lastError : _T("Watermark is not available");
+            batchCtx->availabilityMessage = client.LastError().empty()
+                ? _T("Watermark is not available") : client.LastError();
         }
         return batchCtx;
     }
@@ -70,7 +70,6 @@ namespace Application
             return;
         batchCtx->job.Cancel();
         batchCtx->job.Join();
-        ImageGL::GlWatermarkResetConfig();
         delete batchCtx;
         batchCtx = nullptr;
     }
