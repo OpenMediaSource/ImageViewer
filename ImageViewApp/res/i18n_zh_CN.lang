@@ -563,3 +563,46 @@ Truncated source frame.=源帧数据不完整。
 Failed to write the output file.=写入输出文件失败。
 Failed to open the source file.=打开源文件失败。
 Skipped (file already exists).=已跳过（文件已存在）。
+# ---- Batch Post-process mode ----
+Batch Post-process=批量后处理
+Batch Image Post-process=批量图像后处理
+Post Settings=后处理设置
+Start Post-process=开始后处理
+Post-process Result=后处理结果
+Select at least one stage (denoise or sharpen).=请至少选择一个阶段（去噪或锐化）。
+Denoise runs before sharpen in one plugin pass.=去噪与锐化在同一次插件处理内按先去噪后锐化执行。
+Failed to allocate plugin buffer=申请插件缓冲区失败
+Failed to convert post-processed image=后处理结果转换失败
+
+# ---- Plugin menu ----
+Plugin=插件
+Status: loaded=状态: 已加载
+Status: unavailable=状态: 不可用
+Name: %s=名称: %s
+Version: %s=版本: %s
+ABI / protocol: %u / %u=ABI / 协议: %u / %u
+Sandbox PID: %u=沙箱进程 PID: %u
+Capabilities: 0x%08X=能力位: 0x%08X
+Capabilities=能力
+Paths=路径
+Sandbox=沙箱
+on=可用
+off=不可用
+GPU Scale (Anime4K)=GPU 缩放（Anime4K）
+Bilateral Denoise=双边去噪
+Watermark=水印
+Format Convert=格式转换
+Deblur=去模糊
+Post-process=后处理
+loaded=已加载
+unavailable=不可用
+No plugin registered=未注册任何插件
+Reload=重新加载
+not found=未找到
+
+# ---- Plugin registry menu ----
+No plugin registered=未注册任何插件
+loaded=已加载
+unavailable=不可用
+not found=未找到
+Reload=重新加载

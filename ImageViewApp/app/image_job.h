@@ -244,6 +244,52 @@ namespace Application
     };
 
     // ------------------------------------------------------------------------
+    // Batch post-process (plugin POSTPROCESS op).
+    //
+    // This is the standalone form of the pipeline tail switch: the image keeps
+    // its size and only travels through the plugin's video post chain
+    // (denoise -> sharpen). It is plugin-only by nature - the op has no CPU
+    // counterpart in ImageViewLib - so the UI gates the mode on HasOp() and the
+    // worker fails loudly instead of shipping unfiltered output.
+    // ------------------------------------------------------------------------
+    struct BatchPostSettings
+    {
+        int inputFormat = Format::IMAGE_FORMAT_JPEG;
+        int inputWidth = 320;
+        int inputHeight = 240;
+        int denoise = IVP_DENOISE_OFF;   // IVP_DENOISE_*
+        int sharpen = IVP_SHARPEN_OFF;   // IVP_SHARPEN_OFF / DEBLUR_*
+        int maxTextureMb = 0;
+
+        bool HasStage() const;
+    };
+
+    struct BatchPostJob
+    {
+        BatchPostSettings settings;
+        std::string inputDir = ".";
+        std::string outputDir = ".";
+        std::vector<BatchFileItem> items;
+        BatchProgress progress;
+
+        // Same guard as the scale job: the list is only valid for the settings
+        // it was scanned with.
+        std::string scanSignature;
+        std::string scanMessage;
+
+        std::string BuildScanSignature() const;
+        bool CanStart() const;
+        void ScanFiles();
+        void Start();
+        void Cancel();
+        void Join();
+        bool IsRunning() const;
+
+    private:
+        static void Run(BatchPostJob* job, BatchPostSettings settings);
+    };
+
+    // ------------------------------------------------------------------------
     // Pure helpers (exposed for UI validation and unit tests).
     // ------------------------------------------------------------------------
     bool IsRawInputFormat(int format);
@@ -256,6 +302,9 @@ namespace Application
     void AdjustTargetSizeForFormat(int format, int& width, int& height);
 
     std::string BuildScaleOutputPath(const std::string& inputPath,
+        const std::string& outputDir, int format);
+
+    std::string BuildPostOutputPath(const std::string& inputPath,
         const std::string& outputDir, int format);
 
 } // namespace Application

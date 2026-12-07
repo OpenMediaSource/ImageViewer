@@ -12,7 +12,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
+#include <vector>
 
 #include "imageplugin/configs.h"
 
@@ -21,6 +23,50 @@ namespace Application
     namespace Plugins
     {
         struct ImagePluginClientState;
+
+        // One row of the Plugin menu. Every plugin the app can talk to
+        // registers an entry under its own `id`; the menu renders one submenu
+        // per entry, so supporting another plugin means registering another
+        // entry instead of editing the UI.
+        struct PluginInfo
+        {
+            std::string id;          // unique key, e.g. "imagegl"
+            std::string name;        // reported by the plugin (IvpHostInfo)
+            std::string version;
+            std::string path;        // plugin module on disk
+            std::string sandboxPath; // helper process hosting it
+            uint32_t capabilities = 0;
+            uint32_t abiVersion = 0;
+            uint32_t protocolVersion = 0;
+            uint32_t childPid = 0;
+            bool available = false;
+            std::string error;
+            // Owner-provided reset: drops the sandbox so the next use
+            // re-discovers and respawns it. Empty when there is no live
+            // process to reset.
+            std::function<void()> reload;
+        };
+
+        // Process-wide registry of plugins. Entries survive a failed load so the
+        // menu can still say which plugin is missing and why.
+        class PluginRegistry
+        {
+        public:
+            // Insert or replace the entry whose `id` matches `info.id`. Takes a
+            // copy on purpose: the caller fills a local struct and the registry
+            // swaps it in under its lock, so a concurrent snapshot never sees a
+            // half-written entry.
+            void Publish(const PluginInfo& info);
+
+            // Copy, because the UI walks it while workers may republish an
+            // entry after a reload.
+            std::vector<PluginInfo> Snapshot() const;
+
+        private:
+            std::vector<PluginInfo> entries_;
+        };
+
+        PluginRegistry& GetPluginRegistry();
 
         struct ScaleParams
         {
@@ -199,6 +245,11 @@ namespace Application
             void Shutdown();
 
         private:
+            // Initialize() publishes the outcome to the registry; the real
+            // discovery/spawn lives here so every early return is covered.
+            bool InitializeImpl();
+            void PublishInfo();
+
             ImagePluginClientState* state_ = nullptr;
         };
 

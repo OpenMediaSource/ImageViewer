@@ -165,7 +165,8 @@ ImGui::TextUnformatted(_T("Recompute"));
   失败返回 -1（需要用户手动给定尺寸/格式）。它内部用 `imageinfo::Parse` + 扩展名猜测，
   可能对裸数据产生误判——判定“普通图片 vs 原生格式”时不要只信内容探测。
 - App 模式：`AppContext::currentMode`（`AppMode`）：VIEWER / COMPARE / BATCH_FMTTRANS /
-  BATCH_SCALE / BATCH_RENAME / BATCH_WATERMARK / SUPER_RES / RESTORE / SDR2HDR / HDR2SDR。
+  BATCH_SCALE / BATCH_POST / BATCH_RENAME / BATCH_WATERMARK / SUPER_RES / RESTORE /
+  SDR2HDR / HDR2SDR。
 - 耗时操作走后台线程 + job 结构（`job_*.cpp`、`image_loader.cpp`）；UI 线程只负责
   pump 结果、上传纹理和绘制。新增重活不要阻塞 UI 线程。
 - Compare 模式（`ImageViewApp/app/compare.cpp`）：A/B 两个 pane 的文件行通过

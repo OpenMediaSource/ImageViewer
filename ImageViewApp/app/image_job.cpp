@@ -709,6 +709,15 @@ namespace Application
         return BuildOutputPath(inputPath, outputDir, kScaledSuffix, extension);
     }
 
+    std::string BuildPostOutputPath(const std::string& inputPath,
+        const std::string& outputDir, int format)
+    {
+        std::string extension = SourceExtension(inputPath);
+        if (extension.empty())
+            extension = FormatExtension(format);
+        return BuildOutputPath(inputPath, outputDir, kPostSuffix, extension);
+    }
+
     // ========================================================================
     // BatchProgress
     // ========================================================================
@@ -1342,6 +1351,235 @@ namespace Application
             BatchFileItem& item = job->items[index];
             std::string errorMessage;
             const bool success = ScaleOneFile(settings, item, errorMessage);
+
+            {
+                std::lock_guard<std::mutex> lock(job->progress.resultMutex);
+                item.proStatus = success
+                    ? BATCH_STATUS_SUCCESS : BATCH_STATUS_FAILED;
+                item.errorMessage = errorMessage;
+            }
+
+            if (success)
+                job->progress.successCount++;
+            else
+                job->progress.failCount++;
+
+            job->progress.current = index + 1;
+            job->progress.progress = total > 0
+                ? ((index + 1) * 100) / total : 100;
+        }
+
+        job->progress.running = false;
+    }
+
+    // ========================================================================
+    // Batch post-process job
+    // ========================================================================
+    bool BatchPostSettings::HasStage() const
+    {
+        return denoise != IVP_DENOISE_OFF || sharpen != IVP_SHARPEN_OFF;
+    }
+
+    static bool PostOneFile(const BatchPostSettings& settings,
+        const BatchFileItem& item, std::string& errorMessage)
+    {
+        // No CPU counterpart exists for IVP_OP_POSTPROCESS, so an unavailable
+        // plugin is a per-file failure rather than a silent passthrough: a
+        // batch that quietly copied every file would look like it worked.
+        Plugins::ImagePluginClient& client = Plugins::GetImagePluginClient();
+        if (!client.Available() || !client.HasOp(IVP_OP_POSTPROCESS))
+        {
+            errorMessage = _T("Post-process requires the imagegl plugin");
+            return false;
+        }
+
+        const bool rawInput = IsRawInputFormat(settings.inputFormat);
+        int errorCode = 0;
+        std::string readError;
+        Image::Mat src = ReadSourceImage(item.inFile, settings.inputFormat,
+            rawInput ? settings.inputWidth : 0,
+            rawInput ? settings.inputHeight : 0, 0, errorCode, readError);
+        if (src.Empty())
+        {
+            errorMessage = readError.empty()
+                ? _T("Failed to read source image") : readError;
+            return false;
+        }
+
+        Image::Mat rgba = ConvertImageMatAuto(src, Format::IMAGE_FORMAT_RGBA,
+            errorCode, readError);
+        if (rgba.Empty() || !rgba.IsContinuous())
+        {
+            errorMessage = readError.empty()
+                ? _T("Failed to convert source image") : readError;
+            return false;
+        }
+
+        Image::Mat post = AllocatePluginTarget(rgba.Cols(), rgba.Rows());
+        if (post.Empty())
+        {
+            errorMessage = _T("Failed to allocate plugin buffer");
+            return false;
+        }
+
+        Plugins::PostprocessParams params;
+        params.denoise = settings.denoise;
+        params.sharpen = settings.sharpen;
+        params.maxTextureMb = settings.maxTextureMb;
+
+        std::string pluginError;
+        if (!client.Postprocess(rgba.Data(), rgba.Cols(), rgba.Rows(),
+                post.Data(), params, pluginError))
+        {
+            errorMessage = pluginError.empty()
+                ? _T("Post-process failed") : pluginError;
+            return false;
+        }
+
+        // The plugin works on RGBA8, so the result has to come back to the
+        // source layout before it is encoded.
+        Image::Mat output = ConvertImageMatAuto(post, src.Format(), errorCode,
+            readError);
+        if (output.Empty())
+        {
+            errorMessage = readError.empty()
+                ? _T("Failed to convert post-processed image") : readError;
+            return false;
+        }
+
+        if (!WriteImageFile(item.outFile, output, settings.inputFormat,
+            errorCode, readError))
+        {
+            errorMessage = readError.empty()
+                ? _T("Failed to write output image") : readError;
+            return false;
+        }
+        return true;
+    }
+
+    std::string BatchPostJob::BuildScanSignature() const
+    {
+        std::string signature = inputDir;
+        signature += '\n';
+        signature += outputDir;
+        signature += '\n';
+        signature += std::to_string(settings.inputFormat);
+        if (IsRawInputFormat(settings.inputFormat))
+        {
+            signature += '\n';
+            signature += std::to_string(settings.inputWidth);
+            signature += 'x';
+            signature += std::to_string(settings.inputHeight);
+        }
+        return signature;
+    }
+
+    bool BatchPostJob::CanStart() const
+    {
+        if (progress.running.load() || items.empty())
+            return false;
+        // The plugin rejects an all-OFF config, so refuse before spawning a job
+        // that would fail on every file.
+        if (!settings.HasStage())
+            return false;
+        return !scanSignature.empty() &&
+            scanSignature == BuildScanSignature();
+    }
+
+    void BatchPostJob::ScanFiles()
+    {
+        if (progress.running.load())
+            return;
+
+        std::vector<BatchFileItem> scanned;
+        std::string message;
+        if (!IsDirectoryPath(inputDir))
+        {
+            message = _T("Input directory does not exist.");
+        }
+        else if (!IsDirectoryPath(outputDir))
+        {
+            message = _T("Output directory does not exist.");
+        }
+        else
+        {
+            const std::vector<std::string> extensions =
+                Format::GetExtensionsFromFormat(settings.inputFormat);
+            std::vector<std::string> files =
+                ScanDirectoryByExtensions(inputDir, extensions);
+            std::sort(files.begin(), files.end());
+
+            scanned.reserve(files.size());
+            for (const auto& file : files)
+            {
+                BatchFileItem item;
+                item.inFile = file;
+                item.outFile = BuildPostOutputPath(file, outputDir,
+                    settings.inputFormat);
+                scanned.push_back(item);
+            }
+            if (scanned.empty())
+                message = _T("No matching files found.");
+        }
+
+        {
+            std::lock_guard<std::mutex> lock(progress.resultMutex);
+            items = std::move(scanned);
+        }
+        scanMessage = message;
+        progress.Reset(static_cast<int>(items.size()));
+        scanSignature = BuildScanSignature();
+    }
+
+    void BatchPostJob::Start()
+    {
+        if (!CanStart())
+            return;
+
+        Join();
+        {
+            std::lock_guard<std::mutex> lock(progress.resultMutex);
+            for (auto& item : items)
+            {
+                item.proStatus = BATCH_STATUS_NONE;
+                item.errorMessage.clear();
+            }
+        }
+        progress.Reset(static_cast<int>(items.size()));
+        progress.running = true;
+        progress.thread = std::thread(&BatchPostJob::Run, this, settings);
+    }
+
+    void BatchPostJob::Cancel()
+    {
+        progress.Cancel();
+    }
+
+    void BatchPostJob::Join()
+    {
+        progress.Join();
+    }
+
+    bool BatchPostJob::IsRunning() const
+    {
+        return progress.running.load();
+    }
+
+    void BatchPostJob::Run(BatchPostJob* job, BatchPostSettings settings)
+    {
+        const int total = static_cast<int>(job->items.size());
+        job->progress.total = total;
+        job->progress.current = 0;
+        job->progress.progress = 0;
+
+        for (int index = 0; index < total; ++index)
+        {
+            if (!job->progress.running.load())
+                break;
+
+            BatchFileItem& item = job->items[index];
+            std::string errorMessage;
+            const bool success = PostOneFile(settings, item, errorMessage);
 
             {
                 std::lock_guard<std::mutex> lock(job->progress.resultMutex);

@@ -556,6 +556,29 @@ const bool restoreReady = plugin.Available() && plugin.HasOp(IVP_OP_RESTORE);
 
 找不到就返回 false，`LastError()` 是 "image plugin not found" / "ivplugin-host not found"，不抛异常；`LOGE` 还会把实际搜索过的路径打到 `app_debug.log`（插件初始化发生在 `SetLogOutputMode(LOG_OUTPUT_NONE)` 之前，因此这一条一定落盘）。加速菜单在不可用时直接显示原因文字，并提供"重新加载图像插件"，省掉改完目录再重启的一次往返。
 
+### 已接入的算子
+
+client 现在有 9 个算子方法与 9 个 `IVP_OP_*` 一一对应，UI/作业侧的落点如下：
+
+| 算子 | client 方法 | 入口 |
+| --- | --- | --- |
+| `IVP_OP_FORMAT_CONVERT` | `FormatConvert` / `FormatConvertSupport` | 转换与批量转换的自动快路径（失败回落 CPU） |
+| `IVP_OP_SCALE` | `Scale` | Image Accelerate「Upscale to 4K」、查看器 Scale 的 Use GPU、Batch Scale 的 Anime4K |
+| `IVP_OP_RESTORE` | `Restore` | Image Accelerate「Restore」 |
+| `IVP_OP_DENOISE` | `Denoise` | 查看器 Denoise 的 Bilateral (GPU) 三种算法（失败回落均值） |
+| `IVP_OP_DEBLUR` | `Deblur` | 查看器 Operation「Deblur...」（无 CPU 回退，插件缺失时对话框直接说明原因） |
+| `IVP_OP_POSTPROCESS` | `Postprocess` | Batch「Batch Post-process」独立批量模式（保尺寸，仅去噪 + 锐化）；Batch Scale 的「Post-process / After scaling」尾部开关 |
+| `IVP_OP_WATERMARK` | `Watermark` | Batch Watermark |
+| `IVP_OP_SDR2HDR` | `Sdr2Hdr` | Image Accelerate/查看器 SDR to HDR |
+| `IVP_OP_HDR2SDR` | `Hdr2Sdr` | Image Accelerate/查看器 HDR to SDR |
+
+两条硬约束：
+
+1. **没有 CPU 对应实现的算子必须"失败即报错"**。`DEBLUR` 属于这一类：`ImageViewLib` 没有去模糊 API，作业不能像 `DENOISE` 那样回落到 CPU 后静默产出未处理图像，而是 `Finish(JOB_STATUS_FAILED, "Deblur requires the imagegl plugin")`。`POSTPROCESS` 独立成批量模式后同理：每个文件失败并在结果表里给出原因，不做静默拷贝。
+2. **尾部开关不能吃掉整份结果**。`POSTPROCESS` 在 Batch Scale 里是可选流水线阶段，失败只 `LOGW` 并保留缩放结果；否则一个装饰性步骤会把整个批次的图片变成失败项。
+
+加载状态只由主 UI 的「Plugin」菜单展示，且菜单结构是"一项 = 一个插件"：`PluginRegistry` 里每个 `PluginInfo` 渲染成一个子菜单（插件名/版本、ABI 与协议版本、沙箱 PID、能力位与逐算子可用性、模块与沙箱路径、重新加载），未加载的插件保留条目并显示失败原因，因此接入第二个插件只需让它注册自己的条目，UI 不用改。该菜单不改变任何流水线行为：功能入口仍固定在 Image Accelerate 与 Batch 里，两个菜单不会出现"谁决定可用性"的分歧。
+
 ### 生命周期
 
 ```text

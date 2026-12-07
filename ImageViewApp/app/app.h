@@ -13,6 +13,7 @@ namespace Application
     struct ImageContext;
     struct BatchContext;
     struct BatchScaleContext;
+    struct BatchPostContext;
     struct BatchRenameContext;
     // Forward declaration — full definition in compare.cpp
     struct CompareContext;
@@ -39,6 +40,7 @@ namespace Application
         MODE_COMPARE,
         MODE_BATCH_FMTTRANS,
         MODE_BATCH_SCALE,
+        MODE_BATCH_POST,
         MODE_BATCH_RENAME,
         MODE_BATCH_WATERMARK,
         MODE_SUPER_RES,
@@ -87,6 +89,7 @@ namespace Application
 
         BatchContext* batchContext = nullptr;
         BatchScaleContext* batchScaleContext = nullptr;
+        BatchPostContext* batchPostContext = nullptr;
         BatchRenameContext* batchRenameContext = nullptr;
         BatchWatermarkContext* batchWatermarkContext = nullptr;
 

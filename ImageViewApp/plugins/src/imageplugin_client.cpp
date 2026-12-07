@@ -39,6 +39,16 @@ namespace Application
             uint32_t capabilities = 0;
             IvpHost* host = nullptr;
             std::string error;
+            // Identity of the sandbox that is actually running. Kept after a
+            // successful Initialize so the Plugin menu can report what is
+            // loaded instead of re-querying (and possibly respawning) a host.
+            std::string pluginPath;
+            std::string sandboxPath;
+            std::string pluginName;
+            std::string pluginVersion;
+            uint32_t protocolVersion = 0;
+            uint32_t abiVersion = 0;
+            uint32_t childPid = 0;
             std::mutex invokeMutex;
             // Format pairs that already failed in this process, so a batch does
             // not pay a sandbox round trip per file. Guarded separately from
@@ -57,6 +67,14 @@ namespace Application
             const char* kPluginFileName = "libimagegl_plugin.so";
             const char* kSandboxFileName = "ivplugin-host";
 #endif
+
+            // Guards the process-wide plugin registry: the UI snapshots it every
+            // frame while workers republish entries after a load or reload.
+            std::mutex& RegistryMutex()
+            {
+                static std::mutex mutex;
+                return mutex;
+            }
 
             std::string ExecutableDir()
             {
@@ -272,6 +290,39 @@ namespace Application
 
         bool ImagePluginClient::Initialize()
         {
+            const bool ok = InitializeImpl();
+            // Publish on both outcomes: a failed load has to stay visible in the
+            // Plugin menu with its reason, not just disappear.
+            PublishInfo();
+            return ok;
+        }
+
+        void ImagePluginClient::PublishInfo()
+        {
+            PluginInfo info;
+            info.id = "imagegl";
+            info.name = state_ != nullptr ? state_->pluginName : std::string();
+            info.version =
+                state_ != nullptr ? state_->pluginVersion : std::string();
+            info.path = state_ != nullptr ? state_->pluginPath : std::string();
+            info.sandboxPath =
+                state_ != nullptr ? state_->sandboxPath : std::string();
+            info.capabilities = state_ != nullptr ? state_->capabilities : 0;
+            info.abiVersion = state_ != nullptr ? state_->abiVersion : 0;
+            info.protocolVersion =
+                state_ != nullptr ? state_->protocolVersion : 0;
+            info.childPid = state_ != nullptr ? state_->childPid : 0;
+            info.available = state_ != nullptr && state_->available;
+            info.error = state_ != nullptr ? state_->error : std::string();
+            info.reload = [this]() {
+                this->Shutdown();
+                this->Initialize();
+            };
+            GetPluginRegistry().Publish(info);
+        }
+
+        bool ImagePluginClient::InitializeImpl()
+        {
             if (state_ == nullptr)
                 state_ = new ImagePluginClientState();
             if (state_->initialized)
@@ -354,6 +405,13 @@ namespace Application
             state_->capabilities = info.capabilities;
             state_->available = true;
             state_->error.clear();
+            state_->pluginPath = plugin;
+            state_->sandboxPath = sandbox;
+            state_->pluginName = info.plugin_name;
+            state_->pluginVersion = info.plugin_version;
+            state_->protocolVersion = info.protocol_version;
+            state_->abiVersion = info.plugin_abi_version;
+            state_->childPid = info.child_pid;
             LOGI("image plugin: loaded %s (caps 0x%08x)", plugin.c_str(),
                 info.capabilities);
             return true;
@@ -908,6 +966,35 @@ namespace Application
             state_->available = false;
             state_->capabilities = 0;
             state_->initialized = false;
+            PublishInfo();
+        }
+
+        void PluginRegistry::Publish(const PluginInfo& info)
+        {
+            // One process-wide lock for both accessors: the UI copies the list
+            // while workers republish their entry after a load or reload.
+            std::lock_guard<std::mutex> lock(RegistryMutex());
+            for (PluginInfo& entry : entries_)
+            {
+                if (entry.id == info.id)
+                {
+                    entry = info;
+                    return;
+                }
+            }
+            entries_.push_back(info);
+        }
+
+        std::vector<PluginInfo> PluginRegistry::Snapshot() const
+        {
+            std::lock_guard<std::mutex> lock(RegistryMutex());
+            return entries_;
+        }
+
+        PluginRegistry& GetPluginRegistry()
+        {
+            static PluginRegistry registry;
+            return registry;
         }
 
         ImagePluginClient& GetImagePluginClient()
