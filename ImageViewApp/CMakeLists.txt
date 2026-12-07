@@ -63,11 +63,13 @@ add_subdirectory(${ImagePluginSdkDir} ${CMAKE_CURRENT_BINARY_DIR}/image-plugin-s
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugins)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugins/src)
 
-# Optional imagegl_plugin.dll to stage next to the app (and package). Set to the
-# build output of the imagegl-plugin repo, e.g.
+# Optional imagegl_plugin.dll to stage next to the app for local testing. Set to
+# the build output of the imagegl-plugin repo, e.g.
 #   -DIMAGEVIEWER_PLUGIN_DLL=D:/.../imagegl-plugin/build/Release/imagegl_plugin.dll
+# Staging is a developer convenience only: the plugin and its license are
+# released by the plugin repo and are never copied into the portable package.
 set(IMAGEVIEWER_PLUGIN_DLL "" CACHE FILEPATH
-    "imagegl_plugin.dll to stage under <app>/plugins/imagegl")
+    "imagegl_plugin.dll to stage under <app>/plugins/imagegl (local testing only)")
 
 # ---- Out-of-process plugin host runtime + sandbox ----
 # plugins/src implements host.h; plugins/host is the generic sandbox executable
@@ -165,8 +167,9 @@ endif()
 
 # The imagegl plugin checks a licchk-signed license file next to its DLL and
 # refuses every INVOKE without one (falling back to the CPU path). Point this at
-# the issued imagegl_plugin.lic so the staged plugin - and the portable package,
-# which copies the whole plugins/ tree - carries its license.
+# the issued imagegl_plugin.lic so a locally staged plugin works. Both the DLL
+# and the license are published by the imagegl-plugin repo; the portable package
+# deliberately carries neither.
 set(IMAGEVIEWER_PLUGIN_LICENSE "" CACHE FILEPATH
     "imagegl_plugin.lic to stage next to the plugin DLL")
 if(IMAGEVIEWER_PLUGIN_LICENSE AND EXISTS "${IMAGEVIEWER_PLUGIN_LICENSE}")
@@ -211,7 +214,6 @@ if(WIN32)
             -DPACKAGE_NAME=${WIN_PACKAGE_NAME}
             -DRESOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/res
             -DUTILS_EXES="$<TARGET_FILE:formattrans>|$<TARGET_FILE:scale>|$<TARGET_FILE:rotate>|$<TARGET_FILE:imgproc>|$<TARGET_FILE:ivplugin-host>"
-            -DPLUGIN_DIR="$<TARGET_FILE_DIR:${TARGET}>/plugins"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/../cmake/package.cmake
         DEPENDS ${TARGET} formattrans scale rotate imgproc ivplugin-host
         COMMENT "Package ImageViewApp portable green package"
@@ -237,7 +239,6 @@ elseif(UNIX)
             -DPACKAGE_FORMAT=gnutar
             -DRESOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/res
             -DUTILS_EXES="$<TARGET_FILE:formattrans>|$<TARGET_FILE:scale>|$<TARGET_FILE:rotate>|$<TARGET_FILE:imgproc>|$<TARGET_FILE:ivplugin-host>"
-            -DPLUGIN_DIR="$<TARGET_FILE_DIR:${TARGET}>/plugins"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/../cmake/package.cmake
         DEPENDS ${TARGET} formattrans scale rotate imgproc ivplugin-host
         COMMENT "Package ImageViewApp portable package"

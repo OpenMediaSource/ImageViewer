@@ -83,10 +83,21 @@ if(DEFINED RESOURCE_DIR AND EXISTS "${RESOURCE_DIR}")
     endforeach()
 endif()
 
-# ---- Copy plugin directory (imagegl_plugin.dll + manifest) ----
-if(DEFINED PLUGIN_DIR AND EXISTS "${PLUGIN_DIR}")
-    file(COPY "${PLUGIN_DIR}/." DESTINATION "${PACKAGE_DIR}/plugins")
-    message(STATUS "Packaged plugins from: ${PLUGIN_DIR}")
+# ---- Plugins are NOT part of this package ----
+# The imagegl plugin (DLL + signed license + manifest) is released by the
+# imagegl-plugin repo itself; this package ships only the app, the CLI tools and
+# the sandbox host. A stale plugins/ tree or *.lic left in a reused build dir
+# must not leak into dist, so scrub and then verify.
+if(DEFINED PLUGIN_DIR)
+    message(STATUS "PLUGIN_DIR ignored - plugins are released by the plugin repo")
+endif()
+file(REMOVE_RECURSE "${PACKAGE_DIR}/plugins")
+file(GLOB STRAY_LICENSE_FILES
+    "${PACKAGE_DIR}/*.lic"
+    "${PACKAGE_DIR}/*/*.lic"
+    "${PACKAGE_DIR}/*/*/*.lic")
+if(STRAY_LICENSE_FILES)
+    file(REMOVE ${STRAY_LICENSE_FILES})
 endif()
 
 # ---- Copy additional utility executables ----
@@ -146,6 +157,24 @@ if(WIN32)
             "Rebuild with the static CRT (/MT for Release, /MTd for Debug) "
             "and remove stale build directories configured with /MD.")
     endif()
+endif()
+
+# Release gate: imagegl_plugin.dll, its license and the plugin manifests belong
+# to the plugin repo's own release. ImageViewer's portable package must never
+# carry them, so fail loudly instead of shipping a mixed bundle.
+if(EXISTS "${PACKAGE_DIR}/plugins")
+    message(FATAL_ERROR
+        "Portable package contains a plugins/ directory: ${PACKAGE_DIR}/plugins. "
+        "Plugins are released by the plugin repo and must not be bundled here.")
+endif()
+file(GLOB PACKAGED_LICENSE_FILES
+    "${PACKAGE_DIR}/*.lic"
+    "${PACKAGE_DIR}/*/*.lic"
+    "${PACKAGE_DIR}/*/*/*.lic")
+if(PACKAGED_LICENSE_FILES)
+    message(FATAL_ERROR
+        "Portable package contains plugin license files: ${PACKAGED_LICENSE_FILES}. "
+        "Licenses ship with the plugin release, not with ImageViewer.")
 endif()
 
 file(REMOVE "${PACKAGE_FILE}")

@@ -427,10 +427,13 @@ IMAGEVIEW_RUN_GPU_TESTS=1 ctest --test-dir build -C Debug --output-on-failure
 
 - `ImageViewApp`
 - `formattrans`、`scale`、`rotate`、`imgproc`
+- `ivplugin-host`（插件沙箱宿主进程，与 app 协议版本必须一致）
 - `ImageViewApp/res/*.lang`
 - 自动解析的非系统运行时依赖（MSVC 静态 CRT 构建下通常没有额外 DLL；Linux 仍会收集需要的非系统库）
 
 不包含 `ImageViewTest`。Windows 打包脚本会检查包内是否混入 `MSVCP140`、`VCRUNTIME140`、`ucrtbase` 等运行库 DLL，发现时直接报错。
+
+**绿色包不包含插件及其许可证**：`imagegl_plugin.dll`、`imagegl_plugin.lic` 与插件清单由 `imagegl-plugin` 仓库独立发布，与本包互不干涉。打包脚本不复制 `<app>/plugins`，并会清理复用构建目录时残留的 `plugins/` 与 `*.lic`；若包里仍检出这两类内容会直接 `FATAL_ERROR`。开发期用 `-DIMAGEVIEWER_PLUGIN_DLL` / `-DIMAGEVIEWER_PLUGIN_LICENSE` 暂存到构建输出目录仅供本地自测，不影响发布包。
 
 ### Windows
 
