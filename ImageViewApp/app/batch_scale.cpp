@@ -304,6 +304,74 @@ namespace Application
                 _T("Anime4K is not available"));
         }
 
+        // Tail switch of the pipeline. Scaling decides the size; this optional
+        // plugin pass then cleans up the target-size image (denoise and/or
+        // sharpen) before it is written, so one batch run can upscale and
+        // restore in a single step.
+        Plugins::ImagePluginClient& postPlugin =
+            Plugins::GetImagePluginClient();
+        const bool postReady = postPlugin.Available() &&
+            postPlugin.HasOp(IVP_OP_POSTPROCESS);
+        ImGui::TextUnformatted(_T("Post-process"));
+        ImGui::SameLine();
+        ImGui::Checkbox(_T("After scaling"), &job.settings.postEnabled);
+        {
+            const char* denoiseItems[] = {
+                _T("Off"), _T("Bilateral - Mean"), _T("Bilateral - Median"),
+                _T("Bilateral - Mode")
+            };
+            const int denoiseCodes[] = {
+                IVP_DENOISE_OFF, IVP_DENOISE_BILATERAL_MEAN,
+                IVP_DENOISE_BILATERAL_MEDIAN, IVP_DENOISE_BILATERAL_MODE
+            };
+            const char* sharpenItems[] = {
+                _T("Off"), _T("Deblur - Original"), _T("Deblur - DoG")
+            };
+            const int sharpenCodes[] = {
+                IVP_SHARPEN_OFF, IVP_SHARPEN_DEBLUR_ORIGINAL,
+                IVP_SHARPEN_DEBLUR_DOG
+            };
+            auto FindStage = [](const int* codes, int count, int value) {
+                for (int i = 0; i < count; ++i)
+                {
+                    if (codes[i] == value)
+                        return i;
+                }
+                return 0;
+            };
+            ImGui::BeginDisabled(!job.settings.postEnabled);
+            ImGui::TextUnformatted(_T("Denoise"));
+            ImGui::SameLine();
+            ImGui::PushItemWidth(150);
+            int denoiseIdx = FindStage(denoiseCodes, IM_COUNTOF(denoiseCodes),
+                job.settings.postDenoise);
+            if (ImGui::Combo("##batchScalePostDenoise", &denoiseIdx,
+                denoiseItems, IM_COUNTOF(denoiseItems)))
+            {
+                job.settings.postDenoise = denoiseCodes[denoiseIdx];
+            }
+            ImGui::PopItemWidth();
+            ImGui::SameLine();
+            ImGui::TextUnformatted(_T("Sharpen"));
+            ImGui::SameLine();
+            ImGui::PushItemWidth(150);
+            int sharpenIdx = FindStage(sharpenCodes, IM_COUNTOF(sharpenCodes),
+                job.settings.postSharpen);
+            if (ImGui::Combo("##batchScalePostSharpen", &sharpenIdx,
+                sharpenItems, IM_COUNTOF(sharpenItems)))
+            {
+                job.settings.postSharpen = sharpenCodes[sharpenIdx];
+            }
+            ImGui::PopItemWidth();
+            ImGui::EndDisabled();
+        }
+        if (job.settings.postEnabled && !postReady)
+        {
+            ImGui::SameLine();
+            ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.35f, 1.0f), "%s",
+                _T("Post-process requires the imagegl plugin"));
+        }
+
         // ---- Output settings ----
         ImGui::SeparatorText(_T("Dst Settings"));
         ImGui::TextUnformatted(_T("Output Directory"));

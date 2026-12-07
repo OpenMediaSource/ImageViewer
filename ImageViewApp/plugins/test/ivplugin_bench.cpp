@@ -10,6 +10,10 @@
 //   ivplugin-bench [--plugin PATH] [--sandbox PATH] [--w N] [--h N]
 //                  [--scale 2|4] [--iters N] [--preset hq-a] [--arena]
 //                  [--pad N] [--padout N]
+//   ivplugin-bench --client [--op convert] [--src-format F] [--dst-format F]
+//   ivplugin-bench --client --op deblur [--deblur-mode original|dog]
+//   ivplugin-bench --client --op post [--post-denoise off|mean|median|mode]
+//                                      [--post-sharpen off|original|dog]
 //
 // --arena places the source and target planes in the shared arena, which is the
 // zero-copy path the app itself uses: the pixels are written once locally and
@@ -87,6 +91,38 @@ namespace
         if (preset == "fast-c") return IVP_SCALE_PRESET_FAST_C;
         if (preset == "fast-d") return IVP_SCALE_PRESET_FAST_D;
         return IVP_SCALE_PRESET_HQ_A;
+    }
+
+    // Stage names for --op deblur / --op post. `ok` is false on an unknown
+    // string so the caller can fail instead of silently benchmarking OFF.
+    int DeblurModeIndex(const std::string& name, bool& ok)
+    {
+        ok = true;
+        if (name == "original") return IVP_DEBLUR_ORIGINAL;
+        if (name == "dog") return IVP_DEBLUR_DOG;
+        ok = false;
+        return IVP_DEBLUR_ORIGINAL;
+    }
+
+    int DenoiseModeIndex(const std::string& name, bool& ok)
+    {
+        ok = true;
+        if (name == "off") return IVP_DENOISE_OFF;
+        if (name == "mean") return IVP_DENOISE_BILATERAL_MEAN;
+        if (name == "median") return IVP_DENOISE_BILATERAL_MEDIAN;
+        if (name == "mode") return IVP_DENOISE_BILATERAL_MODE;
+        ok = false;
+        return IVP_DENOISE_OFF;
+    }
+
+    int SharpenModeIndex(const std::string& name, bool& ok)
+    {
+        ok = true;
+        if (name == "off") return IVP_SHARPEN_OFF;
+        if (name == "original") return IVP_SHARPEN_DEBLUR_ORIGINAL;
+        if (name == "dog") return IVP_SHARPEN_DEBLUR_DOG;
+        ok = false;
+        return IVP_SHARPEN_OFF;
     }
 
     // One wire pixel format, described by what the byte math needs instead of
@@ -301,6 +337,96 @@ namespace
         return failures == 0 ? 0 : 4;
     }
 
+    // Deblur and the video post chain through the client API: exactly the calls
+    // the app's deblur job and batch-scale tail switch make, with both planes in
+    // the shared arena. They are here because neither op has a CPU fallback, so
+    // inside the app a failure surfaces only as a dialog error; on this
+    // executable it is one line on stderr and a non-zero exit code.
+    int RunClientFilter(int width, int height, int iters, bool post,
+        int deblurMode, int postDenoise, int postSharpen)
+    {
+        using namespace Application::Plugins;
+
+        ImagePluginClient& client = GetImagePluginClient();
+        if (!client.Initialize())
+        {
+            std::fprintf(stderr, "ivplugin-bench: %s\n",
+                client.LastError().c_str());
+            return 3;
+        }
+        const uint32_t opcode = post ? IVP_OP_POSTPROCESS : IVP_OP_DEBLUR;
+        if (!client.HasOp(opcode))
+        {
+            std::fprintf(stderr,
+                "ivplugin-bench: opcode %u not advertised (caps 0x%08x)\n",
+                static_cast<unsigned>(opcode), client.Capabilities());
+            client.Shutdown();
+            return 2;
+        }
+
+        const size_t bytes = static_cast<size_t>(width) * height * 4;
+        unsigned char* in = client.AllocateArena(bytes);
+        unsigned char* out = client.AllocateArena(bytes);
+        if (in == nullptr || out == nullptr)
+        {
+            std::fprintf(stderr,
+                "ivplugin-bench: shared arena unavailable "
+                "(set IMAGEVIEWER_PLUGIN_ARENA_MB to enable it)\n");
+            if (in != nullptr)
+                client.ReleaseArena(in);
+            if (out != nullptr)
+                client.ReleaseArena(out);
+            client.Shutdown();
+            return 5;
+        }
+
+        std::printf("job      : %dx%d RGBA8 %s, iters %d\n", width, height,
+            post ? "video post" : "deblur", iters);
+        if (post)
+            std::printf("op       : postprocess denoise=%d sharpen=%d\n",
+                postDenoise, postSharpen);
+        else
+            std::printf("op       : deblur mode=%d\n", deblurMode);
+        std::printf("transfer : client API, arena-backed planes (zero copy)\n");
+
+        FillPattern(in, width, height);
+        const unsigned long long inputChecksum = SampleChecksum(in, bytes);
+
+        DeblurParams deblurParams;
+        deblurParams.mode = deblurMode;
+        PostprocessParams postParams;
+        postParams.denoise = postDenoise;
+        postParams.sharpen = postSharpen;
+
+        int failures = 0;
+        for (int i = 0; i < iters; ++i)
+        {
+            std::memset(out, 0, bytes);
+            std::string error;
+            const double t0 = NowMs();
+            const bool ok = post
+                ? client.Postprocess(in, width, height, out, postParams,
+                    error)
+                : client.Deblur(in, width, height, out, deblurParams, error);
+            const double t1 = NowMs();
+            if (!ok)
+            {
+                std::fprintf(stderr, "ivplugin-bench: call %d failed: %s\n",
+                    i, error.c_str());
+                ++failures;
+                break;
+            }
+            const unsigned long long checksum = SampleChecksum(out, bytes);
+            std::printf("iter %2d: %8.2f ms  checksum=%llu%s\n", i, t1 - t0,
+                checksum, checksum == inputChecksum ? "  (unchanged!)" : "");
+        }
+
+        client.ReleaseArena(in);
+        client.ReleaseArena(out);
+        client.Shutdown();
+        return failures == 0 ? 0 : 4;
+    }
+
     // The convert op through the client API: exactly the call the app's
     // format-convert jobs make, with both planes in the shared arena.
     int RunClientConvert(int width, int height, int iters,
@@ -388,8 +514,13 @@ int main(int argc, char** argv)
     int padIn = 0;
     int padOut = 0;
     bool opConvert = false;
+    bool opDeblur = false;
+    bool opPost = false;
     std::string srcFormatName = "rgba8";
     std::string dstFormatName = "rgba8";
+    std::string deblurModeName = "original";
+    std::string postDenoiseName = "mean";
+    std::string postSharpenName = "off";
 
     for (int i = 1; i < argc; ++i)
     {
@@ -418,13 +549,23 @@ int main(int argc, char** argv)
             padOut = std::atoi(argv[++i]);
         else if (std::strcmp(argv[i], "--client") == 0)
             useClient = true;
-        else if (std::strcmp(argv[i], "--op") == 0 && hasNext &&
-                 std::strcmp(argv[++i], "convert") == 0)
-            opConvert = true;
+        else if (std::strcmp(argv[i], "--op") == 0 && hasNext)
+        {
+            const std::string op = argv[++i];
+            opConvert = op == "convert";
+            opDeblur = op == "deblur";
+            opPost = op == "post";
+        }
         else if (std::strcmp(argv[i], "--src-format") == 0 && hasNext)
             srcFormatName = argv[++i];
         else if (std::strcmp(argv[i], "--dst-format") == 0 && hasNext)
             dstFormatName = argv[++i];
+        else if (std::strcmp(argv[i], "--deblur-mode") == 0 && hasNext)
+            deblurModeName = argv[++i];
+        else if (std::strcmp(argv[i], "--post-denoise") == 0 && hasNext)
+            postDenoiseName = argv[++i];
+        else if (std::strcmp(argv[i], "--post-sharpen") == 0 && hasNext)
+            postSharpenName = argv[++i];
     }
 
     FormatSpec srcSpec;
@@ -464,6 +605,28 @@ int main(int argc, char** argv)
         std::fprintf(stderr,
             "ivplugin-bench: --pad/--padout only apply to the streaming path\n");
         return 2;
+    }
+    // Deblur and the post chain are client-only on purpose: they exist in the
+    // plugin, not in the raw host call shape the older paths exercise.
+    if (opDeblur || opPost)
+        useClient = true;
+    if (useClient && (opDeblur || opPost))
+    {
+        bool deblurOk = true;
+        bool denoiseOk = true;
+        bool sharpenOk = true;
+        const int deblurMode = DeblurModeIndex(deblurModeName, deblurOk);
+        const int postDenoise = DenoiseModeIndex(postDenoiseName, denoiseOk);
+        const int postSharpen = SharpenModeIndex(postSharpenName, sharpenOk);
+        if (!deblurOk || !denoiseOk || !sharpenOk)
+        {
+            std::fprintf(stderr,
+                "ivplugin-bench: bad stage name (deblur original|dog, "
+                "denoise off|mean|median|mode, sharpen off|original|dog)\n");
+            return 2;
+        }
+        return RunClientFilter(srcW, srcH, iters, opPost, deblurMode,
+            postDenoise, postSharpen);
     }
     if (useClient && opConvert)
         return RunClientConvert(srcW, srcH, iters, srcSpec, dstSpec);

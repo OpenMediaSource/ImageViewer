@@ -307,6 +307,34 @@ Denoise cancelled=去噪已取消
 Denoise failed=去噪失败
 Failed to convert denoised image=转换去噪后图像失败
 
+# ---- Image Deblur ----
+Deblur...=去模糊...
+Deblur Window=去模糊窗口
+Deblur Settings=去模糊设置
+Original=Original
+DoG=DoG
+Deblur requires the imagegl plugin=去模糊需要图像插件（imagegl）
+Browse##deblurOutDir=浏览
+Start Deblur=开始去模糊
+Deblurring...=正在去模糊...
+Deblur Result=去模糊结果
+No deblur yet=尚无去模糊结果
+Deblur failed=去模糊失败
+Failed to convert deblurred image=转换去模糊后图像失败
+Failed to convert source image to RGBA=将源图转换为 RGBA 失败
+
+# ---- Batch Scale Post-process ----
+Post-process=后处理
+After scaling=缩放后执行
+Off=关闭
+Sharpen=锐化
+Bilateral - Mean=双边去噪·均值
+Bilateral - Median=双边去噪·中值
+Bilateral - Mode=双边去噪·众数
+Deblur - Original=去模糊·Original
+Deblur - DoG=去模糊·DoG
+Post-process requires the imagegl plugin=后处理需要图像插件（imagegl）
+
 # ---- Image Scale ----
 Scale=缩放
 Scale Window=缩放窗口

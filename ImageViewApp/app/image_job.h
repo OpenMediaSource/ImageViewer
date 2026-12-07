@@ -20,12 +20,14 @@
 
 #include "image.h"
 #include "imageformat.h"
+#include "imageplugin/configs.h"
 
 namespace Application
 {
     // Upper bound shared by the scale UI validation and the worker.
     constexpr int kMaxScaleDimension = 16384;
     constexpr const char* kScaledSuffix = "_scaled";
+    constexpr const char* kPostSuffix = "_post";
 
     // ------------------------------------------------------------------------
     // Shared synchronous read/convert/write core. Safe to call from workers.
@@ -206,6 +208,14 @@ namespace Application
         bool useGpu = true;
         std::string preset = "hq-a";
         int maxTextureMb = 0;
+        // Tail switch of the pipeline: after the resize has produced the
+        // target-size image, run the plugin's video post chain on its RGBA8
+        // copy. The pass is per file, so the cost is one extra sandbox round
+        // trip per image. Every stage defaults to OFF; at least one has to be
+        // selected for the stage to run.
+        bool postEnabled = false;
+        int postDenoise = IVP_DENOISE_OFF;   // IVP_DENOISE_*
+        int postSharpen = IVP_SHARPEN_OFF;   // IVP_SHARPEN_*
     };
 
     struct BatchScaleJob

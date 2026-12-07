@@ -1140,6 +1140,74 @@ namespace Application
             }
         }
 
+        // Tail switch: the resized image is handed to the plugin's video post
+        // chain (denoise / sharpen) before it is encoded. This runs after the
+        // CPU path too, so the effect also applies to 1/2x and 1/4x downscales
+        // the plugin cannot scale itself. A failure keeps the resized image and
+        // only logs: losing the whole file over an optional pass would be worse
+        // than shipping it without the effect.
+        if (settings.postEnabled && !output.Empty())
+        {
+            const bool postHasStage =
+                settings.postDenoise != IVP_DENOISE_OFF ||
+                settings.postSharpen != IVP_SHARPEN_OFF;
+            Plugins::ImagePluginClient& postClient =
+                Plugins::GetImagePluginClient();
+            if (!postHasStage)
+            {
+                LOGW("batch scale: post-process enabled without a stage\n");
+            }
+            else if (!postClient.Available() ||
+                !postClient.HasOp(IVP_OP_POSTPROCESS))
+            {
+                LOGW("batch scale: post-process skipped (%s)\n",
+                    postClient.LastError().c_str());
+            }
+            else if (output.IsContinuous())
+            {
+                Image::Mat rgba = ConvertImageMatAuto(output,
+                    Format::IMAGE_FORMAT_RGBA, errorCode, readError);
+                if (rgba.Empty() || !rgba.IsContinuous())
+                {
+                    LOGW("batch scale: post-process rgba conversion failed "
+                        "(%s)\n", readError.c_str());
+                }
+                else
+                {
+                    Image::Mat post = AllocatePluginTarget(dstWidth, dstHeight);
+                    Plugins::PostprocessParams params;
+                    params.denoise = settings.postDenoise;
+                    params.sharpen = settings.postSharpen;
+                    std::string pluginError;
+                    if (post.Empty())
+                    {
+                        LOGW("batch scale: post-process target allocation "
+                            "failed\n");
+                    }
+                    else if (!postClient.Postprocess(rgba.Data(), dstWidth,
+                            dstHeight, post.Data(), params, pluginError))
+                    {
+                        LOGW("batch scale: post-process failed (%s)\n",
+                            pluginError.c_str());
+                    }
+                    else
+                    {
+                        Image::Mat back = ConvertImageMatAuto(post,
+                            src.Format(), errorCode, readError);
+                        if (back.Empty())
+                        {
+                            LOGW("batch scale: post-process output "
+                                "conversion failed (%s)\n", readError.c_str());
+                        }
+                        else
+                        {
+                            output = back;
+                        }
+                    }
+                }
+            }
+        }
+
         if (!WriteImageFile(item.outFile, output,
             settings.inputFormat, errorCode, readError))
         {

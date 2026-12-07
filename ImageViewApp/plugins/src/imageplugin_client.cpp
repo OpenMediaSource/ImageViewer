@@ -490,6 +490,87 @@ namespace Application
                 sizeof(config), buffers, 10000, error);
         }
 
+        bool ImagePluginClient::Deblur(const unsigned char* rgba, int width,
+            int height, unsigned char* out, const DeblurParams& params,
+            std::string& error)
+        {
+            if (!Initialize() || !HasOp(IVP_OP_DEBLUR))
+            {
+                error = LastError().empty() ? "deblur plugin unavailable"
+                    : LastError();
+                return false;
+            }
+            if (rgba == nullptr || out == nullptr)
+            {
+                error = "invalid buffer";
+                return false;
+            }
+
+            IvpDeblurConfig config{};
+            config.struct_size = sizeof(config);
+            config.enabled = 1;
+            config.mode = params.mode;
+            config.backend = IVP_BACKEND_AUTO;
+            config.max_texture_mb = params.maxTextureMb;
+            config.debug_log = 0;
+
+            IvpHostBuffer buffers[2];
+            if (!FillRgbaBuffer(buffers[0], IVP_ROLE_INPUT, rgba, width, height) ||
+                !FillRgbaBuffer(buffers[1], IVP_ROLE_OUTPUT, out, width, height))
+            {
+                error = "invalid dimensions";
+                return false;
+            }
+            // Anime4K deblur is a multi-pass shader chain, so it gets the same
+            // budget as denoise rather than the 120s host default.
+            return InvokeOp(state_, IVP_OP_DEBLUR, IVP_CONFIG_DEBLUR, &config,
+                sizeof(config), buffers, 10000, error);
+        }
+
+        bool ImagePluginClient::Postprocess(const unsigned char* rgba, int width,
+            int height, unsigned char* out, const PostprocessParams& params,
+            std::string& error)
+        {
+            if (!Initialize() || !HasOp(IVP_OP_POSTPROCESS))
+            {
+                error = LastError().empty() ? "postprocess plugin unavailable"
+                    : LastError();
+                return false;
+            }
+            if (rgba == nullptr || out == nullptr)
+            {
+                error = "invalid buffer";
+                return false;
+            }
+            if (params.denoise == IVP_DENOISE_OFF &&
+                params.sharpen == IVP_SHARPEN_OFF &&
+                params.process == IVP_PROCESS_OFF)
+            {
+                error = "postprocess has no stage selected";
+                return false;
+            }
+
+            IvpVideoPostConfig config{};
+            config.struct_size = sizeof(config);
+            config.enabled = 1;
+            config.denoise = params.denoise;
+            config.sharpen = params.sharpen;
+            config.process = params.process;
+            config.backend = IVP_BACKEND_AUTO;
+            config.max_texture_mb = params.maxTextureMb;
+            config.debug_log = 0;
+
+            IvpHostBuffer buffers[2];
+            if (!FillRgbaBuffer(buffers[0], IVP_ROLE_INPUT, rgba, width, height) ||
+                !FillRgbaBuffer(buffers[1], IVP_ROLE_OUTPUT, out, width, height))
+            {
+                error = "invalid dimensions";
+                return false;
+            }
+            return InvokeOp(state_, IVP_OP_POSTPROCESS, IVP_CONFIG_POSTPROCESS,
+                &config, sizeof(config), buffers, 10000, error);
+        }
+
         bool ImagePluginClient::Watermark(const unsigned char* rgba, int width,
             int height, unsigned char* out, const WatermarkParams& params,
             std::string& error)

@@ -35,6 +35,27 @@ namespace Application
             int maxTextureMb = 0;
         };
 
+        // IVP_OP_DEBLUR has no CPU counterpart in ImageViewLib, so the caller
+        // must have checked HasOp() first: a failed call is fatal for the job,
+        // not something to fall back from.
+        struct DeblurParams
+        {
+            int mode = IVP_DEBLUR_ORIGINAL;
+            int maxTextureMb = 0;
+        };
+
+        // IVP_OP_POSTPROCESS runs the plugin's video post chain (denoise ->
+        // sharpen -> process) in one pass. Every stage defaults to its OFF
+        // enum, so an all-OFF config is a plain passthrough the plugin rejects
+        // only when `enabled` is set with nothing chosen.
+        struct PostprocessParams
+        {
+            int denoise = IVP_DENOISE_OFF;
+            int sharpen = IVP_SHARPEN_OFF;
+            int process = IVP_PROCESS_OFF;
+            int maxTextureMb = 0;
+        };
+
         struct WatermarkParams
         {
             std::string text;
@@ -98,6 +119,21 @@ namespace Application
             // same size; `out` may point into the shared arena.
             bool Denoise(const unsigned char* rgba, int width, int height,
                 unsigned char* out, const DenoiseParams& params,
+                std::string& error);
+
+            // GPU deblur (IVP_OP_DEBLUR). RGBA8 in and out at the same size.
+            // Plugin-only: ImageViewLib has no CPU deblur, so a false return
+            // means the caller has nothing to fall back to.
+            bool Deblur(const unsigned char* rgba, int width, int height,
+                unsigned char* out, const DeblurParams& params,
+                std::string& error);
+
+            // GPU video post chain (IVP_OP_POSTPROCESS): denoise, sharpen and a
+            // single process effect in one sandbox round trip. RGBA8 in and out
+            // at the same size. With every stage OFF the plugin rejects the
+            // config, so callers gate on `params` having at least one stage.
+            bool Postprocess(const unsigned char* rgba, int width, int height,
+                unsigned char* out, const PostprocessParams& params,
                 std::string& error);
 
             // GPU text watermark (IVP_OP_WATERMARK). RGBA8 in and out, same

@@ -9,6 +9,7 @@
 
 #include "image_job.h"                        // shared read/convert/write core
 #include "denoise_job.h"                      // per-image denoise worker
+#include "deblur_job.h"                       // per-image deblur worker (plugin-only)
 #include "scale_job.h"                        // per-image scale worker
 #include "split_job.h"                        // native multi-frame split worker
 #include "imgui_impl_opengl3_loader.h"        // GLuint
@@ -137,6 +138,7 @@ namespace Application
         bool infoWindowOpen = false;
         bool formatTransOpen;
         bool denoiseOpen;
+        bool deblurOpen = false;
         bool scaleOpen;
         bool splitOpen = false;
         //window initial position (cascaded to avoid overlap)
@@ -182,6 +184,14 @@ namespace Application
         int denoiseAlgorithm = DENOISE_ALGO_AVERAGE;
         int denoiseFormat = 0;  // 0 = same as source
         std::string denoiseOutDir;
+
+        // Per-image deblur settings and worker (Operation > Deblur). The op is
+        // plugin-only, so there is no CPU fallback to configure here.
+        DeblurJob deblur;
+        DeblurResult deblurResult;
+        int deblurMode = IVP_DEBLUR_ORIGINAL;   // IVP_DEBLUR_*
+        int deblurFormat = 0;                   // 0 = same as source
+        std::string deblurOutDir;
 
         // Per-image scale settings and worker (Operation > Scale).
         ScaleJob scale;
