@@ -3,17 +3,21 @@
 #include "imageplugin/configs.h"
 #include "imageplugin/host.h"
 #include "imageplugin/types.h"
+#include "log.h"
 #include "plugin_format.h"
 #include "plugin_wire_ext.h"
 
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <map>
 #include <mutex>
 #include <string>
+#include <system_error>
 #include <utility>
+#include <vector>
 
 #ifdef _WIN32
 #  ifndef WIN32_LEAN_AND_MEAN
@@ -95,6 +99,49 @@ namespace Application
                 if (last == '/' || last == '\\')
                     return a + b;
                 return a + "/" + b;
+            }
+
+            // Where the plugin is allowed to sit. The release bundle ships
+            // plugins/imagegl/, but a hand-copied DLL usually ends up either
+            // directly beside the executable or inside a bundle folder that was
+            // extracted as-is. Both are searched: the alternative is an
+            // accelerator menu that stays greyed out with nothing telling the
+            // user which path the host actually looked at.
+            void AppendPluginCandidates(const std::string& exeDir,
+                std::vector<std::string>& candidates)
+            {
+                candidates.push_back(
+                    JoinPath(JoinPath(exeDir, "plugins/imagegl"), kPluginFileName));
+                candidates.push_back(
+                    JoinPath(JoinPath(exeDir, "plugins"), kPluginFileName));
+                candidates.push_back(JoinPath(exeDir, kPluginFileName));
+
+                // <exe>/<bundle-dir>/plugins/imagegl/imagegl_plugin.dll
+                std::error_code ec;
+                for (std::filesystem::directory_iterator it(exeDir, ec), end;
+                    !ec && it != end; it.increment(ec))
+                {
+                    std::error_code typeError;
+                    if (!it->is_directory(typeError) || typeError)
+                        continue;
+                    candidates.push_back(JoinPath(
+                        JoinPath(it->path().string(), "plugins/imagegl"),
+                        kPluginFileName));
+                }
+            }
+
+            std::string JoinForLog(const std::vector<std::string>& paths)
+            {
+                if (paths.empty())
+                    return "(none)";
+                std::string joined;
+                for (const std::string& path : paths)
+                {
+                    if (!joined.empty())
+                        joined += ", ";
+                    joined += path;
+                }
+                return joined;
             }
 
             int ScalePresetIndex(const std::string& preset)
@@ -237,18 +284,19 @@ namespace Application
                 sandbox = JoinPath(exeDir, kSandboxFileName);
 
             std::string plugin = EnvOrEmpty("IMAGEVIEWER_PLUGIN_DLL");
+            std::vector<std::string> candidates;
             if (plugin.empty())
             {
                 const std::string dir = EnvOrEmpty("IMAGEVIEWER_PLUGIN_DIR");
                 if (!dir.empty())
+                {
                     plugin = JoinPath(dir, kPluginFileName);
+                    candidates.push_back(plugin);
+                }
             }
             if (plugin.empty())
             {
-                const std::string candidates[] = {
-                    JoinPath(JoinPath(exeDir, "plugins/imagegl"), kPluginFileName),
-                    JoinPath(JoinPath(exeDir, "plugins"), kPluginFileName)
-                };
+                AppendPluginCandidates(exeDir, candidates);
                 for (const std::string& candidate : candidates)
                 {
                     if (FileExists(candidate))
@@ -262,11 +310,14 @@ namespace Application
             if (plugin.empty() || !FileExists(plugin))
             {
                 state_->error = "image plugin not found";
+                LOGE("image plugin: %s not found (searched: %s)", kPluginFileName,
+                    JoinForLog(candidates).c_str());
                 return false;
             }
             if (!FileExists(sandbox))
             {
                 state_->error = "ivplugin-host not found";
+                LOGE("image plugin: sandbox %s not found", sandbox.c_str());
                 return false;
             }
 
@@ -284,6 +335,8 @@ namespace Application
             if (status != IVP_STATUS_OK || host == nullptr)
             {
                 state_->error = "failed to start image plugin sandbox";
+                LOGE("image plugin: sandbox failed to start (%d) for %s",
+                    static_cast<int>(status), plugin.c_str());
                 return false;
             }
 
@@ -293,6 +346,7 @@ namespace Application
             {
                 ivp_host_destroy(host);
                 state_->error = "failed to query image plugin";
+                LOGE("image plugin: no info block from %s", plugin.c_str());
                 return false;
             }
 
@@ -300,6 +354,8 @@ namespace Application
             state_->capabilities = info.capabilities;
             state_->available = true;
             state_->error.clear();
+            LOGI("image plugin: loaded %s (caps 0x%08x)", plugin.c_str(),
+                info.capabilities);
             return true;
         }
 

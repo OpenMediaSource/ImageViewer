@@ -106,6 +106,9 @@ Browse##batchScaleOutput=浏览
 
 # ---- Super Resolution ----
 Image Accelerate=图像加速
+Image plugin unavailable=图像插件不可用
+Put imagegl_plugin.dll in plugins/imagegl next to the app=请把 imagegl_plugin.dll 放到程序目录的 plugins/imagegl 下
+Reload image plugin=重新加载图像插件
 Super Resolution=超分辨率
 Upscale to 4K=放大到 4K
 Input=输入

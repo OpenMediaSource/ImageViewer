@@ -1032,14 +1032,35 @@ namespace Application
                 IMGUI_APP_MARKER("Menu/Image Accelerate");
                 Plugins::ImagePluginClient& plugin =
                     Plugins::GetImagePluginClient();
+                const bool pluginReady = plugin.Available();
                 const bool scaleReady =
-                    plugin.Available() && plugin.HasOp(IVP_OP_SCALE);
+                    pluginReady && plugin.HasOp(IVP_OP_SCALE);
                 const bool restoreReady =
-                    plugin.Available() && plugin.HasOp(IVP_OP_RESTORE);
+                    pluginReady && plugin.HasOp(IVP_OP_RESTORE);
                 const bool sdr2hdrReady =
-                    plugin.Available() && plugin.HasOp(IVP_OP_SDR2HDR);
+                    pluginReady && plugin.HasOp(IVP_OP_SDR2HDR);
                 const bool hdr2sdrReady =
-                    plugin.Available() && plugin.HasOp(IVP_OP_HDR2SDR);
+                    pluginReady && plugin.HasOp(IVP_OP_HDR2SDR);
+                // A greyed menu with no explanation reads as a broken feature.
+                // The client keeps the discovery/spawn failure reason, so show
+                // it together with the path it looked in, and offer a reload so
+                // dropping the DLL in while the app runs does not force a
+                // restart. Reload stays hidden while the plugin is alive: a
+                // running job may still hold the current sandbox.
+                if (!pluginReady)
+                {
+                    const std::string& why = plugin.LastError();
+                    ImGui::TextDisabled("%s", why.empty()
+                        ? _T("Image plugin unavailable") : why.c_str());
+                    ImGui::TextDisabled("%s",
+                        _T("Put imagegl_plugin.dll in plugins/imagegl next to the app"));
+                    if (ImGui::MenuItem(_T("Reload image plugin")))
+                    {
+                        plugin.Shutdown();
+                        plugin.Initialize();
+                    }
+                    ImGui::Separator();
+                }
                 bool isSuperRes = (appCtx->currentMode == MODE_SUPER_RES);
                 if (ImGui::MenuItem(_T("Upscale to 4K"), "", &isSuperRes,
                     scaleReady))

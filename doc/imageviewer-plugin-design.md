@@ -550,9 +550,11 @@ const bool restoreReady = plugin.Available() && plugin.HasOp(IVP_OP_RESTORE);
 ### 路径发现顺序
 
 1. 沙箱：`IMAGEVIEWER_PLUGIN_SANDBOX` → `<exe目录>/ivplugin-host.exe`。
-2. 插件：`IMAGEVIEWER_PLUGIN_DLL` → `IMAGEVIEWER_PLUGIN_DIR/imagegl_plugin.dll` → `<exe>/plugins/imagegl/` → `<exe>/plugins/`。
+2. 插件：`IMAGEVIEWER_PLUGIN_DLL` → `IMAGEVIEWER_PLUGIN_DIR/imagegl_plugin.dll` → `<exe>/plugins/imagegl/` → `<exe>/plugins/` → `<exe>/`（DLL 与 app 同目录）→ `<exe>/*/plugins/imagegl/`（发布包整包解压进程序目录）。
 
-找不到就返回 false，`LastError()` 是 "image plugin not found" / "ivplugin-host not found"，不抛异常。
+后两种是"用户手工摆放"的常见形态：把 `imagegl_plugin.dll` 直接丢在 `ImageViewerApp.exe` 旁边，或者把 `imagegl-plugin-<arch>-<version>/` 整包解到程序目录。不认这两种，加速菜单就会一直灰着而没有任何提示。
+
+找不到就返回 false，`LastError()` 是 "image plugin not found" / "ivplugin-host not found"，不抛异常；`LOGE` 还会把实际搜索过的路径打到 `app_debug.log`（插件初始化发生在 `SetLogOutputMode(LOG_OUTPUT_NONE)` 之前，因此这一条一定落盘）。加速菜单在不可用时直接显示原因文字，并提供"重新加载图像插件"，省掉改完目录再重启的一次往返。
 
 ### 生命周期
 

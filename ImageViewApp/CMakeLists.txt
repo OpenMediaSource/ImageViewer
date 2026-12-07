@@ -91,8 +91,10 @@ if(UNIX)
 endif()
 
 # Diagnostic only: measures the transfer path (never part of a normal build).
+# Links ImageView for the logging symbols the plugin runtime uses to report a
+# failed discovery/spawn into app_debug.log.
 add_executable(ivplugin-bench EXCLUDE_FROM_ALL plugins/test/ivplugin_bench.cpp)
-target_link_libraries(ivplugin-bench PRIVATE imageplugin_runtime)
+target_link_libraries(ivplugin-bench PRIVATE imageplugin_runtime ImageView)
 # ImageViewLib
 include_directories(${ImageViewLibDir}/image)
 include_directories(${ImageViewLibDir}/utils)
