@@ -122,6 +122,8 @@ cmake -S . -B build-x64 -G "Visual Studio 17 2022" -A x64 \
 
 `POST_BUILD` 会把它复制到 `<app>/plugins/imagegl/imagegl_plugin.dll`，只是开发期方便本地自测。绿色包（`package_ImageViewApp_portable`，见 `cmake/package.cmake`）只通过 `UTILS_EXES` 收集沙箱 `ivplugin-host`，**不复制** `<app>/plugins`、插件 DLL 与 `imagegl_plugin.lic`：插件与许可证由 imagegl-plugin 仓库独立发布，两个仓库互不干涉。
 
+插件侧的发版入口是插件仓的 `package_imagegl_plugin` 目标，产物 `imagegl-plugin-<arch>-<version>.zip` 解包即为 `plugins/imagegl/{imagegl_plugin.dll, imagegl_plugin.lic}`，直接覆盖到 `ImageViewerApp.exe` 同级目录即可。
+
 > `image-plugin-sdk` 是 pinned 子模块，本仓库对它只读。因此本方案需要的协议扩展位单独放在 `plugins/plugin_wire_ext.h`，由 host 运行库与沙箱共同包含。
 
 ---

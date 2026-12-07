@@ -183,7 +183,8 @@ ImGui::TextUnformatted(_T("Recompute"));
 - UI 线程不要做文件 IO/解码等阻塞操作；沿用现有 job/异步模式。
 - 修改 `_T()` 字符串时同步更新 `.lang`，否则中文界面回退为英文。
 - 绿色包（`package_ImageViewApp_portable`）**不得**包含插件与插件许可证：`imagegl_plugin.dll`、
-  `imagegl_plugin.lic`、`<app>/plugins` 由 `imagegl-plugin` 仓库独立发布。不要给
+  `imagegl_plugin.lic`、`<app>/plugins` 由 `imagegl-plugin` 仓库独立发布（其 `package_imagegl_plugin`
+  目标产出 `imagegl-plugin-<arch>-<version>.zip`）。不要给
   `cmake/package.cmake` 加回 `PLUGIN_DIR` 复制逻辑（脚本会 scrub 并 `FATAL_ERROR` 兜底）；
   `IMAGEVIEWER_PLUGIN_DLL` / `IMAGEVIEWER_PLUGIN_LICENSE` 只用于构建目录内本地自测。
 
