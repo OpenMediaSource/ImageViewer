@@ -1,0 +1,114 @@
+# Pull-request / push gate: configure, build and test on the two platforms the
+# project actually ships (Windows MSVC x64 and Linux x64).
+#
+# Design notes
+# - The build tree is cached. The bundled codecs (libwebp, libheif/de265/aom,
+#   LibRaw, giflib, TinyTIFF) are ExternalProjects: rebuilding them from scratch
+#   on every push costs 10+ minutes, while an incremental build on a restored
+#   tree stays in the 2-4 minute range.
+# - Optional codecs stay ON so the CI covers the same code the release package
+#   ships. Turn them off only if a job gets too slow; do not let CI and the
+#   release diverge silently.
+# - GPU cases are skipped by default (IMAGEVIEW_RUN_GPU_TESTS). Runners have no
+#   usable GL context; enabling GPU tests here would only produce false red.
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+    tags-ignore: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CMAKE_BUILD_PARALLEL_LEVEL: 4
+
+jobs:
+  windows:
+    name: Windows / MSVC x64
+    runs-on: windows-2022
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Verify submodules are initialized
+        shell: bash
+        run: |
+          if git submodule status --recursive | grep -q '^-'; then
+            echo "::error::Uninitialized submodules detected"
+            git submodule status --recursive
+            exit 1
+          fi
+
+      # cmake/procshaders.py generates the embedded GLSL sources.
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore build tree
+        uses: actions/cache@v4
+        with:
+          path: build-x64
+          key: win-msvc-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'ImageViewLib/**/CMakeLists.txt', 'ImageViewApp/CMakeLists.txt') }}
+          restore-keys: |
+            win-msvc-
+
+      - name: Configure
+        run: cmake -S . -B build-x64 -G "Visual Studio 17 2022" -A x64
+
+      - name: Build
+        run: cmake --build build-x64 --config Release --parallel
+
+      - name: Test
+        run: ctest --test-dir build-x64 -C Release --output-on-failure
+
+  linux:
+    name: Linux / GCC x64
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Verify submodules are initialized
+        run: |
+          if git submodule status --recursive | grep -q '^-'; then
+            echo "::error::Uninitialized submodules detected"
+            git submodule status --recursive
+            exit 1
+          fi
+
+      # Mirrors docker/Dockerfile.linux: X11/GL headers for GLFW, nasm/perl for
+      # the aom SIMD build, python3 for procshaders.py.
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake nasm perl pkg-config python3 \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev \
+            libxi-dev libxext-dev libgl1-mesa-dev
+
+      - name: Restore build tree
+        uses: actions/cache@v4
+        with:
+          path: build-linux
+          key: linux-gcc-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'ImageViewLib/**/CMakeLists.txt', 'ImageViewApp/CMakeLists.txt') }}
+          restore-keys: |
+            linux-gcc-
+
+      - name: Configure
+        run: cmake -S . -B build-linux -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build-linux --parallel
+
+      - name: Test
+        run: ctest --test-dir build-linux --output-on-failure

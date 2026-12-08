@@ -1,0 +1,157 @@
+# Tag-triggered release: build the portable packages for both platforms, attach
+# them (plus SHA256 checksums) to a draft GitHub Release.
+#
+# Flow that this workflow enforces:
+#   1. bump IMAGEVIEWER_VERSION_* in ImageViewApp/app/version.h (the single
+#      source of truth; CMake parses it, package names and the About box derive
+#      from it),
+#   2. commit,
+#   3. tag that commit "vX.Y.Z" and push the tag.
+# Step 3 fails fast if the tag and version.h disagree, so an archive can never
+# claim a version the binary does not report.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CMAKE_BUILD_PARALLEL_LEVEL: 4
+
+jobs:
+  verify-version:
+    name: Tag matches version.h
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compare tag with ImageViewApp/app/version.h
+        run: |
+          header=ImageViewApp/app/version.h
+          version=$(
+            sed -nE 's/^#define[[:space:]]+IMAGEVIEWER_VERSION_(MAJOR|MINOR|PATCH)[[:space:]]+([0-9]+).*/\2/p' "$header" \
+              | paste -sd. -
+          )
+          tag="${GITHUB_REF_NAME#v}"
+          echo "version.h=${version} tag=${tag}"
+          if [ "${version}" != "${tag}" ]; then
+            echo "::error::app/version.h says ${version} but the tag says ${tag}. Bump version.h first, then re-tag."
+            exit 1
+          fi
+
+  windows-package:
+    name: Windows portable package
+    needs: verify-version
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore build tree
+        uses: actions/cache@v4
+        with:
+          path: build-x64
+          key: win-msvc-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'ImageViewLib/**/CMakeLists.txt', 'ImageViewApp/CMakeLists.txt') }}
+          restore-keys: |
+            win-msvc-
+
+      - name: Configure
+        run: cmake -S . -B build-x64 -G "Visual Studio 17 2022" -A x64
+
+      - name: Build
+        run: cmake --build build-x64 --config Release --parallel
+
+      - name: Test
+        run: ctest --test-dir build-x64 -C Release --output-on-failure
+
+      - name: Package
+        run: cmake --build build-x64 --config Release --target package_ImageViewApp_portable
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-windows
+          path: build-x64/dist/*.zip
+          if-no-files-found: error
+
+  linux-package:
+    name: Linux portable package
+    needs: verify-version
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake nasm perl pkg-config python3 file \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev \
+            libxi-dev libxext-dev libgl1-mesa-dev
+
+      - name: Restore build tree
+        uses: actions/cache@v4
+        with:
+          path: build-linux
+          key: linux-gcc-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'ImageViewLib/**/CMakeLists.txt', 'ImageViewApp/CMakeLists.txt') }}
+          restore-keys: |
+            linux-gcc-
+
+      - name: Configure
+        run: cmake -S . -B build-linux -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build-linux --parallel
+
+      - name: Test
+        run: ctest --test-dir build-linux --output-on-failure
+
+      - name: Package
+        run: cmake --build build-linux --target package_ImageViewApp_portable --parallel
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-linux
+          path: build-linux/dist/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: Publish draft release
+    needs: [windows-package, linux-package]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: List and checksum artifacts
+        run: |
+          ls -l dist
+          cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      # Draft on purpose: the maintainer adds the human-written highlights before
+      # publishing. Auto notes cover "commits since last tag" only.
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "ImageViewer ${GITHUB_REF_NAME}" \
+            --generate-notes \
+            --draft \
+            dist/*
