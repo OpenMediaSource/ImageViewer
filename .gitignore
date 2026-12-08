@@ -1,0 +1,87 @@
+# ---------------------------------------------------------------------------
+# Build trees
+# One directory per generator/arch: build, build-x64, build-arm64, build-linux,
+# build-docker-amd64, ... They hold generated config.h, downloaded third-party
+# sources and thousands of object files. Never commit them.
+# ---------------------------------------------------------------------------
+build/
+build-*/
+out/
+dist/
+.cache/
+CMakeCache.txt
+CMakeFiles/
+CMakeUserPresets.json
+cmake_install.cmake
+compile_commands.json
+CTestTestfile.cmake
+Makefile
+*.sln
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+*.xcodeproj/
+.ninja_deps
+.ninja_log
+build.ninja
+
+# ---------------------------------------------------------------------------
+# Compiler / linker artifacts
+# ---------------------------------------------------------------------------
+*.o
+*.obj
+*.a
+*.lib
+*.exp
+*.ilk
+*.pdb
+*.ipdb
+*.iobj
+*.idb
+*.gch
+*.pch
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.dSYM/
+
+# ---------------------------------------------------------------------------
+# Runtime output and logs
+# resource/outImage is the CLI/GUI output folder; keep resource/testImage and
+# resource/res tracked.
+# ---------------------------------------------------------------------------
+resource/outImage/
+app_debug.log
+*.log
+*.perfetto-trace
+
+# ---------------------------------------------------------------------------
+# IDE / editor
+# .vscode/ is intentionally tracked (shared launch/tasks/c_cpp settings).
+# ---------------------------------------------------------------------------
+.vs/
+.idea/
+*.suo
+*.user
+*.userprefs
+*.opendb
+*.VC.db
+*.swp
+*.swo
+*~
+
+# ---------------------------------------------------------------------------
+# Python (cmake/ + ImageViewLib/opengl/procshaders.py)
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+
+# ---------------------------------------------------------------------------
+# OS metadata
+# ---------------------------------------------------------------------------
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
