@@ -11,6 +11,7 @@
 #include <string>
 
 #include "app.h"
+#include "version.h"
 
 static GLFWwindow*  g_window = nullptr;
 static int          g_width  = 1280;
@@ -66,7 +67,12 @@ int main(int, char**)
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
 
     // Create window with graphics context
-    g_window = glfwCreateWindow(1280, 800, "ImageViewer", nullptr, nullptr);
+    // Title carries the version so screenshots and taskbar entries identify the
+    // build (see app/version.h for the single source of that number).
+    char windowTitle[64];
+    snprintf(windowTitle, sizeof(windowTitle), "ImageViewer %s",
+        IMAGEVIEWER_VERSION_STRING);
+    g_window = glfwCreateWindow(1280, 800, windowTitle, nullptr, nullptr);
     if (g_window == nullptr)
         return 1;
     glfwMakeContextCurrent(g_window);

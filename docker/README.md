@@ -68,8 +68,8 @@ bash docker/build_linux.sh --help
 ## 构建产物
 
 ```text
-build-docker-amd64/dist/ImageViewer-linux-x64-portable.tar.gz
-build-docker-arm64/dist/ImageViewer-linux-arm64-portable.tar.gz
+build-docker-amd64/dist/ImageViewer-<版本>-linux-x64-portable.tar.gz
+build-docker-arm64/dist/ImageViewer-<版本>-linux-arm64-portable.tar.gz
 ```
 
 ## 手动使用镜像编译
@@ -116,8 +116,8 @@ docker run --rm --platform linux/amd64 \
 ## 验证产物
 
 ```bash
-tar -tzf build-docker-amd64/dist/ImageViewer-linux-x64-portable.tar.gz | head
-tar -tzf build-docker-arm64/dist/ImageViewer-linux-arm64-portable.tar.gz | head
+tar -tzf build-docker-amd64/dist/ImageViewer-<版本>-linux-x64-portable.tar.gz | head
+tar -tzf build-docker-arm64/dist/ImageViewer-<版本>-linux-arm64-portable.tar.gz | head
 
 docker run --rm -v "$PWD:/src" -w /src imageviewer-linux-builder:latest \
   file build-docker-amd64/ImageViewApp/ImageViewApp \

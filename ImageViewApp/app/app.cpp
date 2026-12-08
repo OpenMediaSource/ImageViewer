@@ -757,7 +757,10 @@ namespace Application
             return;
         }
         IMGUI_APP_MARKER("Help/About ImageViewer");
-        ImGui::Text("ImageViewer v%s", IMAGEVIEWER_VERSION_STRING);
+        // Version + short commit: enough to identify the exact build in a bug
+        // report without asking the user to dig through archive names.
+        ImGui::Text("ImageViewer v%s (%s)",
+            IMAGEVIEWER_VERSION_STRING, IMAGEVIEWER_GIT_COMMIT);
 
         ImGui::Separator();
         ImGui::TextLinkOpenURL(_T("Donate"), AppLinks::kDonateUrl);

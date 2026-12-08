@@ -11,12 +11,18 @@ if(NOT DEFINED PACKAGE_NAME)
     # CMAKE_SYSTEM_PROCESSOR reflects the HOST; cross-builds get their
     # arch-specific name passed in by ImageViewApp's package target (which
     # sees the toolchain's CMAKE_SYSTEM_PROCESSOR).
+    # APP_VERSION keeps manual invocations on the same naming scheme as the
+    # package target: ImageViewer-<version>-<arch>-portable.
+    if(NOT DEFINED APP_VERSION)
+        set(APP_VERSION "0.0.0")
+        message(WARNING "APP_VERSION not set, assuming ${APP_VERSION}")
+    endif()
     if(WIN32)
-        set(PACKAGE_NAME "ImageViewer-win64-portable")
+        set(PACKAGE_NAME "ImageViewer-${APP_VERSION}-win64-portable")
     elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|ARM64)$")
-        set(PACKAGE_NAME "ImageViewer-linux-arm64-portable")
+        set(PACKAGE_NAME "ImageViewer-${APP_VERSION}-linux-arm64-portable")
     else()
-        set(PACKAGE_NAME "ImageViewer-linux-x64-portable")
+        set(PACKAGE_NAME "ImageViewer-${APP_VERSION}-linux-x64-portable")
     endif()
 endif()
 

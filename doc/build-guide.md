@@ -231,7 +231,7 @@ cmake -S . -B build-arm64 -G "Visual Studio 17 2022" -A ARM64
 cmake --build build-arm64 --config Release --target ImageViewApp --parallel 8
 ```
 
-便携包名称为 `ImageViewer-win-arm64-portable.zip`。运行验证需在 ARM64 设备或 Windows on ARM 模拟器上进行。
+便携包名称为 `ImageViewer-<版本>-win-arm64-portable.zip`（版本号取自 `ImageViewApp/app/version.h`）。运行验证需在 ARM64 设备或 Windows on ARM 模拟器上进行。
 
 ARM64 构建同样使用静态 CRT，无需额外复制 ARM64 版 VC++ 运行库。不要从 `VC\Tools\MSVC\...\bin\Hostx64\arm64` 复制同名 DLL；该目录包含的是 x64 主机工具，不是 ARM64 运行库。
 
@@ -341,7 +341,7 @@ cmake --build build-linux --target package_ImageViewApp_portable
 产物：
 
 ```text
-~/src/ImageViewer/build-linux/dist/ImageViewer-linux-x64-portable.tar.gz
+~/src/ImageViewer/build-linux/dist/ImageViewer-<版本>-linux-x64-portable.tar.gz
 ```
 
 aarch64 交叉编译先在 WSL 中完成 [Linux aarch64](#linux-aarch64x64-主机交叉编译) 的依赖安装，再将构建目录换成 `build-linux-arm64` 并传入同一工具链文件。
@@ -444,8 +444,8 @@ cmake --build build --config Release --target package_ImageViewApp_portable --pa
 输出：
 
 ```text
-build/dist/ImageViewer-win64-portable.zip
-build/dist/ImageViewer-win-arm64-portable.zip    # -A ARM64
+build/dist/ImageViewer-<版本>-win64-portable.zip
+build/dist/ImageViewer-<版本>-win-arm64-portable.zip    # -A ARM64
 ```
 
 ### Linux
@@ -457,11 +457,27 @@ cmake --build build-linux --target package_ImageViewApp_portable --parallel "$(n
 输出：
 
 ```text
-build-linux/dist/ImageViewer-linux-x64-portable.tar.gz
-build-linux-arm64/dist/ImageViewer-linux-arm64-portable.tar.gz
+build-linux/dist/ImageViewer-<版本>-linux-x64-portable.tar.gz
+build-linux-arm64/dist/ImageViewer-<版本>-linux-arm64-portable.tar.gz
 ```
 
 > 绿色包不包含 `/lib`、`/usr/lib` 下的系统库；目标机仍需具备 `libgl1`、`libx11-6`、`libxrandr2`、`libxinerama1`、`libxcursor1`、`libxi6` 等运行库。
+
+### 版本号与发布流程
+
+`ImageViewApp/app/version.h` 是版本号的**唯一来源**。顶层 `CMakeLists.txt` 解析其中的
+`IMAGEVIEWER_VERSION_MAJOR/MINOR/PATCH` 并传给 `project(... VERSION ...)`，以下三处因此
+不会各自漂移：
+
+- 产物名：`ImageViewer-<版本>-win64-portable.zip`、`ImageViewer-<版本>-linux-x64-portable.tar.gz`；
+- 程序内：窗口标题与“关于”窗口显示版本 + 短 commit（CMake 注入 `IMAGEVIEWER_GIT_COMMIT`）；
+- 标签：`.github/workflows/release.yml` 先校验 tag `vX.Y.Z` 与 `version.h` 一致，再打包发布。
+
+发版步骤：
+
+1. 修改 `ImageViewApp/app/version.h` 中的三个数字；
+2. 提交，并在该提交上打 tag：`git tag vX.Y.Z && git push origin vX.Y.Z`；
+3. CI 构建两平台绿色包，附 `SHA256SUMS.txt` 生成 draft Release，人工补发行说明后发布。
 
 ---
 

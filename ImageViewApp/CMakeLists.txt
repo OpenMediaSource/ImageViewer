@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(ImageViewApp VERSION 1.0.0 LANGUAGES CXX)
+# Version is inherited from the top-level project(), which parses
+# app/version.h; do not pin a second version number here.
+project(ImageViewApp LANGUAGES CXX)
 include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/config.cmake)
 set(TARGET ImageViewApp)
 
@@ -154,6 +156,11 @@ add_library(imgui OBJECT ${IMGUI_SRC})
 # ---- ImageViewApp executable ----
 add_executable(${TARGET} ${SRC_FILE})
 
+# Only the commit hash is injected: the version numbers come from app/version.h
+# itself, so a build from any checkout reports the version it was cut from.
+target_compile_definitions(${TARGET} PRIVATE
+    IMAGEVIEWER_GIT_COMMIT="${IMAGEVIEWER_GIT_COMMIT}")
+
 # PUBLIC headers and C++17 requirement for the out-of-process plugin contract.
 target_link_libraries(${TARGET} PRIVATE ImagePluginSdk imageplugin_runtime)
 
@@ -202,11 +209,13 @@ if(WIN32)
         )
     endif()
 
-    # Package name reflects the target architecture (VS: -A ARM64/x64).
+    # Package name carries the version and the target architecture, so two
+    # releases never produce the same archive name and users can tell builds
+    # apart after downloading.
     if(CMAKE_GENERATOR_PLATFORM MATCHES "ARM64")
-        set(WIN_PACKAGE_NAME "ImageViewer-win-arm64-portable")
+        set(WIN_PACKAGE_NAME "ImageViewer-${ImageViewer_VERSION}-win-arm64-portable")
     else()
-        set(WIN_PACKAGE_NAME "ImageViewer-win64-portable")
+        set(WIN_PACKAGE_NAME "ImageViewer-${ImageViewer_VERSION}-win64-portable")
     endif()
 
     add_custom_target(package_ImageViewApp_portable
@@ -224,13 +233,13 @@ elseif(UNIX)
     find_package(OpenGL REQUIRED)
     target_link_libraries(${TARGET} PRIVATE ImageView glfw OpenGL::GL $<TARGET_OBJECTS:imgui>)
 
-    # Package name reflects the target architecture: native builds and
-    # cross-compilation alike (a toolchain file setting CMAKE_SYSTEM_PROCESSOR
+    # Package name carries the version and the target architecture (native and
+    # cross builds alike: a toolchain file setting CMAKE_SYSTEM_PROCESSOR
     # controls the cross case, e.g. aarch64 → linux-arm64).
     if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|ARM64)$")
-        set(LINUX_PACKAGE_NAME "ImageViewer-linux-arm64-portable")
+        set(LINUX_PACKAGE_NAME "ImageViewer-${ImageViewer_VERSION}-linux-arm64-portable")
     else()
-        set(LINUX_PACKAGE_NAME "ImageViewer-linux-x64-portable")
+        set(LINUX_PACKAGE_NAME "ImageViewer-${ImageViewer_VERSION}-linux-x64-portable")
     endif()
 
     add_custom_target(package_ImageViewApp_portable

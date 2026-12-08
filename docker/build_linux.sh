@@ -37,8 +37,8 @@ Options:
   -h, --help                Show this help
 
 Outputs:
-  build-docker-amd64/dist/ImageViewer-linux-x64-portable.tar.gz
-  build-docker-arm64/dist/ImageViewer-linux-arm64-portable.tar.gz
+  build-docker-amd64/dist/ImageViewer-<version>-linux-x64-portable.tar.gz
+  build-docker-arm64/dist/ImageViewer-<version>-linux-arm64-portable.tar.gz
 EOF
 }
 
@@ -153,12 +153,11 @@ if [ "$ARCH" = "both" ] || [ "$ARCH" = "arm64" ]; then
 fi
 
 if [ "$PACKAGE" -eq 1 ]; then
-  for file in \
-    "$ROOT/build-docker-amd64/dist/ImageViewer-linux-x64-portable.tar.gz" \
-    "$ROOT/build-docker-arm64/dist/ImageViewer-linux-arm64-portable.tar.gz"
-  do
-    if [ -f "$file" ]; then
-      echo "package: $file"
-    fi
+  # Archive names carry the version (see ImageViewApp/app/version.h), so glob
+  # instead of hard-coding a release number here.
+  shopt -s nullglob
+  for file in "$ROOT"/build-docker-*/dist/ImageViewer-*.tar.gz; do
+    echo "package: $file"
   done
+  shopt -u nullglob
 fi

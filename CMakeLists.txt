@@ -1,6 +1,49 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(ImageViewer)
+# ---- Product version ----
+# ImageViewApp/app/version.h is the single source of truth. Parse it here so the
+# CMake project version, the portable package name and the binary version string
+# can never drift apart again (they used to be four independent numbers:
+# version.h, ImageViewApp's project(), the package file name and the git tag).
+set(IMAGEVIEWER_VERSION_HEADER
+    ${CMAKE_CURRENT_SOURCE_DIR}/ImageViewApp/app/version.h)
+if(NOT EXISTS "${IMAGEVIEWER_VERSION_HEADER}")
+    message(FATAL_ERROR "Version header not found: ${IMAGEVIEWER_VERSION_HEADER}")
+endif()
+file(READ "${IMAGEVIEWER_VERSION_HEADER}" IMAGEVIEWER_VERSION_H_CONTENT)
+foreach(COMPONENT MAJOR MINOR PATCH)
+    string(REGEX MATCH
+        "define[ \t]+IMAGEVIEWER_VERSION_${COMPONENT}[ \t]+([0-9]+)"
+        IMAGEVIEWER_VERSION_MATCH "${IMAGEVIEWER_VERSION_H_CONTENT}")
+    if(NOT IMAGEVIEWER_VERSION_MATCH)
+        message(FATAL_ERROR
+            "IMAGEVIEWER_VERSION_${COMPONENT} missing from version.h")
+    endif()
+    set(IMAGEVIEWER_VERSION_${COMPONENT} "${CMAKE_MATCH_1}")
+endforeach()
+unset(IMAGEVIEWER_VERSION_MATCH)
+unset(IMAGEVIEWER_VERSION_H_CONTENT)
+
+project(ImageViewer
+    VERSION ${IMAGEVIEWER_VERSION_MAJOR}.${IMAGEVIEWER_VERSION_MINOR}.${IMAGEVIEWER_VERSION_PATCH}
+    LANGUAGES C CXX)
+
+# Short commit hash for the About box / window title, so a user report always
+# says which build it came from. Empty when .git is absent (exported tarball).
+set(IMAGEVIEWER_GIT_COMMIT "unknown")
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git")
+    execute_process(
+        COMMAND git rev-parse --short HEAD
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        OUTPUT_VARIABLE IMAGEVIEWER_GIT_COMMIT
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        ERROR_QUIET
+        RESULT_VARIABLE IMAGEVIEWER_GIT_RESULT)
+    if(NOT IMAGEVIEWER_GIT_RESULT EQUAL 0 OR NOT IMAGEVIEWER_GIT_COMMIT)
+        set(IMAGEVIEWER_GIT_COMMIT "unknown")
+    endif()
+endif()
+message(STATUS "ImageViewer version: ${ImageViewer_VERSION} (${IMAGEVIEWER_GIT_COMMIT})")
 
 # Windows portable builds use the static MSVC CRT (/MT, /MTd for Debug), so
 # no VC++ Redistributable or app-local MSVCP140/VCRUNTIME140 DLLs are needed.
