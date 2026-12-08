@@ -119,6 +119,18 @@ cd ImageViewTest/UnitTest/src
   重新 configure 后构建。
 - 改动核心库/编解码/格式转换时**必须**跑相关测试；仅改 GUI 也至少保证 `ImageViewApp` 编译通过。
 
+## 版本与发布
+
+- 版本号唯一来源是 `ImageViewApp/app/version.h` 的 `IMAGEVIEWER_VERSION_MAJOR/MINOR/PATCH`。
+  顶层 `CMakeLists.txt` 解析它生成 `project(... VERSION ...)`，绿色包名、窗口标题与“关于”
+  窗口全部由它派生。**不要**在别处再写一份版本号（`ImageViewApp` 的 `project()` 已刻意不带
+  VERSION；`version.h` 里的版本字符串也是由三个数字拼出来的）。
+- 短 commit 由 CMake 注入为 `IMAGEVIEWER_GIT_COMMIT`，用于“关于”窗口区分构建。
+- 发版：改 `version.h` → 提交 → 在该提交打 `vX.Y.Z` tag。`.github/workflows/release.yml`
+  会先校验 tag 与 `version.h` 一致再打包；`.github/workflows/ci.yml` 是 push/PR 门禁
+  （Windows MSVC x64 + Linux GCC x64，configure/build/ctest）。两个流水线都依赖子模块，
+  修改 `.gitmodules` 或新增子模块时要同步考虑 CI。
+
 ## 代码约定
 
 完整规范见 `doc/CODING_STYLE.md`，要点：
@@ -177,7 +189,8 @@ ImGui::TextUnformatted(_T("Recompute"));
 ## 常见陷阱
 
 - 不要提交构建与本地产物：`build*/`、`out/`、`Release/`、`.vs/`、`app_debug.log`、
-  `resource/outImage/` 等（仓库根没有 `.gitignore`，务必手动 `git add` 指定文件）。
+  `resource/outImage/` 等。仓库根的 `.gitignore` 已覆盖这些路径，但仍要用 `git status`
+  确认没有夹带生成物。
 - 不要修改或“顺手格式化”子模块/第三方目录；不要提交子模块指针的无意变更。
 - `ImageViewLib` 的 `/WX` 会让新警告变成错误；先本地构建再提交。
 - 不要复用/混用不同生成器或架构的构建目录，也不要从旧 `/MD` 目录增量构建。
