@@ -683,7 +683,7 @@ if(MSVC AND GIFLIB_SOURCES)
     set_source_files_properties(${GIFLIB_SOURCES} PROPERTIES COMPILE_OPTIONS "/WX-")
 endif()
 
-# ---- stb (header-only, gitee.com/OpenMedia/stb submodule) ----
+# ---- stb (header-only, github.com/OpenMediaSource/stb submodule) ----
 # Provides stb_image.h / stb_image_write.h / stb_image_resize2.h. The
 # implementations are compiled in imageio.cpp (image + image_write) and in
 # ImGuiFileDialog.cpp (image_resize2). Declared as an INTERFACE target so the
@@ -693,7 +693,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/stb/stb_image.h")
     target_include_directories(stb INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/stb")
 endif()
 
-# ---- nanosvg (header-only, gitee.com/OpenMedia/nanosvg submodule) ----
+# ---- nanosvg (header-only, github.com/OpenMediaSource/nanosvg submodule) ----
 # SVG parsing/rasterization (nanosvg.h + nanosvgrast.h). The implementations
 # are compiled in imageio.cpp via NANOSVG_IMPLEMENTATION /
 # NANOSVGRASTERIZER_IMPLEMENTATION.

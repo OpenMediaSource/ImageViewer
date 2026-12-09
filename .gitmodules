@@ -1,42 +1,42 @@
 [submodule "ImageViewLib/io/libheif"]
 	path = ImageViewLib/io/libheif
-	url = https://gitee.com/OpenMedia/libheif.git
+	url = https://github.com/OpenMediaSource/libheif.git
 [submodule "ImageViewLib/io/libwebp"]
 	path = ImageViewLib/io/libwebp
-	url = https://gitee.com/OpenMedia/libwebp.git
+	url = https://github.com/OpenMediaSource/libwebp.git
 [submodule "ImageViewLib/io/libraw"]
 	path = ImageViewLib/io/libraw
-	url = https://gitee.com/OpenMedia/LibRaw.git
+	url = https://github.com/OpenMediaSource/LibRaw.git
 [submodule "ThirdParty/glfw"]
 	path = ThirdParty/glfw
-	url = https://gitee.com/open-linux/glfw.git
+	url = https://github.com/OpenMediaSource/glfw.git
 [submodule "ThirdParty/glad"]
 	path = ThirdParty/glad
-	url = https://gitee.com/open-linux/glad.git
+	url = https://github.com/OpenMediaSource/glad.git
 [submodule "ImageViewApp/imgui"]
 	path = ImageViewApp/imgui
-	url = https://gitee.com/OpenMedia/imgui.git
+	url = https://github.com/OpenMediaSource/imgui.git
 [submodule "ImageViewLib/io/tinytiff"]
 	path = ImageViewLib/io/tinytiff
-	url = https://gitee.com/OpenMedia/TinyTIFF.git
+	url = https://github.com/OpenMediaSource/TinyTIFF.git
 [submodule "ImageViewLib/io/giflib"]
 	path = ImageViewLib/io/giflib
-	url = https://gitee.com/OpenMedia/giflib.git
+	url = https://github.com/OpenMediaSource/giflib.git
 [submodule "ImageViewLib/io/libde265"]
 	path = ImageViewLib/io/libde265
-	url = https://gitee.com/OpenMedia/libde265.git
+	url = https://github.com/OpenMediaSource/libde265.git
 [submodule "ImageViewLib/io/aom"]
 	path = ImageViewLib/io/aom
-	url = https://gitee.com/OpenMedia/aom.git
+	url = https://github.com/OpenMediaSource/aom.git
 [submodule "ImageViewLib/io/stb"]
 	path = ImageViewLib/io/stb
-	url = https://gitee.com/OpenMedia/stb.git
+	url = https://github.com/OpenMediaSource/stb.git
 [submodule "ImageViewLib/io/nanosvg"]
 	path = ImageViewLib/io/nanosvg
-	url = https://gitee.com/OpenMedia/nanosvg.git
+	url = https://github.com/OpenMediaSource/nanosvg.git
 [submodule "ImageViewTest/gtest"]
 	path = ImageViewTest/gtest
-	url = https://gitee.com/open-linux/googletest.git
+	url = https://github.com/OpenMediaSource/googletest.git
 [submodule "ImageViewApp/plugins/image-plugin-sdk"]
 	path = ImageViewApp/plugins/image-plugin-sdk
-	url = https://gitee.com/OpenMedia/image-plugin-sdk.git
+	url = https://github.com/OpenMediaSource/image-plugin-sdk.git
