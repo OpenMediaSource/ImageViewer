@@ -241,7 +241,7 @@ ImageViewer/
 | [GLAD2](https://github.com/Dav1dde/glad) | 0.1.36 | OpenGL 函数加载 | MIT | 允许 |
 | [GLFW](https://github.com/glfw/glfw) | 3.4 | 窗口与 OpenGL 上下文管理 | Zlib | 允许 |
 | [Eigen](https://eigen.tuxfamily.org/) | 3.x | 线性代数 / 矩阵运算 | MPL-2.0 | 允许（修改文件需公开） |
-| [stb](https://gitee.com/OpenMedia/stb) | v2.30 (子模块) | 图像编解码 (PNG/JPEG/BMP/HDR) | MIT / Public Domain | 允许 |
+| [stb](https://github.com/nothings/stb) | v2.30 (子模块) | 图像编解码 (PNG/JPEG/BMP/HDR) | MIT / Public Domain | 允许 |
 | [TinyTIFF](https://github.com/jkriege2/TinyTIFF) | 4.0.1 | TIFF 读写 | LGPL-3.0 | 允许（静态链接需可重链接） |
 | [libwebp](https://github.com/webmproject/libwebp) | v1.6.0 | WebP 编解码 | BSD-3-Clause | 允许 |
 | [libheif](https://github.com/strukturag/libheif) | v1.23.0 | HEIF/AVIF 编解码 | LGPL-3.0 | 允许（静态链接需可重链接） |
@@ -252,7 +252,7 @@ ImageViewer/
 | [nanosvg](https://github.com/memononen/nanosvg) | latest | SVG 解析 | Zlib | 允许 |
 | [Tiny JPEG Encoder](https://github.com/serge-rgb/TinyJPEG) | latest | JPEG 编码 | Public Domain | 允许 |
 | [Anime4K](https://github.com/bloc97/Anime4K) | latest | 超分着色器 | MIT | 允许 |
-| [Google Test](https://gitee.com/open-linux/googletest) | v1.18.0（子模块） | 单元测试框架 | BSD-3-Clause | 允许（仅测试） |
+| [Google Test](https://github.com/google/googletest) | v1.18.0（子模块） | 单元测试框架 | BSD-3-Clause | 允许（仅测试） |
 | [imageinfo](https://github.com/xiaozhuai/imageinfo) | latest | 图像格式探测 | MIT | 允许 |
 | [dirent](https://github.com/tronkko/dirent) | latest | 目录遍历 | MIT | 允许 |
 

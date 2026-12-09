@@ -101,8 +101,8 @@ ImageViewer（以下简称“本软件”）是一款在本机运行的图像查
 
 如果您对本隐私策略有任何疑问，可以通过以下方式联系：
 
-- 项目仓库：<https://gitee.com/OpenMedia/ImageViewer>
-- 问题反馈：<https://gitee.com/OpenMedia/ImageViewer/issues>
+- 项目仓库：<https://github.com/OpenMediaSource/ImageViewer>
+- 问题反馈：<https://github.com/OpenMediaSource/ImageViewer/issues>
 
 也可以通过您获取本软件的渠道与我们联系。
 
