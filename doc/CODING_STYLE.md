@@ -1,6 +1,6 @@
 # 命名规范（Naming Convention）
 
-适用于所有第一方代码：`ImageViewLib`（common / image / io / process / utils）、`ImageViewApp/app`、`ImageViewApp/plugins/src`（插件运行时）、`ImageViewUtils`、`ImageViewTest/UnitTest`。
+适用于所有第一方代码：`ImageViewLib`（common / image / io / process / utils）、`ImageViewApp/app`、`ImageViewUtils`、`ImageViewTest/UnitTest`。`ImageViewApp/plugins` 下是第三方仓库子模块（image-plugin-sdk、ivplugin-client、ivplugin-host），风格由各自仓库维护。
 第三方代码（Eigen、io/ 下的子模块、imgui、uitools、plugins/image-plugin-sdk、gtest、ThirdParty、cmdline.h、xgetopt、md5）不遵循本规范，禁止修改。
 
 ## 总则

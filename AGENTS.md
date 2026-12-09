@@ -44,8 +44,9 @@ ImageViewApp/
   imgui/                Dear ImGui 子模块
   uitools/              ImGui 控件：文件对话框、可缩放图像、内存编辑器、像素探针、
                         Toast、spinner、文本编辑器
-  plugins/              进程外插件宿主：host/（ivplugin-host 沙箱）、src/（client/host/
-                        wire format）、test/（ivplugin-bench）、image-plugin-sdk 子模块
+  plugins/              进程外插件宿主，三个子模块：image-plugin-sdk（C ABI + 线协议）、
+                        ivplugin-client（imageplugin_runtime）、ivplugin-host（沙箱与
+                        ivplugin-bench）
 ImageViewUtils/         命令行工具与内部签发工具
 ImageViewTest/          gtest 子模块 + UnitTest/src/test*.cpp
 ThirdParty/             glad、glfw 子模块
@@ -104,8 +105,9 @@ cmake --build build --target ImageViewApp --parallel 8
 - `ImageViewUtils` 与 `ImageViewTest/UnitTest` 用 `aux_source_directory`：**新增源文件
   后必须重新执行一次 `cmake -S . -B <build>`**。
 - 可选编解码器默认开启，可用 `-DWITH_GIFLIB=OFF -DWITH_LIBWEBP=OFF -DWITH_LIBHEIF=OFF -DWITH_LIBRAW=OFF` 精简构建。
-- GPU 算子由 imagegl-plugin 提供，本仓库只编译宿主 `ivplugin-host` 与运行时
-  `imageplugin_runtime`。本地自测可用
+- GPU 算子由 imagegl-plugin 提供；插件的两端来自第三方仓库子模块——`ivplugin-host`
+  （沙箱）与 `ivplugin-client` 的 `imageplugin_runtime`（运行时），本仓库只做接入与
+  打包，不再维护内联实现。本地自测可用
   `-DIMAGEVIEWER_PLUGIN_DLL=<imagegl_plugin.dll>` 与
   `-DIMAGEVIEWER_PLUGIN_LICENSE=<imagegl_plugin.lic>` 在构建后暂存到
   `<app>/plugins/imagegl/`；绿色包会删除并校验这两类文件。

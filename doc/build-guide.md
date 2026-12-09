@@ -58,7 +58,7 @@ Windows 下产物为 `build/ImageViewApp/Debug/ImageViewApp.exe`。其他平台�
 | 目标 | 类型 | 用途 | 典型产物 |
 |------|------|------|----------|
 | `ImageViewApp` | 可执行文件 | GUI 图像查看器，日常开发的主要目标 | `build/ImageViewApp/<config>/ImageViewApp.exe` |
-| `ivplugin-host` | 可执行文件 | 进程外插件沙箱宿主，随绿色包分发 | `build/ImageViewApp/<config>/ivplugin-host.exe` |
+| `ivplugin-host` | 可执行文件 | 进程外插件沙箱宿主（来自 `plugins/ivplugin-host` 子模块），随绿色包分发 | `build/ImageViewApp/<config>/ivplugin-host.exe` |
 | `ImageView` | 静态库 | CPU 图像处理核心库（含 `ImageIO` 目标文件），供 App、CLI 与测试链接 | `build/ImageViewLib/<config>/ImageView.lib` |
 | `formattrans` | 可执行文件 | 命令行格式转换工具 | `build/ImageViewUtils/<config>/formattrans.exe` |
 | `scale` | 可执行文件 | 命令行缩放工具 | `build/ImageViewUtils/<config>/scale.exe` |
@@ -84,7 +84,7 @@ build/ImageViewTest/UnitTest/ImageViewTest
 | 目标 | 类型 | 说明 |
 |------|------|------|
 | `ImageIO` | OBJECT 库 | 图像编解码实现，目标文件直接编入 `ImageView` |
-| `imageplugin_runtime` | 静态库 | 进程外插件客户端/宿主协议实现，供 `ImageViewApp` 与 `ivplugin-host` 链接 |
+| `imageplugin_runtime` | 静态库 | 进程外插件客户端/宿主协议实现（来自 `plugins/ivplugin-client` 子模块），供 `ImageViewApp` 与 `ivplugin-bench` 链接 |
 | `imgui` | OBJECT 库 | Dear ImGui 源码，目标文件直接编入 `ImageViewApp` |
 | `glfw` | 静态库 | 窗口与 OpenGL 上下文 |
 | `glad` | 静态库 | OpenGL 函数加载（保留子模块；UI 实际使用 ImGui 自带 loader） |
@@ -146,7 +146,7 @@ ImageViewer/
 ├── CMakeLists.txt          # 顶层配置与子项目入口
 ├── cmake/                  # 构建配置、打包、交叉编译工具链
 ├── ImageViewLib/           # 核心静态库 ImageView（含 ImageIO；GPU 模块已迁至 imagegl-plugin）
-├── ImageViewApp/           # GUI 程序 ImageViewApp + ivplugin-host
+├── ImageViewApp/           # GUI 程序 ImageViewApp（插件两端来自 plugins/ 下的子模块）
 ├── ImageViewUtils/         # 命令行工具
 └── ImageViewTest/          # Google Test 单元测试
 ```
@@ -156,7 +156,8 @@ ImageViewer/
 ```text
 ImageViewApp ──> ImageView ──> ImageIO ──> 第三方库
 ImageViewApp ──> imageplugin_runtime ──> image-plugin-sdk
-ivplugin-host ─> imageplugin_runtime
+ivplugin-host ─> image-plugin-sdk          # 沙箱只依赖契约，不依赖运行时
+ivplugin-bench ─> imageplugin_runtime       # 诊断工具，才需要运行时
 ImageViewTest ─> ImageView + gtest
 formattrans / scale / rotate / imgproc ──> ImageView
 ```
@@ -169,7 +170,7 @@ formattrans / scale / rotate / imgproc ──> ImageView
 - **源文件收集**：App、核心库与插件运行时使用 `CONFIGURE_DEPENDS` glob；CLI 和测试使用 `aux_source_directory`，**新增 CLI/测试源文件后需重新执行一次 configure**。
 - **C++ 标准**：工程主体为 C++17；libheif 单独以 C++20 构建，不会提高主工程的 C++ 标准。
 - **静态库**：`ImageView` 为源码级静态库，没有跨模块导出宏。
-- **插件**：GPU 算子在 imagegl-plugin 仓库；本仓库只构建 `imageplugin_runtime` 与 `ivplugin-host`。本地自测可用 `-DIMAGEVIEWER_PLUGIN_DLL=... -DIMAGEVIEWER_PLUGIN_LICENSE=...` 把插件暂存到 `<app>/plugins/imagegl/`，打包时会删除并校验。
+- **插件**：GPU 算子在 imagegl-plugin 仓库；插件的沙箱与客户端分别在 `plugins/ivplugin-host`、`plugins/ivplugin-client` 子模块，本仓库只接入与打包。本地自测可用 `-DIMAGEVIEWER_PLUGIN_DLL=... -DIMAGEVIEWER_PLUGIN_LICENSE=...` 把插件暂存到 `<app>/plugins/imagegl/`，打包时会删除并校验。
 
 ### 第三方库集成
 

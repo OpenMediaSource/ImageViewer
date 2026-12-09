@@ -40,3 +40,9 @@
 [submodule "ImageViewApp/plugins/image-plugin-sdk"]
 	path = ImageViewApp/plugins/image-plugin-sdk
 	url = https://github.com/OpenMediaSource/image-plugin-sdk.git
+[submodule "ImageViewApp/plugins/ivplugin-client"]
+	path = ImageViewApp/plugins/ivplugin-client
+	url = https://github.com/OpenMediaSource/ivplugin-client.git
+[submodule "ImageViewApp/plugins/ivplugin-host"]
+	path = ImageViewApp/plugins/ivplugin-host
+	url = https://github.com/OpenMediaSource/ivplugin-host.git

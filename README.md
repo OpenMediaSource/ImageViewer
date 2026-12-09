@@ -186,12 +186,10 @@ ImageViewer/
 │   │   ├── imTriggerBtn/           # 触发式按钮
 │   │   ├── textEditor/             # 文本编辑器
 │   │   └── ImGuiFD/                # 文件拖放回调
-│   └── plugins/                    # 进程外插件宿主
-│       ├── host/ivplugin_host.cpp  # 通用沙箱宿主（ivplugin-host）
-│       ├── src/                    # imageplugin_client / imageplugin_host / plugin_format
-│       ├── test/ivplugin_bench.cpp # 传输路径诊断工具（ivplugin-bench，默认不构建）
-│       ├── plugin_wire_ext.h       # ImageViewer 私有线协议标志位
-│       └── image-plugin-sdk/       # C ABI + 线协议契约（子模块）
+│   └── plugins/                    # 进程外插件宿主（全部来自第三方仓库）
+│       ├── image-plugin-sdk/       # C ABI + 线协议契约（子模块，sdk-v1.1.0）
+│       ├── ivplugin-client/        # 客户端运行时 imageplugin_runtime（子模块）
+│       └── ivplugin-host/          # 沙箱 ivplugin-host 与 ivplugin-bench（子模块）
 │
 ├── ImageViewLib/                   # CPU 图像处理核心库
 │   ├── CMakeLists.txt
@@ -324,7 +322,7 @@ ImageViewer/
 
 | 目标 | 产物 |
 |------|------|
-| `ImageViewApp` | GUI（含 `ivplugin-host` 沙箱宿主） |
+| `ImageViewApp` | GUI（插件运行时来自 `ivplugin-client` 子模块） |
 | `ImageView` | CPU 核心静态库 |
 | `formattrans` / `scale` / `rotate` / `imgproc` | 命令行工具 |
 | `ImageViewTest` | 单元测试 |

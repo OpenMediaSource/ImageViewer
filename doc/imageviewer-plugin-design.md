@@ -65,13 +65,13 @@ ImageViewApp.exe
   ├ superres_job / restore_job      —— 作业线程：取图、转 RGBA、编码落盘
   ├ app.cpp                         —— 菜单可用性（HasOp / Available）
   ▼
-ImagePluginClient                   plugins/src/imageplugin_client.*
+ImagePluginClient                   ivplugin-client/include/imageplugin_client.h
   Scale / Restore / AllocateArena / ReleaseArena
   ▼  host.h
-IvpHost 运行库                       plugins/src/imageplugin_host.cpp
+IvpHost 运行库                       ivplugin-client/src/imageplugin_host.cpp
   spawn、握手、分帧收发、RESULT 流式落盘、arena 管理
   ▼  stdin / stdout 管道（+ 共享内存 section）
-ivplugin-host.exe（沙箱）             plugins/host/ivplugin_host.cpp
+ivplugin-host.exe（沙箱）             ivplugin-host/sandbox/ivplugin_host.cpp
   通用桥接：帧解析 → IvpInvokeRequest → 插件 invoke() → RESULT
   ▼  进程内 C ABI（plugin.h）
 imagegl_plugin.dll                   imagegl-plugin 仓库
@@ -87,31 +87,32 @@ imagegl_plugin.dll                   imagegl-plugin 仓库
 
 ```text
 ImageViewApp/plugins/
-├── image-plugin-sdk/            # 子模块（禁止修改），C ABI + 线协议 + host 接口
+├── image-plugin-sdk/            # 子模块 sdk-v1.1.0，C ABI + 线协议 + 扩展位
 │   └── include/imageplugin/
 │       ├── types.h              # 状态码、角色、格式、opcode、描述符
 │       ├── process.h            # 帧头、消息类型、HELLO/INVOKE/RESULT/CANCEL 布局
-│       ├── plugin.h             # 插件导出表（ABI v1，SDK 1.0.0）
+│       ├── wire_ext.h           # 协商式传输扩展位（流式输出、共享 arena、ATTACH）
+│       ├── plugin.h             # 插件导出表（ABI v1）
 │       ├── host.h               # 宿主侧 API（ivp_host_*）
 │       └── configs.h            # 定长配置 blob（Scale/Restore/Denoise/...）
-├── plugin_wire_ext.h            # 本仓库私有的协议扩展位（见下文）
-├── src/
-│   ├── imageplugin_host.cpp     # host.h 的实现：进程、管道、arena、收发
-│   └── imageplugin_client.*     # 面向 app 的高层封装 + arena 分配
-├── host/
-│   └── ivplugin_host.cpp        # 沙箱可执行文件（通用桥接）
-└── test/
-    └── ivplugin_bench.cpp       # 诊断基准（EXCLUDE_FROM_ALL，不进发行包）
+├── ivplugin-client/             # 子模块：客户端运行时 imageplugin_runtime
+│   ├── include/imageplugin_client.h, plugin_format.h, ivplugin_log.h
+│   └── src/imageplugin_host.cpp, imageplugin_client.cpp
+└── ivplugin-host/               # 子模块：沙箱与基准
+    ├── sandbox/ivplugin_host.cpp   # 通用桥接可执行文件
+    └── bench/ivplugin_bench.cpp    # 传输诊断（EXCLUDE_FROM_ALL）
 ```
 
 CMake 产物与依赖关系：
 
 | 目标 | 类型 | 说明 |
 |------|------|------|
-| `imageplugin_runtime` | 静态库 | `plugins/src/*.cpp`，公开依赖 `ImagePluginSdk` |
-| `ivplugin-host` | 可执行 | 沙箱，随包分发，放在 app 同目录 |
-| `ivplugin-bench` | 可执行 | `EXCLUDE_FROM_ALL`，仅开发期构建 |
+| `imageplugin_runtime` | 静态库 | `ivplugin-client` 子模块，公开依赖 `ImagePluginSdk`；本仓只补 `IVPLUGIN_USE_EXTERNAL_LOG` 接入 `log.h` |
+| `ivplugin-host` | 可执行 | `ivplugin-host` 子模块，沙箱，随包分发，输出固定到 app 同目录 |
+| `ivplugin-bench` | 可执行 | `ivplugin-host` 子模块，`EXCLUDE_FROM_ALL`，仅开发期构建 |
 | `ImageViewApp` | 可执行 | 链接 `ImagePluginSdk imageplugin_runtime` |
+
+三个插件子模块的消费方式与 `IVPLUGIN_SDK_DIR` / `IVPLUGIN_CLIENT_DIR` 的指向见 `ImageViewApp/CMakeLists.txt`；两处仓库各自独立发版，app 只跟随子模块指针。
 
 插件 DLL 不打进主工程源码树，而是构建时"暂存"到输出目录：
 
@@ -124,7 +125,7 @@ cmake -S . -B build-x64 -G "Visual Studio 17 2022" -A x64 \
 
 插件侧的发版入口是插件仓的 `package_imagegl_plugin` 目标，产物 `imagegl-plugin-<arch>-<version>.zip` 解包即为 `plugins/imagegl/{imagegl_plugin.dll, imagegl_plugin.lic}`，直接覆盖到 `ImageViewerApp.exe` 同级目录即可。
 
-> `image-plugin-sdk` 是 pinned 子模块，本仓库对它只读。因此本方案需要的协议扩展位单独放在 `plugins/plugin_wire_ext.h`，由 host 运行库与沙箱共同包含。
+> 协议扩展位自 SDK 1.1.0 起归契约所有（`<imageplugin/wire_ext.h>`），沙箱与客户端各自从 SDK 取用，谁也不依赖谁；`ivplugin-client` 里只留一个转发用的 `plugin_wire_ext.h`，arena 分配器反而挪到了 `imageplugin_client.h`（它是运行时行为，不是协议）。
 
 ---
 
@@ -213,7 +214,7 @@ void      ivp_host_destroy(IvpHost*);
 
 一个 `IvpHost` 严格对应一个沙箱进程 + 一个插件实例。`ivp_host_invoke` 是同步阻塞的，内部用 `invokeMutex` 串行化；`ivp_host_cancel_current` 允许从其他线程调用（UI 的取消按钮）。
 
-本仓库在其之上补了两个**扩展函数**（`plugin_wire_ext.h`）：
+客户端运行时在其之上补了两个**扩展函数**（声明在 `imageplugin_client.h`，实现在 `imageplugin_host.cpp`）：
 
 ```c
 void* ivp_host_arena_alloc(IvpHost* host, size_t size);
@@ -742,7 +743,7 @@ PowerShell 里设置环境变量用 `$env:IMAGEVIEWER_PLUGIN_ARENA_MB = "-1"`，
 - 不要跨边界持有宿主内存；不要抛异常；
 - 所有结构体只追加字段，破坏性修改必须升 `IVP_PLUGIN_ABI_VERSION`；
 - 只使用 `IVP_FORMAT_*`，不要依赖 ImageViewLib 的 `Format::ImgFormat` 数值；
-- 需要新协议位时，先扩 `plugin_wire_ext.h` 并在 HELLO_ACK 里协商，**不要**直接改 pinned 的 SDK。
+- 需要新协议位时，先扩 SDK 的 `include/imageplugin/wire_ext.h`（发新 SDK tag）并在 HELLO_ACK 里协商，**不要**改 `process.h` 或 bump 协议版本。
 
 ---
 
@@ -752,9 +753,9 @@ PowerShell 里设置环境变量用 `$env:IMAGEVIEWER_PLUGIN_ARENA_MB = "-1"`，
 |------|------|--------------|
 | 线协议 `IVP_PROTOCOL_VERSION` | `types.h` | 升版本，HELLO 阶段拒绝 |
 | 插件 ABI `IVP_PLUGIN_ABI_VERSION` | `types.h` | 升版本，`ivPluginGetApiV1` 参数不匹配即返回 NULL |
-| 协议扩展位 | `plugins/plugin_wire_ext.h` | 只加位，全部经 HELLO_ACK 协商 |
+| 协议扩展位 | `include/imageplugin/wire_ext.h`（SDK） | 只加位，全部经 HELLO_ACK 协商 |
 
-SDK 发布版本（`project(ImagePluginSdk VERSION)`）为 **1.0.0**：线协议、插件 ABI 与 SDK 自身同为 v1，插件只导出 `ivPluginGetApiV1`。0.x 时代的 in-process 表（`abi.h` / `ivPluginGetApi`）已删除——沙箱从未实现过它，因此不再作为兼容路径对外承诺；导出符号缺失会在加载阶段报具名错误，而不是静默降级。
+SDK 发布版本（`project(ImagePluginSdk VERSION)`）为 **1.1.0**：线协议与插件 ABI 仍是 v1，1.1.0 只是把扩展位收进契约（`wire_ext.h`），布局与协商规则不变，1.0.0 的二进制仍可互通。插件只导出 `ivPluginGetApiV1`。0.x 时代的 in-process 表（`abi.h` / `ivPluginGetApi`）已删除——沙箱从未实现过它，因此不再作为兼容路径对外承诺；导出符号缺失会在加载阶段报具名错误，而不是静默降级。
 
 兼容矩阵：
 
@@ -785,12 +786,12 @@ SDK 发布版本（`project(ImagePluginSdk VERSION)`）为 **1.0.0**：线协议
 
 | 关注点 | 文件 |
 |--------|------|
-| 协议/ABI/配置定义 | `ImageViewApp/plugins/image-plugin-sdk/include/imageplugin/{types,process,plugin,host,configs}.h` |
-| 协议扩展位 | `ImageViewApp/plugins/plugin_wire_ext.h` |
-| 宿主运行库 | `ImageViewApp/plugins/src/imageplugin_host.cpp` |
-| app 高层封装 | `ImageViewApp/plugins/src/imageplugin_client.{h,cpp}` |
-| 沙箱 | `ImageViewApp/plugins/host/ivplugin_host.cpp` |
-| 基准工具 | `ImageViewApp/plugins/test/ivplugin_bench.cpp` |
+| 协议/ABI/配置定义 | `ImageViewApp/plugins/image-plugin-sdk/include/imageplugin/{types,process,plugin,host,configs}.h`（子模块） |
+| 协议扩展位 | `ImageViewApp/plugins/image-plugin-sdk/include/imageplugin/wire_ext.h`（子模块） |
+| 宿主运行库 | `ImageViewApp/plugins/ivplugin-client/src/imageplugin_host.cpp`（子模块） |
+| app 高层封装 | `ImageViewApp/plugins/ivplugin-client/include/imageplugin_client.h`、`src/imageplugin_client.cpp`（子模块） |
+| 沙箱 | `ImageViewApp/plugins/ivplugin-host/sandbox/ivplugin_host.cpp`（子模块） |
+| 基准工具 | `ImageViewApp/plugins/ivplugin-host/bench/ivplugin_bench.cpp`（子模块） |
 | 构建与打包 | `ImageViewApp/CMakeLists.txt`、`cmake/package.cmake` |
 | app 接入 | `ImageViewApp/app/{superres_job,restore_job}.cpp`、`ImageViewApp/app/image_job.{h,cpp}`、`ImageViewApp/app/app.cpp` |
 | 插件实现（独立仓库） | `imagegl-plugin/src/imagegl_plugin_entry.cpp` |

@@ -58,12 +58,9 @@ include_directories(${UiToolsDir}/zoomableImage)
 
 # ---- Image plugin SDK (out-of-process C ABI) ----
 # Header-only interface target from the image-plugin-sdk submodule. The app's
-# plugin host code includes <imageplugin/...> and links this target; the sandbox
-# launcher/runtime live under plugins/.
+# plugin host code includes <imageplugin/...> and links this target.
 set(ImagePluginSdkDir ${CMAKE_CURRENT_SOURCE_DIR}/plugins/image-plugin-sdk)
 add_subdirectory(${ImagePluginSdkDir} ${CMAKE_CURRENT_BINARY_DIR}/image-plugin-sdk EXCLUDE_FROM_ALL)
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugins)
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugins/src)
 
 # Optional imagegl_plugin.dll to stage next to the app for local testing. Set to
 # the build output of the imagegl-plugin repo, e.g.
@@ -73,30 +70,45 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugins/src)
 set(IMAGEVIEWER_PLUGIN_DLL "" CACHE FILEPATH
     "imagegl_plugin.dll to stage under <app>/plugins/imagegl (local testing only)")
 
-# ---- Out-of-process plugin host runtime + sandbox ----
-# plugins/src implements host.h; plugins/host is the generic sandbox executable
-# that loads a plugin DLL and bridges imageplugin/process.h.
-file(GLOB PLUGIN_RUNTIME_SRC CONFIGURE_DEPENDS "plugins/src/*.cpp")
-add_library(imageplugin_runtime STATIC ${PLUGIN_RUNTIME_SRC})
-target_link_libraries(imageplugin_runtime PUBLIC ImagePluginSdk)
-target_include_directories(imageplugin_runtime PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/plugins)
+# ---- Out-of-process plugin host: two third-party repositories ---------------
+# Both halves come from their own repositories, pinned as submodules:
+#   plugins/ivplugin-client   imageplugin_runtime: host.h implementation + client API
+#   plugins/ivplugin-host     ivplugin-host (sandbox exe) + ivplugin-bench
+# They are pointed at this tree's SDK and client checkouts so nothing is cloned
+# twice, and the target names are the ones the app already links and packages
+# (imageplugin_runtime, ivplugin-host).
+set(IVPLUGIN_SDK_DIR    ${ImagePluginSdkDir})
+set(IVPLUGIN_CLIENT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/plugins/ivplugin-client)
 
-add_executable(ivplugin-host plugins/host/ivplugin_host.cpp)
-target_link_libraries(ivplugin-host PRIVATE ImagePluginSdk)
-# plugins/plugin_wire_ext.h holds ImageViewer-local wire flag bits shared by the
-# host runtime and the sandbox; both need this include dir.
-target_include_directories(ivplugin-host PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/plugins)
-if(UNIX)
-    target_link_libraries(ivplugin-host PRIVATE ${CMAKE_DL_LIBS})
+add_subdirectory(${IVPLUGIN_CLIENT_DIR}
+    ${CMAKE_CURRENT_BINARY_DIR}/ivplugin-client EXCLUDE_FROM_ALL)
+# The runtime is consumed both by the app and by the plugin benchmark, which
+# moved to the host repository together with the sandbox.
+target_compile_definitions(imageplugin_runtime PRIVATE IVPLUGIN_USE_EXTERNAL_LOG)
+target_include_directories(imageplugin_runtime PRIVATE ${ImageViewLibDir}/utils)
+include_directories(${IVPLUGIN_CLIENT_DIR}/include)
+
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/plugins/ivplugin-host
+    ${CMAKE_CURRENT_BINARY_DIR}/ivplugin-host)
+# ivplugin-host: the sandbox the client spawns by file name from the app
+# directory, and ivplugin-bench (EXCLUDE_FROM_ALL, diagnostic only). Both target
+# names come from the host repository unchanged.
+#
+# The sandbox target lives in a subdirectory now, so pin its output next to the
+# application binary: the client resolves it as <app dir>/ivplugin-host[.exe]
+# unless IMAGEVIEWER_PLUGIN_SANDBOX points elsewhere, and a dev run from the
+# build tree must find it without packaging first.
+if(TARGET ivplugin-host)
+    set_target_properties(ivplugin-host PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 endif()
-
-# Diagnostic only: measures the transfer path (never part of a normal build).
-# Links ImageView for the logging symbols the plugin runtime uses to report a
-# failed discovery/spawn into app_debug.log.
-add_executable(ivplugin-bench EXCLUDE_FROM_ALL plugins/test/ivplugin_bench.cpp)
-target_link_libraries(ivplugin-bench PRIVATE imageplugin_runtime ImageView)
+# ivplugin-bench shares imageplugin_runtime with the app, and that library is
+# built with IVPLUGIN_USE_EXTERNAL_LOG, so the benchmark resolves LOGI/LOGE
+# against the app's log sink as well. Standalone builds of the host repository
+# keep the stderr shim and need nothing here.
+if(TARGET ivplugin-bench)
+    target_link_libraries(ivplugin-bench PRIVATE ImageView)
+endif()
 # ImageViewLib
 include_directories(${ImageViewLibDir}/image)
 include_directories(${ImageViewLibDir}/utils)
