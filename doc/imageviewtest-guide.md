@@ -1,6 +1,6 @@
 # ImageViewTest 单元测试说明
 
-ImageViewTest 基于 Google Test，用于验证 ImageViewLib 的核心容器、格式转换、编解码、GPU 路径与性能统计。测试始终随主工程构建，不参与绿色包打包。
+ImageViewTest 基于 Google Test，用于验证 ImageViewLib 的核心容器、格式转换、编解码、HDR 色调映射、EXIF 元数据、批量作业路径与性能统计。测试始终随主工程构建，不参与绿色包打包。GPU 专用套件（Anime4K、GL HDR→SDR、SDR→HDR）随 GPU 模块迁至 imagegl-plugin，本仓库保留源文件但不再编译。
 
 ---
 
@@ -25,7 +25,7 @@ ImageViewTest/
 ├── CMakeLists.txt
 ├── gtest/                      # Google Test 子模块（v1.18.0）
 └── UnitTest/
-    ├── CMakeLists.txt          # ImageViewTest 可执行文件与 CTest 配置
+    ├── CMakeLists.txt          # ImageViewTest 可执行文件与 CTest 配置（排除 GPU 套件）
     └── src/
         ├── main.cpp            # InitGoogleTest + RUN_ALL_TESTS
         ├── test.h
@@ -34,9 +34,15 @@ ImageViewTest/
         ├── testImageCore.cpp   # Mat、PNM 按通道写入、TIFF/RAW/SVG/HDR、ImRead/ImWrite
         ├── testImageFormats.cpp# TGA/QOI/PSD/ICO/ICNS/DDS/KTX 读写与格式能力
         ├── testImageEval.cpp   # 直方图、PSNR
-        ├── testTransferFunc.cpp# 格式转换、GPU 转换、YUV 色彩矩阵
-        ├── testAnime4K.cpp     # GPU 缩放/降噪/修复/后处理与格式转换器
-        └── testPerfStat.cpp    # 性能统计与 Perfetto trace
+        ├── testImageMetadata.cpp# EXIF / GPS 元数据
+        ├── testJobUtils.cpp    # 输出路径与重命名模板
+        ├── testTransferFunc.cpp# 格式转换、YUV 色彩矩阵、NV12 tiled
+        ├── testHdr2SdrSource.cpp / testHdr2SdrToneMap.cpp  # CPU HDR 源读取与色调映射
+        ├── testHeif10.cpp      # 10/12-bit HEIF/AVIF 读取与 ImageBuffer
+        ├── testPerfStat.cpp    # 性能统计与 Perfetto trace
+        ├── testAnime4K.cpp     # GPU 套件（不编译，随 imagegl-plugin）
+        ├── testGlHdr2Sdr.cpp   # GPU 套件（不编译）
+        └── testSdr2Hdr.cpp     # GPU 套件（不编译）
 ```
 
 ---
@@ -121,10 +127,10 @@ ImageViewTest --gtest_list_tests
 
 # 按套件过滤
 ImageViewTest --gtest_filter=ImageCore.*
-ImageViewTest --gtest_filter=FormatConverter.*:GlFormatTrans.*
+ImageViewTest --gtest_filter=ImageMetadata.*:JobUtilsRename.*
 
 # 排除某项
-ImageViewTest --gtest_filter=-Anime4K.GpuPresetsWhenRequested
+ImageViewTest --gtest_filter=-PerfEvent.*
 
 # 重复运行（排查偶发问题）
 ImageViewTest --gtest_repeat=5 --gtest_break_on_failure
@@ -160,7 +166,6 @@ Remove-Item Env:IMAGE_YUV_COLOR_MATRIX
 
 - `RgbToYuvKnownValues`：RGB→NV12 的已知 Y/Cb/Cr 值；
 - `RoundTripPrimaries`：RGB→NV12→RGB 原色往返；
-- `GlCpuConsistency`：GPU 与 CPU 的 NV12→RGBA 结果一致性（GPU 不可用时跳过）；
 - `YuvMatrixFallback.DefaultResolvesToBt601`：无环境变量/配置时回退 BT.601。
 
 ---
@@ -182,11 +187,16 @@ Remove-Item Env:IMAGE_YUV_COLOR_MATRIX
 | `testImageCore.cpp` | `ImageCore` | `Mat` 构造/克隆/ROI/YUV 外部内存、PPM 往返、PNM 按通道写入（RGBA→PPM 丢弃 Alpha、灰度→PPM 扩展、RGB→PGM 转灰度）、TIFF/XBM/HDR/SVG/RAW 读取、`ImProbe`、`ImRead` 所有权、`ImWrite` 错误处理 |
 | `testImageFormats.cpp` | `ImageFormats` | TGA/QOI 读写往返、PSD 合成图解码、QOI/ICO/ICNS/DDS(DXT1/3/5)/KTX 解码、格式能力查询、`ImProbe` 映射 |
 | `testImageEval.cpp` | `ImageHistogram`、`PSNR` | 直方图统计与重置、PSNR 已知值/对称性/参数校验 |
-| `testTransferFunc.cpp` | `Nv12TiledSwizzle`、`Nv21PixelOrder`、`GlFormatTrans`、`YuvMatrix*` | NV12 tile 重排、NV21 通道顺序、RGBA/RGB24→YUV 编码、P010/YUY2、YUV 往返、奇数尺寸拒绝、三种色彩矩阵 |
-| `testAnime4K.cpp` | `Anime4K`、`FormatConverter`、`Denoise`、`VideoPost`、`Restore`、`Deblur` | GPU 缩放预设/回退/状态恢复、格式转换器与 Bayer 插值、降噪/修复/后处理、自定义 shader 链 |
-| `testPerfStat.cpp` | `PerfStat`、`PerfTrace` | 计时记录/聚合/重置/快照、逐条事件的时间戳顺序与 4096 上限、作用域计时、trace 启停与非法路径 |
+| `testTransferFunc.cpp` | `Nv12TiledSwizzle`、`Nv21PixelOrder`、`YuvMatrix*` | NV12 tile 重排、NV21 通道顺序、RGBA/RGB24→YUV 编码、P010/YUY2、YUV 往返、奇数尺寸拒绝、三种色彩矩阵 |
+| `testImageMetadata.cpp` | `ImageMetadata` | JPEG/PNG/TIFF 的 EXIF 与 GPS 解析、缺失元数据、格式不支持 |
+| `testJobUtils.cpp` | `JobUtilsRename` | 输出路径生成、`_denoise`/`_x2` 等后缀、重命名模板 `{name}`/`{index}`、非法模板 |
+| `testHdr2SdrSource.cpp` | `Hdr2SdrSourceTest` | Radiance/PQ/HLG 源读取、位深与 stride、无效文件 |
+| `testHdr2SdrToneMap.cpp` | `Hdr2SdrToneMapTest` | BT.2390/Reinhard/None、目标亮度、曝光、峰值测量、色域转换 |
+| `testHeif10.cpp` | `Heif10Test`、`HeifInfoProbe`、`ImageBufferHbdTest` | 10/12-bit AVIF 读写、PNG 拒绝、`ImageBuffer` 位深与 stride |
+| `testPerfStat.cpp` | `PerfStat`、`PerfTrace`、`PerfEvent` | 计时记录/聚合/重置/快照、逐条事件的时间戳顺序与 4096 上限、作用域计时、trace 启停与非法路径 |
+| `testAnime4K.cpp`、`testGlHdr2Sdr.cpp`、`testSdr2Hdr.cpp` | 仅保留源码 | GPU 套件，随 imagegl-plugin 迁出，`UnitTest/CMakeLists.txt` 不再编译 |
 
-GPU 相关测试在无可用 OpenGL 环境时会自行跳过，CPU 测试不受影响。
+GPU 专用套件已从 CPU 构建中排除；其余测试全部为 CPU 实现，可在无显卡环境运行。
 
 ---
 
@@ -195,5 +205,5 @@ GPU 相关测试在无可用 OpenGL 环境时会自行跳过，CPU 测试不受�
 1. 在 `UnitTest/src` 下新建 `testXxx.cpp` 或追加到现有文件；
 2. 使用 `TEST(套件名, 用例名)`，`main.cpp` 已调用 `InitGoogleTest`；
 3. 需要原始像素样本时复用 `testdata.h` 的路径宏；
-4. 需要 GPU 时先调用 `ImageGL::GlInitHeadless()` 并用 `GlFormatConvertSupported()` 判断，不可用则打印跳过信息后返回；
+4. 需要 GPU 的用例请放到 imagegl-plugin 仓库；本仓库的测试只依赖 CPU。
 5. 重新构建即可，`aux_source_directory` 会自动纳入新源文件，无需修改 CMake。

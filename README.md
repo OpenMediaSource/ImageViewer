@@ -4,13 +4,14 @@
 [![C++ Standard](https://img.shields.io/badge/C%2B%2B-17-blue.svg)](https://en.cppreference.com/w/cpp/17)
 [![Build System](https://img.shields.io/badge/build-CMake-green.svg)](https://cmake.org/)
 
-ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图像查看器、图像处理核心库、命令行工具集和单元测试框架。
+ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图像查看器、CPU 图像处理核心库、命令行工具集和单元测试框架。GPU 图像处理（Anime4K 超分/修复/去模糊、文字水印、SDR↔HDR 色调映射、GPU 格式转换）由独立的进程外插件 imagegl-plugin 提供，通过 `ImageViewApp/plugins` 中的 C ABI 与线协议接入。
 
 ---
 
 ## 目录
 
 - [项目架构](#项目架构)
+- [插件与授权](#插件与授权)
 - [界面预览](#界面预览)
 - [文档导航](#文档导航)
 - [图像格式支持](#图像格式支持)
@@ -19,6 +20,7 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 - [编译指南](#编译指南)
 - [使用说明](#使用说明)
 - [参与贡献](#参与贡献)
+- [隐私策略](#隐私策略)
 - [许可证](#许可证)
 
 ---
@@ -30,35 +32,60 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 │                  ImageViewer                         │
 ├───────────────┬──────────────┬──────────────────────┤
 │ ImageViewApp  │ ImageViewLib │  ImageViewUtils      │
-│ (GUI 查看器)   │ (核心库)      │  (命令行工具)          │
+│ (GUI 查看器)   │ (CPU 核心库)  │  (命令行工具)          │
 ├───────────────┴──────────────┴──────────────────────┤
 │                ImageViewTest (单元测试)               │
 └─────────────────────────────────────────────────────┘
+        │ 进程外插件（可选，随 imagegl-plugin 单独发布）
+        ▼
+   imagegl-plugin（GPU 算子实现）
 ```
 
 ### ImageViewApp — GUI 图像查看器
 
-基于 **Dear ImGui** + **OpenGL**（GLAD + GLFW）的跨平台桌面图像查看器，提供查看、对比、批量格式转换、批量缩放、超分（Anime4K 4K）、修复（Anime4K Restore）和 SDR 转 HDR 七种模式，支持多窗口、异步加载、缩放/平移、像素探针、十六进制查看和中英文界面。
+基于 **Dear ImGui** + **OpenGL**（GLFW）的跨平台桌面图像查看器，覆盖查看、对比和九种批量/单图处理模式：
 
-完整安装、操作流程、快捷键和常见问题见 [ImageViewer 用户手册](doc/imageviewer-user-manual.md)。GPU 加速（超分/修复）由进程外插件提供，架构、协议与传输设计见 [插件方案设计](doc/imageviewer-plugin-design.md)。
+| 类别 | 模式 |
+|------|------|
+| 查看 | Viewer（多窗口）、Compare（字节 + PSNR/MSE/MD5） |
+| 批量（CPU） | 批量格式转换、批量缩放、批量重命名 |
+| 批量（插件） | 批量后处理、批量水印（Pro） |
+| 单图加速（插件） | Upscale to 4K、Restore、SDR to HDR、HDR to SDR |
+
+此外支持异步加载、缩放/平移、像素探针、EXIF 与文件信息面板、十六进制查看、中英文界面和性能统计。批量/水印/加速模式依赖进程外 imagegl 插件，插件缺失时对应菜单项置灰并给出查找路径与原因。
+
+完整安装、操作流程、快捷键和常见问题见 [ImageViewer 用户手册](doc/imageviewer-user-manual.md)。插件的分层架构、C ABI、线协议与共享内存传输见 [插件方案设计](doc/imageviewer-plugin-design.md)。
 
 ### ImageViewLib — 图像处理核心库
 
-静态库，封装图像 I/O、`Mat` 容器、格式体系、格式转换、缩放/旋转/降噪、GPU 加速、日志与性能统计。
+CPU 静态库，封装图像 I/O（含 Radiance HDR、SVG 栅格化与 10/12-bit HEIF/AVIF）、`Mat` 容器、格式体系、格式转换、缩放/旋转/降噪、直方图与 PSNR、EXIF 元数据、MD5、日志与性能统计。GPU/OpenGL 模块已迁出本库，由 imagegl-plugin 提供。
 
 公开 API、头文件清单、错误码和调用示例见 [ImageViewLib 公开 API 使用说明](doc/imageviewlib-api.md)；各格式的位宽与平面布局见 [ImageViewLib 格式说明](ImageViewLib/README.md)。
 
 ### ImageViewUtils — 命令行工具
 
-基于 ImageViewLib 的命令行图像处理工具集，包含 `formattrans`（格式转换）、`scale`（缩放）、`rotate`（旋转）和 `imgproc`（普通图片一站式处理）。
+基于 ImageViewLib 的命令行图像处理工具集，包含 `formattrans`（格式转换）、`scale`（缩放）、`rotate`（旋转）和 `imgproc`（普通图片一站式处理）。三个工具仍接受 `--hw` 参数，但 GPU 加速已迁至 imagegl-plugin，当前会提示并回退到 CPU。
 
-参数、示例、INI 配置与 GPU 说明见 [ImageViewUtils 命令行工具使用说明](doc/imageviewutils-guide.md)。
+参数、示例与 INI 配置见 [ImageViewUtils 命令行工具使用说明](doc/imageviewutils-guide.md)。
 
 ### ImageViewTest — 单元测试
 
-基于 Google Test 框架的单元测试项目，覆盖 `Mat`、格式转换、编解码、GPU 路径与性能统计。
+基于 Google Test 框架的单元测试项目，覆盖 `Mat`、格式转换、编解码、HDR 色调映射、EXIF 元数据、批量作业路径规划与性能统计。GPU 专用套件（Anime4K、GL HDR→SDR、SDR→HDR）随 GPU 模块迁至 imagegl-plugin，CPU 构建不再编译。
 
 构建、运行、过滤与覆盖范围见 [ImageViewTest 单元测试说明](doc/imageviewtest-guide.md)。
+
+---
+
+## 插件与授权
+
+GPU 相关功能不包含在本仓库的二进制中，由独立仓库发布：
+
+- 插件文件：`plugins/imagegl/imagegl_plugin.dll`（Linux 为 `libimagegl_plugin.so`），许可证 `imagegl_plugin.lic` 放在同级目录。
+- 沙箱宿主：绿色包内自带 `ivplugin-host`（Windows 为 `ivplugin-host.exe`），负责以独立进程加载插件。
+- 查找顺序：`<exe>/plugins/imagegl/` → `<exe>/plugins/` → `<exe>/`，以及在 `<exe>/` 下一层子目录中的同名布局；`Image Accelerate` 与 `Plugin` 菜单会显示实际查找结果和失败原因。
+- 本地开发可用 `-DIMAGEVIEWER_PLUGIN_DLL=...` 与 `-DIMAGEVIEWER_PLUGIN_LICENSE=...` 在构建后暂存插件，仅用于自测；绿色包**不包含**插件与许可证，打包脚本会移除并校验。
+
+插件是否可用决定 `Image Accelerate`、`Batch > Batch Post-process`、`Batch > Batch Watermark (Pro)` 以及图像窗口 `Operation > Deblur...` 是否可点。
 
 ---
 
@@ -74,14 +101,16 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 
 | 文档 | 内容 |
 |------|------|
-| [ImageViewer 用户手册（GUI + 命令行）](doc/imageviewer-user-manual.md) | 安装启动、查看/对比/单图/批量、CLI、快捷键、FAQ |
+| [ImageViewer 用户手册（GUI + 命令行）](doc/imageviewer-user-manual.md) | 安装启动、查看/对比/单图/批量/图像加速、CLI、快捷键、FAQ、菜单与命名附录 |
+| [ImageViewer 特色功能说明](doc/imageviewer-features.md) | 按使用价值介绍核心能力与典型场景 |
 | [编译指南](doc/build-guide.md) | 构建目标列表、构建系统、各平台编译、WSL 构建 Linux 包、可选功能、单元测试与绿色包打包 |
-| [ImageViewer GUI 功能说明](doc/imageviewer-app-manual.md) | GUI 各模式、菜单、查看/对比/批量、快捷键（部分内容可能滞后） |
-| [ImageViewLib 公开 API 使用说明](doc/imageviewlib-api.md) | `Mat`、格式体系、读写、转换、处理、GPU、日志与性能统计 |
+| [ImageViewer GUI 功能说明](doc/imageviewer-app-manual.md) | GUI 各模式、菜单、查看/对比/批量/水印/帧拆分、快捷键与截图清单 |
+| [ImageViewLib 公开 API 使用说明](doc/imageviewlib-api.md) | `Mat`、格式体系、读写、转换、处理、HDR、元数据、日志与性能统计 |
 | [插件方案设计（进程外插件与零拷贝）](doc/imageviewer-plugin-design.md) | 分层架构、C ABI 与线协议、共享内存 arena、线程与错误模型、性能实测 |
 | [ImageViewUtils 命令行工具使用说明](doc/imageviewutils-guide.md) | formattrans/scale/rotate/imgproc 参数、示例、INI 配置与色彩矩阵 |
 | [ImageViewTest 单元测试说明](doc/imageviewtest-guide.md) | 测试结构、构建、CTest、过滤与覆盖范围 |
 | [ImageViewLib 格式说明](ImageViewLib/README.md) | 各格式的位宽、有效位深与平面布局 |
+| [第三方许可证与商业使用](doc/licenses.md) | 依赖清单、许可证义务与发布检查清单 |
 | [隐私策略](doc/privacy-policy.md) | 离线运行与个人信息说明 |
 | [代码风格](doc/CODING_STYLE.md) | 命名、注释与代码约定 |
 
@@ -89,7 +118,11 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 
 ## 图像格式支持
 
-支持 PNG、JPEG、BMP、GIF、TIFF、TGA、PSD、WebP、PPM/PGM/PBM、XBM/XPM、QOI、ICO/CUR、ICNS、DDS、KTX、HEIF/AVIF（可选）、Camera RAW（可选）等文件格式，以及 RGB、YUV、GRAY、BAYER 系列原始像素格式。实际可读/可写能力取决于编译时启用的第三方库。HEIC 当前仅支持读取；PSD 仅解码合成图，不保留图层。
+支持 PNG、JPEG、BMP、GIF、TIFF、TGA、PSD、WebP、PPM/PGM/PBM、XBM/XPM、QOI、ICO/CUR、ICNS、DDS、KTX、Radiance HDR、SVG、HEIF/AVIF（可选）、Camera RAW（可选）等文件格式，以及 RGB、YUV、GRAY、BAYER 系列原始像素格式。实际可读/可写能力取决于编译时启用的第三方库。
+
+- 只读格式：ICO/CUR、ICNS、DDS（未压缩 + DXT1/3/5）、KTX（KTX1 未压缩子集）、Radiance `.hdr`、SVG（按固有尺寸栅格化为 RGBA）、PSD（仅合成图，不保留图层）；HEIF/HEIC 仅解码，AVIF 可写 8-bit 与 10/12-bit。
+- 多帧读取：GIF 与多页 TIFF 可通过 `ImReadAll()` 取全部帧；原生多帧原始像素文件可在图像窗口 `Operation > Split Frames...` 中按帧拆分。
+- 高比特深度：10/12-bit HEIF/AVIF 通过 `ImageBuffer` + `ReadFrame16()` 保留精度；常规 `ImRead()` 返回 8-bit 显示数据（HDR 会自动做色调映射）。
 
 格式枚举、读写能力查询、转换接口和完整格式说明请参见 [ImageViewLib 公开 API 使用说明](doc/imageviewlib-api.md)；GUI 中的格式选择、原始像素手动设置和批量处理请参见 [ImageViewer 用户手册](doc/imageviewer-user-manual.md)。
 
@@ -99,92 +132,119 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 
 ```
 ImageViewer/
-├── CMakeLists.txt                  # 顶层 CMake 配置
+├── CMakeLists.txt                  # 顶层配置：解析 version.h、静态 CRT、子项目入口
 ├── cmake/                          # CMake 辅助脚本
-│   ├── config.cmake                # 构建时间配置脚本
-│   └── package.cmake               # 绿色包打包脚本
+│   ├── config.cmake                # 构建时间与配置脚本
+│   ├── package.cmake               # 绿色包打包脚本（移除并校验插件）
+│   └── aarch64-linux-gnu.cmake     # Linux ARM64 交叉编译工具链
+├── docker/                         # Linux 构建镜像与脚本
+├── AGENTS.md                       # 面向 AI/自动化代理的仓库指引
 ├── LICENSE                         # MIT 许可证
 ├── README.md
 │
 ├── ImageViewApp/                   # GUI 应用程序
-│   ├── CMakeLists.txt
+│   ├── CMakeLists.txt              # App、imgui、插件运行时与沙箱目标
 │   ├── config.h.in                 # 构建配置模板
 │   ├── app/
-│   │   ├── app.h                   # 应用上下文与状态定义
-│   │   ├── app.cpp                 # UI 渲染逻辑 (Dear ImGui)
-│   │   ├── i18n.h                  # 多语言支持接口
-│   │   ├── i18n.cpp                # 多语言支持实现
-│   │   └── main.cpp                # Win32 + OpenGL 入口
+│   │   ├── app.h / app.cpp         # 应用上下文、主菜单、模式调度、查看/对比/批量面板
+│   │   ├── main.cpp                # GLFW + OpenGL3 入口
+│   │   ├── version.h               # 产品版本号唯一来源（主/次/修订）
+│   │   ├── i18n.h / i18n.cpp       # 多语言支持
+│   │   ├── image_gl.h / .cpp       # 图像纹理上传（UI 线程）
+│   │   ├── image_loader.h / .cpp   # 异步解码、探测与元数据解析
+│   │   ├── image_job.h / .cpp      # 批量格式转换/缩放/后处理作业
+│   │   ├── job_base.h / .cpp       # 作业状态机基类
+│   │   ├── job_utils.h / .cpp      # 输出路径、扩展名与重命名模板（可单测）
+│   │   ├── format_scope.h / .cpp   # 原始格式按族分组选择
+│   │   ├── compare.h / compare.cpp # 对比模式（A/B 十六进制、PSNR、MD5）
+│   │   ├── batch_convert.*         # 批量格式转换面板
+│   │   ├── batch_scale.*           # 批量缩放面板（可选 GPU 与后处理）
+│   │   ├── batch_post.*            # 批量后处理面板（插件）
+│   │   ├── batch_rename.*          # 批量重命名面板
+│   │   ├── batch_watermark.*       # 批量水印面板（Pro）
+│   │   ├── rename_job.h / .cpp     # 重命名规划、预览与执行
+│   │   ├── split.h / split.cpp     # 帧拆分面板
+│   │   ├── split_job.h / .cpp      # 帧拆分作业
+│   │   ├── scale_job.*             # 单图缩放作业
+│   │   ├── denoise_job.*           # 单图去噪作业（CPU）
+│   │   ├── deblur_job.*            # 单图去模糊作业（插件）
+│   │   ├── watermark_job.*         # 批量水印作业（插件）
+│   │   ├── superres.* / superres_job.*   # Upscale to 4K
+│   │   ├── restore.* / restore_job.*     # Restore
+│   │   ├── sdr2hdr.* / sdr2hdr_job.*     # SDR to HDR
+│   │   └── hdr2sdr.* / hdr2sdr_job.*     # HDR to SDR
 │   ├── res/
-│   │   └── i18n_zh_CN.lang         # 中文翻译文件
-│   ├── imgui/                      # Dear ImGui 子模块 (核心库)
-│   │   ├── imgui.cpp / imgui.h
-│   │   ├── backends/               # Win32 / OpenGL3 后端
-│   │   └── misc/                   # 杂项 (stdlib, freetype 等)
-│   ├── uitools/                    # ImGui 控件 (已从 imgui 子模块中提取)
-│   │   ├── ImGuiFD/                # 文件拖放回调
-│   │   ├── imGuiFileDialog/        # 文件对话框
+│   │   └── i18n_zh_CN.lang         # 中文翻译文件（key=value）
+│   ├── imgui/                      # Dear ImGui 子模块
+│   ├── uitools/                    # ImGui 控件（独立于 imgui 子模块）
+│   │   ├── imGuiFileDialog/        # 文件/目录对话框
 │   │   ├── zoomableImage/          # 可缩放图像控件
-│   │   ├── memoryEditor/           # 内存十六进制编辑器
+│   │   ├── memoryEditor/           # 十六进制内存编辑器
 │   │   ├── imgInspect/             # 像素探针
+│   │   ├── imGuiNotify/            # Toast 通知
+│   │   ├── imSpinnerBar/           # 加载进度条
+│   │   ├── imTriggerBtn/           # 触发式按钮
 │   │   ├── textEditor/             # 文本编辑器
-│   │   └── imGuiNotify/            # Toast 通知
-│   └── plugins/                    # 外部图像插件宿主
-│       └── image-plugin-sdk/       # C ABI + 独立进程插件契约 (子模块)
+│   │   └── ImGuiFD/                # 文件拖放回调
+│   └── plugins/                    # 进程外插件宿主
+│       ├── host/ivplugin_host.cpp  # 通用沙箱宿主（ivplugin-host）
+│       ├── src/                    # imageplugin_client / imageplugin_host / plugin_format
+│       ├── test/ivplugin_bench.cpp # 传输路径诊断工具（ivplugin-bench，默认不构建）
+│       ├── plugin_wire_ext.h       # ImageViewer 私有线协议标志位
+│       └── image-plugin-sdk/       # C ABI + 线协议契约（子模块）
 │
-├── ImageViewLib/                   # 图像处理核心库
+├── ImageViewLib/                   # CPU 图像处理核心库
 │   ├── CMakeLists.txt
+│   ├── README.md                   # 像素格式位宽与平面布局
 │   ├── common/
-│   │   └── imagedefines.h          # 平台宏、统一错误码、通用定义
+│   │   ├── imagedefines.h          # 平台宏、统一错误码、通用定义
+│   │   ├── imagebuffer.h           # 零拷贝 ImageBuffer（8/16-bit、stride）
+│   │   └── imagecolorinfo.h        # NCLX / HDR 颜色元数据
 │   ├── image/                      # 图像核心
-│   │   ├── image.h / image.cpp     # Mat 类 (类 OpenCV API)
-│   │   ├── imageformat.h / .cpp    # 格式枚举与元数据
-│   │   ├── imagecal.h / .cpp       # FFT 等数学运算
-│   │   ├── imagepixel.h / .cpp     # 像素级操作
+│   │   ├── image.h / image.cpp     # Mat 类（类 OpenCV API）
+│   │   ├── imageformat.h / .cpp    # 格式枚举、能力与扩展名
+│   │   ├── imagecal.h / .cpp       # FFT / IFFT
+│   │   ├── imagepixel.h / .cpp     # 逐像素读写
+│   │   ├── imagemetadata.h / .cpp  # EXIF/GPS 数据模型与 ImReadMetaData
 │   │   ├── imagergb.cpp            # RGB 格式转换
 │   │   ├── imageyuv.cpp            # YUV 格式转换
-│   │   └── imagebayer.cpp           # BAYER 转换
+│   │   └── imagebayer.cpp          # BAYER 转换
 │   ├── io/                         # 图像文件读写
-│   │   ├── imageio.h / .cpp        # I/O 调度器（统一 readFrame 接口）
+│   │   ├── imageio.h / .cpp        # I/O 调度器（Reader/Writer、ImageBuffer）
 │   │   ├── imageinfo.h             # 格式探测
-│   │   ├── imagegif.h / .cpp       # GIF 编解码（多帧、基于 giflib）
-│   │   ├── imageppm.h / .cpp       # PPM/PGM/PBM 编解码
-│   │   ├── imagetiff.h / .cpp      # TIFF 编解码（多页支持）
-│   │   ├── imagexpm.h              # XBM/XPM 编解码
-│   │   ├── imagewebp.h / .cpp      # WebP 编解码 (libwebp)
-│   │   ├── imageheif.h / .cpp      # HEIF/AVIF 解码、AVIF 编码 (libheif, 可选)
-│   │   ├── imageraw.h / .cpp       # Camera RAW 解码 (LibRaw, 可选)
-│   │   ├── imageqoi.h / .cpp       # QOI 编解码（原生）
-│   │   ├── imageico.h / .cpp       # ICO/CUR 解码（原生）
-│   │   ├── imageicns.h / .cpp      # ICNS 解码（原生）
-│   │   ├── imagedds.h / .cpp       # DDS 解码（未压缩 + DXT1/3/5）
-│   │   ├── imagektx.h / .cpp       # KTX 解码（KTX1 未压缩子集）
+│   │   ├── imagemetareader.h / .cpp# JPEG/PNG/TIFF 的 EXIF 容器扫描
+│   │   ├── imagehdr.h / .cpp       # Radiance 解码与 CPU HDR→SDR 色调映射
+│   │   ├── imagesvg.h / .cpp       # SVG 栅格化（nanosvg）
+│   │   ├── imagegif.h / .cpp       # GIF 编解码（多帧，giflib）
+│   │   ├── imageppm.h / .cpp       # PPM/PGM/PBM
+│   │   ├── imagetiff.h / .cpp      # TIFF 编解码（多页）
+│   │   ├── imagexpm.h / .cpp       # XBM/XPM
+│   │   ├── imagewebp.h / .cpp      # WebP（libwebp）
+│   │   ├── imageheif.h / .cpp      # HEIF/AVIF（libheif）
+│   │   ├── imageheifhdr.cpp        # 10/12-bit PQ/HLG 读取
+│   │   ├── imageraw.h / .cpp       # Camera RAW（LibRaw）
+│   │   ├── imageqoi.h / .cpp       # QOI
+│   │   ├── imageico.h / .cpp       # ICO/CUR
+│   │   ├── imageicns.h / .cpp      # ICNS
+│   │   ├── imagedds.h / .cpp       # DDS（未压缩 + DXT1/3/5）
+│   │   ├── imagektx.h / .cpp       # KTX（KTX1 未压缩子集）
 │   │   ├── tinyjpg.h / .cpp        # Tiny JPEG 编码器
-│   │   ├── fortify_shims.c          # MinGW fortify 桩 / MSVC close() 兼容
-│   │   ├── tinytiff/               # TinyTIFF 子模块
-│   │   ├── giflib/                 # giflib 子模块
-│   │   ├── libwebp/                # libwebp 子模块
-│   │   ├── libheif/                # libheif 子模块 (可选)
-│   │   └── libraw/                 # LibRaw 子模块 (可选)
-│   ├── process/                    # 图像处理
+│   │   ├── fortify_shims.c         # MinGW fortify 桩 / MSVC close() 兼容
+│   │   └── 子模块：stb、nanosvg、tinytiff、giflib、libwebp、libheif（含 libde265、aom）、libraw
+│   ├── process/                    # 图像处理（全 CPU）
 │   │   ├── imagefmttrans.h / .cpp  # 格式转换调度
-│   │   ├── imagecstrans.h / .cpp   # 色彩空间转换 (sRGB ↔ XYZ)
-│   │   ├── imagescale.h / .cpp     # 图像缩放
-│   │   ├── imagerotate.h / .cpp    # 图像旋转
-│   │   ├── imagedenoise.h / .cpp   # 图像去噪
-│   │   ├── imageprocess.h          # 图像处理接口 (Scale/Rotate/Denoise)
-│   │   └── imagecommon.h   # 图像处理公共函数
-│   ├── opengl/                     # OpenGL GPU 加速
-│   │   ├── shaders/                # GLSL 着色器源文件
-│   │   ├── shaders_string.h        # 内嵌 GLSL 源码（自动生成）
-│   │   ├── procshaders.py          # 着色器代码生成脚本
-│   │   ├── glformattrans.h / .cpp     # GPU 格式转换器
-│   │   ├── glheadless.h / .cpp     # 无头 OpenGL 上下文
-│   │   ├── imagepro.h / .cpp       # GPU 图像特效（CRT/模糊/卡通等 20+ 种）
-│   │   ├── shaderloader.h / .cpp   # 着色器加载器
-│   │   └── gl_debug.h              # OpenGL 调试日志
-│   ├── utils/                      # 工具函数
-│   │   ├── imageutils.h / .cpp     # 文件与字符串工具
+│   │   ├── imagecstrans.h / .cpp   # sRGB ↔ XYZ
+│   │   ├── imagecolormatrix.h      # YUV 矩阵与 HDR 选项解析
+│   │   ├── imagescale.h / .cpp     # 缩放
+│   │   ├── imagerotate.h / .cpp    # 旋转
+│   │   ├── imagedenoise.h / .cpp   # 去噪
+│   │   ├── imageprocess.h          # Scale/Rotate/Denoise 接口
+│   │   └── imagecommon.h / .cpp    # 缓冲区校验与采样辅助
+│   ├── utils/
+│   │   ├── imageeval.h / .cpp      # 直方图、PSNR
+│   │   ├── imageutils.h / .cpp     # 路径、文件大小、MD5、时间
+│   │   ├── md5.h / .cpp            # MD5 实现
+│   │   ├── perfstat.h / .cpp       # 计时统计、事件与 Perfetto/Chrome trace
 │   │   ├── log.h / .cpp            # 日志系统
 │   │   └── imagetrace.h / .cpp     # 调试 trace
 │   └── Eigen/                      # Eigen 线性代数库
@@ -196,39 +256,37 @@ ImageViewer/
 │   │   ├── xgetopt.h / xgetopt.c   # GNU getopt 兼容实现
 │   │   ├── inireader.h / .cpp      # INI 配置读取
 │   │   └── config.ini              # 示例配置文件
-│   ├── formattrans/
-│   │   └── formatrans.cpp          # 格式转换主程序
-│   ├── scale/
-│   │   └── scale.cpp               # 图像缩放工具
-│   ├── rotate/
-│   │   └── rotate.cpp              # 图像旋转工具
-│   └── imgproc/
-│       └── imgproc.cpp             # 一站式图片处理工具
+│   ├── formattrans/formatrans.cpp  # 格式转换
+│   ├── scale/scale.cpp             # 缩放
+│   ├── rotate/rotate.cpp           # 旋转
+│   └── imgproc/imgproc.cpp         # 一站式图片处理
 │
 ├── ImageViewTest/                  # 单元测试
 │   ├── CMakeLists.txt
 │   ├── gtest/                      # Google Test 子模块（v1.18.0）
 │   └── UnitTest/
+│       ├── CMakeLists.txt          # 4 个 CTest 项；排除 GPU 专用源文件
 │       └── src/
-│           ├── main.cpp
-│           ├── testTransferFunc.cpp
-│           ├── testImageCore.cpp   # Mat 所有权 / PPM / TIFF / ImRead 回归
-│           ├── testImageFormats.cpp # TGA/QOI/PSD/ICO/ICNS/DDS/KTX
-│           ├── testImageEval.cpp   # 直方图 / PSNR
-│           ├── testAnime4K.cpp     # GPU 缩放/降噪/修复/后处理
-│           ├── testPerfStat.cpp    # 性能统计 / Perfetto trace
-│           ├── test.h
-│           ├── testdata.h
-│           └── testdef.h
+│           ├── main.cpp / test.h / testdata.h / testdef.h
+│           ├── testImageCore.cpp       # Mat 所有权 / PPM / TIFF / ImRead 回归
+│           ├── testImageFormats.cpp    # TGA/QOI/PSD/ICO/ICNS/DDS/KTX/NV12 Tiled
+│           ├── testImageEval.cpp       # 直方图 / PSNR
+│           ├── testImageMetadata.cpp   # EXIF / GPS
+│           ├── testJobUtils.cpp        # 输出路径与重命名模板
+│           ├── testHdr2SdrSource.cpp / testHdr2SdrToneMap.cpp
+│           ├── testHeif10.cpp / testSdr2Hdr.cpp
+│           ├── testPerfStat.cpp        # 性能统计 / Perfetto trace
+│           ├── testTransferFunc.cpp    # sRGB / PQ / HLG 传递函数
+│           └── GPU 专用（当前不编译）：testAnime4K.cpp、testGlHdr2Sdr.cpp
 │
 ├── ThirdParty/                     # 第三方子模块
-│   ├── glad/                       # glad2 OpenGL 函数加载器
+│   ├── glad/                       # glad2（UI 现用 ImGui 自带 OpenGL3 loader）
 │   └── glfw/                       # GLFW 窗口/上下文管理
 │
 └── resource/                       # 测试资源
     ├── testImage/                  # 测试用图片
     ├── outImage/                   # 输出目录
-    └── res/                        # 应用资源
+    └── res/                        # 应用资源与截图
 ```
 
 ---
@@ -237,11 +295,11 @@ ImageViewer/
 
 | 库 | 版本 | 用途 | 许可 | 商业使用 |
 |----|------|------|------|----------|
-| [Dear ImGui](https://github.com/ocornut/imgui) | v1.62+ | GUI 框架 | MIT | 允许 |
-| [GLAD2](https://github.com/Dav1dde/glad) | 0.1.36 | OpenGL 函数加载 | MIT | 允许 |
+| [Dear ImGui](https://github.com/ocornut/imgui) | 1.92.8 WIP | GUI 框架 | MIT | 允许 |
+| [GLAD2](https://github.com/Dav1dde/glad) | 0.1.36 | OpenGL 函数加载（保留子模块，UI 已改用 ImGui 自带加载器） | MIT | 允许 |
 | [GLFW](https://github.com/glfw/glfw) | 3.4 | 窗口与 OpenGL 上下文管理 | Zlib | 允许 |
 | [Eigen](https://eigen.tuxfamily.org/) | 3.x | 线性代数 / 矩阵运算 | MPL-2.0 | 允许（修改文件需公开） |
-| [stb](https://github.com/nothings/stb) | v2.30 (子模块) | 图像编解码 (PNG/JPEG/BMP/HDR) | MIT / Public Domain | 允许 |
+| [stb](https://github.com/nothings/stb) | v2.30（子模块） | PNG/JPEG/BMP/HDR 编解码 | MIT / Public Domain | 允许 |
 | [TinyTIFF](https://github.com/jkriege2/TinyTIFF) | 4.0.1 | TIFF 读写 | LGPL-3.0 | 允许（静态链接需可重链接） |
 | [libwebp](https://github.com/webmproject/libwebp) | v1.6.0 | WebP 编解码 | BSD-3-Clause | 允许 |
 | [libheif](https://github.com/strukturag/libheif) | v1.23.0 | HEIF/AVIF 编解码 | LGPL-3.0 | 允许（静态链接需可重链接） |
@@ -249,34 +307,46 @@ ImageViewer/
 | [aom](https://aomedia.googlesource.com/aom) | latest | AV1 编解码（libheif 依赖） | BSD-2-Clause + PATENTS | 允许 |
 | [giflib](https://giflib.sourceforge.net/) | latest | GIF 读写 | MIT | 允许 |
 | [LibRaw](https://github.com/LibRaw/LibRaw) | 0.22.0 | Camera RAW 解码 | LGPL-2.1 / CDDL-1.0 | 允许（LGPL 需可重链接） |
-| [nanosvg](https://github.com/memononen/nanosvg) | latest | SVG 解析 | Zlib | 允许 |
+| [nanosvg](https://github.com/memononen/nanosvg) | latest | SVG 解析与栅格化 | Zlib | 允许 |
 | [Tiny JPEG Encoder](https://github.com/serge-rgb/TinyJPEG) | latest | JPEG 编码 | Public Domain | 允许 |
-| [Anime4K](https://github.com/bloc97/Anime4K) | latest | 超分着色器 | MIT | 允许 |
+| [Anime4K](https://github.com/bloc97/Anime4K) | latest | 超分/修复/去模糊着色器（imagegl-plugin 内） | MIT | 允许 |
 | [Google Test](https://github.com/google/googletest) | v1.18.0（子模块） | 单元测试框架 | BSD-3-Clause | 允许（仅测试） |
 | [imageinfo](https://github.com/xiaozhuai/imageinfo) | latest | 图像格式探测 | MIT | 允许 |
 | [dirent](https://github.com/tronkko/dirent) | latest | 目录遍历 | MIT | 允许 |
 
-> 上述组件均允许商业使用。分发二进制时须保留版权与许可声明，并履行 LGPL / MPL 等相应义务；完整清单、版本与合规操作见 [第三方许可证与商业使用说明](doc/licenses.md)。
+> 上述组件均允许商业使用。分发二进制时须保留版权与许可声明，并履行 LGPL / MPL 等相应义务；完整清单、版本与合规操作见 [第三方许可证与商业使用说明](doc/licenses.md)。imagegl 插件及其许可证由插件仓库单独发布，不随本仓库绿色包分发。
 
 ---
 
 ## 编译指南
 
-基于 CMake 构建，支持 Windows（MSVC / MinGW）与 Linux（x64 / aarch64 交叉编译）。常用目标为 `ImageViewApp`（GUI）、`ImageViewTest`（测试）和 `package_ImageViewApp_portable`（绿色包）。以 MinGW 为例：
+基于 CMake 构建，支持 Windows（MSVC / MinGW）、Linux（x64）与 Linux aarch64 交叉编译。常用目标：
+
+| 目标 | 产物 |
+|------|------|
+| `ImageViewApp` | GUI（含 `ivplugin-host` 沙箱宿主） |
+| `ImageView` | CPU 核心静态库 |
+| `formattrans` / `scale` / `rotate` / `imgproc` | 命令行工具 |
+| `ImageViewTest` | 单元测试 |
+| `package_ImageViewApp_portable` | 绿色包（App + CLI + 沙箱宿主，不含插件与许可证） |
+
+以 MinGW 为例：
 
 ```bash
 git submodule update --init --recursive
 cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target ImageViewApp --parallel 8
+cmake --build build --target ImageViewApp ivplugin-host --parallel 8
 ```
 
 Windows MSVC 构建使用静态 CRT，绿色包不依赖 `VCRUNTIME140.dll`、`MSVCP140.dll` 或 VC++ Redistributable。构建目标列表、工具链要求、各平台命令、可选功能、测试与打包见 [编译指南](doc/build-guide.md)。Linux 包也可在 WSL 2 中构建，步骤见 [WSL 构建 Linux 版本](doc/build-guide.md#wsl-构建-linux-版本)。
+
+CI 与发布：`.github/workflows/ci.yml` 在 push/PR 上执行 Windows MSVC x64 与 Linux GCC x64 的 configure/build/ctest；`.github/workflows/release.yml` 在推送 `vX.Y.Z` 标签时校验标签与 `app/version.h` 一致，并打包绿色包。
 
 ---
 
 ## 使用说明
 
-- GUI 与命令行：查看/对比/单图/批量/图像加速、授权、CLI 参数与快捷键见 [ImageViewer 用户手册](doc/imageviewer-user-manual.md)。
+- GUI 与命令行：查看/对比/单图/批量/图像加速、插件状态、CLI 参数与快捷键见 [ImageViewer 用户手册](doc/imageviewer-user-manual.md)。
 - 命令行工具：`formattrans`、`scale`、`rotate`、`imgproc` 的参数与示例见 [ImageViewUtils 命令行工具使用说明](doc/imageviewutils-guide.md)。
 - 单元测试：构建、CTest、过滤与覆盖范围见 [ImageViewTest 单元测试说明](doc/imageviewtest-guide.md)。
 

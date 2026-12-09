@@ -12,7 +12,7 @@ ImageViewer 是一款完全离线运行的图像查看与处理工具。本手�
 ## 目录
 
 - [1. 快速开始](#1-快速开始)
-- [2. 版本说明](#2-版本说明)
+- [2. 版本与授权](#2-版本与授权)
 - [3. 界面与工作模式](#3-界面与工作模式)
 - [4. 查看图像](#4-查看图像)
 - [5. 对比模式](#5-对比模式)
@@ -82,25 +82,29 @@ ImageViewer 是绿色软件，无需安装：
 在图像窗口菜单栏选择 `Operation`：
 
 - `Format Trans`：转换格式。
-- `Denoise`：去噪。
+- `Denoise`：CPU 去噪。
+- `Deblur...`：用 Anime4K 去模糊（需 imagegl 插件）。
 - `Scale`：按 2×、4×、1/2×、1/4× 缩放。
+- `Split Frames...`：把一个多帧原始像素文件按帧拆成多个文件。
 
-这些操作都只处理当前图像，默认输出到源文件所在目录；去噪和缩放会自动添加固定后缀，格式转换则默认保留原文件名（可手动修改）。详细说明见第 6 节。
+这些操作都只处理当前图像，默认输出到源文件所在目录；去噪、去模糊和缩放会自动添加固定后缀，格式转换则默认保留原文件名（可手动修改）。详细说明见第 6 节。
 
 ### 1.5 批量处理与图像加速
 
-批量格式转换和批量缩放始终使用 CPU。Upscale to 4K、Restore、SDR to HDR、HDR to SDR 依赖 GPU，当前版本不提供（菜单项可见但置灰）：
+`Batch` 菜单提供批量格式转换、批量缩放、批量后处理、批量重命名和批量水印（Pro）；`Image Accelerate` 菜单提供 Upscale to 4K、Restore、SDR to HDR、HDR to SDR。
 
-- 批量：`Batch > Batch Format Trans` / `Batch > Batch Scale`
+批量格式转换、批量缩放、批量重命名是 CPU 实现；批量后处理、批量水印和图像加速依赖 imagegl 插件。**绿色包不包含插件**，未安装时这些菜单项会置灰并显示查找路径与原因，安装后可用 `Image Accelerate > Reload image plugin` 立即重新探测。
+
+- 批量：`Batch > Batch Format Trans` / `Batch Scale` / `Batch Post-process` / `Batch Rename` / `Batch Watermark (Pro)`
 - 图像加速：`Image Accelerate > Upscale to 4K` / `Restore` / `SDR to HDR` / `HDR to SDR`
 
 ---
 
-## 2. 版本说明
+## 2. 版本与授权
 
-ImageViewer 目前只提供单一版本，不需要激活码或联网授权。发行包中列出的功能均可直接使用。
+ImageViewer 的 GUI 与命令行工具免费使用，不需要激活码或联网授权。绿色包内的 CPU 功能均可直接使用。
 
-GPU 加速与图像加速不在本应用中提供；图像处理与命令行工具均使用 CPU。
+GPU 功能（图像加速、批量后处理、批量水印、HDR 转换）由独立的 imagegl 插件提供，插件及其许可证需要单独获取，不随绿色包分发；插件缺失时相关菜单项不可用。
 
 ---
 
@@ -108,7 +112,7 @@ GPU 加速与图像加速不在本应用中提供；图像处理与命令行工�
 
 ### 3.1 主界面组成
 
-1. **主菜单栏**：File、Settings、View、Mode、Batch、Image Accelerate、Debug、Help。
+1. **主菜单栏**：File、Settings、View、Mode、Batch、Image Accelerate、Plugin、Debug、Help。
 2. **工作区**：查看模式下显示多个图像窗口；对比、批量、图像加速模式下显示对应的全区域面板。
 3. **通知提示**：加载失败、转换完成等信息以浮层提示显示。
 4. **状态信息**：开启 `Debug > Show FPS` 后，菜单栏右侧显示 FPS 和帧耗时。
@@ -121,6 +125,9 @@ GPU 加速与图像加速不在本应用中提供；图像处理与命令行工�
 | 对比模式（Compare Mode） | `Mode > Compare Mode` | 并排比较两个文件的字节内容和 PSNR |
 | 批量格式转换（Batch Format Trans） | `Batch > Batch Format Trans` | 转换目录中的图像格式 |
 | 批量缩放（Batch Scale） | `Batch > Batch Scale` | 按倍率批量缩放目录中的图像 |
+| 批量后处理（Batch Post-process） | `Batch > Batch Post-process` | 批量去噪 + 锐化（imagegl 插件） |
+| 批量重命名（Batch Rename） | `Batch > Batch Rename` | 按模板批量重命名图像 |
+| 批量水印（Batch Watermark） | `Batch > Batch Watermark (Pro)` | 批量叠加文字水印（imagegl 插件） |
 | Upscale to 4K | `Image Accelerate > Upscale to 4K` | 将单张图像放大到 4K 范围 |
 | Restore | `Image Accelerate > Restore` | 同尺寸增强单张图像 |
 | SDR to HDR | `Image Accelerate > SDR to HDR` | 将 SDR 图像转换为 HDR10 AVIF |
@@ -130,7 +137,7 @@ GPU 加速与图像加速不在本应用中提供；图像处理与命令行工�
 
 - 查看模式下打开的图像窗口不会被关闭；切到其他模式时只是隐藏，切回查看模式后仍在。
 - 对比、批量、图像加速面板会占用主菜单栏以下的整个工作区，主菜单栏始终可用。
-- 批量格式转换、批量缩放、Upscale、Restore、SDR to HDR、HDR to SDR 面板没有关闭按钮，需要切换到 `Mode > Viewer Mode` 或 `Mode > Compare Mode` 离开。
+- 各个批量/加速面板没有关闭按钮，需要切换到 `Mode > Viewer Mode` 或 `Mode > Compare Mode` 离开。
 - 对比模式窗口右上角的关闭按钮等同于退出对比模式并返回查看模式。
 
 ### 3.3 图像窗口管理
@@ -153,10 +160,13 @@ GPU 加速与图像加速不在本应用中提供；图像处理与命令行工�
 |------|--------|------|
 | View | CtrlPanel | 显示/隐藏控制面板（缩放比例、显示尺寸、鼠标像素坐标、平移偏移） |
 | View | HexPanel | 显示/隐藏十六进制查看器 |
+| View | InfoPanel | 显示/隐藏文件、像素与 EXIF 信息面板 |
 | Window | MaxView（F11） | 最大化/还原当前窗口 |
 | Operation | Format Trans | 打开单图格式转换窗口 |
-| Operation | Denoise | 打开单图去噪窗口 |
+| Operation | Denoise | 打开单图去噪窗口（CPU） |
+| Operation | Deblur... | 打开单图去模糊窗口（imagegl 插件） |
 | Operation | Scale | 打开单图缩放窗口 |
+| Operation | Split Frames... | 打开帧拆分窗口（原生多帧原始像素） |
 
 图像窗口顶部右侧还有宽、高、格式三个控件，用于原始像素文件的手动设置或重新加载。
 
@@ -195,6 +205,16 @@ GPU 加速与图像加速不在本应用中提供；图像处理与命令行工�
 - 拖入一个目录时，目录第一层的所有可识别图像会批量打开。
 - 窗口会按级联方式错开排列，避免完全重叠。
 - `F11` / `Ctrl+F` 会影响所有图像窗口，而不是只影响当前窗口。
+
+### 4.6 信息面板（InfoPanel）
+
+`View > InfoPanel` 打开信息面板，分为三块：
+
+- **File**：完整路径、文件名、文件大小、修改时间、格式与扩展名；
+- **Image**：宽、高、通道数、位深、步长、色彩空间以及是否为原生像素格式；
+- **EXIF**：相机厂商与型号、镜头、曝光时间、光圈、ISO、焦距、拍摄时间、方向、色彩空间与 GPS。
+
+普通图片（JPEG/TIFF/PNG/WebP/HEIF 等）会尽量读取 EXIF；原始像素文件与不含 EXIF 的图片只显示文件与像素信息，面板提示 `No EXIF data`。
 
 ---
 
@@ -244,7 +264,7 @@ GPU 加速与图像加速不在本应用中提供；图像处理与命令行工�
 
 ## 6. 单图处理
 
-单图处理在查看模式下进行。打开图像后，在图像窗口选择 `Operation > Format Trans`、`Operation > Denoise` 或 `Operation > Scale`。
+单图处理在查看模式下进行。打开图像后，在图像窗口选择 `Operation > Format Trans`、`Denoise`、`Deblur...`、`Scale` 或 `Split Frames...`。
 
 ### 6.1 共同规则
 
@@ -322,7 +342,26 @@ GPU 加速与图像加速不在本应用中提供；图像处理与命令行工�
 - 输出文件名后缀为 `_denoise`，例如 `photo.png` → `photo_denoise.png`。
 - 去噪始终使用 CPU 滤波器，`Average`/`Median`/`Gaussian` 均不受版本或图像尺寸影响。
 
-### 6.4 单图缩放（Scale）
+### 6.4 单图去模糊（Deblur）
+
+入口：图像窗口 `Operation > Deblur...`。
+
+界面字段：
+
+| 字段 | 说明 |
+|------|------|
+| Mode | `Original`（Sobel 梯度 + 多项式细化，默认）或 `DoG`（高斯差分） |
+| Output Format | 输出格式，默认 `Same as source` |
+| Directory | 输出目录，默认源文件目录 |
+| Output | 最终输出路径预览 |
+
+说明：
+
+- 去模糊由 imagegl 插件执行，没有 CPU 回退；插件或 Deblur 算子不可用时，窗口显示 `Deblur is not available` 与具体原因，`Start` 保持禁用。
+- 输出尺寸与源图相同，文件名后缀为 `_deblur`。
+- 处理完成后可以复制路径、打开结果或打开所在目录。
+
+### 6.5 单图缩放（Scale）
 
 入口：图像窗口 `Operation > Scale`。
 
@@ -351,19 +390,48 @@ GPU 加速与图像加速不在本应用中提供；图像处理与命令行工�
 - 单图缩放不提供插值算法选择；批量缩放才提供 `Nearest`、`Bilinear`、`Bicubic`。
 - 单图缩放始终使用 CPU 双三次插值。
 
-### 6.5 单图处理注意事项
+### 6.6 帧拆分（Split Frames）
 
-- 单图格式转换、去噪、缩放都作用于当前图像窗口，不处理目录中的其他文件。
+入口：图像窗口 `Operation > Split Frames...`。用于把连续存放多帧的原始像素文件（例如批量 dump 的 YUV 帧）拆成单帧文件。
+
+前提条件：
+
+- 当前图像必须是原生像素格式；普通图片（带文件头）不会启用拆分。
+- 图像窗口顶部的 `width`、`height`、`format` 必须正确，程序据此计算单帧字节数。
+- 源文件大小必须是单帧字节数的整数倍，否则提示 `File size is not a multiple of one frame`。
+
+界面字段：
+
+| 字段 | 说明 |
+|------|------|
+| Frame Count | 计算出的帧数（只读） |
+| File Name | 命名模板，支持 `{name}` 与 `{index}`，默认 `{name}_{index}` |
+| Start Index | 起始序号，默认 1 |
+| Index Width | 序号位宽，默认 4（生成 `0001` 这样的编号） |
+| Skip existing files | 勾选后已存在的输出文件跳过，不覆盖 |
+| Directory | 输出目录，默认源文件目录 |
+
+操作步骤：
+
+1. 确认 `Frame Count` 与预期一致。
+2. 设置命名模板、起始序号和位宽。
+3. 选择输出目录。
+4. 点击 `Start Split`。
+5. 结果表逐帧显示 `Frame`、`Output File`、`Result`；可随时 `Cancel`。
+
+### 6.7 单图处理注意事项
+
+- 单图格式转换、去噪、去模糊、缩放、帧拆分都作用于当前图像窗口，不处理目录中的其他文件。
 - 如果图像仍在加载（标题显示 `[Loading...]`），操作按钮会禁用，等待加载完成即可。
 - 原始像素输入可以转换为普通图片格式，便于后续直接重新打开；反向转换为原始格式时，需要记录宽高和格式。
 - 如果输出格式下拉框中没有某个格式，说明当前版本未包含该格式支持。
-- 关闭图像窗口不会中断已经开始的去噪或缩放任务；任务完成时仍会显示结果通知。
+- 关闭图像窗口不会中断已经开始的后台任务（去噪、去模糊、缩放、帧拆分）；任务完成时仍会显示结果通知。
 
 ---
 
 ## 7. 批量处理
 
-批量处理始终使用 CPU。
+批量格式转换、批量缩放和批量重命名在本地 CPU 上完成；批量后处理与批量水印由 imagegl 插件执行。所有批量模式都只扫描输入目录第一层。
 
 ### 7.1 批量格式转换（Batch Format Trans）
 
@@ -406,6 +474,8 @@ GPU 加速与图像加速不在本应用中提供；图像处理与命令行工�
 2. **Scale Settings**：
    - `Factor`：`2x`、`4x`、`1/2x`、`1/4x`。
    - `Interpolation`：`Nearest`、`Bilinear`、`Bicubic`。
+   - `Use GPU (Anime4K)`：勾选后由 imagegl 插件做 GPU 缩放；插件缺失时显示 `Anime4K is not available`。
+   - `Post-process > After scaling`：勾选后可在缩放后追加一次去噪（`Off` / `Bilateral - Mean` / `Median` / `Mode`）和锐化（`Off` / `Deblur - Original` / `Deblur - DoG`）；该步骤同样需要插件。
 3. **Dst Settings**：`Output Directory`，界面会显示命名规则 `Naming: <name>_scaled.<original extension>`。
 4. **Dir Operation**：`Scan Files`、`Start Scale`、`Cancel`。
 5. **Scale Result**：结果表，列为 `Src`、`Dst`、`Result`、`Message`，并显示进度和成功/失败计数。
@@ -413,7 +483,7 @@ GPU 加速与图像加速不在本应用中提供；图像处理与命令行工�
 操作步骤：
 
 1. 选择输入格式标签页并填写 `Input Directory`。
-2. 选择 `Factor` 和 `Interpolation`。
+2. 选择 `Factor` 和 `Interpolation`，按需勾选 GPU 与后处理。
 3. 设置 `Output Directory`。
 4. 点击 `Scan Files`。
 5. 点击 `Start Scale`。
@@ -422,25 +492,88 @@ GPU 加速与图像加速不在本应用中提供；图像处理与命令行工�
 重要规则：
 
 - 批量缩放会保留源文件扩展名，只添加 `_scaled` 后缀。例如 `photo.jpg` → `photo_scaled.jpg`。
-- 批量缩放会校验扫描参数：如果扫描后修改了输入目录、输入格式、输出目录，或原始格式的宽高，界面会提示 `Settings changed. Scan Files again before starting.`，此时 `Start Scale` 不可用，必须重新扫描。只修改倍率或插值不需要重新扫描，下一次开始时会使用新值。
+- 批量缩放会校验扫描参数：如果扫描后修改了输入目录、输入格式、输出目录，或原始格式的宽高，界面会提示 `Settings changed. Scan Files again before starting.`，此时 `Start Scale` 不可用，必须重新扫描。只修改倍率、插值或后处理选项不需要重新扫描，下一次开始时会使用新值。
 - 未扫描时会提示 `Scan Files first.`。
 - 输入目录或输出目录不存在时，扫描会显示对应错误。
 - 单边输出尺寸上限同样为 16384 像素。
 
-### 7.3 批量处理注意事项
+### 7.3 批量后处理（Batch Post-process）
+
+入口：`Batch > Batch Post-process`。一次插件调用内完成“去噪 → 锐化”，不改变图像尺寸。
+
+界面分区：
+
+1. **Src Settings**：`JPEG`、`PNG`、`TIFF`、`WebP`、`YUV/RGB` 标签页；原始格式需要 `Width`、`Height` 和 `Format`。
+2. **Post Settings**：
+   - `Denoise`：`Off`、`Bilateral - Mean`、`Bilateral - Median`、`Bilateral - Mode`；
+   - `Sharpen`：`Off`、`Deblur - Original`、`Deblur - DoG`；
+   - 两级都选 `Off` 时提示 `Select at least one stage (denoise or sharpen).`。
+3. **Dst Settings**：`Output Directory`，命名规则 `<name>_post.<original extension>`。
+4. **Dir Operation**：`Scan Files`、`Start Post-process`、`Cancel`。
+5. **Post-process Result**：`Src`、`Dst`、`Result`、`Message` 与成功/失败计数。
+
+说明：
+
+- 后处理完全由 imagegl 插件执行，没有 CPU 回退；插件缺失时显示 `Post-process requires the imagegl plugin`，`Start Post-process` 保持禁用。
+- 与批量缩放一样，扫描后修改输入/输出目录或原始格式宽高需要重新 `Scan Files`。
+
+### 7.4 批量重命名（Batch Rename）
+
+入口：`Batch > Batch Rename`。只改文件名，不移动目录、不修改文件内容。
+
+界面分区：
+
+1. **Src Settings**：`Input Directory` 与 `File Filter`（`Images` 只扫描支持的图片，`All Files` 扫描全部文件，界面会提示 `All Files includes non-image files.`）。
+2. **Rename Settings**：
+   - `Name Template`：支持 `{name}` 与 `{index}`，默认 `{name}_{index}`；
+   - `Start Index`：起始序号，默认 1；
+   - `Number Width`：`{index}` 的补零位宽，4 会把 1 变成 `0001`；
+   - `Conflict Policy`：`Skip Conflicts`（跳过冲突）或 `Auto Number`（自动追加编号）；
+   - `Example`：按当前设置实时展示改名前后示例。
+3. **Dir Operation**：`Scan Files`、`Confirm Rename` → `Start Rename`、`Cancel`。
+4. **Rename Result**：`New Name`、`Result`、`Message`，并显示成功/失败/跳过计数。
+
+说明：
+
+- 扫描后结果表的 `Result` 会预览为 `Ready`、`Unchanged`、`Conflict`、`Invalid`；存在 `Invalid` 时必须先修正模板或文件名。
+- 点击 `Confirm Rename` 后进入确认页，列出可改名文件数、将跳过的冲突与未变化文件，并提示 **This operation cannot be undone.**
+- 执行中显示 `Renaming files...`，结束后 `Finalizing...` 直到全部完成；中途取消时状态标记为 `Cancelled`。
+
+### 7.5 批量水印（Batch Watermark，Pro）
+
+入口：`Batch > Batch Watermark (Pro)`。在目录内每张图片上叠加同一段 ASCII 文字水印。
+
+界面分区：
+
+1. **Src Settings**：`Input Directory`，扫描该目录下所有受支持的图片。
+2. **Watermark Settings**：
+   - `Watermark Text`：仅支持可打印 ASCII，小写按大写渲染；
+   - `Font Pixel Height`、`Color`、`Opacity`；
+   - `Height Ratio`、`Center X`、`Center Y`、`Rotation`；
+   - `Tile` 与 `Tile Spacing`：平铺水印及间距。
+3. **Dst Settings**：`Output Directory` 与 `Output Format`（`Same as source` 或指定格式），命名规则 `<name>_watermarked.<extension>`。
+4. **Dir Operation**：`Scan Files`、`Start Watermark`、`Cancel`。
+5. **Watermark Result**：`Src`、`Dst`、`Result`、`Message` 与成功/失败计数。
+
+说明：
+
+- 水印由 imagegl 插件执行；插件缺失时显示 `Watermark is not available` 与具体原因，按钮禁用。
+- 输出图片尺寸不变，水印按 `Height Ratio`、中心位置与旋转参数叠加。
+
+### 7.6 批量处理注意事项
 
 - 批量面板没有关闭按钮；离开时使用 `Mode > Viewer Mode` 或 `Mode > Compare Mode`。
 - 批量任务运行期间可以取消，但已经写出的文件不会自动删除。
-- 批量缩放的结果表会在 `Message` 列显示失败原因；批量格式转换只显示 `Failed`，可检查输入/输出目录是否正确、文件是否被其他程序占用。
-- 批量格式转换的按钮是 `Start Convert`，批量缩放的按钮是 `Start Scale`，两者不要混淆。
+- 批量缩放/后处理/水印的结果表会在 `Message` 列显示失败原因；批量格式转换只显示 `Failed`，可检查输入/输出目录是否正确、文件是否被其他程序占用。
+- 各模式的开始按钮不同：`Start Convert`、`Start Scale`、`Start Post-process`、`Start Rename`、`Start Watermark`。
 
 ---
 
 ## 8. 图像加速
 
-> 说明：图像加速依赖 GPU，当前版本不提供（菜单项置灰）；以下为功能说明，供参考。
+图像加速处理单张图像，入口在 `Image Accelerate` 菜单，由 imagegl 插件执行。
 
-图像加速处理单张图像，入口在 `Image Accelerate` 菜单。当前版本菜单项置灰。
+**绿色包不包含插件**。把 `imagegl_plugin.dll` 与 `imagegl_plugin.lic` 放到 `<程序目录>/plugins/imagegl/`（程序也会查找 `<程序目录>/plugins/` 和 `<程序目录>/`），然后执行 `Image Accelerate > Reload image plugin`，菜单项就会从置灰变为可用。菜单会显示插件查找路径与失败原因（如 `Plugin not found`、`License invalid`、`OpenGL 3.3 unavailable`），便于排查。
 
 四个功能都处理**带文件头的图片**。Upscale to 4K、Restore 和 SDR to HDR 支持常规图片格式（如 PNG、JPEG、BMP、TIFF，以及当前版本支持的 WebP、HEIF、AVIF）；HDR to SDR 只接受 Radiance `.hdr`，以及 10/12-bit PQ/HLG 的 HEIF/HEIC/AVIF。原始像素格式（YUV、RGB、GRAY、BAYER）没有文件头，无法自动探测宽高，不能作为图像加速的输入。
 
@@ -475,7 +608,7 @@ GPU 加速与图像加速不在本应用中提供；图像处理与命令行工�
 - 输出后缀为 `_4k`，例如 `photo.png` → `photo_4k.png`。
 - 输出格式默认跟随源格式；也可以选择其他可写格式。
 - 小图会使用 Anime4K 放大。如果源图宽度超过 1920 或高度超过 1080，就无法在 4K 范围内再放大 2 倍，程序会自动改用 CPU 双三次插值，结果会明确标注 `CPU bicubic fallback`。
-- 需要 Anime4K 的源图在 GPU 不可用时无法开始；可以改用更小的源图，或检查显卡驱动是否正常。
+- 需要 Anime4K 放大的源图依赖 imagegl 插件与可用的 GPU；插件缺失或 GPU 不可用时无法开始，可先检查 `Image Accelerate` 菜单显示的插件状态与显卡驱动。
 - 纹理预算用于限制 GPU 中间纹理占用；不确定时保持默认 0。
 
 ### 8.2 Restore
@@ -516,7 +649,7 @@ GPU 加速与图像加速不在本应用中提供；图像处理与命令行工�
 说明：
 
 - 输出后缀为 `_restore`，例如 `photo.png` → `photo_restore.png`。
-- Restore 只支持 GPU 路径，没有 CPU 回退，需要显卡支持 OpenGL 3.3 及以上版本。如果界面提示 `Anime4K is not available`，`Start Restore` 会保持禁用。
+- Restore 只支持 GPU 路径，没有 CPU 回退。插件或算子不可用时界面提示 `Anime4K is not available` 与具体原因，`Start Restore` 保持禁用。
 - 输出尺寸与源图一致，不要把它当作放大工具；需要放大请使用 Upscale to 4K。
 
 ### 8.3 SDR to HDR
@@ -555,7 +688,7 @@ GPU 加速与图像加速不在本应用中提供；图像处理与命令行工�
 - 输出后缀为 `_hdr`，扩展名固定为 `.avif`，例如 `photo.png` → `photo_hdr.avif`。
 - 输出为 10-bit HDR10（PQ10）AVIF，包含 BT.2020 色域、PQ 亮度曲线和母版显示信息。
 - 需要播放器或查看器支持 HDR AVIF 才能正确显示亮度效果。
-- 需要显卡支持 OpenGL 3.3 及以上版本，并且当前版本包含 HDR 编码支持。如果界面提示 `HDR conversion is not available` 或 `HDR AVIF output is not available`，说明当前环境不支持，`Start SDR to HDR` 会保持禁用。
+- 由 imagegl 插件执行。如果界面提示 `HDR conversion is not available` 或 `HDR AVIF output is not available`，说明插件、算子或 AVIF 编码器不可用，`Start SDR to HDR` 会保持禁用。
 - SDR White、Diffuse White、Peak Brightness 的单位都是 nits（cd/m²）。不确定时不要随意把 Peak Brightness 调得很高，否则高光可能过曝或与目标显示器不匹配。
 - Highlight Knee 越小，高光压缩开始得越早；Highlight Gamma 控制滚降曲线形状。
 - 输出尺寸不变，不会放大图像。
@@ -599,8 +732,8 @@ GPU 加速与图像加速不在本应用中提供；图像处理与命令行工�
 
 - 输出后缀为 `_sdr`，默认输出 PNG，例如 `photo.hdr` → `photo_sdr.png`。
 - 输出为 8-bit RGBA SDR 图片；Radiance `.hdr` 的 1.0 按漫反射白（100 nits）处理，HEIF/AVIF 按 PQ/HLG 传递函数处理。
-- 需要显卡支持 OpenGL 3.3 及以上版本。如果界面提示 `HDR to SDR conversion is not available`，说明当前环境不支持，`Start HDR to SDR` 会保持禁用。
-- HDR to SDR 没有 CPU 回退，也不改变输出尺寸。
+- 由 imagegl 插件做 GPU 色调映射。如果界面提示 `HDR to SDR conversion is not available`，说明插件或该算子不可用，`Start HDR to SDR` 会保持禁用。
+- HDR to SDR 没有 CPU 回退，也不改变输出尺寸；但“直接打开 HDR 图片自动适配显示”是内置 CPU 色调映射，不依赖插件。
 
 ---
 
@@ -720,10 +853,11 @@ imgproc -i photo.jpg -o thumb.jpg --width 320
 | `FontSize` | 选择界面字号，10–21 | 否，重启恢复默认 |
 | `Language > English/中文` | 切换界面语言 | 否，重启后按系统语言重新选择 |
 
-### 10.2 View / Debug 菜单
+### 10.2 View / Debug / Plugin 菜单
 
 - `View > Perf Stats Window`：打开 `Perf Stats` 窗口，查看程序运行时的性能统计信息。普通使用无需关注。
 - `Debug > Show FPS`：在菜单栏右侧显示 FPS 和帧耗时，用于了解刷新性能。
+- `Plugin`：列出已注册插件；每个插件子菜单显示加载状态、名称、版本、ABI/协议版本、沙箱 PID、能力位、各算子 on/off 与实际路径，`Reload` 可重新加载（插件运行中时禁用）。
 - `Help > About ImageViewer`：查看程序版本信息。
 
 ### 10.3 快捷键与鼠标
@@ -751,6 +885,7 @@ ImageViewer 只在程序目录或当前工作目录中保存少量配置，不�
 | `imgui.ini` | 保存窗口布局、大小和位置，由界面框架自动维护 |
 | `i18n_zh_CN.lang` | 中文界面语言文件；缺失时中文界面可能显示英文键名或方块 |
 | `imageConfig.txt` | 可选。用于设置 YUV/RGB 色彩矩阵和 HDR 色调映射；普通用户无需创建 |
+| `plugins/imagegl/` | 可选。imagegl 插件与许可证存放目录，不随绿色包分发 |
 | 处理结果 | 由用户选择的输出目录决定 |
 
 如果需要恢复默认界面布局，可以关闭程序后删除 `imgui.ini`。删除 `appConfig.txt` 会同时清除主题设置和最近文件列表。
@@ -765,7 +900,9 @@ HDR 图片（Radiance `.hdr` 和 10/12 位 PQ/HLG 的 HEIF/AVIF）会自动转�
 
 ### 11.1 为什么图像加速菜单是灰的？
 
-图像加速（Upscale to 4K、Restore、SDR to HDR、HDR to SDR）依赖 GPU，当前版本不提供，因此菜单项可见但不可用。批量格式转换和批量缩放始终使用 CPU，可直接使用。
+图像加速（Upscale to 4K、Restore、SDR to HDR、HDR to SDR）与批量后处理、批量水印都依赖 imagegl 插件，绿色包不包含插件。请把 `imagegl_plugin.dll` 和 `imagegl_plugin.lic` 放到 `<程序目录>/plugins/imagegl/`，再执行 `Image Accelerate > Reload image plugin`；`Image Accelerate` 与 `Plugin` 菜单会显示实际查找路径和失败原因。
+
+批量格式转换、批量缩放、批量重命名、单图去噪与缩放是 CPU 实现，不需要插件。
 
 ### 11.2 为什么 Upscale to 4K 显示 “CPU bicubic fallback”？
 
@@ -773,7 +910,7 @@ HDR 图片（Radiance `.hdr` 和 10/12 位 PQ/HLG 的 HEIF/AVIF）会自动转�
 
 ### 11.3 为什么 Restore 的 Start 按钮是灰的？
 
-Restore 只支持 GPU。当前版本不提供图像加速，按钮会保持禁用。
+Restore 只支持 GPU 路径，没有 CPU 回退。插件未安装、许可证无效或显卡不支持所需 OpenGL 版本时，按钮会保持禁用，窗口顶部会显示具体原因。
 
 ### 11.4 批量转换点击 Start Convert 没有反应？
 
@@ -818,6 +955,18 @@ Restore 只支持 GPU。当前版本不提供图像加速，按钮会保持禁�
 
 HDR 模式固定输出 10-bit HDR10（PQ10）AVIF，文件扩展名为 `.avif`。输出尺寸与源图相同，文件名添加 `_hdr` 后缀。需要支持 HDR AVIF 的查看器或播放器才能正确显示亮度效果。
 
+### 11.13 批量重命名可以撤销吗？
+
+不能。点击 `Confirm Rename` 后会出现不可撤销提示，执行前请在结果表确认 `New Name`，必要时先用 `Skip Conflicts` 策略或先备份目录。
+
+### 11.14 批量水印为什么不支持中文？
+
+水印文字由插件内置的 ASCII 字模渲染，只接受可打印 ASCII，小写字母会按大写渲染；中文等非 ASCII 字符会被忽略。
+
+### 11.15 帧拆分提示 “File size is not a multiple of one frame”？
+
+说明当前宽、高、格式计算出的单帧字节数与文件大小不匹配。请先确认图像窗口顶部的 `width`、`height`、`format` 是否正确（尤其是带对齐/stride 的 YUV 格式），再重新尝试；普通带文件头的图片不支持帧拆分。
+
 ---
 
 ## 附录 A. 菜单结构
@@ -830,18 +979,19 @@ HDR 模式固定输出 10-bit HDR10（PQ10）AVIF，文件扩展名为 `.avif`�
 | Settings | Background（Dark/Light/Classic）、FontSize（10–21）、Language（English/中文） |
 | View | Perf Stats Window |
 | Mode | Viewer Mode、Compare Mode |
-| Batch | Batch Format Trans、Batch Scale（均使用 CPU） |
-| Image Accelerate | Upscale to 4K、Restore、SDR to HDR、HDR to SDR（当前版本不可用） |
-| Debug | Show FPS |
+| Batch | Batch Format Trans、Batch Scale、Batch Post-process、Batch Rename、Batch Watermark (Pro) |
+| Image Accelerate | Upscale to 4K、Restore、SDR to HDR、HDR to SDR、Reload image plugin（插件未就绪时显示状态与路径） |
+| Plugin | 每个插件一个子菜单：加载状态、名称、版本、ABI/协议版本、沙箱 PID、能力位、逐项算子 on/off、路径、Reload |
+| Debug | Show FPS、Log to File（仅 Debug 构建） |
 | Help | About ImageViewer |
 
 ### A.2 图像窗口菜单
 
 | 菜单 | 菜单项 |
 |------|--------|
-| View | CtrlPanel、HexPanel |
+| View | CtrlPanel、HexPanel、InfoPanel |
 | Window | MaxView（F11） |
-| Operation | Format Trans、Denoise、Scale |
+| Operation | Format Trans、Denoise、Deblur...、Scale、Split Frames... |
 
 图像窗口顶部右侧：宽、高、格式控件。
 
@@ -858,12 +1008,17 @@ HDR 模式固定输出 10-bit HDR10（PQ10）AVIF，文件扩展名为 `.avif`�
 |------|----------|----------|----------|
 | 单图格式转换 | 无（用户可改文件名） | 用户选择；默认源格式（可写且非原始像素时），否则 PNG | 用户选择的 Directory，默认源目录 |
 | 单图去噪 | `_denoise` | `Same as source` 或用户选择 | 用户选择的 Directory，默认源目录 |
+| 单图去模糊 | `_deblur` | `Same as source` 或用户选择 | 用户选择的 Directory，默认源目录 |
 | 单图缩放 2x | `_x2` | `Same as source` 或用户选择 | 用户选择的 Directory，默认源目录 |
 | 单图缩放 4x | `_x4` | `Same as source` 或用户选择 | 用户选择的 Directory，默认源目录 |
 | 单图缩放 1/2x | `_half` | `Same as source` 或用户选择 | 用户选择的 Directory，默认源目录 |
 | 单图缩放 1/4x | `_quarter` | `Same as source` 或用户选择 | 用户选择的 Directory，默认源目录 |
+| 帧拆分 | 用户模板，默认 `{name}_{index}` | 与源文件相同的原始像素格式 | 用户选择的 Directory，默认源目录 |
 | 批量格式转换 | 无 | 用户选择的目标格式 | 用户选择的 Output Directory |
 | 批量缩放 | `_scaled` | 保留源文件扩展名 | 用户选择的 Output Directory |
+| 批量后处理 | `_post` | 保留源文件扩展名 | 用户选择的 Output Directory |
+| 批量重命名 | 用户模板，默认 `{name}_{index}` | 不改变格式，只改文件名 | 原目录内重命名 |
+| 批量水印 | `_watermarked` | `Same as source` 或用户选择 | 用户选择的 Output Directory |
 | Upscale to 4K | `_4k` | `Same as source` 或用户选择 | 用户选择的 Output Directory，留空则源目录 |
 | Restore | `_restore` | `Same as source` 或用户选择 | 用户选择的 Output Directory，留空则源目录 |
 | SDR to HDR | `_hdr` | 固定 `.avif`（HDR10/PQ10） | 用户选择的 Output Directory，留空则源目录 |
@@ -873,9 +1028,14 @@ HDR 模式固定输出 10-bit HDR10（PQ10）AVIF，文件扩展名为 `.avif`�
 
 ```text
 photo.png  --Denoise-->      photo_denoise.png
+photo.png  --Deblur-->       photo_deblur.png
 photo.png  --Scale 2x-->     photo_x2.png
 photo.png  --Scale 1/2x-->   photo_half.png
 photo.jpg  --Batch Scale-->  photo_scaled.jpg
+photo.jpg  --Batch Post-->   photo_post.jpg
+photo.jpg  --Batch Rename--> holiday_0001.jpg
+photo.jpg  --Batch Watermark--> photo_watermarked.jpg
+frame.yuv  --Split Frames--> frame_0001.yuv
 photo.png  --Upscale-->      photo_4k.png
 photo.png  --Restore-->      photo_restore.png
 photo.png  --SDR to HDR-->   photo_hdr.avif
@@ -901,14 +1061,21 @@ photo.hdr  --HDR to SDR-->   photo_sdr.png
 | PSD | 是 | 否 | 仅合成图，不保留图层/蒙版 |
 | PPM/PGM/PBM | 是 | 是 | PNM 系列 |
 | XBM/XPM | 是 | 是 | - |
+| QOI | 是 | 是 | - |
+| ICO/CUR | 是 | 否 | 只读图标格式 |
+| ICNS | 是 | 否 | 只读 macOS 图标 |
+| DDS | 是 | 否 | 未压缩 + DXT1/3/5 |
+| KTX | 是 | 否 | KTX1 未压缩子集 |
+| Radiance HDR | 是 | 否 | 打开时自动做 CPU 色调映射显示 |
+| SVG | 是 | 否 | 按固有尺寸栅格化为 RGBA |
 | WebP | 视版本 | 视版本 | 需要发行版本包含 WebP 支持 |
-| HEIF/HEIC | 视版本 | 否 | 需要发行版本包含 HEIF 支持；仅读取 |
-| AVIF | 视版本 | 视版本 | 需要发行版本包含 AVIF 支持；HDR 输出固定为 AVIF |
+| HEIF/HEIC | 视版本 | 否 | 支持 8/10/12-bit 读取；仅读取 |
+| AVIF | 视版本 | 视版本 | 可写 8-bit 与 10/12-bit（HDR 固定 AVIF） |
 | Camera RAW | 视版本 | 否 | 需要发行版本包含 RAW 支持；仅读取 |
 
 ### C.2 只读格式
 
-PSD、HEIC、ICO/CUR、ICNS、DDS、KTX、HDR、SVG 等只支持读取，不支持写入。PSD 仅解码合成图，不保留图层和蒙版；HEIC 当前仅支持读取。QOI 支持读写。SVG 在解码时栅格化为位图。
+PSD、HEIC、ICO/CUR、ICNS、DDS、KTX、HDR、SVG 等只支持读取，不支持写入。PSD 仅解码合成图，不保留图层和蒙版；HEIC 当前仅支持读取；HDR 解码后用于显示或转为 SDR；SVG 在解码时栅格化为位图。QOI、GIF、TIFF 支持读写，GIF 与多页 TIFF 可读取多帧。
 
 ### C.3 原始像素格式
 

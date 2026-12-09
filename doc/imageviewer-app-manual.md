@@ -15,7 +15,7 @@
 - [4. 查看模式](#4-查看模式)
 - [5. 对比模式](#5-对比模式)
 - [6. 批量格式转换](#6-批量格式转换)
-- [7. 批量缩放](#7-批量缩放)
+- [7. 批量缩放与其他批量处理](#7-批量缩放与其他批量处理)
 - [8. 图像加速模式（超分、修复与 HDR）](#8-图像加速模式image-accelerate超分修复与-hdr)
 - [9. 设置、语言、日志与性能](#9-设置语言日志与性能)
 - [10. 快捷键与鼠标操作](#10-快捷键与鼠标操作)
@@ -30,12 +30,12 @@
 
 ImageViewer 是一个基于 Dear ImGui + OpenGL 的桌面图像查看与处理工具，主要功能包括：
 
-- 多窗口图像查看，支持缩放、平移、像素取色和十六进制查看。
-- 原始像素数据（YUV / RGB / Bayer 等）按指定宽高和格式加载。
-- 单张图像格式转换，支持选择输出目录、文件名和目标格式。
-- 批量格式转换与批量缩放，带进度、结果列表和取消功能。
+- 多窗口图像查看，支持缩放、平移、像素取色、十六进制查看和文件/EXIF 信息面板。
+- 原始像素数据（YUV / RGB / Bayer 等）按指定宽高和格式加载，支持按帧拆分。
+- 单张图像格式转换、去噪、去模糊与缩放，支持选择输出目录、文件名和目标格式。
+- 批量格式转换、缩放、后处理、重命名与水印，带进度、结果列表和取消功能。
 - 双图对比，提供二进制（hex）并排查看和 PSNR / MSE 指标。
-- 中英文界面、最近文件列表、性能统计和调试日志。
+- 中英文界面、最近文件列表、插件状态、性能统计和调试日志。
 
 ### 1.1 工作模式
 
@@ -44,7 +44,10 @@ ImageViewer 是一个基于 Dear ImGui + OpenGL 的桌面图像查看与处理�
 | 查看模式（Viewer Mode） | `Mode > Viewer Mode` | 打开并查看一张或多张图像 |
 | 对比模式（Compare Mode） | `Mode > Compare Mode` | 并排比较两张文件的字节内容和质量指标 |
 | 批量格式转换（Batch Format Trans） | `Batch > Batch Format Trans` | 批量转换目录中的图像格式 |
-| 批量缩放（Batch Scale） | `Batch > Batch Scale` | 批量按 2x/4x 倍率缩放图像 |
+| 批量缩放（Batch Scale） | `Batch > Batch Scale` | 批量按 2x/4x 倍率缩放图像（可选 GPU 与后处理） |
+| 批量后处理（Batch Post-process） | `Batch > Batch Post-process` | 批量去噪 + 锐化（imagegl 插件） |
+| 批量重命名（Batch Rename） | `Batch > Batch Rename` | 按模板批量重命名 |
+| 批量水印（Batch Watermark） | `Batch > Batch Watermark (Pro)` | 批量叠加文字水印（imagegl 插件） |
 | 图像加速超分（Upscale to 4K） | `Image Accelerate > Upscale to 4K` | 使用 Anime4K 将单张图像放大到 4K |
 | 图像加速修复（Restore） | `Image Accelerate > Restore` | 使用 Anime4K Restore 对单张图像做同尺寸修复增强，输出新文件 |
 | 图像加速 HDR（SDR to HDR） | `Image Accelerate > SDR to HDR` | 将单张 SDR 图像转换为 10-bit HDR10（PQ10）AVIF |
@@ -55,6 +58,9 @@ ImageViewer 是一个基于 Dear ImGui + OpenGL 的桌面图像查看与处理�
 其面板会避开顶部主菜单栏，
 因此在批量和对比模式下主菜单始终可用。查看模式下若图像窗口被最大化，会覆盖整个工作区，
 此时主菜单可能被遮挡，按 `F11` 还原窗口后再操作主菜单。
+
+GPU 相关模式与批量后处理/水印依赖 imagegl 插件。绿色包不包含插件；插件缺失时菜单项置灰，
+`Image Accelerate` 菜单会显示查找路径与失败原因，`Plugin` 菜单可查看每个插件的加载状态、版本与算子能力。
 
 ### 1.2 支持的图像格式
 
@@ -131,12 +137,16 @@ MSVC 构建使用静态 CRT，目标机无需安装 VC++ Redistributable。
 | View | Perf Stats Window | 显示或隐藏性能统计窗口 |
 | Mode | Viewer Mode | 切换到查看模式 |
 | Mode | Compare Mode | 切换到对比模式 |
-| Batch | Batch Format Trans | 切换到批量格式转换；始终使用 CPU |
-| Batch | Batch Scale | 切换到批量缩放；始终使用 CPU |
-| Image Accelerate | Upscale to 4K | 切换到超分模式（Anime4K 放大到 4K）；当前版本不可用 |
-| Image Accelerate | Restore | 切换到修复模式（Anime4K Restore 同尺寸修复增强）；当前版本不可用 |
-| Image Accelerate | SDR to HDR | 切换到 HDR 转换模式（SDR → 10-bit HDR10 AVIF）；当前版本不可用 |
-| Image Accelerate | HDR to SDR | 切换到 HDR→SDR 转换模式（GPU 色调映射，输出 8-bit SDR 图片）；当前版本不可用 |
+| Batch | Batch Format Trans | 切换到批量格式转换；使用 CPU |
+| Batch | Batch Scale | 切换到批量缩放；CPU，可选 GPU（Anime4K）与后处理 |
+| Batch | Batch Post-process | 切换到批量后处理；需要 imagegl 插件 |
+| Batch | Batch Rename | 切换到批量重命名；使用 CPU，只改文件名 |
+| Batch | Batch Watermark (Pro) | 切换到批量水印；需要 imagegl 插件 |
+| Image Accelerate | Upscale to 4K | 切换到超分模式（Anime4K 放大到 4K）；需要插件与 `IVP_OP_SCALE` |
+| Image Accelerate | Restore | 切换到修复模式（Anime4K Restore 同尺寸修复增强）；需要插件与 `IVP_OP_RESTORE` |
+| Image Accelerate | SDR to HDR | 切换到 HDR 转换模式（SDR → 10-bit HDR10 AVIF）；需要插件与 `IVP_OP_SDR2HDR` |
+| Image Accelerate | HDR to SDR | 切换到 HDR→SDR 转换模式（GPU 色调映射，输出 8-bit SDR 图片）；需要插件与 `IVP_OP_HDR2SDR` |
+| Plugin | 插件列表 | 每个插件一个子菜单：加载状态、名称、版本、ABI/协议版本、沙箱 PID、能力位与逐项算子开关、路径、Reload |
 | Debug | Show FPS | 在菜单栏右侧显示 FPS 和帧耗时 |
 | Debug | Log to File | 仅调试构建可见，开启后写 `app_debug.log` |
 | Help | About ImageViewer | 显示 Dear ImGui 版本、链接及配置/构建信息，可复制到剪贴板 |
@@ -148,7 +158,9 @@ MSVC 构建使用静态 CRT，目标机无需安装 VC++ Redistributable。
 - 图像窗口内真正可用的全局快捷键是 `F11` 和 `Ctrl+F`（最大化/还原），详见第 10 节。
 - `Log to File` 只在 Debug 构建中出现；Release 构建没有该菜单项。
 - 性能统计开关与 trace 导出开关位于 `View > Perf Stats Window` 打开的窗口内。
-- `Image Accelerate` 的功能项因依赖 GPU 在当前版本置灰不可用；`Batch` 菜单项可用，但只使用 CPU。
+- 图像加速、批量后处理与批量水印依赖 imagegl 插件；插件缺失或算子不可用时相应菜单项置灰，
+  `Image Accelerate` 菜单顶部会显示插件查找路径与失败原因，并在插件未就绪时提供 `Reload image plugin`。
+- 绿色包不包含插件与许可证；插件文件放在 `<程序目录>/plugins/imagegl/`。
 
 ### 3.2 关于窗口
 
@@ -213,10 +225,13 @@ MSVC 构建使用静态 CRT，目标机无需安装 VC++ Redistributable。
 |----------|--------|------|
 | View | CtrlPanel | 显示/隐藏控制面板 |
 | View | HexPanel | 显示/隐藏十六进制内存查看器 |
+| View | InfoPanel | 显示/隐藏文件、像素与 EXIF 信息面板 |
 | Window | MaxView（F11） | 最大化/还原当前窗口 |
 | Operation | Format Trans | 打开该图像的格式转换窗口 |
-| Operation | Denoise | 打开该图像的去噪窗口（均值/中值/高斯） |
+| Operation | Denoise | 打开该图像的去噪窗口（均值/中值/高斯，CPU） |
+| Operation | Deblur... | 打开该图像的去模糊窗口（Anime4K，需插件） |
 | Operation | Scale | 打开该图像的缩放窗口（2x/4x/1/2x/1/4x） |
+| Operation | Split Frames... | 打开帧拆分窗口（原生多帧原始像素） |
 
 最大化行为：
 
@@ -349,6 +364,59 @@ MSVC 构建使用静态 CRT，目标机无需安装 VC++ Redistributable。
 
 说明：底层调用 `Image::ImScale`，始终使用 CPU 双三次插值。
 关闭窗口不会中断任务。
+
+### 4.9 单张图像去模糊（Deblur）
+
+在图像窗口菜单中选择 `Operation > Deblur...`。
+
+窗口内容：
+
+1. **Source**：文件名、尺寸、格式、位深。
+2. **Deblur Settings**：
+   - `Mode`：`Original`（Sobel 梯度 + 多项式细化，默认）或 `DoG`（高斯差分）；
+   - `Output Format`：默认 `Same as source`；
+   - `Directory`：默认源文件目录；
+   - `Output`：输出路径预览。
+3. **Result**：进度、成功/失败状态与输出路径。
+
+说明：
+
+- 去模糊由 imagegl 插件执行，没有 CPU 回退。插件或 `IVP_OP_DEBLUR` 不可用时窗口顶部显示
+  `Deblur is not available` 与具体原因，`Start` 保持禁用。
+- 输出尺寸不变，文件名后缀 `_deblur`。
+
+### 4.10 帧拆分（Split Frames）
+
+在图像窗口菜单中选择 `Operation > Split Frames...`，把一个多帧原始像素文件拆成多个单帧文件。
+
+窗口内容：
+
+1. **Source**：当前文件、宽、高、格式、单帧字节数、帧数与文件总大小。
+2. **Split Settings**：
+   - `File Name`：命名模板，默认 `{name}_{index}`；
+   - `Start Index`：起始序号（默认 1）；
+   - `Index Width`：序号位宽（默认 4）；
+   - `Skip existing files`：跳过已存在的输出文件；
+   - `Directory`：输出目录，默认源文件目录。
+3. **Result**：逐帧表格（`Frame`、`Output File`、`Result`）与进度。
+
+限制：
+
+- 只对原生像素格式生效，普通图片不会显示可拆分状态；
+- 文件大小必须是单帧字节数的整数倍，否则提示
+  `File size is not a multiple of one frame`；
+- 拆分按字节区间复制，不重新编码。
+
+### 4.11 信息面板（InfoPanel）
+
+`View > InfoPanel` 显示当前窗口的文件与元数据：
+
+- **File**：路径、文件名、大小、修改时间、格式；
+- **Image**：宽、高、通道数、有效位深、stride、色彩空间、是否原生格式；
+- **EXIF**：相机厂商/型号、镜头、曝光时间、光圈、ISO、焦距、拍摄时间、方向、色彩空间、GPS；
+  无元数据时显示 `No EXIF data`。
+
+元数据由加载线程通过 `Image::ImReadMetaData` 解析，不阻塞 UI；原始像素文件只显示文件与像素信息。
 
 ---
 
@@ -485,7 +553,7 @@ MD5 基于磁盘上的原始文件字节，因此可以直接判断两个文件�
 
 ---
 
-## 7. 批量缩放
+## 7. 批量缩放与其他批量处理
 
 通过 `Batch > Batch Scale` 进入批量缩放模式。
 
@@ -505,6 +573,8 @@ MD5 基于磁盘上的原始文件字节，因此可以直接判断两个文件�
 |------|------|
 | Factor | 缩放倍率：`2x`、`4x`（放大）、`1/2x`、`1/4x`（缩小） |
 | Interpolation | 插值方式：Nearest（最近邻）、Bilinear（双线性）、Bicubic（双三次） |
+| Use GPU (Anime4K) | 勾选后由 imagegl 插件做 GPU 缩放；插件不可用时提示 `Anime4K is not available` |
+| Post-process > After scaling | 缩放后追加一次插件处理：`Denoise`（`Off` / `Bilateral - Mean` / `Median` / `Mode`）与 `Sharpen`（`Off` / `Deblur - Original` / `Deblur - DoG`） |
 
 缩放规则：
 
@@ -562,24 +632,75 @@ MD5 基于磁盘上的原始文件字节，因此可以直接判断两个文件�
 
 ![批量缩放面板与结果](../resource/res/image-batch-scale.JPG)
 
+### 7.5 批量后处理（Batch Post-process）
+
+入口：`Batch > Batch Post-process`。一次插件调用内完成“双边去噪 → 锐化”，尺寸不变。
+
+面板分区：
+
+1. **Input Directory** 与 `Src Settings` 标签页（`JPEG`、`PNG`、`TIFF`、`WebP`、`YUV/RGB`）；
+2. **Post Settings**：`Denoise`（`Off` / `Bilateral - Mean` / `Median` / `Mode`）与
+   `Sharpen`（`Off` / `Deblur - Original` / `Deblur - DoG`），两级都选 `Off` 时提示
+   `Select at least one stage (denoise or sharpen).`；
+3. **Dst Settings**：`Output Directory`，命名规则 `<name>_post.<original extension>`；
+4. **Dir Operation**：`Scan Files`、`Start Post-process`、`Cancel`；
+5. **Post-process Result**：`Src`、`Dst`、`Result`、`Message` 与成功/失败计数。
+
+插件缺失或 `IVP_OP_POSTPROCESS` 不可用时提示 `Post-process requires the imagegl plugin`，
+开始按钮禁用；没有 CPU 回退。
+
+### 7.6 批量重命名（Batch Rename）
+
+入口：`Batch > Batch Rename`。只改文件名，不移动目录、不改文件内容。
+
+面板分区：
+
+1. **Input Directory** 与 `File Filter`（`Images` / `All Files`）；
+2. **Rename Settings**：`Name Template`（`{name}`、`{index}`，默认 `{name}_{index}`）、
+   `Start Index`、`Number Width`、`Conflict Policy`（`Skip Conflicts` / `Auto Number`）、
+   `Example` 实时示例；
+3. **Dir Operation**：`Scan Files`、`Confirm Rename`、`Start Rename`、`Cancel`；
+4. **Rename Result**：`New Name`、`Result`、`Message`，并显示成功/失败/跳过计数。
+
+执行前结果表会把每项预览为 `Ready`、`Unchanged`、`Conflict`、`Invalid`；存在 `Invalid`
+时不能开始。确认页会提示 **This operation cannot be undone.**，取消后状态标记 `Cancelled`。
+
+### 7.7 批量水印（Batch Watermark，Pro）
+
+入口：`Batch > Batch Watermark (Pro)`。整目录叠加同一段 ASCII 文字水印。
+
+面板分区：
+
+1. **Input Directory**：扫描该目录所有受支持图片；
+2. **Watermark Settings**：`Watermark Text`（可打印 ASCII，小写按大写渲染）、
+   `Font Pixel Height`、`Color`、`Opacity`、`Height Ratio`、`Center X`、`Center Y`、
+   `Rotation`、`Tile` 与 `Tile Spacing`；
+3. **Dst Settings**：`Output Directory` 与 `Output Format`（`Same as source` 或指定格式），
+   命名规则 `<name>_watermarked.<extension>`；
+4. **Dir Operation**：`Scan Files`、`Start Watermark`、`Cancel`；
+5. **Watermark Result**：`Src`、`Dst`、`Result`、`Message` 与成功/失败计数。
+
+插件或 `IVP_OP_WATERMARK` 不可用时提示 `Watermark is not available`，按钮禁用。
+
 ---
 
 ## 8. 图像加速模式（Image Accelerate，超分、修复与 HDR）
 
-`Image Accelerate` 菜单提供四个单图 GPU 处理功能：
+`Image Accelerate` 菜单提供四个单图 GPU 处理功能，均通过 imagegl 插件执行（绿色包不含插件）：
 
 - `Upscale to 4K`：超分面板，将**单张**图像通过 Anime4K GPU 流水线放大并适配到
-  4K（3840×2160）边界内，走 `ImageGL::GlScale` 公开接口，不使用 CPU 的
-  `ImScale` 缩放接口。
+  4K（3840×2160）边界内，走插件算子 `IVP_OP_SCALE`，不使用 CPU 的 `ImScale`。
 - `Restore`：修复面板，使用 Anime4K Restore 系列 shader 对**单张**图像做
-  **同尺寸**修复增强（减轻压缩伪影、模糊等），走 `ImageGL::GlRestore` 公开接口，
-  不改变图像尺寸。
+  **同尺寸**修复增强（减轻压缩伪影、模糊等），走 `IVP_OP_RESTORE`，不改变图像尺寸。
 - `SDR to HDR`：HDR 面板，使用 BT.709 → BT.2020 色彩转换与 PQ（ST 2084）编码，
-  将**单张** SDR 图像转换为 10-bit HDR10（PQ10）AVIF，走 `ImageGL::GlSdr2Hdr` 与
-  `HeifWriteHdrAvif` 公开接口。
+  将**单张** SDR 图像转换为 10-bit HDR10（PQ10）AVIF，走 `IVP_OP_SDR2HDR` 与
+  `HeifWriteHdrAvif`。
 - `HDR to SDR`：HDR 反转面板，读取 Radiance `.hdr` 或 10/12-bit PQ/HLG 的
-  HEIF/HEIC/AVIF，使用 GPU 色调映射输出 8-bit SDR 图片，走
-  `ImageGL::GlToneMapHdr2Sdr` / `GlToneMapRadiance2Sdr` 公开接口。
+  HEIF/HEIC/AVIF，使用 GPU 色调映射输出 8-bit SDR 图片，走 `IVP_OP_HDR2SDR`。
+
+插件查找顺序为 `<exe>/plugins/imagegl/` → `<exe>/plugins/` → `<exe>/`。插件未就绪时
+`Image Accelerate` 菜单顶部显示失败原因和 `Reload image plugin`，`Plugin` 菜单可查看
+每个插件的状态、版本、PID 与算子能力。
 
 ### 8.1 超分面板布局
 
@@ -916,12 +1037,13 @@ HDR→SDR 转换规则：
 
 ### 11.13 超分模式没有走 Anime4K
 
-超分面板在结果里会标注 `Anime4K` 或 `双三次回退`：
+超分面板在结果里会标注 `Anime4K` 或 `CPU bicubic fallback`：
 
 - 源图宽或高超过 1080p（1920×1080）时，4K 目标小于 2 倍，Anime4K 流水线无法
   处理，会自动改用 CPU 双三次插值适配到 4K，这是预期行为。
-- 面板显示 `Anime4K is not available` 时，说明 OpenGL 3.3 环境或 shader 资源
-  不可用，仅小于 1080p 的源图可继续用双三次回退处理。
+- 面板显示 `Anime4K is not available` 时，说明 imagegl 插件、许可证或 GPU 能力
+  不可用；此时只有小于 1080p 的源图仍可用双三次回退处理。
+- 可通过 `Image Accelerate > Reload image plugin` 或 `Plugin` 菜单确认插件状态与路径。
 
 ---
 
@@ -956,14 +1078,26 @@ Mode
 └── Compare Mode
 
 Batch
-├── Batch Format Trans       （仅 CPU）
-└── Batch Scale              （仅 CPU）
+├── Batch Format Trans       （CPU）
+├── Batch Scale              （CPU；可选 GPU Anime4K 与插件后处理）
+├── Batch Post-process       （需 imagegl 插件）
+├── Batch Rename             （CPU，仅改文件名）
+└── Batch Watermark (Pro)    （需 imagegl 插件）
 
 Image Accelerate
-├── Upscale to 4K            （当前版本不可用）
-├── Restore                  （当前版本不可用）
-├── SDR to HDR               （当前版本不可用）
-└── HDR to SDR               （当前版本不可用）
+├── Upscale to 4K            （需插件 IVP_OP_SCALE）
+├── Restore                  （需插件 IVP_OP_RESTORE）
+├── SDR to HDR               （需插件 IVP_OP_SDR2HDR）
+├── HDR to SDR               （需插件 IVP_OP_HDR2SDR）
+└── Reload image plugin      （仅插件未就绪时显示）
+
+Plugin
+└── <插件名称> (loaded / unavailable)
+    ├── 状态、错误原因
+    ├── Name / Version / ABI / Sandbox PID
+    ├── Capabilities（逐项算子 on/off）
+    ├── Paths
+    └── Reload
 
 Debug
 ├── Show FPS

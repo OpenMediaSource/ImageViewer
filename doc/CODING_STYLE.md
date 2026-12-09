@@ -1,7 +1,7 @@
 # 命名规范（Naming Convention）
 
-适用于所有第一方代码：`ImageViewLib`（image / process / opengl / utils）、`ImageViewApp/app`、`ImageViewUtils`、`ImageViewTest/UnitTest`。
-第三方代码（Eigen、io/、imgui、plugins、gtest、ThirdParty、cmdline.h、xgetopt、md5）不遵循本规范，禁止修改。
+适用于所有第一方代码：`ImageViewLib`（common / image / io / process / utils）、`ImageViewApp/app`、`ImageViewApp/plugins/src`（插件运行时）、`ImageViewUtils`、`ImageViewTest/UnitTest`。
+第三方代码（Eigen、io/ 下的子模块、imgui、uitools、plugins/image-plugin-sdk、gtest、ThirdParty、cmdline.h、xgetopt、md5）不遵循本规范，禁止修改。
 
 ## 总则
 
@@ -17,8 +17,8 @@ namespace ImageProcess { ... }                   // 图像处理（原 NsProcess
 namespace ImageCal     { ... }                   // 频域计算（原 NsImageCal）
 namespace ImageUtils   { ... }                   // 工具函数（原 NsUtils）
 namespace ImageIO      { class ImageReader; }    // 编解码器（原 NsImageIO）
-namespace ImageGL      { ... }                   // GPU / OpenGL 接口
-namespace Application  { ... }                   // 应用层
+namespace ImageHdr     { ... }                   // HDR 读取与色调映射
+namespace Application  { ... }                   // 应用层（含插件客户端）
 namespace i18n         { ... }                   // 国际化（数字缩写惯例，保留小写）
 ```
 

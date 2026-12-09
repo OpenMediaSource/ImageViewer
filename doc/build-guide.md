@@ -58,13 +58,14 @@ Windows 下产物为 `build/ImageViewApp/Debug/ImageViewApp.exe`。其他平台�
 | 目标 | 类型 | 用途 | 典型产物 |
 |------|------|------|----------|
 | `ImageViewApp` | 可执行文件 | GUI 图像查看器，日常开发的主要目标 | `build/ImageViewApp/<config>/ImageViewApp.exe` |
-| `ImageView` | 静态库 | 图像处理核心库，供 App、CLI 与测试链接 | `build/ImageViewLib/<config>/ImageView.lib` |
+| `ivplugin-host` | 可执行文件 | 进程外插件沙箱宿主，随绿色包分发 | `build/ImageViewApp/<config>/ivplugin-host.exe` |
+| `ImageView` | 静态库 | CPU 图像处理核心库（含 `ImageIO` 目标文件），供 App、CLI 与测试链接 | `build/ImageViewLib/<config>/ImageView.lib` |
 | `formattrans` | 可执行文件 | 命令行格式转换工具 | `build/ImageViewUtils/<config>/formattrans.exe` |
 | `scale` | 可执行文件 | 命令行缩放工具 | `build/ImageViewUtils/<config>/scale.exe` |
 | `rotate` | 可执行文件 | 命令行旋转工具 | `build/ImageViewUtils/<config>/rotate.exe` |
 | `imgproc` | 可执行文件 | 格式转换、旋转、缩放一站式工具 | `build/ImageViewUtils/<config>/imgproc.exe` |
 | `ImageViewTest` | 可执行文件 | Google Test 单元测试集 | `build/ImageViewTest/UnitTest/<config>/ImageViewTest.exe` |
-| `package_ImageViewApp_portable` | 自定义目标 | 生成绿色包，自动构建 App 和四个 CLI 工具 | `build/dist/ImageViewer-*-portable.*` |
+| `package_ImageViewApp_portable` | 自定义目标 | 生成绿色包，自动构建 App、四个 CLI 工具与 `ivplugin-host` | `build/dist/ImageViewer-*-portable.*` |
 
 单配置生成器的产物示例：
 
@@ -83,9 +84,11 @@ build/ImageViewTest/UnitTest/ImageViewTest
 | 目标 | 类型 | 说明 |
 |------|------|------|
 | `ImageIO` | OBJECT 库 | 图像编解码实现，目标文件直接编入 `ImageView` |
-| `ImageGL` | 静态库 | OpenGL 图像处理模块，`ImageView` 通过 PUBLIC 依赖链接 |
-| `imgui` | OBJECT 库 | Dear ImGui 与插件源码，目标文件直接编入 `ImageViewApp` |
-| `glad`、`glfw` | 静态库 | OpenGL 函数加载与窗口/上下文 |
+| `imageplugin_runtime` | 静态库 | 进程外插件客户端/宿主协议实现，供 `ImageViewApp` 与 `ivplugin-host` 链接 |
+| `imgui` | OBJECT 库 | Dear ImGui 源码，目标文件直接编入 `ImageViewApp` |
+| `glfw` | 静态库 | 窗口与 OpenGL 上下文 |
+| `glad` | 静态库 | OpenGL 函数加载（保留子模块；UI 实际使用 ImGui 自带 loader） |
+| `ivplugin-bench` | 可执行文件 | 插件传输性能诊断工具，`EXCLUDE_FROM_ALL`，需显式构建 |
 | `raw` | 静态库 | 内置 LibRaw |
 | `gtest`、`gtest_main` | 静态库 | Google Test，仅测试使用 |
 | `webp`、`heif` | INTERFACE 库 | 转发第三方库的头文件、编译定义和构建顺序 |
@@ -112,7 +115,6 @@ build/ImageViewTest/UnitTest/ImageViewTest
 |------|------|
 | CMake | ≥ 3.16；完整功能建议 3.16.3+（低于 3.16.3 时 libheif 集成会自动禁用） |
 | C++ 标准 | 主体 C++17；libheif 需要 C++20 |
-| Python | Python 3，用于生成 `ImageViewLib/opengl/shaders_string.*` |
 | Git | 需要拉取子模块 |
 | Windows | Visual Studio 2022（含“使用 C++ 的桌面开发”），或 MinGW-w64 GCC ≥ 8；MSVC 构建使用静态 CRT，无需安装 VC++ Redistributable |
 | Linux | GCC ≥ 10 或 Clang ≥ 12；X11 与 OpenGL 开发库 |
@@ -143,8 +145,8 @@ HEIF/AVIF（libheif、libde265、aom）、Camera RAW（LibRaw）、WebP（libweb
 ImageViewer/
 ├── CMakeLists.txt          # 顶层配置与子项目入口
 ├── cmake/                  # 构建配置、打包、交叉编译工具链
-├── ImageViewLib/           # 核心静态库 ImageView（含 ImageIO、ImageGL）
-├── ImageViewApp/           # GUI 程序 ImageViewApp
+├── ImageViewLib/           # 核心静态库 ImageView（含 ImageIO；GPU 模块已迁至 imagegl-plugin）
+├── ImageViewApp/           # GUI 程序 ImageViewApp + ivplugin-host
 ├── ImageViewUtils/         # 命令行工具
 └── ImageViewTest/          # Google Test 单元测试
 ```
@@ -152,7 +154,9 @@ ImageViewer/
 ### 依赖关系
 
 ```text
-ImageViewApp ──> ImageView ──> ImageIO / ImageGL ──> 第三方库
+ImageViewApp ──> ImageView ──> ImageIO ──> 第三方库
+ImageViewApp ──> imageplugin_runtime ──> image-plugin-sdk
+ivplugin-host ─> imageplugin_runtime
 ImageViewTest ─> ImageView + gtest
 formattrans / scale / rotate / imgproc ──> ImageView
 ```
@@ -162,9 +166,10 @@ formattrans / scale / rotate / imgproc ──> ImageView
 - **默认构建类型**：单配置生成器未指定 `CMAKE_BUILD_TYPE` 时自动使用 `Release`，避免 `$<CONFIG>` 为空导致第三方静态库路径解析失败。
 - **多配置生成器**：Visual Studio 使用 `--config Debug|Release` 明确选择配置，同一构建目录可容纳多个配置。
 - **构建目录隔离**：不同生成器、目标架构使用独立目录，例如 `build`、`build-mingw`、`build-arm64`、`build-linux-arm64`；单配置生成器的不同构建类型也建议分开。
-- **源文件收集**：App、核心库与 OpenGL 模块使用 `CONFIGURE_DEPENDS` glob；CLI 和测试使用 `aux_source_directory`，**新增 CLI/测试源文件后需重新执行一次 configure**。
+- **源文件收集**：App、核心库与插件运行时使用 `CONFIGURE_DEPENDS` glob；CLI 和测试使用 `aux_source_directory`，**新增 CLI/测试源文件后需重新执行一次 configure**。
 - **C++ 标准**：工程主体为 C++17；libheif 单独以 C++20 构建，不会提高主工程的 C++ 标准。
 - **静态库**：`ImageView` 为源码级静态库，没有跨模块导出宏。
+- **插件**：GPU 算子在 imagegl-plugin 仓库；本仓库只构建 `imageplugin_runtime` 与 `ivplugin-host`。本地自测可用 `-DIMAGEVIEWER_PLUGIN_DLL=... -DIMAGEVIEWER_PLUGIN_LICENSE=...` 把插件暂存到 `<app>/plugins/imagegl/`，打包时会删除并校验。
 
 ### 第三方库集成
 
@@ -478,6 +483,12 @@ build-linux-arm64/dist/ImageViewer-<版本>-linux-arm64-portable.tar.gz
 1. 修改 `ImageViewApp/app/version.h` 中的三个数字；
 2. 提交，并在该提交上打 tag：`git tag vX.Y.Z && git push origin vX.Y.Z`；
 3. CI 构建两平台绿色包，附 `SHA256SUMS.txt` 生成 draft Release，人工补发行说明后发布。
+
+### 持续集成
+
+- `.github/workflows/ci.yml`：push / PR 门禁，Windows MSVC x64 与 Linux GCC x64 各自执行 configure、build 与 `ctest`；`v*` 标签由发布流水线接管。
+- `.github/workflows/release.yml`：`v*` 标签触发，先校验标签与 `version.h` 一致，再打包 Windows x64 与 Linux x64 绿色包（ARM64 需本地按交叉编译步骤构建）。
+- 两条流水线都依赖子模块；修改 `.gitmodules` 或新增子模块时要同步更新 CI。
 
 ---
 

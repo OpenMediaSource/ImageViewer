@@ -62,7 +62,7 @@ MIT 许可证允许：
 | LibRaw | 0.22.0，`ImageViewLib/io/libraw` | LGPL-2.1 或 CDDL-1.0（双许可） | 允许（附条件） | 选 LGPL-2.1 需可重链接；选 CDDL-1.0 需保留文件级 copyleft 与声明；LibRaw 另提供商业许可 |
 | nanosvg | 随子模块，`ImageViewLib/io/nanosvg` | Zlib | 允许 | 保留声明；修改版需明确标注 |
 | Tiny JPEG Encoder | `ImageViewLib/io/tinyjpg.h/.cpp` | Public Domain（上游声明） | 允许 | 无强制义务；建议保留来源说明 |
-| Anime4K 着色器 | `ImageViewLib/opengl/shaders/anime4k` | MIT | 允许 | 保留版权与许可声明 |
+| Anime4K 着色器 | `imagegl-plugin` 仓库（不随本仓库与绿色包分发） | MIT | 允许 | 保留版权与许可声明 |
 | Google Test | v1.18.0（子模块），`ImageViewTest/gtest` | BSD-3-Clause | 允许 | 仅用于测试，不进入发布产物；保留声明 |
 | imageinfo | `ImageViewLib/io/imageinfo.h` | MIT | 允许 | 保留版权与许可声明 |
 | dirent | `ImageViewApp/uitools/imGuiFileDialog/dirent` | MIT | 允许 | 保留版权与许可声明 |

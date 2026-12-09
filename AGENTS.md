@@ -9,32 +9,43 @@ ImageViewer 是一个 C++17 / CMake 的跨平台图像工具集：
 
 | 模块 | 产物 / 目标 | 说明 |
 |------|-------------|------|
-| `ImageViewLib/` | 静态库 `ImageView`（含 OBJECT 库 `ImageIO`、静态库 `ImageGL`） | 图像核心：`Mat`、格式体系、编解码、格式转换、缩放/旋转/降噪/GPU、日志/性能统计 |
-| `ImageViewApp/` | 可执行 `ImageViewApp` | Dear ImGui + OpenGL(GLFW/GLAD) 桌面查看器，多模式（见 `app.h` 的 `AppMode`） |
+| `ImageViewLib/` | 静态库 `ImageView`（含 OBJECT 库 `ImageIO`） | CPU 图像核心：`Mat`、格式体系、编解码（含 HDR/SVG）、格式转换、缩放/旋转/降噪、EXIF 元数据、日志/性能统计 |
+| `ImageViewApp/` | 可执行 `ImageViewApp` + `ivplugin-host` | Dear ImGui + OpenGL(GLFW) 桌面查看器，多模式（见 `app.h` 的 `AppMode`），并承载进程外插件宿主 |
 | `ImageViewUtils/` | `formattrans` / `scale` / `rotate` / `imgproc` | 命令行工具，链接 `ImageView` |
 | `ImageViewTest/` | `ImageViewTest`（gtest） | 单元测试，不随发行包分发 |
 
-依赖方向：`ImageViewApp -> ImageView -> ImageIO / ImageGL -> 第三方库`；
+依赖方向：`ImageViewApp -> ImageView -> ImageIO / 第三方库`；
+`ImageViewApp -> imageplugin_runtime -> image-plugin-sdk`；
 `ImageViewTest -> ImageView + gtest`；CLI 工具 `-> ImageView`。
+
+GPU 图像处理（Anime4K、水印、SDR↔HDR、GPU 格式转换）已拆分到独立仓库
+`imagegl-plugin`，以进程外插件方式加载；本仓库只保留宿主与 C ABI 适配层。
 
 ## 目录速览
 
 ```text
-CMakeLists.txt          顶层配置（默认静态 MSVC CRT、/utf-8、全局宏）
-cmake/                  config.cmake / package.cmake / 交叉编译工具链
+CMakeLists.txt          顶层配置（解析 version.h、默认静态 MSVC CRT、/utf-8、全局宏）
+cmake/                  config.cmake / package.cmake / aarch64-linux-gnu.cmake
+docker/                 Linux 构建镜像与脚本
 ImageViewLib/
-  common/               imagedefines.h：平台宏、错误码 (STATUS_*)、通用定义
-  image/                Mat (image.*)、格式枚举 (imageformat.*)、RGB/YUV/BAYER 转换
-  io/                   编解码与格式探测 (imageinfo.h)、第三方子模块
-  process/              格式转换、色彩空间、缩放、旋转、去噪
-  opengl/               GPU 路径；shaders/ + procshaders.py 生成 shaders_string.*
-  utils/                imageutils.*（文件/字符串）、log.*（LOGI/LOGE）、imagetrace.*
+  common/               imagedefines.h：平台宏、错误码 (STATUS_*)；imagebuffer.h；
+                        imagecolorinfo.h
+  image/                Mat (image.*)、格式枚举 (imageformat.*)、RGB/YUV/BAYER 转换、
+                        imagemetadata.*（EXIF 数据模型与 ImReadMetaData）
+  io/                   编解码与格式探测 (imageinfo.h)、imagemetareader.*、imagehdr.*、
+                        imagesvg.*、第三方子模块
+  process/              格式转换、色彩空间、色彩矩阵、缩放、旋转、去噪
+  utils/                imageutils.*（文件/MD5）、md5.*、imageeval.*（直方图/PSNR）、
+                        log.*（LOGI/LOGE）、perfstat.*、imagetrace.*
 ImageViewApp/
-  app/                  应用层：app.*、各模式 .cpp、job_*.cpp、i18n.*、compare.*
+  app/                  app.*、各模式 .cpp、batch_*/split/superres/restore/hdr* 面板、
+                        job_*.cpp、image_loader.*、image_gl.*、i18n.*
   res/i18n_zh_CN.lang   中文翻译（key=value）
   imgui/                Dear ImGui 子模块
-  uitools/              ImGui 控件：文件对话框、可缩放图像、内存编辑器、Toast 等（原 plugins/）
-  plugins/              image-plugin-sdk 子模块与外部图像插件宿主（C ABI、独立进程）
+  uitools/              ImGui 控件：文件对话框、可缩放图像、内存编辑器、像素探针、
+                        Toast、spinner、文本编辑器
+  plugins/              进程外插件宿主：host/（ivplugin-host 沙箱）、src/（client/host/
+                        wire format）、test/（ivplugin-bench）、image-plugin-sdk 子模块
 ImageViewUtils/         命令行工具与内部签发工具
 ImageViewTest/          gtest 子模块 + UnitTest/src/test*.cpp
 ThirdParty/             glad、glfw 子模块
@@ -92,8 +103,12 @@ cmake --build build --target ImageViewApp --parallel 8
   `app/*.cpp` 或库内 `.cpp` 一般自动纳入。
 - `ImageViewUtils` 与 `ImageViewTest/UnitTest` 用 `aux_source_directory`：**新增源文件
   后必须重新执行一次 `cmake -S . -B <build>`**。
-- 需要 Python 3：`procshaders.py` 生成 `ImageViewLib/opengl/shaders_string.*`。
 - 可选编解码器默认开启，可用 `-DWITH_GIFLIB=OFF -DWITH_LIBWEBP=OFF -DWITH_LIBHEIF=OFF -DWITH_LIBRAW=OFF` 精简构建。
+- GPU 算子由 imagegl-plugin 提供，本仓库只编译宿主 `ivplugin-host` 与运行时
+  `imageplugin_runtime`。本地自测可用
+  `-DIMAGEVIEWER_PLUGIN_DLL=<imagegl_plugin.dll>` 与
+  `-DIMAGEVIEWER_PLUGIN_LICENSE=<imagegl_plugin.lic>` 在构建后暂存到
+  `<app>/plugins/imagegl/`；绿色包会删除并校验这两类文件。
 
 ## 测试
 
@@ -114,7 +129,9 @@ cd ImageViewTest/UnitTest/src
 要点：
 
 - 4 个 CTest 项：全量 + BT.601/709/2020 YUV 矩阵各一（矩阵每进程解析一次，需独立进程）。
-- GPU 用例默认跳过；设置 `IMAGEVIEW_RUN_GPU_TESTS=1` 启用。
+- GPU 专用套件（`testAnime4K.cpp`、`testGlHdr2Sdr.cpp`、`testSdr2Hdr.cpp`）随 GPU 模块
+  迁至 imagegl-plugin，`UnitTest/CMakeLists.txt` 用 `list(FILTER ...)` 排除，本仓库不再编译；
+  CPU 侧 HDR 路径由 `testHdr2SdrSource.cpp`、`testHdr2SdrToneMap.cpp`、`testHeif10.cpp` 覆盖。
 - 新增测试：在 `ImageViewTest/UnitTest/src/` 新建 `testXxx.cpp`，用 `TEST(Suite, Case)`；
   重新 configure 后构建。
 - 改动核心库/编解码/格式转换时**必须**跑相关测试；仅改 GUI 也至少保证 `ImageViewApp` 编译通过。
@@ -185,6 +202,18 @@ ImGui::TextUnformatted(_T("Recompute"));
   `RenderPaneRow` 共享布局；原生格式（raw 像素 dump）在文件行内显示
   `W/H/Scope/Format` 控件，由 `pane.nativeFormat` 控制。`InitPaneFormatSettings`
   用“扩展名 + 内容探测”共同判定普通图片，避免 raw 文件被启发式误判后丢失控件。
+- 插件门控：`Image Accelerate` 的四项、`Batch > Batch Post-process`、`Batch > Batch
+  Watermark (Pro)`、图像窗口 `Operation > Deblur...` 都要求
+  `Plugins::GetImagePluginClient().Available()` 且 `HasOp(...)` 为真，否则菜单项置灰并
+  显示 `LastError()` 与查找路径。单图去噪（`denoise_job`）是 CPU 实现，不依赖插件。
+- 单图 `Operation` 菜单：Format Trans / Denoise / Deblur... / Scale / Split Frames...。
+  `Split Frames` 只接受原生多帧原始数据（宽高由窗口 W/H 控件给出），按字节区间复制；
+  命名模板与重命名共用 `job_utils.cpp` 的 `ExpandRenameTemplate`（`{name}`、`{index}`）。
+- 元数据：`Image::ImReadMetaData(path, format, out)` 只读文件不解码像素，解析 EXIF/GPS；
+  GUI 在加载线程调用，结果缓存在 `ImageContext::metadata`，由 `View > InfoPanel` 展示。
+- HDR：`ImageViewLib/io/imagehdr.*` 同时提供“解码为原始 PQ/HLG/线性样本”和 CPU
+  色调映射（`ImageHdr::ToneMapHdr2Sdr` / `ToneMapRadiance2Sdr`）；`ImRead` 默认返回
+  已色调映射的 8 位显示数据，保持精度请走 `ReadFrame16`。
 
 ## 常见陷阱
 

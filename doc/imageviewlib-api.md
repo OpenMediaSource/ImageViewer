@@ -1,6 +1,6 @@
 # ImageViewLib 公开 API 使用说明
 
-本文说明 `ImageViewLib` 对外提供的 C++ 接口：图像容器、格式体系、文件读写、格式转换、缩放/旋转/降噪、逐像素访问、GPU 加速、日志与性能统计。示例代码默认包含：
+本文说明 `ImageViewLib` 对外提供的 C++ 接口：图像容器、格式体系、文件读写、格式转换、缩放/旋转/降噪、逐像素访问、HDR 色调映射、EXIF 元数据、日志与性能统计。示例代码默认包含：
 
 ```cpp
 #include "image.h"          // Image::Mat 与 Im* 高层 API
@@ -9,33 +9,38 @@
 #include "imagedefines.h"   // ImageError 错误码
 ```
 
-构建目标为静态库 `ImageView`（同时链接 `ImageGL`），C++ 标准为 C++17。本库没有跨模块的导出宏，属于源码级 API，按上面的头文件直接包含即可。
+构建目标为静态库 `ImageView`，C++ 标准为 C++17。本库没有跨模块的导出宏，属于源码级 API，按上面的头文件直接包含即可。
 
 ## 1. 模块与头文件
 
 | 头文件 | 命名空间 | 主要内容 |
 | --- | --- | --- |
 | `common/imagedefines.h` | 全局 | `ImageError` 错误码、`ImageErrorToString()` |
-| `common/imagebuffer.h` | `Image` | `ImageBuffer` 零拷贝 8 位交织像素缓冲区 |
-| `image/image.h` | `Image` | `Mat`、`Rect`、`MatDepth`、`MatCsTransFlags`、`Im*` 高层 API |
+| `common/imagebuffer.h` | `Image` | `ImageBuffer` 零拷贝 8/16 位缓冲区、stride 与共享存储 |
+| `common/imagecolorinfo.h` | `Image` | NCLX 颜色信息与 HDR 元数据（色域、传递函数、母版亮度） |
+| `image/image.h` | `Image` | `Mat`、`Rect`、`MatDepth`、`MatCsTransFlags`、`Im*` 高层 API、`ImReadMetaData()` |
 | `image/imageformat.h` | `Format` | `ImgFormat` 枚举、格式分类/尺寸/能力查询 |
 | `image/imagepixel.h` | `Pixel` | `PixValue`/`PixPos`、逐像素读写 |
 | `image/imagecal.h` | `ImageCal` | 1D/2D FFT、IFFT |
+| `image/imagemetadata.h` | `Image` | `ImageMetadata`、`ExifData`、`GpsData` 数据模型 |
 | `process/imageprocess.h` | `ImageProcess` | 缩放、旋转、降噪及选项结构 |
 | `process/imagecommon.h` | `ImageProcess` | 缓冲区校验、采样、像素读写辅助 |
 | `process/imagefmttrans.h` | 全局 | RGB/YUV/RAW/BAYER 互转 |
 | `process/imagecstrans.h` | 全局 | `RGBToXYZConverter`（sRGB↔XYZ） |
+| `process/imagecolormatrix.h` | `ImageProcess` | YUV 色彩矩阵选择与 HDR 选项解析 |
 | `utils/imageeval.h` | `ImageUtils` | 直方图、PSNR |
 | `utils/imageutils.h` | `ImageUtils` | 路径/文件大小/MD5/时间 |
+| `utils/md5.h` | 全局 | MD5 摘要实现 |
 | `utils/log.h` | 全局 | 日志级别、输出模式、`LOGI` 等宏 |
 | `utils/perfstat.h` | `ImageUtils` | 计时统计、Perfetto/Chrome trace |
-| `io/imageio.h` | `ImageIO` | 底层 `ImageReader` / `ImageWriter`，支持 `ImageBuffer` 零拷贝读写 |
-| `opengl/glheadless.h` | `ImageGL` | 无窗口 OpenGL 上下文 |
-| `opengl/glformattrans.h` | `ImageGL` | `GlFormatConvert()`（通用 src→dst）、`GlFormatConvertOutputSize()`、`GlFormatConvertSupported()` |
-| `opengl/glscale.h`、`gldenoise.h`、`glrestore.h`、`gldeblur.h`、`glpostprocess.h` | `ImageGL` | GPU 缩放、降噪、修复（Anime4K Restore）、锐化/去模糊（Anime4K Deblur）、视频后处理 |
-| `opengl/glwatermark.h` | `ImageGL` | 可配置 ASCII 文字水印（位置/颜色/透明度/旋转/平铺） |
-| `opengl/glhdr2sdr.h` | `ImageGL` | `GlToneMapHdr2Sdr()` / `GlToneMapRadiance2Sdr()`：GPU HDR→SDR 离屏色调映射 |
-| `opengl/glsdr2hdr.h` | `ImageGL` | `GlSdr2HdrConvert()`：GPU SDR→HDR10（PQ10）转换 |
+| `io/imageio.h` | `ImageIO` | 底层 `ImageReader` / `ImageWriter`，支持 `ImageBuffer` 零拷贝读写与 `ReadFrame16()` |
+| `io/imageinfo.h` | `ImageIO` | 头部探测 `Parse()`（只读文件头） |
+| `io/imagemetareader.h` | `ImageIO` | JPEG/PNG/TIFF 的 EXIF/GPS 容器扫描 |
+| `io/imagehdr.h` | `ImageHdr` | Radiance 解码、PQ/HLG 样本读取与 CPU 色调映射 |
+| `io/imagesvg.h` | `ImageSvg` | 基于 nanosvg 的 SVG 栅格化 |
+
+> GPU/OpenGL 模块（`ImageGL`：headless 上下文、GPU 格式转换、Anime4K 超分/修复/去模糊、水印、HDR 色调映射）已迁至独立仓库
+> `imagegl-plugin`，以进程外插件方式提供；本库是纯 CPU 实现，不再链接 OpenGL。
 
 ## 2. 快速开始：读取 → 转 RGBA → 另存
 
@@ -360,8 +365,8 @@ int ret = Image::ImConvertFormat(w, h, Format::IMAGE_FORMAT_NV12, nv12.data(),
 #### YUV 色彩矩阵（BT.601 / BT.709 / BT.2020）
 
 YUV↔RGB 转换使用 limited range（Y 16-235，UV 16-240），支持 BT.601、BT.709、
-BT.2020 三种矩阵。矩阵在进程内首次转换时解析一次，CPU 查表与 GPU uniform 同时
-生效；默认 BT.601，与历史版本输出逐位一致。
+BT.2020 三种矩阵。矩阵在进程内首次转换时解析一次，CPU 查表路径同时供本库与
+imagegl 插件使用；默认 BT.601，与历史版本输出逐位一致。
 
 解析优先级：
 
@@ -612,196 +617,87 @@ bool ok = writer.Write("out.avif", img /* 10/12-bit */);
 - 仍然保留 `Write16(filename, width, height, const uint16_t* samples, options)` 用于已有紧致样本数组。
 - 读取 10/12-bit 源时，`ImRead()` / `ReadFrame()` 仍返回 8-bit 显示数据（HDR 会 tone map）；保持精度请使用 `ReadFrame16()`。
 
-## 12. GPU / OpenGL 模块
+## 12. HDR、元数据与 SVG
 
-GPU 功能通过**无窗口上下文**实现，调用方不需要创建窗口，函数内部会自动获取/恢复上下文。本模块所有公开接口位于 `namespace ImageGL`。
+HDR 显示与色调映射、EXIF 元数据解析、SVG 栅格化都是 CPU 实现。GPU 能力已迁出本库，见 12.4。
 
-### 12.1 无窗口上下文
+### 12.1 Radiance HDR 与 CPU 色调映射
 
-```cpp
-namespace ImageGL {
+`io/imagehdr.h`（`namespace ImageHdr`）同时提供“解码为高精度样本”和“色调映射为 8 位显示数据”两条路径：
 
-int  GlInitHeadless();                 // 初始化，成功返回 0
-void GlShutdownHeadless();
-bool GlHasHeadlessContext();
-bool GlMakeHeadlessCurrent();          // 手动获取（可嵌套、进程内串行）
-void GlMakeHeadlessNotCurrent();
-bool GlIsHeadlessCurrent();
-bool GlHeadlessSupportsGL33();
-class GlHeadlessScope { bool IsValid() const; };  // RAII 版本
+| 接口 | 作用 |
+| --- | --- |
+| `ReadHdr2SdrSource(filename, Hdr2SdrSource&)` | 解码 Radiance `.hdr` 或 10/12-bit PQ/HLG 源，输出 `samples16`（整数）或 `samplesFloat`（线性浮点），并填充宽高、通道、位深、stride、传递函数与色域 |
+| `Hdr2SdrRead(filename, ImageBuffer&)` | 解码 + 色调映射，直接得到 8 位显示缓冲（`ImRead()` 内部走这条路径） |
+| `ToneMapHdr2Sdr(...)` | 16 位 PQ/HLG 样本 → 8 位 SDR |
+| `ToneMapRadiance2Sdr(...)` | 线性浮点样本 → 8 位 SDR，按 `ToneMapOptions` 配置 |
+| `Bt2020ToBt709(...)` | BT.2020 → BT.709 色域转换辅助 |
+| `MakeDefaultToneMapOptions()` / `ValidateToneMapOptions()` / `ResolveToneMapOptions()` | 默认值、校验与“运行参数 → 配置”合并 |
+| `PqToNits()` / `NitsToPq()` | PQ 码值与绝对亮度互转 |
 
-} // namespace ImageGL
-```
-
-只有在需要自行提交 GL 命令时才需要手动获取上下文；`GlFormatConvert`/`GlScale`/`GlDenoise`/`GlRestore`/`GlVideoPostProcess` 会自动处理。
-
-> **重要**：`GlInitHeadless()` 必须在**长生命周期线程**（通常是主线程）上调用。
-> 其背后的隐藏 GLFW 窗口绑定创建线程的消息队列——如果在短命 worker 线程中首次
-> 惰性初始化，该线程退出后隐藏窗口的属主线程随之消亡，之后任何线程的
-> `wglMakeCurrent` 都会失败（WGL 错误 200"不支持请求的转换操作"）。
-> `ImageViewApp` 在 `Application::Initialize()`（主线程）中提前调用 `GlInitHeadless()`。
-
-### 12.2 格式转换
+`ToneMapOptions` 字段：
 
 ```cpp
-int    GlFormatConvert(const unsigned char* src, int srcFormat,
-                       int width, int height,
-                       unsigned char* dst, int dstFormat);
-size_t GlFormatConvertOutputSize(int width, int height, int dstFormat);
-bool   GlFormatConvertSupported(int srcFormat, int dstFormat);
-const char* GlFormatLastError();
+struct ToneMapOptions
+{
+    int   structSize;      // 0 或 sizeof(ToneMapOptions)，用于 ABI 兼容
+    int   enabled;         // 0 关闭（仅传递，不压缩高光）
+    int   operatorType;    // ToneMapOperator：BT.2390 / Reinhard / None
+    float targetNits;      // SDR 输出漫反射白，默认 100
+    float sourcePeakNits;  // 0 = 自动测量，1..10000 指定源峰值
+    float exposure;        // 曝光补偿（stop）
+};
 ```
 
-接口为通用的 **源格式 → 目标格式** 形态。当前实现支持**任意受支持源格式 → RGBA8 / RGB24**
-（复用同一套 `conv/*_to_rgba` 着色器，区别只在渲染目标与读回格式）；其他目标格式
-（如 NV12 / P010 / YUYV）尚未实现，返回 -1 并在 `GlFormatLastError()` 中说明。
-后续新增编码格式只需扩展实现，接口签名不变。
+`ResolveToneMapOptions()` 会读取环境变量与程序目录的 `imageConfig.txt`：
+`hdrtargetnits`、`hdrexposure`、`hdrsourcepeaknits`、`hdrtonemap=off`。默认
+BT.2390、100 nits、自动峰值、0 EV。
 
-- `GlFormatConvertOutputSize()`：RGBA8 = `width * height * 4`；
-  RGB24 = `width * height * 3`（行紧密排列，丢弃 alpha）；不支持的 `dstFormat` 返回 0；
-- `GlFormatConvertSupported()`：当前构建是否支持该组合（供调用方预判/门控）；
-- 成功返回 0，失败返回 -1，原因见 `GlFormatLastError()`。
+### 12.2 EXIF / GPS 元数据
 
-该接口需由调用方显式调用；高层 `Image::ImConvertFormat()` 为纯 CPU 实现，不会自动切到 GPU。
-
-GPU 路径与 CPU 路径共用同一色彩矩阵设置（`IMAGE_YUV_COLOR_MATRIX` 或
-`imageConfig.txt`，默认 BT.601），由 conv 着色器的 uniform 注入，见 6.3 节。
-
-### 12.3 GPU 缩放 / 降噪 / 修复 / 后处理
-
-三者都使用相同的配置模式：`struct_size` 填 `sizeof(...)`（或 0）、`backend` 选择 `GL_GPU_BACKEND_AUTO/ANIME4K/CPU`，字符串在配置时被复制。
+`Image::ImReadMetaData(path, format, out)` 只扫描文件头与元数据容器，不调用像素解码：
 
 ```cpp
-typedef struct GlScaleConfig {
-    int struct_size;
-    int enabled;
-    const char* preset;        // "off"/"hq-a"/"hq-b"/"hq-c"/"hq-d"/"fast-a"/"fast-b"/"fast-c"/"fast-d"
-    const char* chain;         // 非空时覆盖 preset，逗号/空格分隔的 shader 名
-    GlGpuBackend backend;
-    int allow_approximate;     // 允许非精确 2x/4x，CPU 重采样到目标尺寸
-    int max_texture_mb;
-    int debug_log;
-} GlScaleConfig;
-
-int  GlScaleConfigure(const GlScaleConfig*);
-int  GlScaleGetConfig(GlScaleConfig*);
-void GlScaleResetConfig();
-bool GlScaleIsAvailable();
-const char* GlScaleLastError();
-int  GlScale(const unsigned char* src, int srcW, int srcH,
-             unsigned char* dst, int dstW, int dstH);
+Image::ImageMetadata meta;
+int ret = Image::ImReadMetaData("photo.jpg", Format::IMAGE_FORMAT_JPEG, meta);
+if (ret == IMAGE_ERROR_OK && meta.hasExif)
+{
+    // meta.make / model / lens / dateTimeOriginal / exposureTime
+    // meta.fNumber / isoSpeed / focalLength / focalLength35 / orientation
+    // meta.colorSpace / comment
+    if (meta.gps.valid)
+    {
+        // meta.gps.latitude / longitude / altitude
+    }
+}
 ```
 
-`GlDenoise` 使用 `GlDenoiseConfig`（`mode`：`GL_DENOISE_BILATERAL_MEDIAN/MEAN/MODE`）与 `GlDenoise()`；`GlRestore` 使用 `GlRestoreConfig` 与 `GlRestore()`；`GlVideoPostProcess` 使用 `GlVideoPostConfig`（`denoise` + `sharpen` + `process` 组合）与 `GlVideoPostProcess()`。输入输出均为 RGBA8，尺寸不变。
+- 支持的格式：JPEG、PNG、TIFF（EXIF 容器扫描），WebP、GIF，HEIF/AVIF（libheif），以及 Camera RAW（LibRaw）。
+- 返回值：解析到任意元数据返回 `IMAGE_ERROR_OK`；格式不支持返回 `IMAGE_ERROR_FORMAT_NOT_SUPPORTED`；无元数据时 `hasExif == false`。
+- `ImageMetadata` 只包含 EXIF/容器元数据；文件名、路径、文件大小、宽高等基本信息由 UI 从加载上下文获取，不在此结构内。
+- 打开图像时在加载线程调用，不阻塞 UI；结果缓存在应用侧。
 
-`GlRestore`（`opengl/glrestore.h`）在源分辨率上运行 Anime4K Restore 系列 shader（去压缩伪影/去模糊），不改变图像尺寸：
+### 12.3 SVG 栅格化
+
+`io/imagesvg.h`（`namespace ImageSvg`）：
 
 ```cpp
-typedef enum GlRestoreMode {
-    GL_RESTORE_OFF = 0,
-    GL_RESTORE_CNN_M = 1,          // 快，fast-a 预设的修复档
-    GL_RESTORE_CNN_L = 2,
-    GL_RESTORE_CNN_VL = 3,         // 质量，hq-a 预设的修复档
-    GL_RESTORE_CNN_SOFT_M = 4,     // 柔和系列
-    GL_RESTORE_CNN_SOFT_VL = 5,
-    GL_RESTORE_GAN_UL = 6
-} GlRestoreMode;
-
-int  GlRestoreConfigure(const GlRestoreConfig*);   // 结构同 GlDenoiseConfig
-int  GlRestoreGetConfig(GlRestoreConfig*);
-void GlRestoreResetConfig();
-bool GlRestoreIsAvailable();
-const char* GlRestoreLastError();
-int  GlRestore(const unsigned char* src, int width, int height,
-               unsigned char* dst);
+bool SvgRead(const char* filename, Image::ImageBuffer& out);
 ```
 
-`mode` 默认执行 `Anime4K_Clamp_Highlights` + 对应 `Anime4K_Restore_*.glsl` 链（上游预设的防振铃做法）；`chain` 字段非空时覆盖整条链，链中所有 pass 必须保持尺寸不变。需要 OpenGL 3.3；无 CPU 回退，不可用时返回 -1 并由 `GlRestoreLastError()` 给出原因。
+- 使用内置 nanosvg 解析，按 SVG 的固有尺寸渲染为 RGBA（`bitDepth = 8`）。
+- 只读，没有对应的 SVG 写入器；`ImRead()` 在探测到 `IMAGE_FORMAT_SVG` 时调用它。
 
-`GlDeblur`（`opengl/gldeblur.h`）在源分辨率上运行 Anime4K Deblur 系列 shader（基于亮度梯度的锐化/去模糊），结构同 `GlDenoise`/`GlRestore`：`mode` 取 `GL_DEBLUR_ORIGINAL`（Sobel 梯度 + 多项式细化）或 `GL_DEBLUR_DOG`（高斯差分），`chain` 可覆盖；输入输出 RGBA8、尺寸不变，需 OpenGL 3.3，无 CPU 回退。`GlVideoPostProcess` 的 `sharpen = GL_SHARPEN_DEBLUR_DOG` 亦复用同一 shader。
+### 12.4 GPU 能力：imagegl-plugin
 
-### 12.4 GPU 文字水印
+`ImageGL`（无窗口上下文、GPU 格式转换、Anime4K 超分/修复/去模糊、双边降噪与后处理、文字水印、SDR↔HDR 色调映射）已整体迁移到独立仓库
+`imagegl-plugin`，以进程外插件方式运行，通过 C ABI 与自定义线协议通信。ImageViewer 只负责：
 
-`GlWatermark*`（`opengl/glwatermark.h`）在 RGBA8 图像上叠加可配置的 ASCII 文字水印，输入输出尺寸不变。它与 `GlVideoPostProcess` 独立，不占用 `GlVideoPostConfig::process`。
+- 发现插件（`<exe>/plugins/imagegl/` → `<exe>/plugins/` → `<exe>/`）；
+- 启动沙箱宿主 `ivplugin-host`，必要时用共享内存 arena 传递像素；
+- 在菜单与作业层按算子能力（`IVP_OP_*`）启停功能。
 
-```cpp
-typedef struct GlWatermarkConfig {
-    int struct_size;
-    int enabled;
-    const char* text;          // 单行 ASCII，Configure 内部复制
-    int font_pixel_height;     // 0 = 默认 64；否则 8..512
-    float color[3];            // RGB 0..1
-    float opacity;             // 0..1，必须大于 0
-    float center_x;            // 左上角原点，0..1
-    float center_y;
-    float height;              // 占图像高度比例，0..1，必须大于 0
-    float rotation_degrees;    // 顺时针为正
-    int tile;                  // 0/1
-    float tile_spacing;        // 平铺间距，相对文字高度
-    GlGpuBackend backend;
-    int max_texture_mb;
-    int debug_log;
-} GlWatermarkConfig;
-
-int  GlWatermarkConfigure(const GlWatermarkConfig*);
-int  GlWatermarkGetConfig(GlWatermarkConfig*);
-void GlWatermarkResetConfig();
-bool GlWatermarkIsAvailable();
-const char* GlWatermarkLastError();
-int  GlWatermark(const unsigned char* src, int width, int height,
-                 unsigned char* dst);
-```
-
-文字由库内 5×7 ASCII 点阵字库生成纹理；小写字母按大写渲染，不支持的字符显示为 `?`。水印支持中心定位、旋转、颜色、透明度和平铺。`center_x/center_y` 使用左上角原点，`height` 是图像高度比例。需要 OpenGL 3.3，无 CPU 回退；GPU 不可用或配置非法时返回 -1，原因由 `GlWatermarkLastError()` 返回。
-
-### 12.5 GPU HDR → SDR 色调映射
-
-`GlHdr2Sdr*` / `GlToneMapHdr2Sdr()`（`opengl/glhdr2sdr.h`）把 PQ/HLG 16 位样本或 Radiance 线性浮点像素离屏色调映射为 8 位 sRGB，接口与 CPU 的 `ImageHdr::ToneMapHdr2Sdr()` / `ToneMapRadiance2Sdr()` 对齐，但**不读取** `IMAGE_HDR_*` 或 `imageConfig.txt`；调用方可用 `ImageHdr::ResolveToneMapOptions()` 解析后填入配置。
-
-```cpp
-typedef enum GlHdr2SdrTransfer {
-    GL_HDR2SDR_TRANSFER_PQ = 0,
-    GL_HDR2SDR_TRANSFER_HLG = 1,
-    GL_HDR2SDR_TRANSFER_LINEAR = 2
-} GlHdr2SdrTransfer;
-
-typedef enum GlHdr2SdrOperator {
-    GL_HDR2SDR_BT2390 = 0,
-    GL_HDR2SDR_REINHARD = 1,
-    GL_HDR2SDR_NONE = 2
-} GlHdr2SdrOperator;
-
-typedef struct GlHdr2SdrConfig {
-    int struct_size;
-    int enabled;
-    GlHdr2SdrOperator op;
-    float target_nits;       // SDR 漫反射白，1..10000
-    float source_peak_nits;  // 0 = 自动测量内容
-    float exposure;          // stops，[-20, 20]
-} GlHdr2SdrConfig;
-
-int    GlHdr2SdrConfigure(const GlHdr2SdrConfig*);
-int    GlHdr2SdrGetConfig(GlHdr2SdrConfig*);
-void   GlHdr2SdrResetConfig();
-bool   GlHdr2SdrIsAvailable();
-const char* GlHdr2SdrLastError();
-size_t GlHdr2SdrOutputSize(int width, int height, int dstChannels);
-
-int GlToneMapHdr2Sdr(const uint16_t* src, int width, int height,
-                      int srcChannels, int srcStride, int bitsPerChannel,
-                      bool bt2020Primaries, GlHdr2SdrTransfer transfer,
-                      unsigned char* dst, int dstChannels);
-int GlToneMapRadiance2Sdr(const float* src, int width, int height,
-                           int srcChannels, unsigned char* dst,
-                           int dstChannels);
-```
-
-- 默认配置与 CPU 一致：启用、BT.2390、100 nit、自动峰值、0 EV；`GlHdr2SdrConfigure()` 校验失败时保留原配置。
-- `GlToneMapHdr2Sdr()` 只接受 PQ/HLG，样本为低位对齐的 9..16 位整数；PQ 自动峰值按内容测量，HLG 自动峰值固定 1000 nit 且不乘曝光（与 CPU 一致）。Radiance 约定 `1.0 = 100 nit`。
-- `dstChannels` 取 3（RGB24）或 4（RGBA8）；输出行紧密、top-down。RGBA 输入的 alpha 会保留，RGB 输入输出不透明 alpha。
-- `GlHdr2SdrOutputSize()` 返回紧凑输出字节数；`GlHdr2SdrIsAvailable()` 检查 GPU 开关、OpenGL 3.3 与着色器。
-- 与 CPU 结果逐像素比较的测试容差为 ±2 码值；需要 OpenGL 3.3，无 CPU 回退，失败返回 -1 并由 `GlHdr2SdrLastError()` 说明原因。
-- 本接口只做离屏渲染，不修改 `ImageReader` 的读取路径。
+插件协议、线程模型与性能数据见 [插件方案设计](imageviewer-plugin-design.md)。
 
 ## 13. 日志
 
@@ -818,8 +714,6 @@ void SetLogCallback(void (*cb)(const char*));
 ```
 
 日志宏：`LOGV/LOGI/LOGD/LOGW/LOGE/LOGC/LOGP`，以及 `LOG_CHECK_COND_RETURN` 等检查宏。默认级别与输出模式由库初始化设置；`ImageViewApp` 在 `Initialize()` 中把输出模式设为 `LOG_OUTPUT_NONE`，需要通过界面开启"Log to File"才会写文件。
-
-另有一套库内部的 OpenGL 调试日志 `GlLog()`（`opengl/gl_debug.h`），**非公开 API**，仅供库内使用。受 `GlSetDebugEnabled()` 控制（默认关闭，`IMAGEVIEW_GL_DEBUG` 环境变量或 Anime4K 初始化可开启），输出到 `gl_debug.log`，且不会自动换行。
 
 ## 14. 性能统计
 
@@ -872,5 +766,5 @@ int  PerfInitFromEnv();             // PERF_STAT=1、PERF_TRACE=<path>
 6. **灰度**：`ImConvertFormat` 不支持灰度源；`ImRead` 的灰度结果需要先扩展。
 7. **平面 YUV**：不要用 `At`/`ptr`，改用 `Pixel` 接口；YUV 的 `Clone()` 要求连续缓冲区。
 8. **零拷贝生命周期**：`Mat::Adopt` 会接管 `ImageBuffer::owner`；不要手动释放已交给 `Adopt` 的内存，也不要在借用型 `ImageBuffer`（`owner == nullptr`）失效后继续使用对应 `Mat`。
-9. **GPU 接口**：`GlScale`/`GlDenoise`/`GlVideoPostProcess` 在未配置时返回 -1，属正常行为；`ImConvertFormat`/`ImScale`/`ImDenoise` 等高层 `Im*` 接口为纯 CPU 实现，不会自动走 GPU。
-10. **线程**：无窗口 GL 上下文的获取是进程内串行的；`ImRead` 的裸指针重载使用函数内静态缓冲区，不适合多线程并发调用。
+9. **CPU 边界**：`ImConvertFormat`/`ImScale`/`ImDenoise`/`ImRotate` 均为纯 CPU 实现，不会自动走 GPU；需要 GPU 算子请通过 imagegl 插件。
+10. **线程**：`ImRead` 的裸指针重载使用函数内静态缓冲区，不适合多线程并发调用；`ImReadMetaData` 不共享解码器状态，可并发调用。

@@ -1,6 +1,12 @@
 # 介绍
 
-主要是一个图片转换库,基本支持yuv系列，rgb系列，raw系列(即bayer格式系列)
+`ImageView` 是 ImageViewer 的 CPU 图像核心静态库，提供 `Mat` 容器、原始像素格式（YUV / RGB / GRAY / BAYER）定义与色彩转换、普通图片编解码、元数据读取、HDR 色调映射与 SVG 栅格化。
+
+本文件说明**原始像素格式**（raw 像素 dump）的枚举与内存布局。普通图片格式（PNG / JPEG / TIFF / WebP / HEIF / AVIF / QOI / DDS / KTX / HDR / SVG 等）的读写能力见下文「普通图片格式」一节，API 细节见 `doc/imageviewlib-api.md`。
+
+GPU 图像处理不在本库：`imagegl-plugin` 仓库以进程外插件形式提供，本库只包含 CPU 实现。
+
+# 原始像素格式
 
 # 软件支持格式
 ## YUV系列图像格式
@@ -198,39 +204,82 @@ totalBytes  = yPlaneBytes + yPlaneBytes / 2
 ## RGB系列图像格式
 | 图像格式(gotmat) | 占用物理空间(bits)/像素(pix) | 有效物理空间(bits)/像素(pix)  | 使用平面（planes）| 说明(description)|
 |--|--|--|--|--|
+| RGB24| 24 |24  |1  | 像素的数据顺序为R,G,B，每个分量占8位|
+| BGR24| 24 |24  |1  | 像素的数据顺序为B,G,R，每个分量占8位|
 | RGBA| 32 |32  |1  | none|
 | BGRA| 32 |32  |1  | none|
 | ARGB| 32 |32  |1  | none|
 | ABGR| 32 |32  |1  | none|
-| RGBX| 32 |24  |1  | 像素的数据顺序位R,G,B,X,每个数据占用16位,X代表无效数据，但占用空间|
-| BGRX| 32 |24  |1  | 像素的数据顺序位R,G,B,X,每个数据占用16位,X代表无效数据，但占用空间|
-| XRGB| 32 |24  |1  |像素的数据顺序位X,R,G,B,每个数据占用16位,X代表无效数据，但占用空间|
-| XBGR| 32 |24  |1  |像素的数据顺序位X,R,G,B,每个数据占用16位，X代表无效数据，但占用空间|
+| RGBX| 32 |24  |1  | 像素的数据顺序为R,G,B,X，每个分量占8位，X代表无效数据，但占用空间|
+| BGRX| 32 |24  |1  | 像素的数据顺序为B,G,R,X，每个分量占8位，X代表无效数据，但占用空间|
+| XRGB| 32 |24  |1  |像素的数据顺序为X,R,G,B，每个分量占8位，X代表无效数据，但占用空间|
+| XBGR| 32 |24  |1  |像素的数据顺序为X,B,G,R，每个分量占8位，X代表无效数据，但占用空间|
 | RGBP| 24 |24  |3  | 三个平面分别包含R,G,B数据|
 | BGRP| 24 |24  |3  |三个平面分别包含B,G,R数据|
 | RGB565| 16 |16  |1 | R,G,B的数据分别位于[15:11], [10:5],[4:0]位上|
 | BGR565| 16 |16  |1 | B,G,R的数据分别位于[15:11], [10:5],[4:0]位上|
-| ARGB64| 64 |64  |1 | 像素的数据顺序位A,R,G,B每个数据占用16位|
-| ABGR64| 64 |64  |1 |像素的数据顺序位A,B,G,R每个数据占用16位|
-| AR30| 32 |32  |1  | 像素的数据顺序位A,R,G,B数据占用[31:30],[29:20], [19:10],[9:0]|
-| AB30| 32 |32  |1  |像素的数据顺序位A,B,G,R数据占用[31:30],[29:20], [19:10],[9:0]|
+| ARGB64| 64 |64  |1 | 像素的数据顺序为A,R,G,B，每个分量占16位|
+| ABGR64| 64 |64  |1 |像素的数据顺序为A,B,G,R，每个分量占16位|
+| AR30| 32 |32  |1  | 像素的数据顺序为A,R,G,B，数据占用[31:30],[29:20], [19:10],[9:0]|
+| AB30| 32 |32  |1  |像素的数据顺序为A,B,G,R，数据占用[31:30],[29:20], [19:10],[9:0]|
+| ARGB4| 16 |16  |1  | A4R4G4B4，每个分量占4位|
+| XRGB4| 16 |16  |1  | X4R4G4B4，X为无效数据，每个有效分量占4位|
+| A1RGB5| 16 |16  |1  | A1R5G5B5，按 A,B,G,R 由高到低排布|
+| X1RGB5| 16 |16  |1  | X1R5G5B5，X为无效数据，按 X,B,G,R 由高到低排布|
+
+## GRAY系列图像格式
+| 图像格式(gotmat) | 占用物理空间(bits)/像素(pix) | 有效物理空间(bits)/像素(pix)  | 使用平面（planes）| 说明(description)|
+|--|--|--|--|--|
+| Y16| 16 |16  |1 | 单通道 16 位灰度|
+| Y8| 8 |8  |1 | 单通道 8 位灰度，别名 `gray`|
+| Y800| 8 |8  |1 | 单通道 8 位灰度，别名 `y800`|
 
 ## BAYER系列图像格式
 | 图像格式(gotmat) | 占用物理空间(bits)/像素(pix) | 有效物理空间(bits)/像素(pix)  | 使用平面（planes）| 说明(description)|
 |--|--|--|--|--|
 | BAYER8_RGGB| 8 |8  |1 | none|
-| BAYER8_GBGR| 8 |8  |1 | none|
+| BAYER8_GRBG| 8 |8  |1 | none|
 | BAYER8_BGGR| 8 |8  |1 | none|
 | BAYER8_GBRG| 8 |8  |1 | none|
 | BAYER10_RGGB| 16 |10  |1 | none|
-| BAYER10_GBGR| 16 |10  |1 | none|
+| BAYER10_GRBG| 16 |10  |1 | none|
 | BAYER10_BGGR| 16 |10  |1 | none|
 | BAYER10_GBRG| 16 |10  |1 | none|
 | BAYER12_RGGB| 16 |12  |1 | none|
-| BAYER12_GBGR| 16 |12  |1 | none|
+| BAYER12_GRBG| 16 |12  |1 | none|
 | BAYER12_BGGR| 16 |12  |1 | none|
 | BAYER12_GBRG| 16 |12  |1 | none|
 | BAYER16_RGGB| 16 |16  |1 | none|
-| BAYER16_GBGR| 16 |16  |1 | none|
+| BAYER16_GRBG| 16 |16  |1 | none|
 | BAYER16_BGGR| 16 |16  |1 | none|
 | BAYER16_GBRG| 16 |16  |1 | none|
+
+## 普通图片格式
+
+普通图片格式（`Format::IsNormalFormat`，即 `ImgFormat <= IMAGE_FORMAT_NORMAL_MAX`）由 `Image::ImRead` / `Image::ImWrite` 处理，`Image::ImProbe` 只解析文件头以取得宽高、通道与格式。
+
+| 格式 | 读 | 写 | 说明 |
+|------|----|----|------|
+| PNG / JPEG / BMP / TGA / PPM / PGM / PBM / XBM / XPM | ✅ | ✅ | stb 与内置编码器；JPEG 固定质量 80 |
+| GIF | ✅ | ✅ | 可读多帧（含帧延时），写入单帧 |
+| TIFF | ✅ | ✅ | 多页 TIFF 视为多帧；TinyTIFF 实现 |
+| WebP | ✅ | ✅ | libwebp，支持有损/无损解码 |
+| QOI | ✅ | ✅ | 内置实现 |
+| HEIF / HEIC | ✅ | ❌ | libheif + libde265，仅解码（含 10/12 位） |
+| AVIF | ✅ | ✅ | aom 编码，支持 8 位与 10/12 位 |
+| Camera RAW | ✅ | ❌ | LibRaw，按 16 位线性数据解码 |
+| ICO / CUR | ✅ | ❌ | 取最大尺寸图层 |
+| ICNS | ✅ | ❌ | Apple 图标容器 |
+| DDS | ✅ | ❌ | 未压缩与 DXT1/DXT3/DXT5 |
+| KTX | ✅ | ❌ | KTX1 未压缩子集 |
+| Radiance HDR | ✅ | ❌ | RGBE，读入后按 `imageConfig.txt` 做色调映射 |
+| PSD | ✅ | ❌ | 合成图（合并图层） |
+| SVG | ✅ | ❌ | nanosvg 按固有尺寸栅格化为 RGBA |
+
+元数据：`Image::ImReadMetaData` 只解析元数据不解码像素，覆盖 JPEG/PNG/TIFF（EXIF）、WebP、GIF、HEIF/AVIF 与 Camera RAW。
+
+## 相关文档
+
+- `doc/imageviewlib-api.md`：完整 API（`Mat`、`ImageBuffer`、格式转换、缩放/旋转/降噪、HDR、元数据）。
+- `doc/imageviewer-features.md`：面向用户的功能清单。
+- `doc/build-guide.md`：编译与打包。
