@@ -139,7 +139,7 @@ cmake -S . -B build-x64 -G "Visual Studio 17 2022" -A x64 \
 extern "C" IVP_PLUGIN_EXPORT const IvpPluginApi* ivPluginGetApiV1(uint32_t host_abi_version);
 ```
 
-- `IVP_PLUGIN_ABI_VERSION = 1`（SDK 1.0.0 三条契约同为 v1）。宿主低于此版本、返回 NULL、或返回表的 `abi_version` 不匹配都被拒绝。
+- `IVP_PLUGIN_ABI_VERSION = 1`（SDK 1.x 三条契约同为 v1）。宿主低于此版本、返回 NULL、或返回表的 `abi_version` 不匹配都被拒绝。
 - `IvpPluginApi`（56 字节）：`info / create / destroy / invoke / cancel / last_error`。
 - 调用语义：`create` 一次，之后每个 INVOKE 转一次 `invoke`；`cancel` 是尽力而为（沙箱在主线程解析帧，调用期间无法真正打断 `invoke`）。
 - 缓冲指针（`IvpBuffer::data`）**只在 `invoke` 调用期间有效**，插件不得保存。
