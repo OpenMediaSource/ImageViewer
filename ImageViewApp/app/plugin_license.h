@@ -38,12 +38,14 @@ namespace Application
         bool fromEnv = false;
         std::string path; // resolved path; filled even when the file is missing
 
-        // Payload fields. Empty when the issuer did not write them. An empty
-        // expires means the plugin treats the license as perpetual.
+        // Payload fields. Empty when the issuer did not write them. The
+        // plugin requires an explicit type: "perpetual" licenses carry no
+        // expires, "term" licenses must carry a valid one.
         std::string product;
         std::string licensee;
         std::string version;
         std::string issued;
+        std::string type;
         std::string expires;
 
         uint64_t sizeBytes = 0;

@@ -201,6 +201,8 @@ namespace Application
                             info.version = value;
                         else if (key == "issued")
                             info.issued = value;
+                        else if (key == "type")
+                            info.type = value;
                         else if (key == "expires")
                             info.expires = value;
                     }

@@ -942,8 +942,18 @@ namespace Application
             lic.version.empty() ? "-" : lic.version.c_str());
         ImGui::Text(_T("Issued: %s"),
             lic.issued.empty() ? "-" : lic.issued.c_str());
-        ImGui::Text(_T("Expires: %s"),
-            lic.expires.empty() ? _T("perpetual") : lic.expires.c_str());
+        // Unknown type values fall through i18n and render as written, so a
+        // future type is still visible instead of collapsing into "-".
+        ImGui::Text(_T("Type: %s"),
+            lic.type.empty() ? "-" : _T(lic.type.c_str()));
+        const char* expiresText = lic.expires.c_str();
+        if (lic.expires.empty())
+        {
+            // A term license without expires is malformed; show "-" rather
+            // than suggesting the license is perpetual.
+            expiresText = lic.type == "term" ? "-" : _T("perpetual");
+        }
+        ImGui::Text(_T("Expires: %s"), expiresText);
         if (lic.sizeBytes != 0)
         {
             ImGui::Text(_T("Size: %llu bytes"),
