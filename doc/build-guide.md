@@ -527,7 +527,7 @@ cmake -S . -B build
 
 ## 相关文档
 
-- [ImageViewer 用户手册](imageviewer-user-manual.md)
+- [ImageViewer 项目说明](imageviewer-overview.md)
 - [ImageViewTest 单元测试说明](imageviewtest-guide.md)
 - [ImageViewUtils 命令行工具使用说明](imageviewutils-guide.md)
 - [许可证与商业使用说明](licenses.md)

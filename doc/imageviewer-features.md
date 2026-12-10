@@ -1,6 +1,6 @@
 # ImageViewer 特色功能说明
 
-ImageViewer 不止是一个“打开看图”的工具。它把图像查看、像素级检查、质量对比和图像处理放在同一个离线程序里，帮助你从“看到图”走到“看清楚、比明白、处理好”。本文按使用价值介绍它的特色功能，完整的操作步骤、字段说明和常见问题见 [ImageViewer 用户手册](imageviewer-user-manual.md)。
+ImageViewer 不止是一个“打开看图”的工具。它把图像查看、像素级检查、质量对比和图像处理放在同一个离线程序里，帮助你从“看到图”走到“看清楚、比明白、处理好”。本文按使用价值介绍它的特色功能，各模式与菜单的详细操作见 [ImageViewer GUI 功能说明](imageviewer-app-manual.md)。
 
 ---
 
@@ -343,7 +343,7 @@ ImageViewer 不止是一个“打开看图”的工具。它把图像查看、�
 - **插件状态**：`Plugin` 菜单列出插件名称、路径、版本、能力与加载状态，可 `Reload` 或 `Open Folder`，插件问题不必翻日志；
 - **性能可见**：`Debug > Show FPS` 在菜单栏右侧显示 FPS 和帧耗时，`View > Perf Stats Window` 打开性能统计窗口。
 
-> 完整菜单结构见用户手册[附录 A](imageviewer-user-manual.md#附录-a-菜单结构)。
+> 完整菜单结构见 [ImageViewer GUI 功能说明](imageviewer-app-manual.md)。
 
 ---
 
@@ -381,6 +381,7 @@ ImageViewer 不止是一个“打开看图”的工具。它把图像查看、�
 
 ## 相关文档
 
-- [ImageViewer 用户手册（GUI + 命令行）](imageviewer-user-manual.md)
+- [ImageViewer 项目说明](imageviewer-overview.md)
+- [ImageViewer GUI 功能说明](imageviewer-app-manual.md)
 - [隐私策略](privacy-policy.md)
 - [ImageViewUtils 命令行工具使用说明](imageviewutils-guide.md)

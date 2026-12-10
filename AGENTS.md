@@ -51,7 +51,7 @@ ImageViewUtils/         命令行工具与内部签发工具
 ImageViewTest/          gtest 子模块 + UnitTest/src/test*.cpp
 ThirdParty/             glad、glfw 子模块
 resource/               测试图片 (testImage/)、输出 (outImage/)、应用资源 (res/)
-doc/                    用户手册、编译指南、CODING_STYLE.md、API 文档等
+doc/                    项目说明、编译指南、CODING_STYLE.md、API 文档等
 ```
 
 ## 构建
