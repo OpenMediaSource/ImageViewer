@@ -600,6 +600,21 @@ No plugin registered=未注册任何插件
 Reload=重新加载
 not found=未找到
 
+# ---- Plugin license ----
+License=许可证
+License file found=已找到许可证文件
+License file not found=未找到许可证文件
+Product: %s=产品: %s
+Licensee: %s=被授权方: %s
+Issued: %s=签发日期: %s
+Expires: %s=到期日期: %s
+perpetual=永久
+Size: %llu bytes=大小: %llu 字节
+Modified: %s=修改时间: %s
+Refresh=刷新
+Source: %s=来源: %s
+Signature and expiry are verified by the plugin at run time; this page only shows the license file.=签名与有效期由插件在运行时校验，本页仅展示许可证文件内容。
+
 # ---- Plugin registry menu ----
 No plugin registered=未注册任何插件
 loaded=已加载

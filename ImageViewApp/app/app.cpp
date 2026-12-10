@@ -152,6 +152,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "imageformat.h"
 #include "imageutils.h"
 #include "job_utils.h"
+#include "plugin_license.h"
 #include "log.h"
 #include "perfstat.h"
 #include "imagedefines.h"
@@ -164,6 +165,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "imGuiNotify/tahoma.h"
 
 #include <iostream>
+#include <map>
 #include <utility>
 #include <memory>
 #include <fstream>
@@ -872,6 +874,100 @@ namespace Application
         return true;
     }
 
+    // ---- Plugin license view ----
+    // The sandbox verifies the license before every INVOKE, so this section is
+    // informational only: it shows the file the plugin will read. That file is
+    // parsed once per plugin and re-parsed on demand, because an open submenu
+    // must not touch the disk every frame.
+    struct PluginLicenseCacheEntry
+    {
+        std::string modulePath;
+        PluginLicenseInfo license;
+    };
+    static std::map<std::string, PluginLicenseCacheEntry> g_pluginLicenseCache;
+
+    static void InvalidatePluginLicense(const std::string& pluginId)
+    {
+        g_pluginLicenseCache.erase(pluginId);
+    }
+
+    // Returns the cached license, re-reading it when the plugin module moved or
+    // `refresh` is set. The reference stays valid across a refresh: the entry is
+    // updated in place.
+    static const PluginLicenseInfo& CachedPluginLicense(
+        const Plugins::PluginInfo& info, const PluginLicenseFile& descriptor,
+        bool refresh)
+    {
+        PluginLicenseCacheEntry& entry = g_pluginLicenseCache[info.id];
+        if (refresh || entry.modulePath != info.path ||
+            entry.license.path.empty())
+        {
+            entry.modulePath = info.path;
+            entry.license = ReadPluginLicense(info.path, descriptor);
+        }
+        return entry.license;
+    }
+
+    static void RenderPluginLicenseSection(const Plugins::PluginInfo& info,
+        const PluginLicenseFile& descriptor)
+    {
+        if (!ImGui::BeginMenu(_T("License")))
+            return;
+
+        const ImVec4 okColor(0.45f, 0.9f, 0.45f, 1.0f);
+        const ImVec4 badColor(1.0f, 0.45f, 0.35f, 1.0f);
+
+        // Refresh sits at the top so the click is applied before the values of
+        // this frame are drawn.
+        if (ImGui::MenuItem(_T("Refresh")))
+            CachedPluginLicense(info, descriptor, true);
+        const PluginLicenseInfo& lic =
+            CachedPluginLicense(info, descriptor, false);
+
+        ImGui::Separator();
+        if (lic.found)
+            ImGui::TextColored(okColor, "%s", _T("License file found"));
+        else
+            ImGui::TextColored(badColor, "%s", _T("License file not found"));
+        ImGui::TextDisabled("%s", lic.path.c_str());
+        if (lic.fromEnv)
+            ImGui::TextDisabled(_T("Source: %s"), descriptor.envVar);
+
+        ImGui::Separator();
+        ImGui::Text(_T("Product: %s"),
+            lic.product.empty() ? "-" : lic.product.c_str());
+        ImGui::Text(_T("Licensee: %s"),
+            lic.licensee.empty() ? "-" : lic.licensee.c_str());
+        ImGui::Text(_T("Version: %s"),
+            lic.version.empty() ? "-" : lic.version.c_str());
+        ImGui::Text(_T("Issued: %s"),
+            lic.issued.empty() ? "-" : lic.issued.c_str());
+        ImGui::Text(_T("Expires: %s"),
+            lic.expires.empty() ? _T("perpetual") : lic.expires.c_str());
+        if (lic.sizeBytes != 0)
+        {
+            ImGui::Text(_T("Size: %llu bytes"),
+                static_cast<unsigned long long>(lic.sizeBytes));
+        }
+        if (!lic.modified.empty())
+            ImGui::Text(_T("Modified: %s"), lic.modified.c_str());
+
+        if (!lic.error.empty())
+        {
+            ImGui::PushStyleColor(ImGuiCol_Text, badColor);
+            ImGui::TextWrapped("%s", lic.error.c_str());
+            ImGui::PopStyleColor();
+        }
+
+        ImGui::Separator();
+        ImGui::PushStyleColor(ImGuiCol_Text,
+            ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        ImGui::TextWrapped("%s", _T("Signature and expiry are verified by the "
+            "plugin at run time; this page only shows the license file."));
+        ImGui::PopStyleColor();
+        ImGui::EndMenu();
+    }
+
     static void RenderWindowMenuBar(AppContext* appCtx)
     {
         if (ImGui::BeginMainMenuBar())
@@ -1194,10 +1290,23 @@ namespace Application
                             _T(row.label));
                     }
 
+                    const PluginLicenseFile* licenseFile =
+                        FindPluginLicenseFile(info.id);
+                    if (licenseFile != nullptr)
+                    {
+                        ImGui::Separator();
+                        RenderPluginLicenseSection(info, *licenseFile);
+                    }
+
                     ImGui::Separator();
                     ImGui::BeginDisabled(!info.reload);
                     if (ImGui::MenuItem(_T("Reload")) && info.reload)
+                    {
                         info.reload();
+                        // The license file may have been fixed while running;
+                        // a reload is the natural point to look at it again.
+                        InvalidatePluginLicense(info.id);
+                    }
                     ImGui::EndDisabled();
                     ImGui::EndMenu();
                 }
