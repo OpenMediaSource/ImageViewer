@@ -4,12 +4,16 @@
 [![C++ Standard](https://img.shields.io/badge/C%2B%2B-17-blue.svg)](https://en.cppreference.com/w/cpp/17)
 [![Build System](https://img.shields.io/badge/build-CMake-green.svg)](https://cmake.org/)
 
-ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图像查看器、CPU 图像处理核心库、命令行工具集和单元测试框架。GPU 图像处理（Anime4K 超分/修复/去模糊、文字水印、SDR↔HDR 色调映射、GPU 格式转换）由独立的进程外插件 imagegl-plugin 提供，通过 `ImageViewApp/plugins` 中的 C ABI 与线协议接入。
+**ImageViewer 是一个跨平台（Windows / Linux）的开源图像查看与处理工具集**：一套软件里同时有 GUI 图像查看器、批量处理工具、命令行工具和一个可复用的 C++ 图像处理核心库。它既能当日常看图工具用，也面向图像质量评测、格式研究和 HDR 内容处理这类"看图工具不管、专业软件又太重"的场景。
+
+一句话概括：**看得多（40+ 文件格式 + 原始像素格式）、比得准（PSNR/MD5/字节级对比）、走得远（CPU 全自研核心库 + 可选 GPU 插件加速），并且完全离线、开箱即用。**
 
 ---
 
 ## 目录
 
+- [核心特色](#核心特色)
+- [与同类项目的对比](#与同类项目的对比)
 - [项目架构](#项目架构)
 - [插件与授权](#插件与授权)
 - [界面预览](#界面预览)
@@ -22,6 +26,37 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 - [参与贡献](#参与贡献)
 - [隐私策略](#隐私策略)
 - [许可证](#许可证)
+
+---
+
+## 核心特色
+
+- **📷 格式覆盖远超一般看图工具** — 除 PNG/JPEG/WebP/HEIF/AVIF/TIFF/GIF 等常见格式外，还支持 **RGB / YUV / GRAY / BAYER 原始像素数据**（含 NV12 Tiled）、Camera RAW、DDS / KTX、Radiance HDR、SVG、PSD。做编解码调试、算法验证时不再需要专门写解析脚本。
+- **🔬 工程级图像对比** — Compare 模式提供 A/B 同窗对比、字节级十六进制查看、**PSNR / MSE / MD5** 一键计算，是评估转码、缩放、色彩矩阵差异的直接工具。
+- **🌗 HDR 全链路** — 解码 10/12-bit PQ/HLG HEIF/AVIF 保留精度，CPU 核心库内置 HDR→SDR 色调映射（打开 HDR 图片即得可显示结果）；SDR→HDR 与 HDR→SDR 单图加速由可选插件提供。
+- **⚡ 可选的 GPU 加速** — Anime4K 超分（Upscale to 4K）、Restore 修复、去模糊、批量水印由独立插件提供；插件运行在**沙箱子进程**中，崩溃不影响主程序，不装插件时全部功能照常可用、菜单自动置灰。
+- **🧰 批量 + 命令行** — 批量格式转换、批量缩放、批量重命名开箱即用；另有 `formattrans` / `scale` / `rotate` / `imgproc` 四个命令行工具，方便脚本化与流水线集成。
+- **📦 绿色便携、无运行库依赖** — MSVC 静态 CRT 编译，绿色包不需要安装 VC++ Redistributable，解压即用；支持 Linux x64 与 ARM64 交叉编译。
+- **🔒 完全离线** — 不联网、不收集任何数据、无广告无升级弹窗，行为可审计（MIT 开源）。
+- **🧱 可复用的核心库** — `ImageViewLib` 提供 类 OpenCV API 的 `Mat`、统一格式枚举与能力查询、零拷贝 `ImageBuffer`、EXIF 元数据与性能统计，可以直接嵌入你自己的 C++ 项目。
+
+---
+
+## 与同类项目的对比
+
+| 维度 | ImageViewer | 常见开源看图器<br>(ImageGlass / nomacs 等) | 常见免费看图器<br>(IrfanView / Honeyview 等) |
+|------|-------------|--------------------------------------------|----------------------------------------------|
+| 许可 | MIT，完整 C++ 源码可复用 | 开源 | 多为闭源，免费但不可复用源码 |
+| 平台 | Windows + Linux（x64 / ARM64 交叉编译） | 多为 Windows 为主 | 以 Windows 为主 |
+| 原始像素格式（YUV/RAW/BAYER dump） | ✅ 内置，含 NV12 Tiled | ❌ 罕见支持 | ⚠️ 少数需插件且选项有限 |
+| 图像质量对比（PSNR / MD5 / 字节级） | ✅ 内置 Compare 模式 | ❌ | ❌ |
+| HDR（PQ/HLG 解码 + SDR↔HDR 转换） | ✅ 解码与 HDR→SDR 内置；SDR→HDR 走插件 | ⚠️ 通常仅显示 | ⚠️ 通常仅显示 |
+| GPU 超分 / 修复 / 去模糊 | ✅ Anime4K 插件（可选，进程隔离） | ❌ | ❌ |
+| 绿色包无运行库依赖 | ✅ 静态 CRT，解压即用 | ⚠️ 通常需要框架运行时 | ⚠️ 安装式为主 |
+| 隐私 | ✅ 完全离线、零遥测 | ✅ | ⚠️ 部分带联网组件 |
+| 可编程扩展（C ABI 插件 + 线协议） | ✅ 契约开源，第三方可实现自己的插件 | ❌ | ⚠️ 封闭插件体系 |
+
+定位差异：通用看图工具解决"打开图片"；ImageViewer 在此之上解决"**检查**图片"——原始数据长什么样、两种处理结果差多少、HDR 内容在 SDR 屏幕上如何呈现，以及"**加速**图片"——超分、修复、批量水印这类重活交给可选的 GPU 插件。
 
 ---
 
@@ -54,7 +89,7 @@ ImageViewer 是一个跨平台的图像查看与处理工具集，包含 GUI 图
 
 此外支持异步加载、缩放/平移、像素探针、EXIF 与文件信息面板、十六进制查看、中英文界面和性能统计。批量/水印/加速模式依赖进程外 imagegl 插件，插件缺失时对应菜单项置灰并给出查找路径与原因。
 
-完整安装、操作流程、快捷键和常见问题见 [ImageViewer 用户手册](doc/imageviewer-user-manual.md)。插件的分层架构、C ABI、线协议与共享内存传输见 [插件方案设计](doc/imageviewer-plugin-design.md)。
+项目整体介绍见 [ImageViewer 项目说明](doc/imageviewer-overview.md)。插件的分层架构、C ABI、线协议与共享内存传输见 [插件方案设计](doc/imageviewer-plugin-design.md)。
 
 ### ImageViewLib — 图像处理核心库
 
@@ -101,7 +136,7 @@ GPU 相关功能不包含在本仓库的二进制中，由独立仓库发布：
 
 | 文档 | 内容 |
 |------|------|
-| [ImageViewer 用户手册（GUI + 命令行）](doc/imageviewer-user-manual.md) | 安装启动、查看/对比/单图/批量/图像加速、CLI、快捷键、FAQ、菜单与命名附录 |
+| [ImageViewer 项目说明](doc/imageviewer-overview.md) | 项目定位、架构组成、插件机制、格式能力与构建方式总览 |
 | [ImageViewer 特色功能说明](doc/imageviewer-features.md) | 按使用价值介绍核心能力与典型场景 |
 | [编译指南](doc/build-guide.md) | 构建目标列表、构建系统、各平台编译、WSL 构建 Linux 包、可选功能、单元测试与绿色包打包 |
 | [ImageViewer GUI 功能说明](doc/imageviewer-app-manual.md) | GUI 各模式、菜单、查看/对比/批量/水印/帧拆分、快捷键与截图清单 |
@@ -124,7 +159,7 @@ GPU 相关功能不包含在本仓库的二进制中，由独立仓库发布：
 - 多帧读取：GIF 与多页 TIFF 可通过 `ImReadAll()` 取全部帧；原生多帧原始像素文件可在图像窗口 `Operation > Split Frames...` 中按帧拆分。
 - 高比特深度：10/12-bit HEIF/AVIF 通过 `ImageBuffer` + `ReadFrame16()` 保留精度；常规 `ImRead()` 返回 8-bit 显示数据（HDR 会自动做色调映射）。
 
-格式枚举、读写能力查询、转换接口和完整格式说明请参见 [ImageViewLib 公开 API 使用说明](doc/imageviewlib-api.md)；GUI 中的格式选择、原始像素手动设置和批量处理请参见 [ImageViewer 用户手册](doc/imageviewer-user-manual.md)。
+格式枚举、读写能力查询、转换接口和完整格式说明请参见 [ImageViewLib 公开 API 使用说明](doc/imageviewlib-api.md)；GUI 中的格式选择、原始像素手动设置和批量处理请参见 [ImageViewer GUI 功能说明](doc/imageviewer-app-manual.md)。
 
 ---
 
@@ -344,7 +379,7 @@ CI 与发布：`.github/workflows/ci.yml` 在 push/PR 上执行 Windows MSVC x64
 
 ## 使用说明
 
-- GUI 与命令行：查看/对比/单图/批量/图像加速、插件状态、CLI 参数与快捷键见 [ImageViewer 用户手册](doc/imageviewer-user-manual.md)。
+- GUI：各模式、菜单、快捷键与插件状态见 [ImageViewer GUI 功能说明](doc/imageviewer-app-manual.md)，特色能力与典型场景见 [ImageViewer 特色功能说明](doc/imageviewer-features.md)。
 - 命令行工具：`formattrans`、`scale`、`rotate`、`imgproc` 的参数与示例见 [ImageViewUtils 命令行工具使用说明](doc/imageviewutils-guide.md)。
 - 单元测试：构建、CTest、过滤与覆盖范围见 [ImageViewTest 单元测试说明](doc/imageviewtest-guide.md)。
 
