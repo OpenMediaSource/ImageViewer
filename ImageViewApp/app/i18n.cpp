@@ -88,6 +88,20 @@ static bool LoadLangFile(Language lang)
         Unescape(key);
         Unescape(val);
 
+        // ImGui takes a widget's ID from the part of the label after "##".
+        // Translations usually keep only the visible text, so re-append the
+        // key's "##id" suffix: otherwise two buttons showing the same Chinese
+        // text (e.g. the two "浏览" buttons in one panel) end up with the same
+        // ID and trigger an ImGui ID conflict.
+        const size_t keyIdSep = key.find("##");
+        if (keyIdSep != std::string::npos)
+        {
+            const size_t valIdSep = val.find("##");
+            if (valIdSep != std::string::npos)
+                val.resize(valIdSep);
+            val += key.substr(keyIdSep);
+        }
+
         if (!key.empty())
             g_translations[key] = val;
     }
