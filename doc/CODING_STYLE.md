@@ -14,7 +14,6 @@ namespace Image        { class Mat; }          // 图像核心（原 NsImage）
 namespace Format       { enum ImgFormat {...}; } // 格式定义（原 NsFormat）
 namespace Pixel        { struct PixValue; }      // 像素读写（原 NsPixel）
 namespace ImageProcess { ... }                   // 图像处理（原 NsProcess）
-namespace ImageCal     { ... }                   // 频域计算（原 NsImageCal）
 namespace ImageUtils   { ... }                   // 工具函数（原 NsUtils）
 namespace ImageIO      { class ImageReader; }    // 编解码器（原 NsImageIO）
 namespace ImageHdr     { ... }                   // HDR 读取与色调映射

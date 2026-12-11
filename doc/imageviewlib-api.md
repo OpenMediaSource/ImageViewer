@@ -21,7 +21,6 @@
 | `image/image.h` | `Image` | `Mat`、`Rect`、`MatDepth`、`MatCsTransFlags`、`Im*` 高层 API、`ImReadMetaData()` |
 | `image/imageformat.h` | `Format` | `ImgFormat` 枚举、格式分类/尺寸/能力查询 |
 | `image/imagepixel.h` | `Pixel` | `PixValue`/`PixPos`、逐像素读写 |
-| `image/imagecal.h` | `ImageCal` | 1D/2D FFT、IFFT |
 | `image/imagemetadata.h` | `Image` | `ImageMetadata`、`ExifData`、`GpsData` 数据模型 |
 | `process/imageprocess.h` | `ImageProcess` | 缩放、旋转、降噪及选项结构 |
 | `process/imagecommon.h` | `ImageProcess` | 缓冲区校验、采样、像素读写辅助 |
@@ -554,22 +553,9 @@ int DenoiseImage(const ImageBufferView& src, ImageBufferView& dst, const Denoise
 
 `imagecommon.h` 另外提供 `ValidateImage`、`ValidateSameFormat`、`ReadPixel`/`WritePixel`、`SampleNearest/Bilinear/Bicubic` 等辅助函数。
 
-## 9. 频域计算 `ImageCal`
+## 9. 工具 `ImageUtils`
 
-```cpp
-struct Complex { double re, im; };
-
-void FFT  (Complex* timeDomain, Complex* freqDomain, int power);  // 长度 = 1 << power
-void IFFT (Complex* freqDomain, Complex* timeDomain, int power);
-void FFT2 (Complex* timeDomain, long width, long height, Complex* freqDomain);
-void IFFT2(Complex* freqDomain, long width, long height, Complex* timeDomain);
-```
-
-采用基 2 Cooley–Tukey，**宽高必须是 2 的幂**（不满足会越界），输入输出数组由调用方预分配；`ComplexAdd/Sub/Mul/Div` 为复数辅助运算。
-
-## 10. 工具 `ImageUtils`
-
-### 10.1 图像指标
+### 9.1 图像指标
 
 ```cpp
 int CalcImageHistogram(const unsigned char* data, int w, int h,
@@ -582,7 +568,7 @@ double CalcPSNR(const unsigned char* a, const unsigned char* b,
 - 直方图为每通道 256 桶；`data` 必须是紧密交织的 8 位数据，`channels` 1..4；`out` 内部会先清空。
 - `CalcPSNR` 按字节统计 MSE、峰值固定 255；两图完全相同时返回 `+inf`，参数非法返回 `-1.0`（同时写入 `outMse`）。
 
-### 10.2 文件与哈希
+### 9.2 文件与哈希
 
 | 函数 | 说明 |
 | --- | --- |
@@ -593,7 +579,7 @@ double CalcPSNR(const unsigned char* a, const unsigned char* b,
 | `std::string GetFileMD5(path)` | 文件 MD5（小写十六进制） |
 | `std::string GetImageMD5(data, len)` | 内存缓冲区 MD5 |
 
-## 11. 编解码 `ImageIO`
+## 10. 编解码 `ImageIO`
 
 `ImRead`/`ImWrite` 的底层实现，需要多帧控制或复用 reader 时可直接使用：
 
@@ -630,7 +616,7 @@ bool ok = writer.Write("out.png", out);
 - 支持格式随编译选项（stb / TinyTIFF / giflib / libwebp / libheif / LibRaw）变化。
 - `ImageWriter` 按构造参数或扩展名选择编码器，输入必须是 8 位、1/3/4 通道的行主序数据。
 
-### 11.1 10/12-bit HEIF/AVIF（高比特深度）
+### 10.1 10/12-bit HEIF/AVIF（高比特深度）
 
 8-bit 的 `ReadFrame()` / `Write()` 语义不变。高比特深度数据由 `ImageBuffer`
 承载：`bitDepth` 为 8 时每样本 1 字节，10/12/16 时每样本 2 字节（交错
@@ -663,11 +649,11 @@ bool ok = writer.Write("out.avif", img /* 10/12-bit */);
 - 仍然保留 `Write16(filename, width, height, const uint16_t* samples, options)` 用于已有紧致样本数组。
 - 读取 10/12-bit 源时，`ImRead()` / `ReadFrame()` 仍返回 8-bit 显示数据（HDR 会 tone map）；保持精度请使用 `ReadFrame16()`。
 
-## 12. HDR、元数据与 SVG
+## 11. HDR、元数据与 SVG
 
-HDR 显示与色调映射、EXIF 元数据解析、SVG 栅格化都是 CPU 实现。GPU 能力已迁出本库，见 12.4。
+HDR 显示与色调映射、EXIF 元数据解析、SVG 栅格化都是 CPU 实现。GPU 能力已迁出本库，见 11.4。
 
-### 12.1 Radiance HDR 与 CPU 色调映射
+### 11.1 Radiance HDR 与 CPU 色调映射
 
 `io/imagehdr.h`（`namespace ImageHdr`）同时提供“解码为高精度样本”和“色调映射为 8 位显示数据”两条路径：
 
@@ -705,7 +691,7 @@ CPU 侧同时提供 SDR→HDR（HDR10 PQ10）方向：`Sdr2HdrOptions` +
 [§6.6](#66-hdr--sdr-转换-imhdr2sdr--imsdr2hdr)。该路径不依赖 GPU 插件，
 输出可直接交给 `HeifWriteHdrAvif()`。
 
-### 12.2 EXIF / GPS 元数据
+### 11.2 EXIF / GPS 元数据
 
 `Image::ImReadMetaData(path, format, out)` 只扫描文件头与元数据容器，不调用像素解码：
 
@@ -729,7 +715,7 @@ if (ret == IMAGE_ERROR_OK && meta.hasExif)
 - `ImageMetadata` 只包含 EXIF/容器元数据；文件名、路径、文件大小、宽高等基本信息由 UI 从加载上下文获取，不在此结构内。
 - 打开图像时在加载线程调用，不阻塞 UI；结果缓存在应用侧。
 
-### 12.3 SVG 栅格化
+### 11.3 SVG 栅格化
 
 `io/imagesvg.h`（`namespace ImageSvg`）：
 
@@ -740,7 +726,7 @@ bool SvgRead(const char* filename, Image::ImageBuffer& out);
 - 使用内置 nanosvg 解析，按 SVG 的固有尺寸渲染为 RGBA（`bitDepth = 8`）。
 - 只读，没有对应的 SVG 写入器；`ImRead()` 在探测到 `IMAGE_FORMAT_SVG` 时调用它。
 
-### 12.4 GPU 能力：imagegl-plugin
+### 11.4 GPU 能力：imagegl-plugin
 
 `ImageGL`（无窗口上下文、GPU 格式转换、Anime4K 超分/修复/去模糊、双边降噪与后处理、文字水印、SDR↔HDR 色调映射）已整体迁移到独立仓库
 `imagegl-plugin`，以进程外插件方式运行，通过 C ABI 与自定义线协议通信。ImageViewer 只负责：
@@ -751,7 +737,7 @@ bool SvgRead(const char* filename, Image::ImageBuffer& out);
 
 插件协议、线程模型与性能数据见 [插件方案设计](imageviewer-plugin-design.md)。
 
-## 13. 日志
+## 12. 日志
 
 ```cpp
 enum LogLevel      { LOG_LEVEL_NONE ... LOG_LEVEL_VERBOSE };
@@ -767,7 +753,7 @@ void SetLogCallback(void (*cb)(const char*));
 
 日志宏：`LOGV/LOGI/LOGD/LOGW/LOGE/LOGC/LOGP`，以及 `LOG_CHECK_COND_RETURN` 等检查宏。默认级别与输出模式由库初始化设置；`ImageViewApp` 在 `Initialize()` 中把输出模式设为 `LOG_OUTPUT_NONE`，需要通过界面开启"Log to File"才会写文件。
 
-## 14. 性能统计
+## 13. 性能统计
 
 计时统计接口位于 `namespace ImageUtils`（`utils/perfstat.h`）。
 
@@ -808,7 +794,7 @@ int  PerfInitFromEnv();             // PERF_STAT=1、PERF_TRACE=<path>
 只要 `PerfIsEnabled()` 或 `PerfTraceIsActive()` 任一为真，`ScopedTimer` 与
 `PerfRecord` 就会追加事件；`PerfTraceBegin/End/X` 仅写入 trace 文件，不进入事件列表。
 
-## 15. 使用注意事项
+## 14. 使用注意事项
 
 1. **格式参数类型**：向 `Mat` 构造传格式时必须是 `Format::ImgFormat`，`int` 会命中通道重载（见 5.5）。
 2. **参数顺序**：`Mat(cols, rows, ...)` 是宽、高；`Rect` 中 `x` 为列、`y` 为行。
