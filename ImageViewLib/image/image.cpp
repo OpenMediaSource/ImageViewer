@@ -5,6 +5,7 @@
 #include "image.h"
 #include "imageinfo.h"
 #include "imageheif.h"
+#include "imagehdr.h"
 #include "imageutils.h"
 #include "imageio.h"
 #include "imagepixel.h"
@@ -742,5 +743,107 @@ namespace Image
         }
         ret = (format != IMAGE_FORMAT_NONE ? 0 : -1);
         return ret;
+    }
+
+    int ImHdr2Sdr(const ImageBuffer& src, const ImageColorInfo& color,
+                  ImageBuffer& dst, const ImageHdr::ToneMapOptions& options)
+    {
+        if (!src.Valid() || src.bitDepth <= 8)
+            return IMAGE_ERROR_INVALID_FORMAT;
+        if (src.channels != 3 && src.channels != 4)
+            return IMAGE_ERROR_INVALID_FORMAT;
+
+        ImageHdr::TransferFunction transfer;
+        switch (color.transferCode)
+        {
+        case 16: transfer = ImageHdr::TRANSFER_PQ;  break;  // NCLX PQ
+        case 18: transfer = ImageHdr::TRANSFER_HLG; break;  // NCLX HLG
+        default: return IMAGE_ERROR_INVALID_FORMAT;
+        }
+
+        const int dstChannels = (src.channels == 4) ? 4 : 3;
+        if (!dst.Valid())
+        {
+            dst = ImageBuffer::Alloc(
+                src.width, src.height, dstChannels, 0, false, 8);
+            if (!dst.Valid())
+                return IMAGE_ERROR_OUT_OF_MEMORY;
+        }
+        else if (dst.width != src.width || dst.height != src.height ||
+                 dst.channels != dstChannels || dst.bitDepth != 8)
+        {
+            return IMAGE_ERROR_INVALID_SIZE;
+        }
+
+        const int srcStride = src.stride
+            ? static_cast<int>(src.stride)
+            : static_cast<int>(src.RowBytes());
+        return ImageHdr::ToneMapHdr2Sdr(
+            src.Data16(), src.width, src.height, src.channels, srcStride,
+            src.bitDepth, color.bt2020Primaries, transfer, options,
+            dst.data, dstChannels);
+    }
+
+    int ImHdr2Sdr(const ImageBuffer& src, const ImageColorInfo& color,
+                  ImageBuffer& dst)
+    {
+        ImageHdr::ToneMapOptions options = ImageHdr::ResolveToneMapOptions();
+        if (color.sourcePeakNits > 0.0f)
+            options.sourcePeakNits = color.sourcePeakNits;
+        return ImHdr2Sdr(src, color, dst, options);
+    }
+
+    int ImSdr2Hdr(const ImageBuffer& src, ImageBuffer& dst,
+                  ImageColorInfo* dstColor,
+                  const ImageHdr::Sdr2HdrOptions& options)
+    {
+        if (!src.Valid() || src.bitDepth > 8)
+            return IMAGE_ERROR_INVALID_FORMAT;
+        if (src.channels != 1 && src.channels != 3 && src.channels != 4)
+            return IMAGE_ERROR_INVALID_FORMAT;
+
+        if (!dst.Valid())
+        {
+            dst = ImageBuffer::Alloc(src.width, src.height, 3, 0, false, 10);
+            if (!dst.Valid())
+                return IMAGE_ERROR_OUT_OF_MEMORY;
+        }
+        else if (dst.width != src.width || dst.height != src.height ||
+                 dst.channels != 3 || dst.bitDepth != 10)
+        {
+            return IMAGE_ERROR_INVALID_SIZE;
+        }
+
+        const int srcStride = src.stride
+            ? static_cast<int>(src.stride)
+            : static_cast<int>(src.RowBytes());
+        const int ret = ImageHdr::ConvertSdr2Hdr(
+            src.data, src.width, src.height, src.channels,
+            srcStride, options, dst.data);
+        if (ret != IMAGE_ERROR_OK)
+            return ret;
+
+        if (dstColor)
+        {
+            *dstColor = ImageColorInfo();
+            dstColor->transferCode = 16;        // PQ
+            dstColor->colorPrimaries = 9;       // BT.2020
+            dstColor->matrixCoefficients = 9;   // BT.2020 non-constant
+            dstColor->fullRange = true;
+            dstColor->bt2020Primaries = true;
+            dstColor->sourcePeakNits = options.peakNits;
+            dstColor->maxContentLightLevel =
+                static_cast<unsigned>(options.peakNits + 0.5f);
+            dstColor->maxPicAverageLightLevel =
+                static_cast<unsigned>(options.peakNits + 0.5f);
+        }
+        return IMAGE_ERROR_OK;
+    }
+
+    int ImSdr2Hdr(const ImageBuffer& src, ImageBuffer& dst,
+                  ImageColorInfo* dstColor)
+    {
+        return ImSdr2Hdr(src, dst, dstColor,
+                         ImageHdr::MakeDefaultSdr2HdrOptions());
     }
 };

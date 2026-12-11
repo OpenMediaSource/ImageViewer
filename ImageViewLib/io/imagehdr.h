@@ -134,6 +134,54 @@ int ToneMapRadiance2Sdr(const float* src, int width, int height,
                         uint8_t* dst, int dstChannels);
 
 /**
+ * @brief SDR-to-HDR (PQ10) conversion configuration.
+ *
+ * structSize must be 0 or sizeof(Sdr2HdrOptions).  All fields are validated
+ * by ValidateSdr2HdrOptions(); ConvertSdr2Hdr() rejects invalid options with
+ * IMAGE_ERROR_INVALID_FORMAT.
+ */
+struct Sdr2HdrOptions
+{
+    int   structSize;
+    int   enabled;           ///< 1 = convert, 0 = reject
+    float sdrWhiteNits;      ///< SDR diffuse white (default 100)
+    float diffuseWhiteNits;  ///< HDR diffuse white (default 203)
+    float peakNits;          ///< HDR peak luminance (default 1000)
+    float highlightKnee;     ///< Highlight knee in (0,1) (default 0.9)
+    float highlightGamma;    ///< Highlight roll-off gamma (default 2.0)
+};
+
+/** @brief Default options: enabled, 100/203/1000 nits, knee 0.9, gamma 2.0. */
+Sdr2HdrOptions MakeDefaultSdr2HdrOptions();
+
+/**
+ * @brief Validate SDR-to-HDR options.
+ * @param options Options to check.
+ * @param error   Optional; receives a human-readable reason on failure.
+ * @return IMAGE_ERROR_OK when valid, IMAGE_ERROR_INVALID_FORMAT otherwise.
+ */
+int ValidateSdr2HdrOptions(const Sdr2HdrOptions& options, std::string* error);
+
+/**
+ * @brief Convert 8-bit sRGB/BT.709 SDR to packed HDR10 PQ10.
+ *
+ * The output is tightly packed RGB, three uint16 samples per pixel in
+ * little-endian byte order, with values in the range 0..1023.  Rows are
+ * stored top-down.  Allows 1 (gray), 3 (RGB) and 4 (RGBA) source channels.
+ *
+ * @param src         Interleaved 8-bit samples, srcChannels per pixel.
+ * @param width       Image width in pixels.
+ * @param height      Image height in pixels.
+ * @param srcChannels 1 (gray), 3 (RGB) or 4 (RGBA).
+ * @param srcStride   Bytes per source row; 0 means tightly packed.
+ * @param options     SDR-to-HDR options.
+ * @param dst         [out] Packed output, 3 uint16 LE per pixel (0..1023).
+ * @return IMAGE_ERROR_OK on success, negative error code on failure.
+ */
+int ConvertSdr2Hdr(const uint8_t* src, int width, int height, int srcChannels,
+                   int srcStride, const Sdr2HdrOptions& options, uint8_t* dst);
+
+/**
  * @brief Decoded HDR source that has not been tone mapped.
  *
  * PQ/HLG sources carry 16-bit integer samples in samples16.  Radiance sources

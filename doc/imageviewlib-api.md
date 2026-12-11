@@ -453,6 +453,52 @@ int ImConvertColorSpace(Mat src, Mat dst, MatCsTransFlags flags);
 
 参数校验依赖 `assert`（Release 下不检查），且当前库内没有调用者；需要逐像素高精度转换时也可以直接使用 `RGBToXYZConverter`（`process/imagecstrans.h`）。
 
+### 6.6 HDR ⇄ SDR 转换 `ImHdr2Sdr` / `ImSdr2Hdr`
+
+```cpp
+int ImHdr2Sdr(const ImageBuffer& src, const ImageColorInfo& color,
+              ImageBuffer& dst);
+int ImHdr2Sdr(const ImageBuffer& src, const ImageColorInfo& color,
+              ImageBuffer& dst, const ImageHdr::ToneMapOptions& options);
+
+int ImSdr2Hdr(const ImageBuffer& src, ImageBuffer& dst,
+              ImageColorInfo* dstColor = nullptr);
+int ImSdr2Hdr(const ImageBuffer& src, ImageBuffer& dst,
+              ImageColorInfo* dstColor, const ImageHdr::Sdr2HdrOptions& options);
+```
+
+- `ImHdr2Sdr`：输入为 **PQ/HLG 的 16 位样本**（`src.bitDepth` 9..16，3/4 通道），
+  `color.transferCode` 取 NCLX `16`（PQ）或 `18`（HLG），`color.bt2020Primaries`
+  指定源色域；`color.sourcePeakNits > 0` 时作为源峰值覆盖自动测量。输出为 8 位
+  RGB24/RGBA（通道数跟随源）。不含 `Hdr2SdrOptions` 的重载会先调用
+  `ImageHdr::ResolveToneMapOptions()`（环境变量 / `imageConfig.txt` / 默认值）。
+  Radiance `.hdr` 的线性浮点源不经过 `ImageBuffer`，仍使用 `Hdr2SdrRead`。
+- `ImSdr2Hdr`：输入为 8 位 sRGB/BT.709（1/3/4 通道），CPU 实现：sRGB 反线性化 →
+  按亮度做 highlight knee/gamma 提亮 → BT.709→BT.2020 矩阵 → `NitsToPq()` →
+  10-bit 量化 + 8×8 抖动。输出为 **packed RGB10 PQ10**：每像素 3 个 uint16
+  小端样本（值 0..1023，`dst.bitDepth == 10`），可直接传给
+  `HeifWriteHdrAvif()`。`dstColor` 非空时写入 PQ/BT.2020 的 NCLX 元数据。
+- 两个函数在 `dst` 为空时自动分配对应布局；若传入非空 `dst`，尺寸/通道/位深必须
+  匹配，否则返回 `IMAGE_ERROR_INVALID_SIZE`。
+
+`Sdr2HdrOptions`（`io/imagehdr.h`）字段与默认值：
+
+```cpp
+struct Sdr2HdrOptions
+{
+    int   structSize;        // 0 或 sizeof(Sdr2HdrOptions)
+    int   enabled;           // 1 转换，0 拒绝
+    float sdrWhiteNits;      // 100
+    float diffuseWhiteNits;  // 203
+    float peakNits;          // 1000
+    float highlightKnee;     // 0.9，取值 (0,1)
+    float highlightGamma;    // 2.0，必须 > 0
+};
+```
+
+`MakeDefaultSdr2HdrOptions()` / `ValidateSdr2HdrOptions()` 提供默认值与校验；
+`ConvertSdr2Hdr()` 为对应的底层原始缓冲区接口。
+
 ## 7. 逐像素访问 `Pixel`
 
 ```cpp
@@ -652,6 +698,12 @@ struct ToneMapOptions
 `ResolveToneMapOptions()` 会读取环境变量与程序目录的 `imageConfig.txt`：
 `hdrtargetnits`、`hdrexposure`、`hdrsourcepeaknits`、`hdrtonemap=off`。默认
 BT.2390、100 nits、自动峰值、0 EV。
+
+CPU 侧同时提供 SDR→HDR（HDR10 PQ10）方向：`Sdr2HdrOptions` +
+`ConvertSdr2Hdr()` 将 8 位 sRGB/BT.709 转为 packed RGB10（3×uint16 LE，
+0..1023），`Image::ImSdr2Hdr` 为其 `ImageBuffer` 高层封装，字段与用法见
+[§6.6](#66-hdr--sdr-转换-imhdr2sdr--imsdr2hdr)。该路径不依赖 GPU 插件，
+输出可直接交给 `HeifWriteHdrAvif()`。
 
 ### 12.2 EXIF / GPS 元数据
 

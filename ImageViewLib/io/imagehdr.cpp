@@ -281,6 +281,34 @@ uint8_t EncodeSrgb(float linear, float dither)
     return static_cast<uint8_t>(s * 255.0f + 0.5f);
 }
 
+float Srgb8ToLinear(uint8_t value)
+{
+    const float s = static_cast<float>(value) / 255.0f;
+    if (s <= 0.04045f)
+        return s / 12.92f;
+    return std::pow((s + 0.055f) / 1.055f, 2.4f);
+}
+
+// Linear-light BT.709 -> linear-light BT.2020 primaries.  Matches the GPU
+// sdr_to_pq10 shader (k709To2020), which shares this SDR-to-HDR definition.
+const float k709To2020[3][3] = {
+    { 0.6274040f, 0.3292820f, 0.0433136f },
+    { 0.0690970f, 0.9195400f, 0.0113612f },
+    { 0.0163916f, 0.0880132f, 0.8955950f }
+};
+
+// 8x8 ordered dither (values 0..63) used to break up 10-bit PQ banding.
+const float kDither8x8[64] = {
+     0.0f, 32.0f,  8.0f, 40.0f,  2.0f, 34.0f, 10.0f, 42.0f,
+    48.0f, 16.0f, 56.0f, 24.0f, 50.0f, 18.0f, 58.0f, 26.0f,
+    12.0f, 44.0f,  4.0f, 36.0f, 14.0f, 46.0f,  6.0f, 38.0f,
+    60.0f, 28.0f, 52.0f, 20.0f, 62.0f, 30.0f, 54.0f, 22.0f,
+     3.0f, 35.0f, 11.0f, 43.0f,  1.0f, 33.0f,  9.0f, 41.0f,
+    51.0f, 19.0f, 59.0f, 27.0f, 49.0f, 17.0f, 57.0f, 25.0f,
+    15.0f, 47.0f,  7.0f, 39.0f, 13.0f, 45.0f,  5.0f, 37.0f,
+    63.0f, 31.0f, 55.0f, 23.0f, 61.0f, 29.0f, 53.0f, 21.0f
+};
+
 const float kBayer4x4[16] = {
      0.0f / 16.0f,  8.0f / 16.0f,  2.0f / 16.0f, 10.0f / 16.0f,
     12.0f / 16.0f,  4.0f / 16.0f, 14.0f / 16.0f,  6.0f / 16.0f,
@@ -667,6 +695,134 @@ int ToneMapRadiance2Sdr(const float* src, int width, int height, int srcChannels
                     out[3] = EncodeSrgb(pixel[3], 0.0f);
                 else
                     out[3] = 255;
+            }
+        }
+    }
+
+    return IMAGE_ERROR_OK;
+}
+
+Sdr2HdrOptions MakeDefaultSdr2HdrOptions()
+{
+    Sdr2HdrOptions options{};
+    options.structSize = static_cast<int>(sizeof(Sdr2HdrOptions));
+    options.enabled = 1;
+    options.sdrWhiteNits = 100.0f;
+    options.diffuseWhiteNits = 203.0f;
+    options.peakNits = 1000.0f;
+    options.highlightKnee = 0.9f;
+    options.highlightGamma = 2.0f;
+    return options;
+}
+
+int ValidateSdr2HdrOptions(const Sdr2HdrOptions& options, std::string* error)
+{
+    auto fail = [error](const char* message) {
+        if (error != nullptr)
+            *error = message;
+        return IMAGE_ERROR_INVALID_FORMAT;
+    };
+
+    if (options.structSize != 0 &&
+        options.structSize < static_cast<int>(sizeof(Sdr2HdrOptions)))
+        return fail("invalid Sdr2HdrOptions structSize");
+
+    if (!std::isfinite(options.sdrWhiteNits) ||
+        !std::isfinite(options.diffuseWhiteNits) ||
+        !std::isfinite(options.peakNits) ||
+        !std::isfinite(options.highlightKnee) ||
+        !std::isfinite(options.highlightGamma))
+        return fail("non-finite SDR-to-HDR parameter");
+
+    if (options.sdrWhiteNits <= 0.0f ||
+        options.diffuseWhiteNits <= 0.0f ||
+        options.peakNits <= 0.0f ||
+        options.peakNits > kMaxNits ||
+        options.diffuseWhiteNits > options.peakNits)
+        return fail("invalid HDR luminance range");
+
+    if (options.highlightKnee <= 0.0f || options.highlightKnee >= 1.0f)
+        return fail("invalid HDR highlight knee");
+
+    if (options.highlightGamma <= 0.0f)
+        return fail("invalid HDR highlight gamma");
+
+    return IMAGE_ERROR_OK;
+}
+
+int ConvertSdr2Hdr(const uint8_t* src, int width, int height, int srcChannels,
+                   int srcStride, const Sdr2HdrOptions& options, uint8_t* dst)
+{
+    if (!src || !dst)
+        return IMAGE_ERROR_NULL_POINTER;
+    if (width <= 0 || height <= 0)
+        return IMAGE_ERROR_INVALID_SIZE;
+    if (srcChannels != 1 && srcChannels != 3 && srcChannels != 4)
+        return IMAGE_ERROR_INVALID_FORMAT;
+    if (srcStride != 0 && srcStride < width * srcChannels)
+        return IMAGE_ERROR_INVALID_SIZE;
+    if (ValidateSdr2HdrOptions(options, nullptr) != IMAGE_ERROR_OK)
+        return IMAGE_ERROR_INVALID_FORMAT;
+    if (!options.enabled)
+        return IMAGE_ERROR_INVALID_FORMAT;
+
+    const size_t srcRowBytes = (srcStride != 0)
+        ? static_cast<size_t>(srcStride)
+        : static_cast<size_t>(width) * srcChannels;
+    const float kneeSpan =
+        std::max(1.0f - options.highlightKnee, 1.0e-6f);
+
+    for (int y = 0; y < height; ++y)
+    {
+        const uint8_t* srcRow = src + static_cast<size_t>(y) * srcRowBytes;
+        uint8_t* dstRow = dst + static_cast<size_t>(y) * width * 6;
+
+        for (int x = 0; x < width; ++x)
+        {
+            const uint8_t* pixel =
+                srcRow + static_cast<size_t>(x) * srcChannels;
+            const uint8_t r8 = pixel[0];
+            const uint8_t g8 = (srcChannels == 1) ? pixel[0] : pixel[1];
+            const uint8_t b8 = (srcChannels == 1) ? pixel[0] : pixel[2];
+
+            const float r = Srgb8ToLinear(r8);
+            const float g = Srgb8ToLinear(g8);
+            const float b = Srgb8ToLinear(b8);
+
+            const float y709 = kLuma709R * r + kLuma709G * g + kLuma709B * b;
+            const float lumaSdr =
+                std::max(y709 * options.sdrWhiteNits, 1.0e-6f);
+            float lumaHdr = y709 * options.diffuseWhiteNits;
+            if (y709 > options.highlightKnee)
+            {
+                const float t = ClampF(
+                    (y709 - options.highlightKnee) / kneeSpan, 0.0f, 1.0f);
+                lumaHdr += (options.peakNits - options.diffuseWhiteNits) *
+                    std::pow(t, options.highlightGamma);
+            }
+
+            const float gain = options.sdrWhiteNits * (lumaHdr / lumaSdr);
+            const float n709[3] = { r * gain, g * gain, b * gain };
+            const float n2020[3] = {
+                k709To2020[0][0] * n709[0] + k709To2020[0][1] * n709[1] +
+                    k709To2020[0][2] * n709[2],
+                k709To2020[1][0] * n709[0] + k709To2020[1][1] * n709[1] +
+                    k709To2020[1][2] * n709[2],
+                k709To2020[2][0] * n709[0] + k709To2020[2][1] * n709[1] +
+                    k709To2020[2][2] * n709[2]
+            };
+
+            const float dither =
+                (kDither8x8[(y & 7) * 8 + (x & 7)] + 0.5f) / 64.0f - 0.5f;
+            uint8_t* out = dstRow + static_cast<size_t>(x) * 6;
+            for (int c = 0; c < 3; ++c)
+            {
+                const float pq = NitsToPq(std::max(n2020[c], 0.0f));
+                int q = static_cast<int>(
+                    std::floor(pq * 1023.0f + dither + 0.5f));
+                q = std::min(std::max(q, 0), 1023);
+                out[c * 2 + 0] = static_cast<uint8_t>(q & 0xFF);
+                out[c * 2 + 1] = static_cast<uint8_t>((q >> 8) & 0xFF);
             }
         }
     }

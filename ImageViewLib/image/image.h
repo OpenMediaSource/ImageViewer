@@ -14,7 +14,15 @@
 #include <type_traits>
 #include "imageformat.h"
 #include "imagebuffer.h"
+#include "imagecolorinfo.h"
 #pragma once
+
+namespace ImageHdr
+{
+    struct ToneMapOptions;
+    struct Sdr2HdrOptions;
+}
+
 namespace Image
 {
     using namespace Format;
@@ -812,5 +820,47 @@ namespace Image
     int ImDenoise(int width, int height, int format,
                   unsigned char* src, unsigned char* dst,
                   int algorithm);
+
+    // ========================================================================
+    // HDR <-> SDR conversion
+    // ========================================================================
+
+    /**
+     * @brief Tone map PQ/HLG 16-bit HDR to 8-bit SDR.
+     *
+     * src must be an ImageBuffer with bitDepth 9..16 and 3 or 4 channels.
+     * color.transferCode selects the transfer: 16 (PQ) or 18 (HLG).
+     * When dst is empty it is allocated as 8-bit RGB24/RGBA matching
+     * src.channels; otherwise it must already match that layout.
+     *
+     * @param src    Source PQ/HLG samples.
+     * @param color  Source color description (NCLX transfer/primaries).
+     * @param dst    [out] Destination 8-bit SDR image.
+     * @return IMAGE_ERROR_OK on success, negative error code on failure.
+     */
+    int ImHdr2Sdr(const ImageBuffer& src, const ImageColorInfo& color,
+                  ImageBuffer& dst);
+    int ImHdr2Sdr(const ImageBuffer& src, const ImageColorInfo& color,
+                  ImageBuffer& dst, const ImageHdr::ToneMapOptions& options);
+
+    /**
+     * @brief Convert 8-bit sRGB/BT.709 SDR to packed HDR10 PQ10.
+     *
+     * dst holds 3 uint16 little-endian samples per pixel (values 0..1023,
+     * bitDepth 10). When dst is empty it is allocated; otherwise it must
+     * already be a 10-bit, 3-channel buffer of the same size. If dstColor is
+     * non-null it receives NCLX PQ/BT.2020 metadata suitable for
+     * HeifWriteHdrAvif().
+     *
+     * @param src       Source 8-bit SDR image (1, 3 or 4 channels).
+     * @param dst       [out] Packed PQ10 image.
+     * @param dstColor  [out] Optional color metadata.
+     * @return IMAGE_ERROR_OK on success, negative error code on failure.
+     */
+    int ImSdr2Hdr(const ImageBuffer& src, ImageBuffer& dst,
+                  ImageColorInfo* dstColor = nullptr);
+    int ImSdr2Hdr(const ImageBuffer& src, ImageBuffer& dst,
+                  ImageColorInfo* dstColor,
+                  const ImageHdr::Sdr2HdrOptions& options);
 };
 #endif
