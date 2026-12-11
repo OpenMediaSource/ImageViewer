@@ -204,10 +204,12 @@ ImGui::TextUnformatted(_T("Recompute"));
   `RenderPaneRow` 共享布局；原生格式（raw 像素 dump）在文件行内显示
   `W/H/Scope/Format` 控件，由 `pane.nativeFormat` 控制。`InitPaneFormatSettings`
   用“扩展名 + 内容探测”共同判定普通图片，避免 raw 文件被启发式误判后丢失控件。
-- 插件门控：`Image Accelerate` 的四项、`Batch > Batch Post-process`、`Batch > Batch
-  Watermark (Pro)`、图像窗口 `Operation > Deblur...` 都要求
-  `Plugins::GetImagePluginClient().Available()` 且 `HasOp(...)` 为真，否则菜单项置灰并
-  显示 `LastError()` 与查找路径。单图去噪（`denoise_job`）是 CPU 实现，不依赖插件。
+- 插件门控：`Image Accelerate` 的四项、`Batch > Batch Post-process`、图像窗口
+  `Operation > Deblur...` 都要求 `Plugins::GetImagePluginClient().Available()` 且
+  `HasOp(...)` 为真，否则菜单项置灰并显示 `LastError()` 与查找路径。`Batch > Batch
+  Watermark` 始终可用：插件可用时优先走 `IVP_OP_WATERMARK`，否则回退到
+  `ImageProcess::WatermarkImage` / `Image::ImWatermark` 的 CPU 实现。单图去噪
+  （`denoise_job`）同样是 CPU 实现，不依赖插件。
 - 单图 `Operation` 菜单：Format Trans / Denoise / Deblur... / Scale / Split Frames...。
   `Split Frames` 只接受原生多帧原始数据（宽高由窗口 W/H 控件给出），按字节区间复制；
   命名模板与重命名共用 `job_utils.cpp` 的 `ExpandRenameTemplate`（`{name}`、`{index}`）。
@@ -216,6 +218,9 @@ ImGui::TextUnformatted(_T("Recompute"));
 - HDR：`ImageViewLib/io/imagehdr.*` 同时提供“解码为原始 PQ/HLG/线性样本”和 CPU
   色调映射（`ImageHdr::ToneMapHdr2Sdr` / `ToneMapRadiance2Sdr`）；`ImRead` 默认返回
   已色调映射的 8 位显示数据，保持精度请走 `ReadFrame16`。
+- CPU 水印：`ImageProcess::WatermarkImage` 只处理 tight RGB24/RGBA 8-bit 缓冲；
+  `Image::ImWatermark` 负责 stride、原地处理和自动分配目标。字符仅支持可打印 ASCII
+  且小写按大写渲染，字体为内置点阵。
 
 ## 常见陷阱
 

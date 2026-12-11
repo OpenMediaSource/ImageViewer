@@ -47,7 +47,7 @@ ImageViewer 是一个基于 Dear ImGui + OpenGL 的桌面图像查看与处理�
 | 批量缩放（Batch Scale） | `Batch > Batch Scale` | 批量按 2x/4x 倍率缩放图像（可选 GPU 与后处理） |
 | 批量后处理（Batch Post-process） | `Batch > Batch Post-process` | 批量去噪 + 锐化（imagegl 插件） |
 | 批量重命名（Batch Rename） | `Batch > Batch Rename` | 按模板批量重命名 |
-| 批量水印（Batch Watermark） | `Batch > Batch Watermark (Pro)` | 批量叠加文字水印（imagegl 插件） |
+| 批量水印（Batch Watermark） | `Batch > Batch Watermark` | 批量叠加文字水印（优先 imagegl 插件，CPU 回退） |
 | 图像加速超分（Upscale to 4K） | `Image Accelerate > Upscale to 4K` | 使用 Anime4K 将单张图像放大到 4K |
 | 图像加速修复（Restore） | `Image Accelerate > Restore` | 使用 Anime4K Restore 对单张图像做同尺寸修复增强，输出新文件 |
 | 图像加速 HDR（SDR to HDR） | `Image Accelerate > SDR to HDR` | 将单张 SDR 图像转换为 10-bit HDR10（PQ10）AVIF |
@@ -59,8 +59,9 @@ ImageViewer 是一个基于 Dear ImGui + OpenGL 的桌面图像查看与处理�
 因此在批量和对比模式下主菜单始终可用。查看模式下若图像窗口被最大化，会覆盖整个工作区，
 此时主菜单可能被遮挡，按 `F11` 还原窗口后再操作主菜单。
 
-GPU 相关模式与批量后处理/水印依赖 imagegl 插件。绿色包不包含插件；插件缺失时菜单项置灰，
+GPU 相关模式与批量后处理依赖 imagegl 插件。绿色包不包含插件；插件缺失时这些菜单项置灰，
 `Image Accelerate` 菜单会显示查找路径与失败原因，`Plugin` 菜单可查看每个插件的加载状态、版本与算子能力。
+批量水印始终可用：插件可用时优先走 `IVP_OP_WATERMARK`，否则自动使用 CPU 实现。
 
 ### 1.2 支持的图像格式
 
@@ -141,7 +142,7 @@ MSVC 构建使用静态 CRT，目标机无需安装 VC++ Redistributable。
 | Batch | Batch Scale | 切换到批量缩放；CPU，可选 GPU（Anime4K）与后处理 |
 | Batch | Batch Post-process | 切换到批量后处理；需要 imagegl 插件 |
 | Batch | Batch Rename | 切换到批量重命名；使用 CPU，只改文件名 |
-| Batch | Batch Watermark (Pro) | 切换到批量水印；需要 imagegl 插件 |
+| Batch | Batch Watermark | 切换到批量水印；插件优先，CPU 回退 |
 | Image Accelerate | Upscale to 4K | 切换到超分模式（Anime4K 放大到 4K）；需要插件与 `IVP_OP_SCALE` |
 | Image Accelerate | Restore | 切换到修复模式（Anime4K Restore 同尺寸修复增强）；需要插件与 `IVP_OP_RESTORE` |
 | Image Accelerate | SDR to HDR | 切换到 HDR 转换模式（SDR → 10-bit HDR10 AVIF）；需要插件与 `IVP_OP_SDR2HDR` |
@@ -158,8 +159,9 @@ MSVC 构建使用静态 CRT，目标机无需安装 VC++ Redistributable。
 - 图像窗口内真正可用的全局快捷键是 `F11` 和 `Ctrl+F`（最大化/还原），详见第 10 节。
 - `Log to File` 只在 Debug 构建中出现；Release 构建没有该菜单项。
 - 性能统计开关与 trace 导出开关位于 `View > Perf Stats Window` 打开的窗口内。
-- 图像加速、批量后处理与批量水印依赖 imagegl 插件；插件缺失或算子不可用时相应菜单项置灰，
+- 图像加速与批量后处理依赖 imagegl 插件；插件缺失或算子不可用时相应菜单项置灰，
   `Image Accelerate` 菜单顶部会显示插件查找路径与失败原因，并在插件未就绪时提供 `Reload image plugin`。
+  批量水印不受此门控影响，插件不可用时自动使用 CPU 实现。
 - 绿色包不包含插件与许可证；插件文件放在 `<程序目录>/plugins/imagegl/`。
 
 ### 3.2 关于窗口
@@ -665,9 +667,9 @@ MD5 基于磁盘上的原始文件字节，因此可以直接判断两个文件�
 执行前结果表会把每项预览为 `Ready`、`Unchanged`、`Conflict`、`Invalid`；存在 `Invalid`
 时不能开始。确认页会提示 **This operation cannot be undone.**，取消后状态标记 `Cancelled`。
 
-### 7.7 批量水印（Batch Watermark，Pro）
+### 7.7 批量水印（Batch Watermark）
 
-入口：`Batch > Batch Watermark (Pro)`。整目录叠加同一段 ASCII 文字水印。
+入口：`Batch > Batch Watermark`。整目录叠加同一段 ASCII 文字水印。
 
 面板分区：
 
@@ -680,7 +682,10 @@ MD5 基于磁盘上的原始文件字节，因此可以直接判断两个文件�
 4. **Dir Operation**：`Scan Files`、`Start Watermark`、`Cancel`；
 5. **Watermark Result**：`Src`、`Dst`、`Result`、`Message` 与成功/失败计数。
 
-插件或 `IVP_OP_WATERMARK` 不可用时提示 `Watermark is not available`，按钮禁用。
+水印引擎优先使用 imagegl 插件的 `IVP_OP_WATERMARK`。插件不可用时自动回退 CPU：
+此时 `Font Pixel Height` 置灰，文字大小由 `Height Ratio` 决定，界面显示
+`CPU watermark fallback active.`。CPU 路径仅支持 RGB24/RGBA 8-bit 源图，其他格式会
+先转换为 RGBA 再写入目标格式。
 
 ---
 
@@ -1082,7 +1087,7 @@ Batch
 ├── Batch Scale              （CPU；可选 GPU Anime4K 与插件后处理）
 ├── Batch Post-process       （需 imagegl 插件）
 ├── Batch Rename             （CPU，仅改文件名）
-└── Batch Watermark (Pro)    （需 imagegl 插件）
+└── Batch Watermark          （插件优先，CPU 回退）
 
 Image Accelerate
 ├── Upscale to 4K            （需插件 IVP_OP_SCALE）

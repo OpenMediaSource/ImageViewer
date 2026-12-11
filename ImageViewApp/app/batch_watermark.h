@@ -14,7 +14,7 @@ namespace Application
         std::vector<int> supportedFormats;
         std::vector<int> writableFormats;
         char textBuf[129] = {};
-        bool watermarkAvailable = false;
+        bool pluginWatermarkAvailable = false;
         std::string availabilityMessage;
     };
 

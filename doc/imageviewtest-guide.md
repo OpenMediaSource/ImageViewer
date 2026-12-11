@@ -190,6 +190,7 @@ Remove-Item Env:IMAGE_YUV_COLOR_MATRIX
 | `testTransferFunc.cpp` | `Nv12TiledSwizzle`、`Nv21PixelOrder`、`YuvMatrix*` | NV12 tile 重排、NV21 通道顺序、RGBA/RGB24→YUV 编码、P010/YUY2、YUV 往返、奇数尺寸拒绝、三种色彩矩阵 |
 | `testImageMetadata.cpp` | `ImageMetadata` | JPEG/PNG/TIFF 的 EXIF 与 GPS 解析、缺失元数据、格式不支持 |
 | `testJobUtils.cpp` | `JobUtilsRename` | 输出路径生成、`_denoise`/`_x2` 等后缀、重命名模板 `{name}`/`{index}`、非法模板 |
+| `testWatermark.cpp` | `ImageWatermark` | RGB24/RGBA 水印、alpha 保持、原地/stride、大小写等价、平铺、旋转、非法输入与低层格式拒绝 |
 | `testHdr2SdrSource.cpp` | `Hdr2SdrSourceTest` | Radiance/PQ/HLG 源读取、位深与 stride、无效文件 |
 | `testHdr2SdrToneMap.cpp` | `Hdr2SdrToneMapTest` | BT.2390/Reinhard/None、目标亮度、曝光、峰值测量、色域转换 |
 | `testHeif10.cpp` | `Heif10Test`、`HeifInfoProbe`、`ImageBufferHbdTest` | 10/12-bit AVIF 读写、PNG 拒绝、`ImageBuffer` 位深与 stride |

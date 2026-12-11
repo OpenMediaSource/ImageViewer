@@ -22,7 +22,7 @@
 | `image/imageformat.h` | `Format` | `ImgFormat` 枚举、格式分类/尺寸/能力查询 |
 | `image/imagepixel.h` | `Pixel` | `PixValue`/`PixPos`、逐像素读写 |
 | `image/imagemetadata.h` | `Image` | `ImageMetadata`、`ExifData`、`GpsData` 数据模型 |
-| `process/imageprocess.h` | `ImageProcess` | 缩放、旋转、降噪及选项结构 |
+| `process/imageprocess.h` | `ImageProcess` | 缩放、旋转、降噪、水印及选项结构 |
 | `process/imagecommon.h` | `ImageProcess` | 缓冲区校验、采样、像素读写辅助 |
 | `process/imagefmttrans.h` | 全局 | RGB/YUV/RAW/BAYER 互转 |
 | `process/imagecstrans.h` | 全局 | `RGBToXYZConverter`（sRGB↔XYZ） |
@@ -498,6 +498,41 @@ struct Sdr2HdrOptions
 `MakeDefaultSdr2HdrOptions()` / `ValidateSdr2HdrOptions()` 提供默认值与校验；
 `ConvertSdr2Hdr()` 为对应的底层原始缓冲区接口。
 
+### 6.7 CPU 文字水印 `ImWatermark`
+
+```cpp
+int ImWatermark(const ImageBuffer& src, ImageBuffer& dst,
+                const ImageProcess::WatermarkOptions& options);
+int ImWatermark(ImageBuffer& image,
+                const ImageProcess::WatermarkOptions& options);
+```
+
+- 仅支持 **tight / 非 tight 均可的 8-bit RGB24/RGBA** 输入；`ImWatermark` 会在需要时
+  通过临时 tight 缓冲处理 stride、自动分配 `dst`，并支持原地重载。
+- `dst` 非空时尺寸与通道数必须与源一致，否则返回 `IMAGE_ERROR_INVALID_SIZE`。
+- 文字仅支持可打印 ASCII `0x20..0x7E`，小写按大写渲染；`text` 为空、包含非法字符、
+  `opacity` 不在 `(0,1]` 或旋转/平铺参数非法时返回 `IMAGE_ERROR_INVALID_SIZE`。
+- `height > 0` 时按图像高度比例决定文字高度；`height == 0` 时使用
+  `fontPixelHeight`。实际高度会被限制在 `8..4096`。CPU 路径固定使用内置点阵字体，
+  `fontPixelHeight` 只在 App 的插件模式中作为可选字号。
+- RGB24 直接混合三通道；RGBA 只混合 RGB，alpha 从源图原样复制。
+- 旋转正值为顺时针；`tile == true` 时按 `tileSpacing` 平铺。
+- 底层 `ImageProcess::WatermarkImage` 要求 `src` / `dst` 均为 tight 缓冲，
+  `src` 与 `dst` 格式一致；失败返回 `-1`。
+
+```cpp
+Image::ImageBuffer dst;
+ImageProcess::WatermarkOptions options;
+options.text = "CONFIDENTIAL";
+options.height = 0.12f;
+options.opacity = 0.4f;
+options.rotationDegrees = -30.0f;
+if (Image::ImWatermark(src, dst, options) != IMAGE_ERROR_OK)
+{
+    // 处理错误
+}
+```
+
 ## 7. 逐像素访问 `Pixel`
 
 ```cpp
@@ -543,13 +578,15 @@ struct RotateOptions  { float angleDegrees = 0.0f;
 struct DenoiseOptions { DenoiseAlgorithm algorithm = DenoiseAlgorithm::Average;
                         int kernelSize = 3;
                         BorderMode borderMode = BorderMode::Clamp; };
+struct WatermarkOptions { /* 字段与默认值见 §6.7 */ };
 
-int ScaleImage  (const ImageBufferView& src, ImageBufferView& dst, const ScaleOptions&);
-int RotateImage (const ImageBufferView& src, ImageBufferView& dst, const RotateOptions&);
-int DenoiseImage(const ImageBufferView& src, ImageBufferView& dst, const DenoiseOptions&);
+int ScaleImage    (const ImageBufferView& src, ImageBufferView& dst, const ScaleOptions&);
+int RotateImage   (const ImageBufferView& src, ImageBufferView& dst, const RotateOptions&);
+int DenoiseImage  (const ImageBufferView& src, ImageBufferView& dst, const DenoiseOptions&);
+int WatermarkImage(const ImageBufferView& src, ImageBufferView& dst, const WatermarkOptions&);
 ```
 
-约束：`src`/`dst` 非空、格式一致；缩放可改变尺寸，旋转/降噪要求尺寸一致（旋转 90/270 需交换宽高）；降噪核大小会被强制为不小于 3 的奇数。失败返回 -1。
+约束：`src`/`dst` 非空、格式一致；缩放可改变尺寸，旋转/降噪/水印要求尺寸一致（旋转 90/270 需交换宽高）；降噪核大小会被强制为不小于 3 的奇数。水印只接受 8-bit RGB24/RGBA 且要求 tight 缓冲；失败返回 -1。
 
 `imagecommon.h` 另外提供 `ValidateImage`、`ValidateSameFormat`、`ReadPixel`/`WritePixel`、`SampleNearest/Bilinear/Bicubic` 等辅助函数。
 

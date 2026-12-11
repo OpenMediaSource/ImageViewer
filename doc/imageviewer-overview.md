@@ -64,11 +64,11 @@ GPU 图像处理（Anime4K 超分/修复/去模糊、文字水印、SDR↔HDR �
 | 类别 | 模式 |
 |------|------|
 | 查看 | Viewer（多窗口）、Compare（字节 + PSNR/MSE/MD5） |
-| 批量（CPU） | 批量格式转换、批量缩放、批量重命名 |
-| 批量（插件） | 批量后处理、批量水印（Pro） |
+| 批量（CPU） | 批量格式转换、批量缩放、批量重命名、批量水印（CPU 回退） |
+| 批量（插件） | 批量后处理；批量水印在插件可用时优先走插件 |
 | 单图加速（插件） | Upscale to 4K、Restore、SDR to HDR、HDR to SDR |
 
-此外支持异步加载、缩放/平移、像素探针、EXIF 与文件信息面板、十六进制查看、中英文界面和性能统计。批量/水印/加速模式依赖进程外 imagegl 插件，插件缺失时对应菜单项置灰并给出查找路径与原因。
+此外支持异步加载、缩放/平移、像素探针、EXIF 与文件信息面板、十六进制查看、中英文界面和性能统计。批量后处理与单图加速依赖进程外 imagegl 插件；批量水印在插件缺失时自动使用 CPU 回退，其余插件功能缺失时对应菜单项置灰并给出查找路径与原因。
 
 各模式与菜单的详细操作见 [ImageViewer GUI 功能说明](imageviewer-app-manual.md)；按使用价值介绍的核心能力见 [ImageViewer 特色功能说明](imageviewer-features.md)。
 
@@ -125,7 +125,7 @@ ImageViewer/
 │   │   ├── batch_scale.*           # 批量缩放面板（可选 GPU 与后处理）
 │   │   ├── batch_post.*            # 批量后处理面板（插件）
 │   │   ├── batch_rename.*          # 批量重命名面板
-│   │   ├── batch_watermark.*       # 批量水印面板（Pro）
+│   │   ├── batch_watermark.*       # 批量水印面板（插件优先，CPU 回退）
 │   │   ├── rename_job.h / .cpp     # 重命名规划、预览与执行
 │   │   ├── split.h / split.cpp     # 帧拆分面板
 │   │   ├── split_job.h / .cpp      # 帧拆分作业
@@ -199,7 +199,9 @@ ImageViewer/
 │   │   ├── imagescale.h / .cpp     # 缩放
 │   │   ├── imagerotate.h / .cpp    # 旋转
 │   │   ├── imagedenoise.h / .cpp   # 去噪
-│   │   ├── imageprocess.h          # Scale/Rotate/Denoise 接口
+│   │   ├── imagewatermark.*        # CPU 文字水印
+│   │   ├── imagewatermarkfont.h    # 内置 ASCII 点阵字体
+│   │   ├── imageprocess.h          # Scale/Rotate/Denoise/Watermark 接口
 │   │   └── imagecommon.h / .cpp    # 缓冲区校验与采样辅助
 │   ├── utils/
 │   │   ├── imageeval.h / .cpp      # 直方图、PSNR

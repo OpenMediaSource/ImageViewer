@@ -846,4 +846,95 @@ namespace Image
         return ImSdr2Hdr(src, dst, dstColor,
                          ImageHdr::MakeDefaultSdr2HdrOptions());
     }
+
+    int ImWatermark(const ImageBuffer& src, ImageBuffer& dst,
+                    const ImageProcess::WatermarkOptions& options)
+    {
+        if (!src.data)
+            return IMAGE_ERROR_NULL_POINTER;
+        if (src.width <= 0 || src.height <= 0)
+            return IMAGE_ERROR_EMPTY_IMAGE;
+        if (!src.Valid())
+            return IMAGE_ERROR_INVALID_SIZE;
+        if (src.bitDepth != 8)
+            return IMAGE_ERROR_INVALID_FORMAT;
+        if (src.channels != 3 && src.channels != 4)
+            return IMAGE_ERROR_INVALID_FORMAT;
+
+        if (!dst.data)
+        {
+            dst = ImageBuffer::Alloc(src.width, src.height, src.channels);
+            if (!dst.Valid())
+                return IMAGE_ERROR_OUT_OF_MEMORY;
+        }
+        else if (!dst.Valid() ||
+                 dst.width != src.width || dst.height != src.height ||
+                 dst.channels != src.channels || dst.bitDepth != 8)
+        {
+            return IMAGE_ERROR_INVALID_SIZE;
+        }
+
+        const int format = (src.channels == 3)
+            ? IMAGE_FORMAT_RGB24 : IMAGE_FORMAT_RGBA;
+        const std::size_t srcRowBytes = src.RowBytes();
+        const std::size_t dstRowBytes = dst.RowBytes();
+        const bool srcTight = src.stride == 0 || src.stride == srcRowBytes;
+        const bool dstTight = dst.stride == 0 || dst.stride == dstRowBytes;
+
+        ImageBuffer tightSrc;
+        const ImageBuffer* srcBuffer = &src;
+        if (!srcTight)
+        {
+            tightSrc = ImageBuffer::Alloc(src.width, src.height,
+                src.channels);
+            if (!tightSrc.Valid())
+                return IMAGE_ERROR_OUT_OF_MEMORY;
+            for (int y = 0; y < src.height; ++y)
+            {
+                std::memcpy(tightSrc.Row(y), src.Row(y), srcRowBytes);
+            }
+            srcBuffer = &tightSrc;
+        }
+
+        ImageBuffer tightDst;
+        ImageBuffer* dstBuffer = &dst;
+        if (!dstTight)
+        {
+            tightDst = ImageBuffer::Alloc(dst.width, dst.height,
+                dst.channels);
+            if (!tightDst.Valid())
+                return IMAGE_ERROR_OUT_OF_MEMORY;
+            dstBuffer = &tightDst;
+        }
+
+        ImageProcess::ImageBufferView srcView;
+        srcView.data = srcBuffer->data;
+        srcView.width = srcBuffer->width;
+        srcView.height = srcBuffer->height;
+        srcView.format = format;
+
+        ImageProcess::ImageBufferView dstView;
+        dstView.data = dstBuffer->data;
+        dstView.width = dstBuffer->width;
+        dstView.height = dstBuffer->height;
+        dstView.format = format;
+
+        if (ImageProcess::WatermarkImage(srcView, dstView, options) != 0)
+            return IMAGE_ERROR_INVALID_SIZE;
+
+        if (!dstTight)
+        {
+            for (int y = 0; y < dst.height; ++y)
+            {
+                std::memcpy(dst.Row(y), tightDst.Row(y), dstRowBytes);
+            }
+        }
+        return IMAGE_ERROR_OK;
+    }
+
+    int ImWatermark(ImageBuffer& image,
+                    const ImageProcess::WatermarkOptions& options)
+    {
+        return ImWatermark(image, image, options);
+    }
 };

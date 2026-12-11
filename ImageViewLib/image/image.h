@@ -23,6 +23,11 @@ namespace ImageHdr
     struct Sdr2HdrOptions;
 }
 
+namespace ImageProcess
+{
+    struct WatermarkOptions;
+}
+
 namespace Image
 {
     using namespace Format;
@@ -862,5 +867,11 @@ namespace Image
     int ImSdr2Hdr(const ImageBuffer& src, ImageBuffer& dst,
                   ImageColorInfo* dstColor,
                   const ImageHdr::Sdr2HdrOptions& options);
+
+    int ImWatermark(const ImageBuffer& src, ImageBuffer& dst,
+                    const ImageProcess::WatermarkOptions& options);
+
+    int ImWatermark(ImageBuffer& image,
+                    const ImageProcess::WatermarkOptions& options);
 };
 #endif

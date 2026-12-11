@@ -8,11 +8,13 @@
 
 #include "imagedefines.h"
 #include "imageformat.h"
+#include "imageprocess.h"
 #include "log.h"
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstddef>
 #include <mutex>
 #include <utility>
 
@@ -253,17 +255,10 @@ namespace Application
         }
         progress.Reset(static_cast<int>(items.size()));
 
-        // The watermark itself runs in the plugin sandbox. Availability is the
-        // capability bit, not a license check: an unlicensed plugin still
-        // advertises WATERMARK and fails per invoke with the license reason,
-        // which is what the file rows below report.
         Plugins::ImagePluginClient& client = Plugins::GetImagePluginClient();
-        if (!client.Initialize() || !client.HasOp(IVP_OP_WATERMARK))
-        {
-            jobError = client.LastError().empty()
-                ? _T("Watermark is not available") : client.LastError();
-            return;
-        }
+        usePlugin = client.Initialize() && client.HasOp(IVP_OP_WATERMARK);
+        if (!usePlugin)
+            LOGI("batch watermark using CPU fallback");
 
         progress.running = true;
         progress.thread = std::thread(&BatchWatermarkJob::Run, this,
@@ -360,9 +355,15 @@ namespace Application
             Image::Mat dst;
             if (errorMessage.empty())
             {
-                // Arena-backed when possible: the sandbox writes the result
-                // straight into the memory the Mat hands to the encoder.
-                dst = AllocatePluginTarget(rgba.Cols(), rgba.Rows());
+                if (job->usePlugin)
+                {
+                    dst = AllocatePluginTarget(rgba.Cols(), rgba.Rows());
+                }
+                else
+                {
+                    dst = Image::Mat(rgba.Cols(), rgba.Rows(),
+                        Format::IMAGE_FORMAT_RGBA);
+                }
                 if (dst.Empty())
                 {
                     errorMessage = _T("Failed to allocate target image");
@@ -370,28 +371,77 @@ namespace Application
             }
             if (errorMessage.empty())
             {
-                Plugins::WatermarkParams params;
-                params.text = settings.text;
-                params.fontPixelHeight = settings.fontPixelHeight;
-                params.color[0] = settings.color[0];
-                params.color[1] = settings.color[1];
-                params.color[2] = settings.color[2];
-                params.opacity = settings.opacity;
-                params.centerX = settings.centerX;
-                params.centerY = settings.centerY;
-                params.height = settings.height;
-                params.rotationDegrees = settings.rotationDegrees;
-                params.tile = settings.tile != 0;
-                params.tileSpacing = settings.tileSpacing;
-                params.maxTextureMb = settings.maxTextureMb;
-
-                std::string pluginError;
-                if (!Plugins::GetImagePluginClient().Watermark(
-                        rgba.Data(), rgba.Cols(), rgba.Rows(), dst.Data(),
-                        params, pluginError))
+                if (job->usePlugin)
                 {
-                    errorMessage = pluginError.empty()
-                        ? _T("Watermark failed") : pluginError;
+                    Plugins::WatermarkParams params;
+                    params.text = settings.text;
+                    params.fontPixelHeight = settings.fontPixelHeight;
+                    params.color[0] = settings.color[0];
+                    params.color[1] = settings.color[1];
+                    params.color[2] = settings.color[2];
+                    params.opacity = settings.opacity;
+                    params.centerX = settings.centerX;
+                    params.centerY = settings.centerY;
+                    params.height = settings.height;
+                    params.rotationDegrees = settings.rotationDegrees;
+                    params.tile = settings.tile != 0;
+                    params.tileSpacing = settings.tileSpacing;
+                    params.maxTextureMb = settings.maxTextureMb;
+
+                    std::string pluginError;
+                    if (!Plugins::GetImagePluginClient().Watermark(
+                            rgba.Data(), rgba.Cols(), rgba.Rows(), dst.Data(),
+                            params, pluginError))
+                    {
+                        errorMessage = pluginError.empty()
+                            ? _T("Watermark failed") : pluginError;
+                    }
+                }
+                else
+                {
+                    const std::size_t srcRowBytes =
+                        static_cast<std::size_t>(rgba.Cols()) *
+                        static_cast<std::size_t>(rgba.Channels());
+                    const std::size_t srcBytes =
+                        static_cast<std::size_t>(rgba.Step()) *
+                        static_cast<std::size_t>(rgba.Rows() - 1) +
+                        srcRowBytes;
+                    const std::size_t dstRowBytes =
+                        static_cast<std::size_t>(dst.Cols()) *
+                        static_cast<std::size_t>(dst.Channels());
+                    const std::size_t dstBytes =
+                        static_cast<std::size_t>(dst.Step()) *
+                        static_cast<std::size_t>(dst.Rows() - 1) +
+                        dstRowBytes;
+
+                    Image::ImageBuffer srcView = Image::ImageBuffer::Wrap(
+                        rgba.Data(), srcBytes, rgba.Cols(), rgba.Rows(),
+                        rgba.Channels(), static_cast<std::size_t>(rgba.Step()),
+                        {}, rgba.Depth() == Image::CV_8U ? 8 : 16);
+                    Image::ImageBuffer dstView = Image::ImageBuffer::Wrap(
+                        dst.Data(), dstBytes, dst.Cols(), dst.Rows(),
+                        dst.Channels(), static_cast<std::size_t>(dst.Step()),
+                        {}, dst.Depth() == Image::CV_8U ? 8 : 16);
+
+                    ImageProcess::WatermarkOptions options;
+                    options.text = settings.text;
+                    options.fontPixelHeight = settings.fontPixelHeight;
+                    options.color[0] = settings.color[0];
+                    options.color[1] = settings.color[1];
+                    options.color[2] = settings.color[2];
+                    options.opacity = settings.opacity;
+                    options.centerX = settings.centerX;
+                    options.centerY = settings.centerY;
+                    options.height = settings.height;
+                    options.rotationDegrees = settings.rotationDegrees;
+                    options.tile = settings.tile != 0;
+                    options.tileSpacing = settings.tileSpacing;
+
+                    if (Image::ImWatermark(srcView, dstView, options) !=
+                        IMAGE_ERROR_OK)
+                    {
+                        errorMessage = _T("Watermark failed");
+                    }
                 }
             }
             if (errorMessage.empty() &&

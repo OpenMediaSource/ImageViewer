@@ -82,11 +82,11 @@
 | 类别 | 模式 |
 |------|------|
 | 查看 | Viewer（多窗口）、Compare（字节 + PSNR/MSE/MD5） |
-| 批量（CPU） | 批量格式转换、批量缩放、批量重命名 |
-| 批量（插件） | 批量后处理、批量水印（Pro） |
+| 批量（CPU） | 批量格式转换、批量缩放、批量重命名、批量水印（CPU 回退） |
+| 批量（插件） | 批量后处理；批量水印在 imagegl 插件可用时优先走插件 |
 | 单图加速（插件） | Upscale to 4K、Restore、SDR to HDR、HDR to SDR |
 
-此外支持异步加载、缩放/平移、像素探针、EXIF 与文件信息面板、十六进制查看、中英文界面和性能统计。批量/水印/加速模式依赖进程外 imagegl 插件，插件缺失时对应菜单项置灰并给出查找路径与原因。
+此外支持异步加载、缩放/平移、像素探针、EXIF 与文件信息面板、十六进制查看、中英文界面和性能统计。批量后处理与单图加速依赖进程外 imagegl 插件；批量水印在插件缺失时自动使用 CPU 回退，其余插件功能缺失时对应菜单项置灰并给出查找路径与原因。
 
 项目整体介绍见 [ImageViewer 项目说明](doc/imageviewer-overview.md)。插件的分层架构、C ABI、线协议与共享内存传输见 [插件方案设计](doc/imageviewer-plugin-design.md)。
 
@@ -104,7 +104,7 @@ CPU 静态库，封装图像 I/O（含 Radiance HDR、SVG 栅格化与 10/12-bit
 
 ### ImageViewTest — 单元测试
 
-基于 Google Test 框架的单元测试项目，覆盖 `Mat`、格式转换、编解码、HDR 色调映射、EXIF 元数据、批量作业路径规划与性能统计。GPU 专用套件（Anime4K、GL HDR→SDR、SDR→HDR）随 GPU 模块迁至 imagegl-plugin，CPU 构建不再编译。
+基于 Google Test 框架的单元测试项目，覆盖 `Mat`、格式转换、编解码、HDR 色调映射、CPU 水印、EXIF 元数据、批量作业路径规划与性能统计。GPU 专用套件（Anime4K、GL HDR→SDR、SDR→HDR）随 GPU 模块迁至 imagegl-plugin，CPU 构建不再编译。
 
 构建、运行、过滤与覆盖范围见 [ImageViewTest 单元测试说明](doc/imageviewtest-guide.md)。
 
@@ -119,7 +119,7 @@ GPU 相关功能不包含在本仓库的二进制中，由独立仓库发布：
 - 查找顺序：`<exe>/plugins/imagegl/` → `<exe>/plugins/` → `<exe>/`，以及在 `<exe>/` 下一层子目录中的同名布局；`Image Accelerate` 与 `Plugin` 菜单会显示实际查找结果和失败原因。
 - 本地开发可用 `-DIMAGEVIEWER_PLUGIN_DLL=...` 与 `-DIMAGEVIEWER_PLUGIN_LICENSE=...` 在构建后暂存插件，仅用于自测；绿色包**不包含**插件与许可证，打包脚本会移除并校验。
 
-插件是否可用决定 `Image Accelerate`、`Batch > Batch Post-process`、`Batch > Batch Watermark (Pro)` 以及图像窗口 `Operation > Deblur...` 是否可点。
+插件是否可用决定 `Image Accelerate`、`Batch > Batch Post-process` 以及图像窗口 `Operation > Deblur...` 是否可点；`Batch > Batch Watermark` 始终可用，插件不可用时自动回退 CPU。
 
 ---
 

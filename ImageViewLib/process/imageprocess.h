@@ -1,6 +1,8 @@
 #ifndef IMAGEPROCESS_H
 #define IMAGEPROCESS_H
 
+#include <string>
+
 namespace ImageProcess
 {
     struct ImageBufferView
@@ -52,6 +54,20 @@ namespace ImageProcess
         BorderMode borderMode = BorderMode::Clamp;
     };
 
+    struct WatermarkOptions
+    {
+        std::string text = "WATERMARK";
+        int fontPixelHeight = 64;
+        float color[3] = { 1.0f, 1.0f, 1.0f };
+        float opacity = 0.35f;
+        float centerX = 0.5f;
+        float centerY = 0.5f;
+        float height = 0.15f;
+        float rotationDegrees = -30.0f;
+        bool tile = false;
+        float tileSpacing = 0.25f;
+    };
+
     int ScaleImage(const ImageBufferView& src,
                    ImageBufferView& dst,
                    const ScaleOptions& options);
@@ -63,6 +79,10 @@ namespace ImageProcess
     int DenoiseImage(const ImageBufferView& src,
                      ImageBufferView& dst,
                      const DenoiseOptions& options);
+
+    int WatermarkImage(const ImageBufferView& src,
+                       ImageBufferView& dst,
+                       const WatermarkOptions& options);
 }
 
 #endif // IMAGEPROCESS_H

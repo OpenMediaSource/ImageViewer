@@ -54,13 +54,10 @@ namespace Application
             sizeof(batchCtx->textBuf) - 1);
 
         Plugins::ImagePluginClient& client = Plugins::GetImagePluginClient();
-        batchCtx->watermarkAvailable =
+        batchCtx->pluginWatermarkAvailable =
             client.Initialize() && client.HasOp(IVP_OP_WATERMARK);
-        if (!batchCtx->watermarkAvailable)
-        {
-            batchCtx->availabilityMessage = client.LastError().empty()
-                ? _T("Watermark is not available") : client.LastError();
-        }
+        if (!batchCtx->pluginWatermarkAvailable)
+            batchCtx->availabilityMessage = _T("CPU watermark fallback active.");
         return batchCtx;
     }
 
@@ -155,12 +152,23 @@ namespace Application
         ImGui::SameLine();
         HelpMarker(_T("Printable ASCII only; lowercase renders as uppercase."));
 
+        const bool pluginAvailable = batchCtx->pluginWatermarkAvailable;
         ImGui::TextUnformatted(_T("Font Pixel Height"));
         ImGui::SameLine();
         ImGui::PushItemWidth(180);
+        if (!pluginAvailable)
+            ImGui::BeginDisabled();
         ImGui::SliderInt("##batchWatermarkFontHeight",
             &settings.fontPixelHeight, 8, 512);
+        if (!pluginAvailable)
+            ImGui::EndDisabled();
         ImGui::PopItemWidth();
+        if (!pluginAvailable)
+        {
+            ImGui::SameLine();
+            ImGui::TextDisabled(
+                "%s", _T("CPU mode uses Height Ratio for text size."));
+        }
 
         ImGui::SameLine();
         ImGui::TextUnformatted(_T("Color"));
@@ -304,8 +312,7 @@ namespace Application
         std::string validationError;
         const bool settingsValid =
             ValidateWatermarkSettings(settings, validationError);
-        const bool canStart = settingsValid && batchCtx->watermarkAvailable &&
-            job.CanStart();
+        const bool canStart = settingsValid && job.CanStart();
         if (running || !canStart)
             ImGui::BeginDisabled();
         ImGui::SameLine();
@@ -324,9 +331,9 @@ namespace Application
             }
         }
 
-        if (!batchCtx->watermarkAvailable)
+        if (!batchCtx->pluginWatermarkAvailable)
         {
-            ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.35f, 1.0f),
+            ImGui::TextColored(ImVec4(0.85f, 0.85f, 0.35f, 1.0f),
                 "%s", batchCtx->availabilityMessage.c_str());
         }
         else if (!settingsValid)

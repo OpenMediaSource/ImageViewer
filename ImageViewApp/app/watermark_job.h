@@ -39,6 +39,7 @@ namespace Application
         std::string scanSignature;
         std::string scanMessage;
         std::string jobError;
+        bool usePlugin = false;
 
         std::string BuildScanSignature() const;
         bool CanStart() const;

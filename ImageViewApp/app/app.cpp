@@ -1138,11 +1138,8 @@ namespace Application
                     TrySetMode(appCtx, MODE_BATCH_POST);
                 if (ImGui::MenuItem(_T("Batch Rename"), "", &isRename))
                     TrySetMode(appCtx, MODE_BATCH_RENAME);
-                const bool watermarkReady =
-                    Plugins::GetImagePluginClient().Available() &&
-                    Plugins::GetImagePluginClient().HasOp(IVP_OP_WATERMARK);
-                if (ImGui::MenuItem(_T("Batch Watermark (Pro)"), "",
-                        &isWatermark, watermarkReady))
+                if (ImGui::MenuItem(_T("Batch Watermark"), "",
+                        &isWatermark))
                     TrySetMode(appCtx, MODE_BATCH_WATERMARK);
                 ImGui::EndMenu();
             }
@@ -4611,7 +4608,7 @@ namespace Application
         }
         else if (appContext.currentMode == MODE_BATCH_WATERMARK)
         {
-            // ---- Batch Watermark Mode (plugin WATERMARK op) ----
+            // ---- Batch Watermark Mode (plugin or CPU fallback) ----
             if (!appContext.batchWatermarkContext)
             {
                 const std::string lastDir =

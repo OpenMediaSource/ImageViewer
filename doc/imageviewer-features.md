@@ -244,7 +244,7 @@ ImageViewer 不止是一个“打开看图”的工具。它把图像查看、�
 - **批量缩放**：`Batch > Batch Scale`，按 `2x` / `4x` / `1/2x` / `1/4x` 缩放，可选 `Nearest`、`Bilinear`、`Bicubic` 插值；
 - **批量后处理**：`Batch > Batch Post-process`，在插件内一次完成双边去噪（`Mean` / `Median` / `Mode`）与锐化/去模糊（`Deblur - Original` / `Deblur - DoG`），输出 `_post`；
 - **批量重命名**：`Batch > Batch Rename`，按模板重排文件名，支持预览、冲突策略和逐个结果；
-- **批量水印**：`Batch > Batch Watermark (Pro)`，在整目录图片上叠加可配置的 ASCII 文字水印。
+- **批量水印**：`Batch > Batch Watermark`，在整目录图片上叠加可配置的 ASCII 文字水印；插件可用时优先走插件，否则自动回退 CPU。
 
 各模式的共同点：
 
@@ -259,7 +259,7 @@ ImageViewer 不止是一个“打开看图”的工具。它把图像查看、�
 - **批量缩放**输出加 `_scaled` 后缀；勾选 `Use GPU (Anime4K)` 后走插件，勾选 `Post-process` 后可在缩放后追加一次去噪 + 锐化；未安装插件时这两个选项会给出说明或不可用。
 - **批量后处理**输出加 `_post` 后缀；没有 CPU 路径，插件缺失时面板会说明原因且无法开始；至少需要选择去噪或锐化其中一级。
 - **批量重命名**默认模板 `{name}_{index}`，可设起始序号与序号位宽；`File Filter` 可选 `Images` 或 `All Files`；冲突策略为 `Skip Conflicts`（跳过）或 `Auto Number`（自动加编号）；执行前有确认页并提示不可撤销；`Unchanged`、`Conflict`、`Invalid` 会在执行前预览出来。
-- **批量水印**可设置文字、字号、颜色、透明度、高度比例、中心位置、旋转、平铺与间距；文字仅支持可打印 ASCII，小写按大写渲染；输出加 `_watermarked` 后缀，输出格式可跟随源文件或另选。
+- **批量水印**可设置文字、字号、颜色、透明度、高度比例、中心位置、旋转、平铺与间距；文字仅支持可打印 ASCII，小写按大写渲染；插件可用时优先走 GPU 插件，否则自动回退 CPU（此时字号由高度比例决定）；输出加 `_watermarked` 后缀，输出格式可跟随源文件或另选。
 
 ---
 
@@ -375,7 +375,7 @@ ImageViewer 不止是一个“打开看图”的工具。它把图像查看、�
 
 1. **打开图片**：启动 `ImageViewApp`，把一张图片或一个目录拖进主窗口（也可以 `File > Open`）。
 2. **看清楚**：滚轮缩放、按住左键拖动平移、双击复位；按住 `Shift` 点左键看像素值；`View > HexPanel` 看十六进制。
-3. **处理好**：在图像窗口 `Operation` 菜单做格式转换/去噪/去模糊/缩放/帧拆分；要整批处理时用 `Batch` 菜单；`Image Accelerate` 与批量后处理/水印需要单独安装 imagegl 插件，未安装时菜单会说明缺失原因。
+3. **处理好**：在图像窗口 `Operation` 菜单做格式转换/去噪/去模糊/缩放/帧拆分；要整批处理时用 `Batch` 菜单；`Image Accelerate` 与批量后处理需要单独安装 imagegl 插件，未安装时菜单会说明缺失原因；批量水印在插件缺失时自动使用 CPU 实现。
 
 ---
 

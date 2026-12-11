@@ -450,11 +450,12 @@ No image formats available.=没有可用的图片格式。
 Failed to rename file.=重命名文件失败。
 
 # ---- Batch Watermark ----
-Batch Watermark (Pro)=批量加水印（专业版）
+Batch Watermark=批量加水印
 Batch Image Watermark=批量图片加水印
 Watermark Settings=水印设置
 Watermark Text=水印文字
 Font Pixel Height=字号（像素）
+CPU mode uses Height Ratio for text size.=CPU 模式使用高度比例决定文字大小。
 Color=颜色
 Opacity=透明度
 Center X=中心 X
@@ -470,7 +471,7 @@ Browse##batchWatermarkInput=浏览
 Browse##batchWatermarkOutput=浏览
 Scans all supported image files in this directory=扫描此目录中所有受支持的图片文件
 Printable ASCII only; lowercase renders as uppercase.=仅支持可打印 ASCII；小写字母按大写渲染。
-Watermark is not available=水印功能不可用
+CPU watermark fallback active.=CPU 水印回退已启用。
 Watermark text is empty.=水印文字为空。
 Watermark text must be at most 128 characters.=水印文字最多 128 个字符。
 Watermark text must be printable ASCII.=水印文字必须是可打印 ASCII。
