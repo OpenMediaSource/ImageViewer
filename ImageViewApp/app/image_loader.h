@@ -11,6 +11,7 @@
 #include "denoise_job.h"                      // per-image denoise worker
 #include "deblur_job.h"                       // per-image deblur worker (plugin-only)
 #include "scale_job.h"                        // per-image scale worker
+#include "rotate_job.h"                       // per-image rotate worker
 #include "split_job.h"                        // native multi-frame split worker
 #include "imgui_impl_opengl3_loader.h"        // GLuint
 #include "image.h"                            // Image::Mat
@@ -140,6 +141,7 @@ namespace Application
         bool denoiseOpen;
         bool deblurOpen = false;
         bool scaleOpen;
+        bool rotateOpen = false;
         bool splitOpen = false;
         //window initial position (cascaded to avoid overlap)
         ImVec2 initialPos;
@@ -157,6 +159,7 @@ namespace Application
         int fmtTransScope = FORMAT_SCOPE_NORMAL;
         int denoiseScope = FORMAT_SCOPE_NORMAL;
         int scaleScope = FORMAT_SCOPE_NORMAL;
+        int rotateScope = FORMAT_SCOPE_NORMAL;
         //window output ui middle option
         int curOutIdx = 0;
         int lastOutIdx = 0;
@@ -202,6 +205,17 @@ namespace Application
         // Anime4K controls for 2x/4x upscales.
         std::string scalePreset = "hq-a";
         bool scaleUseGpu = true;
+
+        // Per-image rotate settings and worker (Operation > Rotate). 90/180/
+        // 270 are exact pixel remaps that swap the output dimensions; custom
+        // angles rotate inside the source-size canvas (CPU only).
+        RotateJob rotate;
+        RotateResult rotateResult;
+        int rotateAngleIndex = 0;   // 0/1/2 = 90/180/270, 3 = custom angle
+        float rotateCustomAngle = 45.0f;
+        int rotateInterpolation = ROTATE_INTERP_NEAREST;
+        int rotateFormat = 0;       // 0 = same as source
+        std::string rotateOutDir;
 
         // Per-image native multi-frame split (Operation > Split Frames).
         // Uses the image's current width/height/format; only files with more
