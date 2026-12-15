@@ -34,6 +34,17 @@ RUN apt-get update \
       libxml2-dev libssl-dev zlib1g-dev liblzma-dev libbz2-dev \
  && rm -rf /var/lib/apt/lists/*
 
+# osxcross' llvm flavor requires an unversioned ld64.lld on PATH, while Ubuntu
+# ships it as /usr/lib/llvm-*/bin/ld64.lld plus a versioned /usr/bin/ld64.lld-<n>.
+RUN set -eux; \
+    for d in /usr/lib/llvm-*/bin; do \
+        [ -x "$d/ld64.lld" ] || continue; \
+        for tool in lld ld64.lld ld.lld lld-link wasm-ld; do \
+            if [ -x "$d/$tool" ]; then ln -sf "$d/$tool" "/usr/local/bin/$tool"; fi; \
+        done; \
+    done; \
+    command -v ld64.lld
+
 ARG OSXCROSS_REPO=https://github.com/tpoechtrager/osxcross.git
 ARG OSXCROSS_REF=b33c43447090a204d16faa54b0cbeccd063b8c5c
 # Fetch only the pinned commit; the GitHub connection is flaky enough that a
@@ -88,12 +99,29 @@ FROM ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 
 # Toolchain needed to configure, build and package the project. nasm is used by
-# libaom's x86_64 assembly; git supplies IMAGEVIEWER_GIT_COMMIT.
+# libaom's x86_64 assembly; git supplies IMAGEVIEWER_GIT_COMMIT. clang/lld are
+# the host compilers that the osxcross wrappers drive at build time, so they
+# have to exist in this stage as well, not only in the osxcross stage.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       bash ca-certificates cmake ninja-build nasm pkg-config git curl \
       file zip unzip xz-utils \
+      clang lld llvm \
  && rm -rf /var/lib/apt/lists/*
+
+# See the note above the matching block in the osxcross stage: expose the
+# unversioned ld64.lld / llvm-* binutils that osxcross' llvm flavor expects on
+# PATH (the wrappers shell out to llvm-ar, llvm-ranlib, llvm-strip, ...).
+RUN set -eux; \
+    for d in /usr/lib/llvm-*/bin; do \
+        [ -x "$d/ld64.lld" ] || continue; \
+        for tool in lld ld64.lld ld.lld lld-link wasm-ld \
+                    llvm-ar llvm-ranlib llvm-nm llvm-strip llvm-objcopy \
+                    llvm-objdump llvm-readobj llvm-install-name-tool llvm-lipo; do \
+            if [ -x "$d/$tool" ]; then ln -sf "$d/$tool" "/usr/local/bin/$tool"; fi; \
+        done; \
+    done; \
+    command -v ld64.lld; command -v llvm-ar; command -v llvm-strip
 
 # rcodesign (apple-codesign) provides ad-hoc code signing on non-Apple hosts,
 # which arm64 macOS requires even for locally built binaries.
