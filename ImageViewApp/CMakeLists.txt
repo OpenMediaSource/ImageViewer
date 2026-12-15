@@ -308,6 +308,17 @@ elseif(APPLE)
     set(MACOS_PACKAGE_NAME
         "ImageViewer-${ImageViewer_VERSION}-macos-${MACOS_ARCH_NAME}-portable")
 
+    # Cross builds (osxcross on Linux) sign with rcodesign instead of Apple's
+    # codesign; pass the override through to the packaging script when present.
+    set(MACOS_CODESIGN_ARGS "")
+    if(CODESIGN_EXECUTABLE)
+        list(APPEND MACOS_CODESIGN_ARGS
+            "-DCODESIGN_EXECUTABLE=${CODESIGN_EXECUTABLE}")
+    endif()
+    if(CODESIGN_ARGS)
+        list(APPEND MACOS_CODESIGN_ARGS "-DCODESIGN_ARGS=${CODESIGN_ARGS}")
+    endif()
+
     # ivplugin-host is already inside Contents/MacOS (staged above); only the
     # CLI tools are added to the archive root.
     add_custom_target(package_ImageViewApp_portable
@@ -317,6 +328,10 @@ elseif(APPLE)
             -DOUTPUT_ROOT=${CMAKE_BINARY_DIR}/dist
             -DPACKAGE_NAME=${MACOS_PACKAGE_NAME}
             -DPACKAGE_FORMAT=zip
+            # macOS links system dylibs/frameworks; nothing to harvest, and the
+            # host objdump of a cross build cannot read Mach-O imports.
+            -DRESOLVE_RUNTIME_DEPS=OFF
+            ${MACOS_CODESIGN_ARGS}
             -DUTILS_EXES="$<TARGET_FILE:formattrans>|$<TARGET_FILE:scale>|$<TARGET_FILE:rotate>|$<TARGET_FILE:imgproc>"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/../cmake/package.cmake
         DEPENDS ${TARGET} formattrans scale rotate imgproc ivplugin-host

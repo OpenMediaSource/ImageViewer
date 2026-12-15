@@ -79,6 +79,12 @@ __pycache__/
 *.py[cod]
 
 # ---------------------------------------------------------------------------
+# macOS SDK for the osxcross Docker build. Apple SDKs are not redistributable;
+# docker/build_macos.sh expects one archive here at build time.
+# ---------------------------------------------------------------------------
+docker/sdk/
+
+# ---------------------------------------------------------------------------
 # OS metadata
 # ---------------------------------------------------------------------------
 Thumbs.db

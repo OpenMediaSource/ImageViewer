@@ -1,0 +1,116 @@
+# Cross-compile ImageViewer macOS packages on a Linux host (Docker Desktop on
+# Windows/macOS, or any Linux machine) with osxcross.
+#
+# The macOS SDK is proprietary and cannot be redistributed, so it is NOT part
+# of this image. Put one MacOSX*.sdk.tar.{xz,bz2,gz} archive into docker/sdk/
+# before building; docker/build_macos.sh downloads or copies it and verifies
+# its checksum. See docker/README.md for where to get an SDK.
+#
+#   docker build -f docker/Dockerfile.macos -t imageviewer-macos-builder:latest docker
+#
+# Image contents:
+#   /opt/osxcross              osxcross (pinned commit) + macOS SDK
+#   /usr/local/bin/rcodesign   ad-hoc code signing without Apple tooling
+#
+# Build arguments (all pinned by default; override for mirrors/offline builds):
+#   OSXCROSS_REPO / OSXCROSS_REF   osxcross git source
+#   MACOS_SDK_SHA256               sha256 of the single SDK archive
+#   BUILD_FLAVOR                   osxcross flavor (llvm|stable|latest). The
+#                                  default llvm flavor uses ld64.lld and needs
+#                                  no cctools/libtapi git clones; stable builds
+#                                  cctools/ld64 from source instead.
+#   RCODESIGN_URL / RCODESIGN_SHA256
+#   JOBS                           parallel jobs for the osxcross build
+
+FROM ubuntu:24.04 AS osxcross
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Dependencies from osxcross docs/building/dependencies.md (llvm/stable).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      bash clang lld llvm cmake python3 git make patch sed tar gzip xz-utils \
+      bzip2 cpio ca-certificates \
+      libxml2-dev libssl-dev zlib1g-dev liblzma-dev libbz2-dev \
+ && rm -rf /var/lib/apt/lists/*
+
+ARG OSXCROSS_REPO=https://github.com/tpoechtrager/osxcross.git
+ARG OSXCROSS_REF=b33c43447090a204d16faa54b0cbeccd063b8c5c
+# Fetch only the pinned commit; the GitHub connection is flaky enough that a
+# plain clone regularly dies mid-pack, so retry with HTTP/1.1 and resume.
+RUN set -eux; \
+    git init /osxcross; \
+    git -C /osxcross remote add origin "${OSXCROSS_REPO}"; \
+    for i in 1 2 3 4 5 6 7 8; do \
+        if git -C /osxcross -c http.version=HTTP/1.1 \
+                -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 \
+                fetch --depth 1 origin "${OSXCROSS_REF}"; then \
+            break; \
+        fi; \
+        rm -f /osxcross/.git/shallow.lock /osxcross/.git/index.lock; \
+        sleep 5; \
+    done; \
+    git -C /osxcross checkout --detach FETCH_HEAD
+
+# The SDK archive is supplied through the build context (docker/sdk/).
+COPY sdk/ /osxcross/tarballs/
+
+ARG MACOS_SDK_SHA256=c15cf0f3f17d714d1aa5a642da8e118db53d79429eb015771ba816aa7c6c1cbd
+RUN set -eux; \
+    cd /osxcross/tarballs; \
+    sdk="$(ls MacOSX*.sdk.tar.*)"; \
+    count="$(printf '%s\n' "$sdk" | wc -l)"; \
+    if [ "$count" -ne 1 ]; then \
+        echo "expected exactly one MacOSX*.sdk.tar.* in docker/sdk/, found $count" >&2; \
+        exit 1; \
+    fi; \
+    echo "${MACOS_SDK_SHA256}  ${sdk}" | sha256sum -c -
+
+ARG BUILD_FLAVOR=llvm
+ARG JOBS=4
+# build.sh may clone cctools/libtapi from GitHub (stable flavor); HTTP/2 is
+# unreliable on some networks, so force HTTP/1.1 and stall detection.
+RUN git config --global http.version HTTP/1.1 \
+ && git config --global http.lowSpeedLimit 1000 \
+ && git config --global http.lowSpeedTime 30
+RUN UNATTENDED=1 \
+    BUILD_FLAVOR="${BUILD_FLAVOR}" \
+    JOBS="${JOBS}" \
+    TARGET_DIR=/opt/osxcross/target \
+    ENABLE_ARCHS="arm64 x86_64" \
+    ENABLE_REPLACEMENT_LIPO=0 \
+    DEFAULT_DEPLOYMENT_TARGET=11.0 \
+    /osxcross/build.sh \
+ && rm -rf /osxcross/cctools* /osxcross/ld64* /osxcross/tarballs
+
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Toolchain needed to configure, build and package the project. nasm is used by
+# libaom's x86_64 assembly; git supplies IMAGEVIEWER_GIT_COMMIT.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      bash ca-certificates cmake ninja-build nasm pkg-config git curl \
+      file zip unzip xz-utils \
+ && rm -rf /var/lib/apt/lists/*
+
+# rcodesign (apple-codesign) provides ad-hoc code signing on non-Apple hosts,
+# which arm64 macOS requires even for locally built binaries.
+ARG RCODESIGN_URL=https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz
+ARG RCODESIGN_SHA256=dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002
+RUN set -eux; \
+    curl -fsSL --http1.1 --retry 5 --retry-all-errors --retry-delay 3 \
+        "${RCODESIGN_URL}" -o /tmp/rcodesign.tar.gz; \
+    echo "${RCODESIGN_SHA256}  /tmp/rcodesign.tar.gz" | sha256sum -c -; \
+    mkdir -p /opt/rcodesign; \
+    tar -xzf /tmp/rcodesign.tar.gz -C /opt/rcodesign --strip-components=1; \
+    install -m 0755 /opt/rcodesign/rcodesign /usr/local/bin/rcodesign; \
+    rm -rf /tmp/rcodesign.tar.gz /opt/rcodesign; \
+    rcodesign --version
+
+COPY --from=osxcross /opt/osxcross /opt/osxcross
+ENV OSXCROSS_ROOT=/opt/osxcross
+ENV PATH="/opt/osxcross/target/bin:${PATH}"
+
+WORKDIR /src
