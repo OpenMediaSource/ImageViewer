@@ -89,7 +89,10 @@ target_include_directories(imageplugin_runtime PRIVATE ${ImageViewLibDir}/utils)
 include_directories(${IVPLUGIN_CLIENT_DIR}/include)
 
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/plugins/ivplugin-host
-    ${CMAKE_CURRENT_BINARY_DIR}/ivplugin-host)
+    # Distinct from the executable's output path below: on Unix-like hosts the
+    # binary is named "ivplugin-host" with no suffix, so using that name for the
+    # subdirectory's binary dir makes the linker open a directory.
+    ${CMAKE_CURRENT_BINARY_DIR}/ivplugin-host-build)
 # ivplugin-host: the sandbox the client spawns by file name from the app
 # directory, and ivplugin-bench (EXCLUDE_FROM_ALL, diagnostic only). Both target
 # names come from the host repository unchanged.

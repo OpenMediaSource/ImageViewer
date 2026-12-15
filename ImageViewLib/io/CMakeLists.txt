@@ -121,6 +121,14 @@ if(WITH_LIBWEBP)
             BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG>
             INSTALL_COMMAND ${CMAKE_COMMAND} --install . --config $<CONFIG> --prefix ${WEBP_INSTALL_DIR}/$<CONFIG>
             BUILD_ALWAYS OFF
+            # Ninja validates the whole link graph up front. Without these
+            # byproducts the consumer link edge fails with
+            # "missing and no known rule to make it" (Linux/Windows use
+            # Makefiles or VS, which tolerate missing producers).
+            BUILD_BYPRODUCTS
+                ${WEBP_INSTALL_DIR}/$<CONFIG>/lib/libwebp${CMAKE_STATIC_LIBRARY_SUFFIX}
+                ${WEBP_INSTALL_DIR}/$<CONFIG>/lib/libsharpyuv${CMAKE_STATIC_LIBRARY_SUFFIX}
+                ${WEBP_INSTALL_DIR}/$<CONFIG>/lib/libwebpdemux${CMAKE_STATIC_LIBRARY_SUFFIX}
         )
         set_property(TARGET webp_build PROPERTY FOLDER "third-party")
 
@@ -270,6 +278,9 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
                     BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG> --target de265
                     INSTALL_COMMAND ${CMAKE_COMMAND} --install . --config $<CONFIG> --prefix ${DE265_INSTALL_DIR}/$<CONFIG>
                     BUILD_ALWAYS OFF
+                    # See webp_build: Ninja needs the produced archive declared.
+                    BUILD_BYPRODUCTS
+                        ${DE265_INSTALL_DIR}/$<CONFIG>/lib/libde265${CMAKE_STATIC_LIBRARY_SUFFIX}
                 )
                 set_property(TARGET de265_build PROPERTY FOLDER "third-party")
                 # libde265 forces library PREFIX "lib" on WIN32, so the
@@ -340,6 +351,12 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
                     message(WARNING "aom: no perl found — the aom build requires one (Git for Windows bundles it)")
                 endif()
 
+                if(MSVC)
+                    set(AOM_ARCHIVE_NAME aom${CMAKE_STATIC_LIBRARY_SUFFIX})
+                else()
+                    set(AOM_ARCHIVE_NAME libaom${CMAKE_STATIC_LIBRARY_SUFFIX})
+                endif()
+
                 ExternalProject_Add(aom_build
                     SOURCE_DIR ${AOM_SOURCE_DIR}
                     BINARY_DIR ${AOM_BUILD_DIR}
@@ -349,13 +366,11 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
                     BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG> --target aom aom_pc
                     INSTALL_COMMAND ${CMAKE_COMMAND} --install . --config $<CONFIG> --prefix ${AOM_INSTALL_DIR}/$<CONFIG>
                     BUILD_ALWAYS OFF
+                    # See webp_build: Ninja needs the produced archive declared.
+                    BUILD_BYPRODUCTS
+                        ${AOM_INSTALL_DIR}/$<CONFIG>/lib/${AOM_ARCHIVE_NAME}
                 )
                 set_property(TARGET aom_build PROPERTY FOLDER "third-party")
-                if(MSVC)
-                    set(AOM_ARCHIVE_NAME aom${CMAKE_STATIC_LIBRARY_SUFFIX})
-                else()
-                    set(AOM_ARCHIVE_NAME libaom${CMAKE_STATIC_LIBRARY_SUFFIX})
-                endif()
                 list(APPEND HEIF_CODEC_DEPENDS aom_build)
             else()
                 message(STATUS "libheif: aom submodule missing — AVIF decode unavailable (git submodule update --init ImageViewLib/io/aom)")
@@ -397,6 +412,8 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
                 string(APPEND LIBHEIF_CXX_FLAGS " ${DE265_STATIC_DEF}")
             endif()
 
+            set(LIBHEIF_ARCHIVE_NAME ${CMAKE_STATIC_LIBRARY_PREFIX}heif${CMAKE_STATIC_LIBRARY_SUFFIX})
+
             ExternalProject_Add(heif_build
                 SOURCE_DIR ${LIBHEIF_SOURCE_DIR}
                 BINARY_DIR ${LIBHEIF_BUILD_DIR}
@@ -419,6 +436,9 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
                 BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG> --target heif
                 INSTALL_COMMAND ${CMAKE_COMMAND} --install . --config $<CONFIG> --prefix ${LIBHEIF_INSTALL_DIR}/$<CONFIG>
                 BUILD_ALWAYS OFF
+                # See webp_build: Ninja needs the produced archive declared.
+                BUILD_BYPRODUCTS
+                    ${LIBHEIF_INSTALL_DIR}/$<CONFIG>/lib/${LIBHEIF_ARCHIVE_NAME}
             )
             set_property(TARGET heif_build PROPERTY FOLDER "third-party")
 
@@ -429,7 +449,6 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
             # never mix Debug/Release CRT variants. The artifact only exists
             # after heif_build runs — the path is recorded now and the
             # ordering is enforced via the heif -> heif_build dependency.
-            set(LIBHEIF_ARCHIVE_NAME ${CMAKE_STATIC_LIBRARY_PREFIX}heif${CMAKE_STATIC_LIBRARY_SUFFIX})
 
             add_library(heif_static STATIC IMPORTED GLOBAL)
             foreach(_cfg Debug Release RelWithDebInfo MinSizeRel)
