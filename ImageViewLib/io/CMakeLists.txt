@@ -57,9 +57,9 @@ if(MSVC)
 endif()
 
 # macOS: ExternalProject children do not inherit the parent's SDK selection, so
-# a Universal (or cross-SDK) parent would link host-only archives. Forward the
-# architecture, deployment target and sysroot so the third-party static libs
-# are built for the same Mach-O target as the main binary.
+# a cross-SDK parent would link host-only archives. Forward the architecture,
+# deployment target and sysroot so the third-party static libs are built for the
+# same Mach-O target as the main binary.
 set(EP_APPLE_ARGS "")
 if(APPLE)
     if(CMAKE_OSX_ARCHITECTURES)

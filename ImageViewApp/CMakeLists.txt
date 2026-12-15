@@ -286,6 +286,42 @@ elseif(APPLE)
             $<TARGET_FILE:ivplugin-host>
             "$<TARGET_BUNDLE_CONTENT_DIR:${TARGET}>/MacOS/ivplugin-host"
         COMMENT "Staging macOS bundle resources")
+
+    # macOS package: the .app bundle plus the CLI tools at the archive root.
+    # Only single-architecture builds are supported (arm64 or x86_64).
+    if(CMAKE_OSX_ARCHITECTURES)
+        list(LENGTH CMAKE_OSX_ARCHITECTURES MACOS_ARCH_COUNT)
+        if(MACOS_ARCH_COUNT GREATER 1)
+            message(FATAL_ERROR
+                "macOS builds are single-architecture: build arm64 and x86_64 "
+                "separately instead of CMAKE_OSX_ARCHITECTURES=${CMAKE_OSX_ARCHITECTURES}")
+        endif()
+        set(MACOS_ARCH_LIST "${CMAKE_OSX_ARCHITECTURES}")
+    else()
+        set(MACOS_ARCH_LIST "${CMAKE_SYSTEM_PROCESSOR}")
+    endif()
+    if(MACOS_ARCH_LIST MATCHES "^(arm64|aarch64)$")
+        set(MACOS_ARCH_NAME "arm64")
+    else()
+        set(MACOS_ARCH_NAME "x64")
+    endif()
+    set(MACOS_PACKAGE_NAME
+        "ImageViewer-${ImageViewer_VERSION}-macos-${MACOS_ARCH_NAME}-portable")
+
+    # ivplugin-host is already inside Contents/MacOS (staged above); only the
+    # CLI tools are added to the archive root.
+    add_custom_target(package_ImageViewApp_portable
+        COMMAND ${CMAKE_COMMAND}
+            -DAPP_EXE=$<TARGET_FILE:${TARGET}>
+            -DAPP_BUNDLE=$<TARGET_BUNDLE_DIR:${TARGET}>
+            -DOUTPUT_ROOT=${CMAKE_BINARY_DIR}/dist
+            -DPACKAGE_NAME=${MACOS_PACKAGE_NAME}
+            -DPACKAGE_FORMAT=zip
+            -DUTILS_EXES="$<TARGET_FILE:formattrans>|$<TARGET_FILE:scale>|$<TARGET_FILE:rotate>|$<TARGET_FILE:imgproc>"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/../cmake/package.cmake
+        DEPENDS ${TARGET} formattrans scale rotate imgproc ivplugin-host
+        COMMENT "Package ImageViewer macOS .app bundle"
+    )
 elseif(UNIX)
     find_package(OpenGL REQUIRED)
     target_link_libraries(${TARGET} PRIVATE ImageView glfw OpenGL::GL $<TARGET_OBJECTS:imgui>)

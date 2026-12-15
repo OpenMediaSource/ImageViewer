@@ -4,7 +4,7 @@
 [![C++ Standard](https://img.shields.io/badge/C%2B%2B-17-blue.svg)](https://en.cppreference.com/w/cpp/17)
 [![Build System](https://img.shields.io/badge/build-CMake-green.svg)](https://cmake.org/)
 
-**ImageViewer 是一个跨平台（Windows / Linux）的开源图像查看与处理工具集**：一套软件里同时有 GUI 图像查看器、批量处理工具、命令行工具和一个可复用的 C++ 图像处理核心库。它既能当日常看图工具用，也面向图像质量评测、格式研究和 HDR 内容处理这类"看图工具不管、专业软件又太重"的场景。
+**ImageViewer 是一个跨平台（Windows / Linux / macOS）的开源图像查看与处理工具集**：一套软件里同时有 GUI 图像查看器、批量处理工具、命令行工具和一个可复用的 C++ 图像处理核心库。它既能当日常看图工具用，也面向图像质量评测、格式研究和 HDR 内容处理这类"看图工具不管、专业软件又太重"的场景。
 
 一句话概括：**看得多（40+ 文件格式 + 原始像素格式）、比得准（PSNR/MD5/字节级对比）、走得远（CPU 全自研核心库 + 可选 GPU 插件加速），并且完全离线、开箱即用。**
 
@@ -35,7 +35,7 @@
 - **🌗 HDR 全链路** — 解码 10/12-bit PQ/HLG HEIF/AVIF 保留精度，CPU 核心库内置 HDR→SDR 色调映射（打开 HDR 图片即得可显示结果）；SDR→HDR 与 HDR→SDR 单图加速由可选插件提供。
 - **⚡ 可选的 GPU 加速** — Anime4K 超分（Upscale to 4K）、Restore 修复、去模糊、批量水印由独立插件提供；插件运行在**沙箱子进程**中，崩溃不影响主程序，不装插件时全部功能照常可用、菜单自动置灰。
 - **🧰 批量 + 命令行** — 批量格式转换、批量缩放、批量重命名开箱即用；另有 `formattrans` / `scale` / `rotate` / `imgproc` 四个命令行工具，方便脚本化与流水线集成。
-- **📦 绿色便携、无运行库依赖** — MSVC 静态 CRT 编译，绿色包不需要安装 VC++ Redistributable，解压即用；支持 Linux x64 与 ARM64 交叉编译。
+- **📦 绿色便携、无运行库依赖** — MSVC 静态 CRT 编译，绿色包不需要安装 VC++ Redistributable，解压即用；支持 Linux x64 / ARM64 与 macOS arm64 / x64。
 - **🔒 完全离线** — 不联网、不收集任何数据、无广告无升级弹窗，行为可审计（MIT 开源）。
 - **🧱 可复用的核心库** — `ImageViewLib` 提供 类 OpenCV API 的 `Mat`、统一格式枚举与能力查询、零拷贝 `ImageBuffer`、EXIF 元数据与性能统计，可以直接嵌入你自己的 C++ 项目。
 
@@ -46,7 +46,7 @@
 | 维度 | ImageViewer | 常见开源看图器<br>(ImageGlass / nomacs 等) | 常见免费看图器<br>(IrfanView / Honeyview 等) |
 |------|-------------|--------------------------------------------|----------------------------------------------|
 | 许可 | MIT，完整 C++ 源码可复用 | 开源 | 多为闭源，免费但不可复用源码 |
-| 平台 | Windows + Linux（x64 / ARM64 交叉编译） | 多为 Windows 为主 | 以 Windows 为主 |
+| 平台 | Windows / Linux / macOS（x64 / ARM64） | 多为 Windows 为主 | 以 Windows 为主 |
 | 原始像素格式（YUV/RAW/BAYER dump） | ✅ 内置，含 NV12 Tiled | ❌ 罕见支持 | ⚠️ 少数需插件且选项有限 |
 | 图像质量对比（PSNR / MD5 / 字节级） | ✅ 内置 Compare 模式 | ❌ | ❌ |
 | HDR（PQ/HLG 解码 + SDR↔HDR 转换） | ✅ 解码与 HDR→SDR 内置；SDR→HDR 走插件 | ⚠️ 通常仅显示 | ⚠️ 通常仅显示 |
@@ -191,7 +191,7 @@ GPU 相关功能不包含在本仓库的二进制中，由独立仓库发布：
 
 ## 编译指南
 
-基于 CMake 构建，支持 Windows（MSVC / MinGW）、Linux（x64）与 Linux aarch64 交叉编译。常用目标：
+基于 CMake 构建，支持 Windows（MSVC / MinGW）、Linux（x64 与 aarch64 交叉编译）与 macOS（AppleClang，arm64 / x64，单架构构建）。常用目标：
 
 | 目标 | 产物 |
 |------|------|
@@ -209,9 +209,9 @@ cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target ImageViewApp ivplugin-host --parallel 8
 ```
 
-Windows MSVC 构建使用静态 CRT，绿色包不依赖 `VCRUNTIME140.dll`、`MSVCP140.dll` 或 VC++ Redistributable。构建目标列表、工具链要求、各平台命令、可选功能、测试与打包见 [编译指南](doc/build-guide.md)。Linux 包也可在 WSL 2 中构建，步骤见 [WSL 构建 Linux 版本](doc/build-guide.md#wsl-构建-linux-版本)。
+Windows MSVC 构建使用静态 CRT，绿色包不依赖 `VCRUNTIME140.dll`、`MSVCP140.dll` 或 VC++ Redistributable；macOS 构建产出 `ImageViewer.app` bundle（资源与沙箱宿主在包内）。构建目标列表、工具链要求、各平台命令、可选功能、测试与打包见 [编译指南](doc/build-guide.md)。Linux 包也可在 WSL 2 中构建，步骤见 [WSL 构建 Linux 版本](doc/build-guide.md#wsl-构建-linux-版本)。
 
-CI 与发布：`.github/workflows/ci.yml` 在 push/PR 上执行 Windows MSVC x64 与 Linux GCC x64 的 configure/build/ctest；`.github/workflows/release.yml` 在推送 `vX.Y.Z` 标签时校验标签与 `app/version.h` 一致，并打包绿色包。
+CI 与发布：`.github/workflows/ci.yml` 在 push/PR 上执行 Windows MSVC x64、Linux GCC x64 与 macOS AppleClang arm64 的 configure/build/ctest；`.github/workflows/release.yml` 在推送 `vX.Y.Z` 标签时校验标签与 `app/version.h` 一致，并打包三平台绿色包。
 
 ---
 

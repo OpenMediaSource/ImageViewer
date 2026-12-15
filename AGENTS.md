@@ -39,8 +39,10 @@ ImageViewLib/
                         log.*（LOGI/LOGE）、perfstat.*、imagetrace.*
 ImageViewApp/
   app/                  app.*、各模式 .cpp、batch_*/split/superres/restore/hdr* 面板、
-                        job_*.cpp、image_loader.*、image_gl.*、i18n.*
+                        job_*.cpp、image_loader.*、image_gl.*、i18n.*、platform_paths.*
+                        （可执行文件/资源/配置目录解析）
   res/i18n_zh_CN.lang   中文翻译（key=value）
+  res/macos/Info.plist.in  macOS bundle 信息模板
   imgui/                Dear ImGui 子模块
   uitools/              ImGui 控件：文件对话框、可缩放图像、内存编辑器、像素探针、
                         Toast、spinner、文本编辑器
@@ -92,7 +94,24 @@ cmake --build build --target ImageViewApp --parallel 8
 
 未指定 `CMAKE_BUILD_TYPE` 时默认 `Release`（避免第三方库 `$<CONFIG>` 路径为空）。
 多配置生成器必须用 `--config Debug|Release` 明确配置。不同生成器/架构使用独立
-构建目录，例如 `build`、`build-x64`、`build-arm64`、`build-linux`。
+构建目录，例如 `build`、`build-x64`、`build-arm64`、`build-linux`、`build-macos`。
+
+### macOS（AppleClang，本机或 CI `macos-14`）
+
+```bash
+xcode-select --install                       # AppleClang / codesign / SDK
+cmake -S . -B build-macos -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build-macos --target ImageViewApp --parallel 8
+```
+
+产物是 bundle：`build-macos/ImageViewApp/ImageViewer.app`（可执行文件在
+`Contents/MacOS/ImageViewer`），用 `open` 启动；构建期会把 `res/*.lang` 与
+`ivplugin-host` 暂存进 bundle。默认 `CMAKE_OSX_DEPLOYMENT_TARGET=11.0`。只支持单架构
+（默认按宿主架构；Intel/x64 用 `-DCMAKE_OSX_ARCHITECTURES=x86_64`），同时指定
+`arm64;x86_64` 会被 CMake `FATAL_ERROR` 拒绝。`uitools/ImGuiFD` 是禁改
+第三方，其 `_stat` 问题由 `ImageViewApp/CMakeLists.txt` 里的源文件级 `-D_stat=stat`
+解决；`.lang` 与配置路径分别由 `platform_paths.cpp` 的 `ResourceDir` /
+`ConfigDir`（`~/Library/Application Support/ImageViewer`）解析。
 
 ### 构建要点（改代码前必读）
 
@@ -147,8 +166,8 @@ cd ImageViewTest/UnitTest/src
 - 短 commit 由 CMake 注入为 `IMAGEVIEWER_GIT_COMMIT`，用于“关于”窗口区分构建。
 - 发版：改 `version.h` → 提交 → 在该提交打 `vX.Y.Z` tag。`.github/workflows/release.yml`
   会先校验 tag 与 `version.h` 一致再打包；`.github/workflows/ci.yml` 是 push/PR 门禁
-  （Windows MSVC x64 + Linux GCC x64，configure/build/ctest）。两个流水线都依赖子模块，
-  修改 `.gitmodules` 或新增子模块时要同步考虑 CI。
+  （Windows MSVC x64 + Linux GCC x64 + macOS AppleClang arm64，configure/build/ctest）。
+  两个流水线都依赖子模块，修改 `.gitmodules` 或新增子模块时要同步考虑 CI。
 
 ## 代码约定
 
@@ -237,6 +256,8 @@ ImGui::TextUnformatted(_T("Recompute"));
   目标产出 `imagegl-plugin-<arch>-<version>.zip`）。不要给
   `cmake/package.cmake` 加回 `PLUGIN_DIR` 复制逻辑（脚本会 scrub 并 `FATAL_ERROR` 兜底）；
   `IMAGEVIEWER_PLUGIN_DLL` / `IMAGEVIEWER_PLUGIN_LICENSE` 只用于构建目录内本地自测。
+  macOS 包同样 scrub `ImageViewer.app/Contents/MacOS/plugins` 与 `*.lic`，并用 ad-hoc
+  `codesign` 签名 bundle 与 CLI 工具（无 Developer ID，不做公证）。
 
 ## 提交与协作
 

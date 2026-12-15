@@ -2,6 +2,10 @@ if(NOT DEFINED APP_EXE)
     message(FATAL_ERROR "APP_EXE is required")
 endif()
 
+# APP_BUNDLE (macOS only): path to the .app directory. When set, the bundle is
+# copied intact (it already carries Resources and the sandbox host) and the
+# flat-file APP_EXE/RESOURCE_DIR copying is skipped.
+
 if(NOT DEFINED OUTPUT_ROOT)
     message(FATAL_ERROR "OUTPUT_ROOT is required")
 endif()
@@ -19,6 +23,12 @@ if(NOT DEFINED PACKAGE_NAME)
     endif()
     if(WIN32)
         set(PACKAGE_NAME "ImageViewer-${APP_VERSION}-win64-portable")
+    elseif(APPLE)
+        if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$")
+            set(PACKAGE_NAME "ImageViewer-${APP_VERSION}-macos-arm64-portable")
+        else()
+            set(PACKAGE_NAME "ImageViewer-${APP_VERSION}-macos-x64-portable")
+        endif()
     elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|ARM64)$")
         set(PACKAGE_NAME "ImageViewer-${APP_VERSION}-linux-arm64-portable")
     else()
@@ -26,12 +36,12 @@ if(NOT DEFINED PACKAGE_NAME)
     endif()
 endif()
 
-if(NOT DEFINED RESOURCE_DIR)
+if(NOT DEFINED RESOURCE_DIR AND NOT DEFINED APP_BUNDLE)
     message(STATUS "RESOURCE_DIR not set, skipping resource files")
 endif()
 
 if(NOT DEFINED PACKAGE_FORMAT)
-    if(WIN32)
+    if(WIN32 OR APPLE)
         set(PACKAGE_FORMAT "zip")
     else()
         set(PACKAGE_FORMAT "gnutar")
@@ -49,38 +59,57 @@ else()
 endif()
 
 set(PACKAGE_DIR "${OUTPUT_ROOT}/ImageViewer")
+if(DEFINED APP_BUNDLE)
+    get_filename_component(PACKAGE_BUNDLE_NAME "${APP_BUNDLE}" NAME)
+endif()
 
 file(REMOVE_RECURSE "${PACKAGE_DIR}")
 file(MAKE_DIRECTORY "${PACKAGE_DIR}")
-file(COPY "${APP_EXE}" DESTINATION "${PACKAGE_DIR}")
 
-file(GET_RUNTIME_DEPENDENCIES
-    EXECUTABLES "${APP_EXE}"
-    RESOLVED_DEPENDENCIES_VAR RESOLVED_RUNTIME_FILES
-    UNRESOLVED_DEPENDENCIES_VAR UNRESOLVED_RUNTIME_FILES
-    POST_EXCLUDE_REGEXES
-        ".*[Ww]indows[/\\\\].*"
-        ".*[Ss]ystem32[/\\\\].*"
-        "api-ms-.*"
-        "ext-ms-.*"
-        "^/lib/.*"
-        "^/lib64/.*"
-        "^/usr/lib/.*"
-        "^/usr/lib64/.*"
-)
+if(DEFINED APP_BUNDLE)
+    # macOS: ship the .app bundle intact. Its Contents/Resources already holds
+    # the .lang files and Contents/MacOS the sandbox host (staged by the build),
+    # so no flat-file copying or dylib harvesting is needed — the app links only
+    # static archives plus system frameworks.
+    if(NOT EXISTS "${APP_BUNDLE}")
+        message(FATAL_ERROR "APP_BUNDLE does not exist: ${APP_BUNDLE}")
+    endif()
+    file(COPY "${APP_BUNDLE}" DESTINATION "${PACKAGE_DIR}")
+    set(PACKAGED_APP_BUNDLE
+        "${PACKAGE_DIR}/${PACKAGE_BUNDLE_NAME}")
+else()
+    file(COPY "${APP_EXE}" DESTINATION "${PACKAGE_DIR}")
 
-set(PACKAGED_RUNTIME_FILES ${RESOLVED_RUNTIME_FILES})
+    file(GET_RUNTIME_DEPENDENCIES
+        EXECUTABLES "${APP_EXE}"
+        RESOLVED_DEPENDENCIES_VAR RESOLVED_RUNTIME_FILES
+        UNRESOLVED_DEPENDENCIES_VAR UNRESOLVED_RUNTIME_FILES
+        POST_EXCLUDE_REGEXES
+            ".*[Ww]indows[/\\\\].*"
+            ".*[Ss]ystem32[/\\\\].*"
+            "api-ms-.*"
+            "ext-ms-.*"
+            "^/lib/.*"
+            "^/lib64/.*"
+            "^/usr/lib/.*"
+            "^/usr/lib64/.*"
+            "^/System/Library/.*"
+    )
 
-foreach(RUNTIME_FILE ${RESOLVED_RUNTIME_FILES})
-    file(COPY "${RUNTIME_FILE}" DESTINATION "${PACKAGE_DIR}")
-endforeach()
+    set(PACKAGED_RUNTIME_FILES ${RESOLVED_RUNTIME_FILES})
 
-if(UNRESOLVED_RUNTIME_FILES)
-    message(WARNING "Unresolved runtime dependencies: ${UNRESOLVED_RUNTIME_FILES}")
+    foreach(RUNTIME_FILE ${RESOLVED_RUNTIME_FILES})
+        file(COPY "${RUNTIME_FILE}" DESTINATION "${PACKAGE_DIR}")
+    endforeach()
+
+    if(UNRESOLVED_RUNTIME_FILES)
+        message(WARNING "Unresolved runtime dependencies: ${UNRESOLVED_RUNTIME_FILES}")
+    endif()
 endif()
 
 # ---- Copy resource files (language files, etc.) ----
-if(DEFINED RESOURCE_DIR AND EXISTS "${RESOURCE_DIR}")
+# Bundled builds carry them in Contents/Resources already.
+if(NOT DEFINED APP_BUNDLE AND DEFINED RESOURCE_DIR AND EXISTS "${RESOURCE_DIR}")
     file(GLOB LANG_FILES "${RESOURCE_DIR}/*.lang")
     foreach(LANG_FILE ${LANG_FILES})
         file(COPY "${LANG_FILE}" DESTINATION "${PACKAGE_DIR}")
@@ -102,11 +131,19 @@ file(GLOB STRAY_LICENSE_FILES
     "${PACKAGE_DIR}/*.lic"
     "${PACKAGE_DIR}/*/*.lic"
     "${PACKAGE_DIR}/*/*/*.lic")
+if(DEFINED PACKAGED_APP_BUNDLE)
+    # A locally staged plugin lands in Contents/MacOS/plugins/imagegl.
+    file(REMOVE_RECURSE "${PACKAGED_APP_BUNDLE}/Contents/MacOS/plugins")
+    file(GLOB_RECURSE BUNDLED_LICENSE_FILES
+        "${PACKAGED_APP_BUNDLE}/Contents/MacOS/*.lic")
+    list(APPEND STRAY_LICENSE_FILES ${BUNDLED_LICENSE_FILES})
+endif()
 if(STRAY_LICENSE_FILES)
     file(REMOVE ${STRAY_LICENSE_FILES})
 endif()
 
 # ---- Copy additional utility executables ----
+set(PACKAGED_UTIL_FILES "")
 if(DEFINED UTILS_EXES)
     # Convert pipe-separated list to CMake list
     string(REPLACE "|" ";" UTILS_EXES "${UTILS_EXES}")
@@ -114,6 +151,7 @@ if(DEFINED UTILS_EXES)
         if(EXISTS "${UTIL_EXE}")
             file(COPY "${UTIL_EXE}" DESTINATION "${PACKAGE_DIR}")
             get_filename_component(UTIL_NAME "${UTIL_EXE}" NAME)
+            list(APPEND PACKAGED_UTIL_FILES "${PACKAGE_DIR}/${UTIL_NAME}")
             message(STATUS "Packaged utility: ${UTIL_NAME}")
 
             # Resolve runtime dependencies for each utility
@@ -130,6 +168,7 @@ if(DEFINED UTILS_EXES)
                     "^/lib64/.*"
                     "^/usr/lib/.*"
                     "^/usr/lib64/.*"
+                    "^/System/Library/.*"
             )
             foreach(RUNTIME_FILE ${UTIL_RESOLVED})
                 file(COPY "${RUNTIME_FILE}" DESTINATION "${PACKAGE_DIR}")
@@ -181,6 +220,46 @@ if(PACKAGED_LICENSE_FILES)
     message(FATAL_ERROR
         "Portable package contains plugin license files: ${PACKAGED_LICENSE_FILES}. "
         "Licenses ship with the plugin release, not with ImageViewer.")
+endif()
+if(DEFINED PACKAGED_APP_BUNDLE)
+    if(EXISTS "${PACKAGED_APP_BUNDLE}/Contents/MacOS/plugins")
+        message(FATAL_ERROR
+            "macOS package contains a plugins/ directory: "
+            "${PACKAGED_APP_BUNDLE}/Contents/MacOS/plugins. "
+            "Plugins are released by the plugin repo and must not be bundled here.")
+    endif()
+    file(GLOB_RECURSE BUNDLED_LICENSE_FILES
+        "${PACKAGED_APP_BUNDLE}/Contents/MacOS/*.lic")
+    if(BUNDLED_LICENSE_FILES)
+        message(FATAL_ERROR
+            "macOS package contains plugin license files: ${BUNDLED_LICENSE_FILES}. "
+            "Licenses ship with the plugin release, not with ImageViewer.")
+    endif()
+endif()
+
+# ---- macOS: ad-hoc code signature ----
+# No Developer ID is available, so notarization is impossible; an ad-hoc
+# signature still keeps Gatekeeper at the standard "unidentified developer"
+# prompt instead of a hard failure. Sign after all files are in place, and sign
+# the CLI tools too so each Mach-O is individually valid.
+if(DEFINED PACKAGED_APP_BUNDLE)
+    find_program(CODESIGN_EXECUTABLE codesign)
+    if(NOT CODESIGN_EXECUTABLE)
+        message(FATAL_ERROR
+            "codesign not found; install the Xcode command line tools")
+    endif()
+    foreach(SIGN_PATH ${PACKAGED_APP_BUNDLE} ${PACKAGED_UTIL_FILES})
+        execute_process(
+            COMMAND "${CODESIGN_EXECUTABLE}" --force --deep --sign - "${SIGN_PATH}"
+            RESULT_VARIABLE CODESIGN_RESULT
+            OUTPUT_QUIET
+            ERROR_VARIABLE CODESIGN_ERROR)
+        if(NOT CODESIGN_RESULT EQUAL 0)
+            message(FATAL_ERROR
+                "codesign failed for ${SIGN_PATH}: ${CODESIGN_ERROR}")
+        endif()
+        message(STATUS "Ad-hoc signed: ${SIGN_PATH}")
+    endforeach()
 endif()
 
 file(REMOVE "${PACKAGE_FILE}")

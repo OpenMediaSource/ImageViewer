@@ -14,6 +14,7 @@
 - [构建系统概览](#构建系统概览)
 - [Windows 编译](#windows-编译)
 - [Linux 编译](#linux-编译)
+- [macOS 编译](#macos-编译)
 - [WSL 构建 Linux 版本](#wsl-构建-linux-版本)
 - [可选功能](#可选功能)
 - [单元测试](#单元测试)
@@ -118,6 +119,7 @@ build/ImageViewTest/UnitTest/ImageViewTest
 | Git | 需要拉取子模块 |
 | Windows | Visual Studio 2022（含“使用 C++ 的桌面开发”），或 MinGW-w64 GCC ≥ 8；MSVC 构建使用静态 CRT，无需安装 VC++ Redistributable |
 | Linux | GCC ≥ 10 或 Clang ≥ 12；X11 与 OpenGL 开发库 |
+| macOS | Xcode Command Line Tools（AppleClang）；OpenGL 框架随系统提供；建议 macOS 11+（arm64 的部署目标下限） |
 | 可选工具 | NASM/YASM 与 Perl，用于 aom 的 x86_64 SIMD 构建；缺失时退化为 generic |
 
 说明：
@@ -296,6 +298,68 @@ cmake --build build-linux-arm64 --parallel "$(nproc)"
 
 ---
 
+## macOS 编译
+
+### 安装依赖
+
+```bash
+xcode-select --install    # AppleClang、codesign 与 SDK
+```
+
+CMake 3.16+ 与 Ninja 可通过 Homebrew 安装（`brew install cmake ninja`）。OpenGL 头文件与框架随系统 SDK 提供，GLFW 走 Cocoa 后端，不需要 X11 依赖。
+
+### 本机构建
+
+```bash
+cmake -S . -B build-macos -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build-macos --parallel
+```
+
+产物是标准 `.app` bundle（可执行文件名 `ImageViewer`）：
+
+```text
+build-macos/ImageViewApp/ImageViewer.app/Contents/MacOS/ImageViewer
+build-macos/ImageViewApp/ivplugin-host     # 构建目录内的沙箱，构建后会暂存进 bundle
+```
+
+运行：
+
+```bash
+open build-macos/ImageViewApp/ImageViewer.app
+# 或在终端直接运行以查看日志：
+build-macos/ImageViewApp/ImageViewer.app/Contents/MacOS/ImageViewer
+```
+
+要点：
+
+- 构建期会把 `res/*.lang` 与 `ivplugin-host` 暂存进 bundle：语言文件进 `Contents/Resources`，沙箱进 `Contents/MacOS`，因此从 Finder 启动也能正确加载。
+- 配置（`appConfig.txt`、`imgui.ini`）写入 `~/Library/Application Support/ImageViewer/`，不再依赖进程工作目录（Finder 启动时 CWD 为 `/`）。
+- 默认部署目标为 `CMAKE_OSX_DEPLOYMENT_TARGET=11.0`，可在命令行覆盖。
+- 第三方库（libwebp / libheif / aom 等）以静态库构建，架构、部署目标与 sysroot 通过 `EP_APPLE_ARGS` 透传给它们的 ExternalProject 子构建。
+
+### 架构（单架构构建）
+
+macOS 只支持单架构：arm64 与 x86_64 分别构建，不支持 Universal。Intel 机器或需要 x64 包时：
+
+```bash
+cmake -S . -B build-macos-x64 -G Ninja -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_OSX_ARCHITECTURES=x86_64
+cmake --build build-macos-x64 --parallel
+```
+
+在 Apple Silicon 上构建通用（arm64+x86_64）会直接被 CMake 拒绝。
+
+### 单元测试
+
+```bash
+cmake --build build-macos --target ImageViewTest --parallel
+ctest --test-dir build-macos --output-on-failure
+```
+
+CI 的 macOS runner 没有可用 GL 上下文；GPU 相关测试已随 imagegl-plugin 迁出本仓库。
+
+---
+
 ## WSL 构建 Linux 版本
 
 WSL 2 直接使用 Ubuntu 工具链构建 Linux 包，适合本地调试和快速迭代；Windows 11 的 WSLg 可直接运行 GUI。
@@ -431,10 +495,10 @@ IMAGEVIEW_RUN_GPU_TESTS=1 ctest --test-dir build -C Debug --output-on-failure
 
 `package_ImageViewApp_portable` 会构建并收集：
 
-- `ImageViewApp`
+- `ImageViewApp`（macOS 为整个 `ImageViewer.app` bundle）
 - `formattrans`、`scale`、`rotate`、`imgproc`
-- `ivplugin-host`（插件沙箱宿主进程，与 app 协议版本必须一致）
-- `ImageViewApp/res/*.lang`
+- `ivplugin-host`（插件沙箱宿主进程，与 app 协议版本必须一致；macOS 上位于 bundle 的 `Contents/MacOS`）
+- `ImageViewApp/res/*.lang`（macOS 上位于 bundle 的 `Contents/Resources`）
 - 自动解析的非系统运行时依赖（MSVC 静态 CRT 构建下通常没有额外 DLL；Linux 仍会收集需要的非系统库）
 
 不包含 `ImageViewTest`。Windows 打包脚本会检查包内是否混入 `MSVCP140`、`VCRUNTIME140`、`ucrtbase` 等运行库 DLL，发现时直接报错。
@@ -469,13 +533,32 @@ build-linux-arm64/dist/ImageViewer-<版本>-linux-arm64-portable.tar.gz
 
 > 绿色包不包含 `/lib`、`/usr/lib` 下的系统库；目标机仍需具备 `libgl1`、`libx11-6`、`libxrandr2`、`libxinerama1`、`libxcursor1`、`libxi6` 等运行库。
 
+### macOS
+
+```bash
+cmake --build build-macos --target package_ImageViewApp_portable --parallel
+```
+
+输出：
+
+```text
+build-macos/dist/ImageViewer-<版本>-macos-arm64-portable.zip   # Apple Silicon
+build-macos/dist/ImageViewer-<版本>-macos-x64-portable.zip     # Intel / x86_64
+```
+
+压缩包根目录包含 `ImageViewer.app` 与四个 CLI 工具（`ivplugin-host` 在 bundle 内）。由于没有 Developer ID，打包脚本用 `codesign --force --deep --sign -` 做 **ad-hoc 签名**（bundle 与每个 CLI 可执行文件），发布流水线会用 `codesign --verify --deep --strict` 复核；这不会通过公证，用户首次打开可能看到“无法验证开发者”，可用右键“打开”放行，或：
+
+```bash
+xattr -dr com.apple.quarantine /Applications/ImageViewer.app
+```
+
 ### 版本号与发布流程
 
 `ImageViewApp/app/version.h` 是版本号的**唯一来源**。顶层 `CMakeLists.txt` 解析其中的
 `IMAGEVIEWER_VERSION_MAJOR/MINOR/PATCH` 并传给 `project(... VERSION ...)`，以下三处因此
 不会各自漂移：
 
-- 产物名：`ImageViewer-<版本>-win64-portable.zip`、`ImageViewer-<版本>-linux-x64-portable.tar.gz`；
+- 产物名：`ImageViewer-<版本>-win64-portable.zip`、`ImageViewer-<版本>-linux-x64-portable.tar.gz`、`ImageViewer-<版本>-macos-arm64-portable.zip`；
 - 程序内：窗口标题与“关于”窗口显示版本 + 短 commit（CMake 注入 `IMAGEVIEWER_GIT_COMMIT`）；
 - 标签：`.github/workflows/release.yml` 先校验 tag `vX.Y.Z` 与 `version.h` 一致，再打包发布。
 
@@ -483,12 +566,12 @@ build-linux-arm64/dist/ImageViewer-<版本>-linux-arm64-portable.tar.gz
 
 1. 修改 `ImageViewApp/app/version.h` 中的三个数字；
 2. 提交，并在该提交上打 tag：`git tag vX.Y.Z && git push origin vX.Y.Z`；
-3. CI 构建两平台绿色包，附 `SHA256SUMS.txt` 生成 draft Release，人工补发行说明后发布。
+3. CI 构建三平台绿色包，附 `SHA256SUMS.txt` 生成 draft Release，人工补发行说明后发布。
 
 ### 持续集成
 
-- `.github/workflows/ci.yml`：push / PR 门禁，Windows MSVC x64 与 Linux GCC x64 各自执行 configure、build 与 `ctest`；`v*` 标签由发布流水线接管。
-- `.github/workflows/release.yml`：`v*` 标签触发，先校验标签与 `version.h` 一致，再打包 Windows x64 与 Linux x64 绿色包（ARM64 需本地按交叉编译步骤构建）。
+- `.github/workflows/ci.yml`：push / PR 门禁，Windows MSVC x64、Linux GCC x64 与 macOS AppleClang arm64 各自执行 configure、build 与 `ctest`；`v*` 标签由发布流水线接管。
+- `.github/workflows/release.yml`：`v*` 标签触发，先校验标签与 `version.h` 一致，再打包 Windows x64、Linux x64 与 macOS arm64 绿色包（其他架构需本地按其构建步骤生成）。
 - 两条流水线都依赖子模块；修改 `.gitmodules` 或新增子模块时要同步更新 CI。
 
 ---
@@ -522,6 +605,14 @@ cmake -S . -B build
 **Q: 新增 CLI 或测试源文件后没有参与编译？**
 
 `ImageViewUtils` 和 `ImageViewTest` 使用 `aux_source_directory`，新增源文件后需重新执行一次 `cmake -S . -B build`。
+
+**Q: macOS 上第一次打开应用提示“无法验证开发者”或“已损坏”？**
+
+发布包只有 ad-hoc 签名、没有公证。用右键 →“打开”放行，或去掉隔离属性：
+
+```bash
+xattr -dr com.apple.quarantine /Applications/ImageViewer.app
+```
 
 ---
 

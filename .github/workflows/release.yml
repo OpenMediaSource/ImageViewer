@@ -1,5 +1,6 @@
-# Tag-triggered release: build the portable packages for both platforms, attach
-# them (plus SHA256 checksums) to a draft GitHub Release.
+# Tag-triggered release: build the portable packages for every platform
+# (Windows zip, Linux tarball, macOS .app zip), attach them plus SHA256
+# checksums to a draft GitHub Release.
 #
 # Flow that this workflow enforces:
 #   1. bump IMAGEVIEWER_VERSION_* in ImageViewApp/app/version.h (the single
@@ -126,9 +127,57 @@ jobs:
           path: build-linux/dist/*.tar.gz
           if-no-files-found: error
 
+  macos-package:
+    name: macOS .app package
+    needs: verify-version
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore build tree
+        uses: actions/cache@v4
+        with:
+          path: build-macos
+          key: macos-clang-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'ImageViewLib/**/CMakeLists.txt', 'ImageViewApp/CMakeLists.txt') }}
+          restore-keys: |
+            macos-clang-
+
+      - name: Configure
+        run: cmake -S . -B build-macos -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build-macos --parallel
+
+      - name: Test
+        run: ctest --test-dir build-macos --output-on-failure
+
+      - name: Package
+        run: cmake --build build-macos --target package_ImageViewApp_portable
+
+      # The package is ad-hoc signed (no Developer ID). Verify the signature is
+      # structurally valid before shipping the archive.
+      - name: Verify ad-hoc signature
+        run: |
+          codesign --verify --deep --strict --verbose=2 \
+            "build-macos/dist/ImageViewer/ImageViewer.app"
+          codesign -dv "build-macos/dist/ImageViewer/ImageViewer.app" 2>&1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-macos
+          path: build-macos/dist/*.zip
+          if-no-files-found: error
+
   publish:
     name: Publish draft release
-    needs: [windows-package, linux-package]
+    needs: [windows-package, linux-package, macos-package]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
