@@ -1,8 +1,8 @@
-#ifdef __linux__
+#ifdef _WIN32
+#include <io.h>
+#else
 #include <sys/time.h>
 #include <unistd.h>
-#else
-#include <io.h>
 #endif
 #include <stdio.h>
 #include <stdlib.h>

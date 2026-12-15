@@ -57,14 +57,20 @@ int main(int, char**)
     if (!glfwInit())
         return 1;
 
-    // GLSL version
+    // GLSL version / context. macOS exposes only legacy 2.1 and core 3.2+
+    // profiles: a 3.0 context request fails, and ImGui's VAO/buffer calls need
+    // a core profile. Other platforms keep the 3.0 context the app has used.
 #if defined(__APPLE__)
     const char* glslVersion = "#version 150";
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 2);
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
 #else
     const char* glslVersion = "#version 130";
-#endif
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
+#endif
 
     // Create window with graphics context
     // Title carries the version so screenshots and taskbar entries identify the

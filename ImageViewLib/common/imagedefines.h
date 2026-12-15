@@ -1,7 +1,13 @@
 #ifndef __IMAGE_DEFINE_H__
 #define __IMAGE_DEFINE_H__
 #include <stdint.h>
+#if defined(_WIN32)
 #include <malloc.h>
+#elif defined(__APPLE__)
+#include <malloc/malloc.h>
+#else
+#include <malloc.h>
+#endif
 
 // ===================================================================
 // Unified error code system for all ImageView library operations
@@ -60,11 +66,13 @@ static inline const char* ImageErrorToString(int err)
     default:                                return "Unknown error";
     }
 }
-
-#ifdef _WIN32	
-//windows
+#if defined(_WIN32)
+// windows
 #define MALLOC_SIZE(X) _msize(X)
-#elif __linux__
+#elif defined(__APPLE__)
+// macOS: <malloc/malloc.h> exposes the usable block size.
+#define MALLOC_SIZE(X) malloc_size(X)
+#elif defined(__linux__)
 #define MALLOC_SIZE(X) malloc_usable_size(X)
 #ifdef __x86_64__
 //linux-64
@@ -75,8 +83,6 @@ static inline const char* ImageErrorToString(int err)
 #elif __mips__
 //linux mips
 #endif
-#elif __APPLE__
-#else
 #endif
 
 

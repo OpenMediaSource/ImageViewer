@@ -163,6 +163,17 @@ list(FILTER IMGUI_SRC EXCLUDE REGEX "imgui_freetype\\.")
 # Exclude tools in misc/fonts/ (have their own main)
 list(FILTER IMGUI_SRC EXCLUDE REGEX "misc/fonts/")
 
+if(APPLE)
+    # uitools/ImGuiFD is a vendored third party (no local edits allowed). Its
+    # directory-listing helper has an `#ifdef __linux__ ... #else struct _stat`
+    # branch; macOS defines __unix__ but not __linux__, so it would compile the
+    # MSVC-only `_stat`/`struct _stat` names. Mapping the identifier at compile
+    # time keeps the vendored file byte-for-byte untouched.
+    set_source_files_properties(
+        ${UiToolsDir}/ImGuiFD/ImGuiFDNative.cpp
+        PROPERTIES COMPILE_OPTIONS "-D_stat=stat")
+endif()
+
 add_library(imgui OBJECT ${IMGUI_SRC})
 
 # ---- ImageViewApp executable ----
@@ -241,6 +252,40 @@ if(WIN32)
         DEPENDS ${TARGET} formattrans scale rotate imgproc ivplugin-host
         COMMENT "Package ImageViewApp portable green package"
     )
+elseif(APPLE)
+    find_package(OpenGL REQUIRED)
+    target_link_libraries(${TARGET} PRIVATE ImageView glfw OpenGL::GL $<TARGET_OBJECTS:imgui>)
+    # OpenGL is deprecated on macOS but still functional (3.2 Core); silence the
+    # per-use deprecation diagnostics so they do not drown the real warnings.
+    target_compile_definitions(${TARGET} PRIVATE GL_SILENCE_DEPRECATION)
+
+    # Build the sandbox together with the app so the dev .app is self-contained:
+    # the bundle staging below copies it into Contents/MacOS.
+    add_dependencies(${TARGET} ivplugin-host)
+
+    set_target_properties(${TARGET} PROPERTIES
+        MACOSX_BUNDLE TRUE
+        OUTPUT_NAME "ImageViewer"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "com.openmediasource.imageviewer"
+        MACOSX_BUNDLE_BUNDLE_NAME "ImageViewer"
+        MACOSX_BUNDLE_BUNDLE_VERSION ${ImageViewer_VERSION}
+        MACOSX_BUNDLE_SHORT_VERSION_STRING ${ImageViewer_VERSION}
+        MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/res/macos/Info.plist.in)
+
+    # Stage translations and the sandbox into the bundle. ResourceDir() resolves
+    # to Contents/Resources and the plugin client probes next to the executable,
+    # so a freshly built .app behaves like the packaged one.
+    file(GLOB MACOS_LANG_FILES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/res/*.lang)
+    add_custom_command(TARGET ${TARGET} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory
+            "$<TARGET_BUNDLE_CONTENT_DIR:${TARGET}>/Resources"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${MACOS_LANG_FILES}
+            "$<TARGET_BUNDLE_CONTENT_DIR:${TARGET}>/Resources"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            $<TARGET_FILE:ivplugin-host>
+            "$<TARGET_BUNDLE_CONTENT_DIR:${TARGET}>/MacOS/ivplugin-host"
+        COMMENT "Staging macOS bundle resources")
 elseif(UNIX)
     find_package(OpenGL REQUIRED)
     target_link_libraries(${TARGET} PRIVATE ImageView glfw OpenGL::GL $<TARGET_OBJECTS:imgui>)

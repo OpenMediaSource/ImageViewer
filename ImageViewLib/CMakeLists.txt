@@ -15,6 +15,12 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     message(STATUS "GCC compiler")
     add_compile_options(-Wall -Wextra -fPIC -fpermissive)
+elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    # AppleClang / Clang: -fpermissive is GCC-only. Keep the warnings on but
+    # do not promote them to errors so one strict-mode diagnostic in vendored
+    # or legacy code does not block the whole build.
+    message(STATUS "Clang compiler")
+    add_compile_options(-Wall -Wextra -fPIC)
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     message(STATUS "MSVC compiler")
     add_compile_options(/W3 /WX)

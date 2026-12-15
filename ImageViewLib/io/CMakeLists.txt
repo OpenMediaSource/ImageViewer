@@ -56,6 +56,25 @@ if(MSVC)
         "-DCMAKE_POLICY_DEFAULT_CMP0091=NEW")
 endif()
 
+# macOS: ExternalProject children do not inherit the parent's SDK selection, so
+# a Universal (or cross-SDK) parent would link host-only archives. Forward the
+# architecture, deployment target and sysroot so the third-party static libs
+# are built for the same Mach-O target as the main binary.
+set(EP_APPLE_ARGS "")
+if(APPLE)
+    if(CMAKE_OSX_ARCHITECTURES)
+        list(APPEND EP_APPLE_ARGS
+            "-DCMAKE_OSX_ARCHITECTURES=${CMAKE_OSX_ARCHITECTURES}")
+    endif()
+    if(CMAKE_OSX_DEPLOYMENT_TARGET)
+        list(APPEND EP_APPLE_ARGS
+            "-DCMAKE_OSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}")
+    endif()
+    if(CMAKE_OSX_SYSROOT)
+        list(APPEND EP_APPLE_ARGS "-DCMAKE_OSX_SYSROOT=${CMAKE_OSX_SYSROOT}")
+    endif()
+endif()
+
 # ---- libwebp integration (bundled submodule, two-stage static build) ----
 option(WITH_LIBWEBP "Enable WebP read/write support via libwebp" ON)
 
@@ -94,7 +113,7 @@ if(WITH_LIBWEBP)
         ExternalProject_Add(webp_build
             SOURCE_DIR ${WEBP_SOURCE_DIR}
             BINARY_DIR ${WEBP_BUILD_DIR}
-            CMAKE_ARGS ${WEBP_CMAKE_ARGS} ${EP_TOOLCHAIN_ARGS} ${EP_MSVC_RUNTIME_ARGS}
+            CMAKE_ARGS ${WEBP_CMAKE_ARGS} ${EP_TOOLCHAIN_ARGS} ${EP_MSVC_RUNTIME_ARGS} ${EP_APPLE_ARGS}
             # Build ALL (not just --target webp): the install rules reference
             # webpdecoder/webpdemux too (INSTALLED_LIBRARIES), so the install
             # step fails if those archives are missing. The tools are all OFF,
@@ -247,6 +266,7 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
                         -DENABLE_INTERNAL_DEVELOPMENT_TOOLS=OFF
                         ${EP_TOOLCHAIN_ARGS}
                         ${EP_MSVC_RUNTIME_ARGS}
+                        ${EP_APPLE_ARGS}
                     BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG> --target de265
                     INSTALL_COMMAND ${CMAKE_COMMAND} --install . --config $<CONFIG> --prefix ${DE265_INSTALL_DIR}/$<CONFIG>
                     BUILD_ALWAYS OFF
@@ -323,7 +343,7 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
                 ExternalProject_Add(aom_build
                     SOURCE_DIR ${AOM_SOURCE_DIR}
                     BINARY_DIR ${AOM_BUILD_DIR}
-                    CMAKE_ARGS ${AOM_CMAKE_ARGS} ${EP_TOOLCHAIN_ARGS} ${EP_MSVC_RUNTIME_ARGS}
+                    CMAKE_ARGS ${AOM_CMAKE_ARGS} ${EP_TOOLCHAIN_ARGS} ${EP_MSVC_RUNTIME_ARGS} ${EP_APPLE_ARGS}
                     # aom_pc generates aom.pc, which the install rules copy —
                     # it must be built alongside the aom library itself.
                     BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG> --target aom aom_pc
@@ -393,6 +413,7 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
                     ${HEIF_CODEC_CMAKE_ARGS}
                     ${EP_TOOLCHAIN_ARGS}
                     ${EP_MSVC_RUNTIME_ARGS}
+                    ${EP_APPLE_ARGS}
                 DEPENDS ${HEIF_CODEC_DEPENDS}
                 # Only the library itself — skip heifio/examples/etc.
                 BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG> --target heif

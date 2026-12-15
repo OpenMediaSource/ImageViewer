@@ -3,7 +3,13 @@
 #include <vector>
 #include <math.h>
 #include <assert.h>
+#if defined(_WIN32)
 #include <malloc.h>
+#elif defined(__APPLE__)
+#include <malloc/malloc.h>
+#else
+#include <malloc.h>
+#endif
 #include <string.h>
 
 #include "log.h"

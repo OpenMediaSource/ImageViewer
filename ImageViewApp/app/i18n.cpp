@@ -2,14 +2,15 @@
 
 #include <cstdio>
 #include <cstring>
+#include <clocale>
 #include <fstream>
 #include <vector>
 
 #ifdef _WIN32
 #include <windows.h>
-#else
-#include <unistd.h>
 #endif
+
+#include "platform_paths.h"
 
 namespace i18n {
 
@@ -131,30 +132,9 @@ static bool IsChineseSystem()
 
 void Init()
 {
-    // Determine executable directory for .lang file lookup
-#ifdef _WIN32
-    char exePath[MAX_PATH] = {};
-    GetModuleFileNameA(NULL, exePath, sizeof(exePath));
-    std::string full(exePath);
-    size_t lastSep = full.find_last_of("\\/");
-    if (lastSep != std::string::npos)
-        g_basePath = full.substr(0, lastSep);
-#else
-    // Resolve executable directory via /proc/self/exe for reliable .lang lookup
-    char buf[4096];
-    ssize_t len = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
-    if (len != -1) {
-        buf[len] = '\0';
-        std::string exePath(buf);
-        size_t lastSep = exePath.find_last_of("/");
-        if (lastSep != std::string::npos)
-            g_basePath = exePath.substr(0, lastSep);
-        else
-            g_basePath = ".";
-    } else {
-        g_basePath = ".";
-    }
-#endif
+    // .lang files live next to the executable, or in Contents/Resources inside
+    // a macOS app bundle. ResourceDir() hides that difference.
+    g_basePath = Platform::ResourceDir();
 
     if (IsChineseSystem()) {
         g_currentLang = LANG_ZH_CN;

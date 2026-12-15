@@ -4,7 +4,13 @@
 #include <cctype>
 #include <math.h>
 #include <assert.h>
+#if defined(_WIN32)
 #include <malloc.h>
+#elif defined(__APPLE__)
+#include <malloc/malloc.h>
+#else
+#include <malloc.h>
+#endif
 #include <string.h>
 
 #include "log.h"
@@ -39,17 +45,17 @@ namespace ImageUtils
     }
     unsigned long GetCurrentTime()
     {
-#ifdef __linux__
-        struct timeval tv;
-        gettimeofday(&tv, NULL);
-        return tv.tv_sec * 1000000 + tv.tv_usec;
-#else
+#ifdef _WIN32
         FILETIME file_time;
         GetSystemTimeAsFileTime(&file_time);
         ULARGE_INTEGER ularge;
         ularge.LowPart = file_time.dwLowDateTime;
         ularge.HighPart = file_time.dwHighDateTime;
         return (ularge.QuadPart - 116444736000000000ULL) / 10000;
+#else
+        struct timeval tv;
+        gettimeofday(&tv, NULL);
+        return tv.tv_sec * 1000000 + tv.tv_usec;
 #endif
     }
 

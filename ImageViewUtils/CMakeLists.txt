@@ -12,6 +12,11 @@ set(CMAKE_CXX_STANDARD 17)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     message(STATUS "GCC compiler")
     add_compile_options(-Wall -Wextra -fPIC -fpermissive)
+elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    # Clang has no -fpermissive; -W4 is MSVC-only. Warnings stay visible but
+    # are not fatal, matching the library build.
+    message(STATUS "Clang compiler")
+    add_compile_options(-Wall -Wextra -fPIC)
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     message(STATUS "MSVC compiler")
     add_compile_options(/W4 /WX)

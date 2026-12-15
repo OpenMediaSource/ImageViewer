@@ -74,6 +74,15 @@ if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
         Debug Release RelWithDebInfo MinSizeRel)
 endif()
 
+# ---- macOS defaults ----
+# arm64 requires a 10.15+ (practically 11.0) deployment target; without one
+# the linker assumes 10.13 and clang errors out on arm64. Keep it overridable
+# from the command line for older Intel targets.
+if(APPLE AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING
+        "Minimum macOS version" FORCE)
+endif()
+
 # ---- MSVC global settings (apply to every target) ----
 if(MSVC)
     # Sources are UTF-8 (Chinese comments); interpret them as such instead of
@@ -95,6 +104,9 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
   add_subdirectory(${ImageViewAppDir})
   add_subdirectory(${ImageViewUtilsDir})
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  add_subdirectory(${ImageViewAppDir})
+  add_subdirectory(${ImageViewUtilsDir})
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
   add_subdirectory(${ImageViewAppDir})
   add_subdirectory(${ImageViewUtilsDir})
 else()

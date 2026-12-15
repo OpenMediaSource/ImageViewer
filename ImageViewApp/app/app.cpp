@@ -136,6 +136,7 @@ namespace ImGui { extern IMGUI_API void DemoMarker(const char* file, int line, c
 #include "i18n.h"
 #include "app_links.h"
 #include "version.h"
+#include "platform_paths.h"
 #include "compare.h"
 #include "superres.h"
 #include "restore.h"
@@ -460,7 +461,10 @@ namespace Application
     // key=value config, unknown keys/values ignored (fall back to defaults)
     static void LoadConfig(AppContext* appCtx)
     {
-        std::ifstream file("appConfig.txt");
+        // Settings live in a writable, CWD-independent location so a build
+        // launched from Finder/Explorer keeps its theme and recent files.
+        const std::string configPath = Platform::ConfigPath("appConfig.txt");
+        std::ifstream file(configPath);
         if (file.is_open())
         {
             std::string line;
@@ -482,7 +486,8 @@ namespace Application
         // not yet present in appConfig.txt — merge them in on the first run
         // after upgrading. Entries loaded above keep their position (the new
         // file wins on duplicates).
-        std::ifstream legacy("recentFiles.txt");
+        const std::string legacyPath = Platform::ConfigPath("recentFiles.txt");
+        std::ifstream legacy(legacyPath);
         if (legacy.is_open())
         {
             std::string line;
@@ -494,7 +499,8 @@ namespace Application
     static void SaveConfig(const AppContext* appCtx)
     {
         {
-            std::ofstream file("appConfig.txt", std::ios::trunc);
+            const std::string configPath = Platform::ConfigPath("appConfig.txt");
+            std::ofstream file(configPath, std::ios::trunc);
             if (!file.is_open())
                 return;
             file << "theme=" << ThemeName(appCtx->theme) << "\n";
@@ -503,7 +509,7 @@ namespace Application
         }
         // Remove the legacy file only after the combined save succeeded;
         // if we crashed before this point the old list is still on disk.
-        std::remove("recentFiles.txt");
+        std::remove(Platform::ConfigPath("recentFiles.txt").c_str());
     }
 
     AppTheme GetTheme()
@@ -1782,6 +1788,19 @@ namespace Application
         MultiByteToWideChar(CP_UTF8, 0, dir.c_str(), -1, &wide[0], len);
         ShellExecuteW(nullptr, L"open", wide.c_str(), nullptr, nullptr,
             SW_SHOWNORMAL);
+#elif defined(__APPLE__)
+        std::string quoted = "'";
+        for (char c : dir)
+        {
+            if (c == '\'')
+                quoted += "'\\''";
+            else
+                quoted += c;
+        }
+        quoted += "'";
+        // `open` is the macOS equivalent of xdg-open.
+        std::string cmd = "open " + quoted + " >/dev/null 2>&1 &";
+        std::system(cmd.c_str());
 #else
         std::string quoted = "'";
         for (char c : dir)
@@ -4932,6 +4951,11 @@ namespace Application
         appContext.perfTraceRec = ImageUtils::PerfTraceIsActive() != 0;
 
         ImGuiIO* io = &ImGui::GetIO();
+        // Persist the window layout with the other user settings instead of the
+        // default CWD-relative "imgui.ini" (which is unwritable when launched
+        // from Finder, where CWD is "/").
+        static const std::string iniPath = Platform::ConfigPath("imgui.ini");
+        io->IniFilename = iniPath.c_str();
         // We must load a font before loading notify, because we cannot merge font-awesome with default font
         // FontDataOwnedByAtlas = false is required (also in ImGui::MergeIconsWithLatestFont())
         // because otherwise ImGui will call free() while freeing resources which will lead into a crash
@@ -4955,24 +4979,21 @@ namespace Application
                 0,
             };
             bool cjkLoaded = false;
-#ifdef _WIN32
             const char* cjkFontPaths[] = {
+#ifdef _WIN32
                 "C:\\Windows\\Fonts\\msyh.ttc",
                 "C:\\Windows\\Fonts\\simhei.ttf",
                 "C:\\Windows\\Fonts\\simsun.ttc",
-                nullptr
-            };
-            for (int i = 0; cjkFontPaths[i] && !cjkLoaded; ++i) {
-                FILE* f = fopen(cjkFontPaths[i], "rb");
-                if (f) { fclose(f); cjkLoaded = true; }
-                if (cjkLoaded)
-                    io->Fonts->AddFontFromFileTTF(cjkFontPaths[i], DEFAULT_FONT_SIZE, &cjkCfg, cjkRanges);
-            }
+#elif defined(__APPLE__)
+                // PingFang ships on every modern macOS; the others are fallbacks.
+                "/System/Library/Fonts/PingFang.ttc",
+                "/System/Library/Fonts/Hiragino Sans GB.ttc",
+                "/Library/Fonts/Arial Unicode.ttf",
 #else
-            const char* cjkFontPaths[] = {
                 "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
                 "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
                 "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+#endif
                 nullptr
             };
             for (int i = 0; cjkFontPaths[i] && !cjkLoaded; ++i) {
@@ -4981,7 +5002,6 @@ namespace Application
                 if (cjkLoaded)
                     io->Fonts->AddFontFromFileTTF(cjkFontPaths[i], DEFAULT_FONT_SIZE, &cjkCfg, cjkRanges);
             }
-#endif
             if (!cjkLoaded) {
                 LOGW("CJK font not found; Chinese text may display as boxes");
             }
