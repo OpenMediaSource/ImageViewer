@@ -40,21 +40,6 @@ if(NOT DEFINED RESOURCE_DIR AND NOT DEFINED APP_BUNDLE)
     message(STATUS "RESOURCE_DIR not set, skipping resource files")
 endif()
 
-# Runtime dependency harvesting is for Linux/Windows builds whose third-party
-# libraries are shared objects. macOS links static archives plus system
-# frameworks, and cross builds (osxcross on Linux) cannot inspect Mach-O imports
-# with the host objdump, so Darwin package targets pass RESOLVE_RUNTIME_DEPS=OFF.
-if(NOT DEFINED RESOLVE_RUNTIME_DEPS)
-    set(RESOLVE_RUNTIME_DEPS ON)
-endif()
-
-# Signing command. Native macOS uses Apple's codesign; a Linux cross build
-# cannot, so it injects rcodesign (apple-codesign) and the matching argument
-# list, e.g. -DCODESIGN_EXECUTABLE=rcodesign -DCODESIGN_ARGS=sign.
-if(NOT DEFINED CODESIGN_ARGS)
-    set(CODESIGN_ARGS --force --deep --sign -)
-endif()
-
 if(NOT DEFINED PACKAGE_FORMAT)
     if(WIN32 OR APPLE)
         set(PACKAGE_FORMAT "zip")
@@ -95,33 +80,30 @@ if(DEFINED APP_BUNDLE)
 else()
     file(COPY "${APP_EXE}" DESTINATION "${PACKAGE_DIR}")
 
-    set(PACKAGED_RUNTIME_FILES "")
-    if(RESOLVE_RUNTIME_DEPS)
-        file(GET_RUNTIME_DEPENDENCIES
-            EXECUTABLES "${APP_EXE}"
-            RESOLVED_DEPENDENCIES_VAR RESOLVED_RUNTIME_FILES
-            UNRESOLVED_DEPENDENCIES_VAR UNRESOLVED_RUNTIME_FILES
-            POST_EXCLUDE_REGEXES
-                ".*[Ww]indows[/\\\\].*"
-                ".*[Ss]ystem32[/\\\\].*"
-                "api-ms-.*"
-                "ext-ms-.*"
-                "^/lib/.*"
-                "^/lib64/.*"
-                "^/usr/lib/.*"
-                "^/usr/lib64/.*"
-                "^/System/Library/.*"
-        )
+    file(GET_RUNTIME_DEPENDENCIES
+        EXECUTABLES "${APP_EXE}"
+        RESOLVED_DEPENDENCIES_VAR RESOLVED_RUNTIME_FILES
+        UNRESOLVED_DEPENDENCIES_VAR UNRESOLVED_RUNTIME_FILES
+        POST_EXCLUDE_REGEXES
+            ".*[Ww]indows[/\\\\].*"
+            ".*[Ss]ystem32[/\\\\].*"
+            "api-ms-.*"
+            "ext-ms-.*"
+            "^/lib/.*"
+            "^/lib64/.*"
+            "^/usr/lib/.*"
+            "^/usr/lib64/.*"
+            "^/System/Library/.*"
+    )
 
-        set(PACKAGED_RUNTIME_FILES ${RESOLVED_RUNTIME_FILES})
+    set(PACKAGED_RUNTIME_FILES ${RESOLVED_RUNTIME_FILES})
 
-        foreach(RUNTIME_FILE ${RESOLVED_RUNTIME_FILES})
-            file(COPY "${RUNTIME_FILE}" DESTINATION "${PACKAGE_DIR}")
-        endforeach()
+    foreach(RUNTIME_FILE ${RESOLVED_RUNTIME_FILES})
+        file(COPY "${RUNTIME_FILE}" DESTINATION "${PACKAGE_DIR}")
+    endforeach()
 
-        if(UNRESOLVED_RUNTIME_FILES)
-            message(WARNING "Unresolved runtime dependencies: ${UNRESOLVED_RUNTIME_FILES}")
-        endif()
+    if(UNRESOLVED_RUNTIME_FILES)
+        message(WARNING "Unresolved runtime dependencies: ${UNRESOLVED_RUNTIME_FILES}")
     endif()
 endif()
 
@@ -173,29 +155,27 @@ if(DEFINED UTILS_EXES)
             message(STATUS "Packaged utility: ${UTIL_NAME}")
 
             # Resolve runtime dependencies for each utility
-            if(RESOLVE_RUNTIME_DEPS)
-                file(GET_RUNTIME_DEPENDENCIES
-                    EXECUTABLES "${UTIL_EXE}"
-                    RESOLVED_DEPENDENCIES_VAR UTIL_RESOLVED
-                    UNRESOLVED_DEPENDENCIES_VAR UTIL_UNRESOLVED
-                    POST_EXCLUDE_REGEXES
-                        ".*[Ww]indows[/\\\\].*"
-                        ".*[Ss]ystem32[/\\\\].*"
-                        "api-ms-.*"
-                        "ext-ms-.*"
-                        "^/lib/.*"
-                        "^/lib64/.*"
-                        "^/usr/lib/.*"
-                        "^/usr/lib64/.*"
-                        "^/System/Library/.*"
-                )
-                foreach(RUNTIME_FILE ${UTIL_RESOLVED})
-                    file(COPY "${RUNTIME_FILE}" DESTINATION "${PACKAGE_DIR}")
-                endforeach()
-                list(APPEND PACKAGED_RUNTIME_FILES ${UTIL_RESOLVED})
-                if(UTIL_UNRESOLVED)
-                    message(STATUS "Unresolved dependencies for ${UTIL_NAME}: ${UTIL_UNRESOLVED}")
-                endif()
+            file(GET_RUNTIME_DEPENDENCIES
+                EXECUTABLES "${UTIL_EXE}"
+                RESOLVED_DEPENDENCIES_VAR UTIL_RESOLVED
+                UNRESOLVED_DEPENDENCIES_VAR UTIL_UNRESOLVED
+                POST_EXCLUDE_REGEXES
+                    ".*[Ww]indows[/\\\\].*"
+                    ".*[Ss]ystem32[/\\\\].*"
+                    "api-ms-.*"
+                    "ext-ms-.*"
+                    "^/lib/.*"
+                    "^/lib64/.*"
+                    "^/usr/lib/.*"
+                    "^/usr/lib64/.*"
+                    "^/System/Library/.*"
+            )
+            foreach(RUNTIME_FILE ${UTIL_RESOLVED})
+                file(COPY "${RUNTIME_FILE}" DESTINATION "${PACKAGE_DIR}")
+            endforeach()
+            list(APPEND PACKAGED_RUNTIME_FILES ${UTIL_RESOLVED})
+            if(UTIL_UNRESOLVED)
+                message(STATUS "Unresolved dependencies for ${UTIL_NAME}: ${UTIL_UNRESOLVED}")
             endif()
         else()
             message(WARNING "Utility executable not found: ${UTIL_EXE}")
@@ -262,22 +242,15 @@ endif()
 # signature still keeps Gatekeeper at the standard "unidentified developer"
 # prompt instead of a hard failure. Sign after all files are in place, and sign
 # the CLI tools too so each Mach-O is individually valid.
-#
-# CODESIGN_EXECUTABLE/CODESIGN_ARGS are injectable so a Linux cross build can
-# use rcodesign (apple-codesign) instead of Apple's codesign:
-#   -DCODESIGN_EXECUTABLE=rcodesign -DCODESIGN_ARGS=sign
 if(DEFINED PACKAGED_APP_BUNDLE)
-    if(NOT CODESIGN_EXECUTABLE)
-        find_program(CODESIGN_EXECUTABLE codesign)
-    endif()
+    find_program(CODESIGN_EXECUTABLE codesign)
     if(NOT CODESIGN_EXECUTABLE)
         message(FATAL_ERROR
-            "codesign not found; install the Xcode command line tools or pass "
-            "-DCODESIGN_EXECUTABLE=rcodesign -DCODESIGN_ARGS=sign")
+            "codesign not found; install the Xcode command line tools")
     endif()
     foreach(SIGN_PATH ${PACKAGED_APP_BUNDLE} ${PACKAGED_UTIL_FILES})
         execute_process(
-            COMMAND "${CODESIGN_EXECUTABLE}" ${CODESIGN_ARGS} "${SIGN_PATH}"
+            COMMAND "${CODESIGN_EXECUTABLE}" --force --deep --sign - "${SIGN_PATH}"
             RESULT_VARIABLE CODESIGN_RESULT
             OUTPUT_QUIET
             ERROR_VARIABLE CODESIGN_ERROR)

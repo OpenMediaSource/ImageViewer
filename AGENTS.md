@@ -26,7 +26,7 @@ GPU 图像处理（Anime4K、水印、SDR↔HDR、GPU 格式转换）已拆分�
 ```text
 CMakeLists.txt          顶层配置（解析 version.h、默认静态 MSVC CRT、/utf-8、全局宏）
 cmake/                  config.cmake / package.cmake / aarch64-linux-gnu.cmake
-docker/                 Linux/macOS 构建镜像与脚本（Dockerfile.linux / Dockerfile.macos）
+docker/                 Linux 构建镜像与脚本
 ImageViewLib/
   common/               imagedefines.h：平台宏、错误码 (STATUS_*)；imagebuffer.h；
                         imagecolorinfo.h
@@ -112,13 +112,6 @@ cmake --build build-macos --target ImageViewApp --parallel 8
 第三方，其 `_stat` 问题由 `ImageViewApp/CMakeLists.txt` 里的源文件级 `-D_stat=stat`
 解决；`.lang` 与配置路径分别由 `platform_paths.cpp` 的 `ResourceDir` /
 `ConfigDir`（`~/Library/Application Support/ImageViewer`）解析。
-
-没有 Mac 时可用 Docker + osxcross 交叉编译并 ad-hoc 签名：
-`cmake/osxcross-macos.cmake` + `docker/Dockerfile.macos` + `docker/build_macos.sh`。
-Apple SDK 不入库，放在 `docker/sdk/`（`.gitignore` 已忽略）或由脚本
-`--download-sdk` 获取；rcodesign 通过 `-DCODESIGN_EXECUTABLE=... -DCODESIGN_ARGS=sign`
-注入 `package.cmake`，交叉构建同时传 `-DRESOLVE_RUNTIME_DEPS=OFF`（darwin 只链系统库）。
-细节见 `docker/README.md`。
 
 ### 构建要点（改代码前必读）
 

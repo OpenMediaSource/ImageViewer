@@ -358,17 +358,6 @@ ctest --test-dir build-macos --output-on-failure
 
 CI 的 macOS runner 没有可用 GL 上下文；GPU 相关测试已随 imagegl-plugin 迁出本仓库。
 
-### Docker 交叉编译（osxcross，无 Mac 时）
-
-没有 Mac 但需要 macOS 绿色包时，可用 Docker + osxcross 在 Linux 容器内交叉编译并 ad-hoc 签名：
-
-```bash
-bash docker/build_macos.sh --download-sdk   # 首次：下载并校验 SDK
-bash docker/build_macos.sh                  # arm64 + x64，编译并打包
-```
-
-产物为 `build-docker-macos-{arm64,x64}/dist/ImageViewer-<版本>-macos-<arch>-portable.zip`。Apple SDK 的许可证不允许随仓库分发，需放在 `docker/sdk/`（或由脚本下载社区归档），详见 [docker/README.md](../docker/README.md#docker-构建-macos-版本osxcross-交叉编译)。交叉编译只能验证编译与打包，GUI 运行和 Gatekeeper 行为仍需在真机确认。
-
 ---
 
 ## WSL 构建 Linux 版本
@@ -633,4 +622,4 @@ xattr -dr com.apple.quarantine /Applications/ImageViewer.app
 - [ImageViewTest 单元测试说明](imageviewtest-guide.md)
 - [ImageViewUtils 命令行工具使用说明](imageviewutils-guide.md)
 - [许可证与商业使用说明](licenses.md)
-- [Docker 构建 Linux / macOS 版本](../docker/README.md)
+- [Docker 构建 Linux 版本](../docker/README.md)
