@@ -126,7 +126,8 @@ cmake --build build-macos --target ImageViewApp --parallel 8
 - 可选编解码器默认开启，可用 `-DWITH_GIFLIB=OFF -DWITH_LIBWEBP=OFF -DWITH_LIBHEIF=OFF -DWITH_LIBRAW=OFF` 精简构建。
 - GPU 算子由 imagegl-plugin 提供；插件的两端来自第三方仓库子模块——`ivplugin-host`
   （沙箱）与 `ivplugin-client` 的 `imageplugin_runtime`（运行时），本仓库只做接入与
-  打包，不再维护内联实现。本地自测可用
+  打包，不再维护内联实现。客户端支持 `<app>/plugins/plugins.conf` 多插件与
+  `priority` / `op.<name>` 调度；[plugins.conf 格式与调度语义](../ImageViewApp/plugins/ivplugin-client/README.md) 见子模块 README。本地自测可用
   `-DIMAGEVIEWER_PLUGIN_DLL=<imagegl_plugin.dll>` 与
   `-DIMAGEVIEWER_PLUGIN_LICENSE=<imagegl_plugin.lic>` 在构建后暂存到
   `<app>/plugins/imagegl/`；绿色包会删除并校验这两类文件。
@@ -225,7 +226,10 @@ ImGui::TextUnformatted(_T("Recompute"));
   用“扩展名 + 内容探测”共同判定普通图片，避免 raw 文件被启发式误判后丢失控件。
 - 插件门控：`Image Accelerate` 的四项、`Batch > Batch Post-process`、图像窗口
   `Operation > Deblur...` 都要求 `Plugins::GetImagePluginClient().Available()` 且
-  `HasOp(...)` 为真，否则菜单项置灰并显示 `LastError()` 与查找路径。`Batch > Batch
+  `HasOp(...)` 为真，否则菜单项置灰，并显示聚合 `LastError()`（清单/旧探测路径）。
+  `Plugin` 菜单逐插件展示状态、优先级与路径；`ReloadPlugin(id)` 单条刷新，空 id 全量
+  重新发现。`AllocatePluginTargetForOp` / `AllocateArenaFor(opcode, ...)` 把目标缓冲
+  绑定到对应算子选中的宿主。`Batch > Batch
   Watermark` 始终可用：插件可用时优先走 `IVP_OP_WATERMARK`，否则回退到
   `ImageProcess::WatermarkImage` / `Image::ImWatermark` 的 CPU 实现。单图去噪
   （`denoise_job`）同样是 CPU 实现，不依赖插件。

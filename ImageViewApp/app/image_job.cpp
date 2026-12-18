@@ -335,7 +335,8 @@ namespace Application
         }
     } // namespace
 
-    Image::Mat AllocatePluginTargetForFormat(int width, int height, int format)
+    Image::Mat AllocatePluginTargetForFormat(int width, int height, int format,
+        uint32_t opcode)
     {
         int channels = 0;
         if (width <= 0 || height <= 0 ||
@@ -345,7 +346,7 @@ namespace Application
         const size_t stride = static_cast<size_t>(width) * channels;
         const size_t bytes = stride * static_cast<size_t>(height);
         unsigned char* arena =
-            Plugins::GetImagePluginClient().AllocateArena(bytes);
+            Plugins::GetImagePluginClient().AllocateArenaFor(opcode, bytes);
         if (arena != nullptr)
         {
             // Ownership moves through ImageBuffer into the Mat, so the block
@@ -365,10 +366,16 @@ namespace Application
             static_cast<Format::ImgFormat>(format));
     }
 
-    Image::Mat AllocatePluginTarget(int width, int height)
+    Image::Mat AllocatePluginTarget(int width, int height, uint32_t opcode)
     {
         return AllocatePluginTargetForFormat(width, height,
-            Format::IMAGE_FORMAT_RGBA);
+            Format::IMAGE_FORMAT_RGBA, opcode);
+    }
+
+    Image::Mat AllocatePluginTargetForOp(uint32_t opcode, int width,
+        int height)
+    {
+        return AllocatePluginTarget(width, height, opcode);
     }
 
     Image::Mat ConvertImageMatAuto(Image::Mat& src, int dstFormat,
@@ -417,7 +424,7 @@ namespace Application
             if (client.FormatConvertSupport(srcIvp, dstIvp, &reason))
             {
                 Image::Mat dst = AllocatePluginTargetForFormat(width, height,
-                    convertFormat);
+                    convertFormat, IVP_OP_FORMAT_CONVERT);
                 if (!dst.Empty())
                 {
                     std::string pluginError;
@@ -1077,7 +1084,8 @@ namespace Application
                 Format::IMAGE_FORMAT_RGBA, errorCode, readError);
             if (!rgba.Empty() && rgba.IsContinuous())
             {
-                Image::Mat dst = AllocatePluginTarget(dstWidth, dstHeight);
+                Image::Mat dst = AllocatePluginTargetForOp(IVP_OP_SCALE,
+                    dstWidth, dstHeight);
                 if (!dst.Empty())
                 {
                     Plugins::ScaleParams params;
@@ -1183,7 +1191,8 @@ namespace Application
                 }
                 else
                 {
-                    Image::Mat post = AllocatePluginTarget(dstWidth, dstHeight);
+                    Image::Mat post = AllocatePluginTargetForOp(
+                        IVP_OP_POSTPROCESS, dstWidth, dstHeight);
                     Plugins::PostprocessParams params;
                     params.denoise = settings.postDenoise;
                     params.sharpen = settings.postSharpen;
@@ -1415,7 +1424,8 @@ namespace Application
             return false;
         }
 
-        Image::Mat post = AllocatePluginTarget(rgba.Cols(), rgba.Rows());
+        Image::Mat post = AllocatePluginTargetForOp(IVP_OP_POSTPROCESS,
+            rgba.Cols(), rgba.Rows());
         if (post.Empty())
         {
             errorMessage = _T("Failed to allocate plugin buffer");

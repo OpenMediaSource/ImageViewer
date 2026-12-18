@@ -96,7 +96,7 @@ namespace Application
 
         SetPhase("Converting to RGBA...");
         // Arena-backed source: the sandbox reads these pixels in place.
-        Image::Mat rgba = AllocatePluginTarget(srcW, srcH);
+        Image::Mat rgba = AllocatePluginTargetForOp(IVP_OP_RESTORE, srcW, srcH);
         if (rgba.Empty() ||
             !ConvertImageMatInto(src, rgba, Format::IMAGE_FORMAT_RGBA,
                 errorCode, errorMessage))
@@ -121,7 +121,7 @@ namespace Application
 
         SetPhase("Restoring...");
         // Arena-backed target: restore writes the result in place.
-        Image::Mat dst = AllocatePluginTarget(dstW, dstH);
+        Image::Mat dst = AllocatePluginTargetForOp(IVP_OP_RESTORE, dstW, dstH);
         if (dst.Empty())
         {
             Finish(JOB_STATUS_FAILED, std::string(),

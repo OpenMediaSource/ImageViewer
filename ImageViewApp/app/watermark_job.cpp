@@ -357,7 +357,7 @@ namespace Application
             {
                 if (job->usePlugin)
                 {
-                    dst = AllocatePluginTarget(rgba.Cols(), rgba.Rows());
+                    dst = AllocatePluginTargetForOp(IVP_OP_WATERMARK, rgba.Cols(), rgba.Rows());
                 }
                 else
                 {

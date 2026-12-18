@@ -88,8 +88,8 @@ namespace Application
             return;
         }
 
-        Image::Mat rgba = AllocatePluginTarget(srcW, srcH);
-        Image::Mat out = AllocatePluginTarget(srcW, srcH);
+        Image::Mat rgba = AllocatePluginTargetForOp(IVP_OP_DEBLUR, srcW, srcH);
+        Image::Mat out = AllocatePluginTargetForOp(IVP_OP_DEBLUR, srcW, srcH);
         if (rgba.Empty() || out.Empty())
         {
             Finish(JOB_STATUS_FAILED, std::string(),

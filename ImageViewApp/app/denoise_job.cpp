@@ -90,8 +90,8 @@ namespace Application
             {
                 // The plugin's bilateral denoise is RGBA8 in/out at the same
                 // size, so both ends stay arena-backed when possible.
-                Image::Mat rgba = AllocatePluginTarget(srcW, srcH);
-                Image::Mat out = AllocatePluginTarget(srcW, srcH);
+                Image::Mat rgba = AllocatePluginTargetForOp(IVP_OP_DENOISE, srcW, srcH);
+                Image::Mat out = AllocatePluginTargetForOp(IVP_OP_DENOISE, srcW, srcH);
                 int convertError = IMAGE_ERROR_OK;
                 std::string convertMessage;
                 if (rgba.Empty() || out.Empty() ||

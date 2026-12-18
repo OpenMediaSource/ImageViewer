@@ -57,15 +57,21 @@ namespace Application
     // Allocate an RGBA8 Mat for a plugin result. The memory comes from the
     // sandbox's shared arena when it is available - the plugin then writes the
     // result directly into it - and from the heap otherwise, so callers need no
-    // separate fallback path.
-    Image::Mat AllocatePluginTarget(int width, int height);
+    // separate fallback path. `opcode` selects the sandbox with that operation
+    // so the target and its consumer share the same arena ownership.
+    Image::Mat AllocatePluginTarget(int width, int height,
+        uint32_t opcode = 0);
 
     // Same contract as AllocatePluginTarget(), for a raw pixel format that the
     // plugin can write directly (RGBA8 / RGB24 / Y8). Arena-backed when
     // possible, heap otherwise; an empty Mat when the format has no simple
     // packed layout.
     Image::Mat AllocatePluginTargetForFormat(int width, int height,
-        int format);
+        int format, uint32_t opcode = 0);
+
+    // Explicit opcode-first alias used by jobs whose output opcode is a
+    // compile-time constant.
+    Image::Mat AllocatePluginTargetForOp(uint32_t opcode, int width, int height);
 
     // Format conversion with the GPU plugin as the fast path and the CPU path
     // (ConvertImageMat) as the fallback. `usedPlugin` reports which one ran, so

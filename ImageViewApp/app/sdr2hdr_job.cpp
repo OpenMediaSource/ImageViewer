@@ -99,7 +99,7 @@ namespace Application
         SetPhase("Converting to RGBA...");
         // Arena-backed when possible: the plugin then reads the RGBA pixels
         // where ConvertImageMatInto already wrote them.
-        Image::Mat rgba = AllocatePluginTarget(srcW, srcH);
+        Image::Mat rgba = AllocatePluginTargetForOp(IVP_OP_SDR2HDR, srcW, srcH);
         if (rgba.Empty() ||
             !ConvertImageMatInto(src, rgba, Format::IMAGE_FORMAT_RGBA,
                 errorCode, errorMessage))
@@ -143,7 +143,8 @@ namespace Application
             return;
         }
         std::vector<unsigned char> fallback;
-        unsigned char* arena = client.AllocateArena(outSize);
+        unsigned char* arena = client.AllocateArenaFor(IVP_OP_SDR2HDR,
+            outSize);
         unsigned char* rgb10 = arena;
         if (rgb10 == nullptr)
         {

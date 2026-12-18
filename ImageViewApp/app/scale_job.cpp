@@ -122,7 +122,7 @@ namespace Application
         std::string errorMessage;
         // Arena-backed when possible: the plugin reads the RGBA pixels where
         // they already are instead of through the pipe.
-        Image::Mat rgba = AllocatePluginTarget(srcW, srcH);
+        Image::Mat rgba = AllocatePluginTargetForOp(IVP_OP_SCALE, srcW, srcH);
         if (rgba.Empty() ||
             !ConvertImageMatInto(src, rgba, Format::IMAGE_FORMAT_RGBA,
                 errorCode, errorMessage))
@@ -166,7 +166,7 @@ namespace Application
                 Plugins::GetImagePluginClient();
             if (client.Available() && client.HasOp(IVP_OP_SCALE))
             {
-                Image::Mat dst = AllocatePluginTarget(dstW, dstH);
+                Image::Mat dst = AllocatePluginTargetForOp(IVP_OP_SCALE, dstW, dstH);
                 if (!dst.Empty())
                 {
                     Plugins::ScaleParams params;

@@ -116,7 +116,7 @@ GPU 相关功能不包含在本仓库的二进制中，由独立仓库发布：
 
 - 插件文件：`plugins/imagegl/imagegl_plugin.dll`（Linux 为 `libimagegl_plugin.so`），许可证 `imagegl_plugin.lic` 放在同级目录。
 - 沙箱宿主：绿色包内自带 `ivplugin-host`（Windows 为 `ivplugin-host.exe`），负责以独立进程加载插件。
-- 查找顺序：`<exe>/plugins/imagegl/` → `<exe>/plugins/` → `<exe>/`，以及在 `<exe>/` 下一层子目录中的同名布局；`Image Accelerate` 与 `Plugin` 菜单会显示实际查找结果和失败原因。
+- 查找顺序：`IMAGEVIEWER_PLUGIN_MANIFEST`（或 `<exe>/plugins/plugins.conf`）优先；无清单时回退旧版单插件探测 `<exe>/plugins/imagegl/` → `<exe>/plugins/` → `<exe>/` 及下一层子目录同名布局。清单可为每个插件配置优先级与逐算子优先级，`Image Accelerate` 与 `Plugin` 菜单会显示实际加载结果、优先级和失败原因。
 - 本地开发可用 `-DIMAGEVIEWER_PLUGIN_DLL=...` 与 `-DIMAGEVIEWER_PLUGIN_LICENSE=...` 在构建后暂存插件，仅用于自测；绿色包**不包含**插件与许可证，打包脚本会移除并校验。
 
 插件是否可用决定 `Image Accelerate`、`Batch > Batch Post-process` 以及图像窗口 `Operation > Deblur...` 是否可点；`Batch > Batch Watermark` 始终可用，插件不可用时自动回退 CPU。

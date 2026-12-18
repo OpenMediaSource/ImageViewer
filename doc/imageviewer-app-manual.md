@@ -60,7 +60,7 @@ ImageViewer 是一个基于 Dear ImGui + OpenGL 的桌面图像查看与处理�
 此时主菜单可能被遮挡，按 `F11` 还原窗口后再操作主菜单。
 
 GPU 相关模式与批量后处理依赖 imagegl 插件。绿色包不包含插件；插件缺失时这些菜单项置灰，
-`Image Accelerate` 菜单会显示查找路径与失败原因，`Plugin` 菜单可查看每个插件的加载状态、版本与算子能力。
+`Image Accelerate` 菜单会显示查找路径与失败原因，`Plugin` 菜单可查看每个插件的加载状态、版本、优先级与算子能力（多个插件可通过 `plugins/plugins.conf` 按算子优先级调度）。
 批量水印始终可用：插件可用时优先走 `IVP_OP_WATERMARK`，否则自动使用 CPU 实现。
 
 ### 1.2 支持的图像格式

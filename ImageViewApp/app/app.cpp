@@ -1175,12 +1175,9 @@ namespace Application
                     ImGui::TextDisabled("%s", why.empty()
                         ? _T("Image plugin unavailable") : why.c_str());
                     ImGui::TextDisabled("%s",
-                        _T("Put imagegl_plugin.dll in plugins/imagegl next to the app"));
-                    if (ImGui::MenuItem(_T("Reload image plugin")))
-                    {
-                        plugin.Shutdown();
-                        plugin.Initialize();
-                    }
+                        _T("Configure plugins/plugins.conf or put imagegl_plugin.dll in plugins/imagegl next to the app"));
+                    if (ImGui::MenuItem(_T("Reload image plugins")))
+                        plugin.ReloadPlugin();
                     ImGui::Separator();
                 }
                 bool isSuperRes = (appCtx->currentMode == MODE_SUPER_RES);
@@ -1271,6 +1268,7 @@ namespace Application
                         info.name.empty() ? "-" : info.name.c_str());
                     ImGui::Text(_T("Version: %s"),
                         info.version.empty() ? "-" : info.version.c_str());
+                    ImGui::Text(_T("Priority: %d"), info.priority);
                     if (info.available)
                     {
                         ImGui::Text(_T("ABI / protocol: %u / %u"),
@@ -1327,7 +1325,7 @@ namespace Application
                 {
                     ImGui::Separator();
                     ImGui::TextDisabled("%s",
-                        _T("Put imagegl_plugin.dll in plugins/imagegl next to the app"));
+                        _T("Configure plugins/plugins.conf or put imagegl_plugin.dll in plugins/imagegl next to the app"));
                 }
                 ImGui::EndMenu();
             }
@@ -3324,7 +3322,7 @@ namespace Application
                 ImGui::PopStyleColor();
             }
             ImGui::TextWrapped("%s",
-                _T("Put imagegl_plugin.dll in plugins/imagegl next to the app"));
+                _T("Configure plugins/plugins.conf or put imagegl_plugin.dll in plugins/imagegl next to the app"));
         }
 
         int effectiveFormat = imgCtx->deblurFormat != 0

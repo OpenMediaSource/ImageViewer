@@ -221,6 +221,18 @@ void* ivp_host_arena_alloc(IvpHost* host, size_t size);
 void  ivp_host_arena_free(IvpHost* host, void* ptr);
 ```
 
+### 客户端多插件与优先级调度
+
+`ImagePluginClient` 现在维护一组 `IvpHost`，每个插件条目对应自己的沙箱进程；某个插件崩溃、超时或缺少算子不会影响其他条目。
+
+- **发现顺序**：`IMAGEVIEWER_PLUGIN_MANIFEST`（显式指定，缺失或解析失败直接显示 `plugins.conf` 诊断行，不回退）→ `<exeDir>/plugins/plugins.conf` → 无清单时保留旧版单插件探测（`IMAGEVIEWER_PLUGIN_DLL` / `IMAGEVIEWER_PLUGIN_DIR` / `plugins/imagegl/` → `plugins/` → `<exeDir>/`）。
+- **清单**：`[id]` 段配置 `path=`、`sandbox=`、`priority=`（默认 0，越大越优先）和 `op.<name>=<priority>`；`name` 支持 `format_convert`、`scale`、`denoise`、`restore`、`deblur`、`postprocess`、`watermark`、`sdr2hdr`、`hdr2sdr` 或数字 opcode。相对路径以 `<exeDir>` 为基准；未知键、坏数字、重复段、缺少 `path=` 汇总到诊断行。
+- **环境变量**：`IMAGEVIEWER_PLUGIN_SANDBOX` 覆盖所有条目的沙箱；`IMAGEVIEWER_PLUGIN_DLL` 覆盖 `imagegl` 条目或按优先级 0 追加；`IMAGEVIEWER_PLUGIN_DIR` 仅旧版探测使用。
+- **调度**：按有效优先级降序（`op.<name>` 覆盖默认 `priority`，并列保持清单顺序），跳过未声明对应 `IVP_CAP_*` 的宿主。选中后的业务失败不回退次优插件；`TIMEOUT / IO_ERROR / PROTOCOL_ERROR` 只销毁当前宿主，2 秒冷却后在下次操作重试。
+- **聚合语义**：`Available()` 为任一宿主可用，`HasOp()` 为任一可用宿主声明该算子，`Capabilities()` 按位或，`LastError()` 汇总最近失败或全部不可用原因。
+- **Arena 归属**：每个宿主有独立共享 arena；`AllocateArenaFor(opcode, bytes)` 从将执行该算子的宿主分配，`ReleaseArena(ptr)` 遍历所有宿主并由各自区间校验决定归属。旧的 `AllocateArena(bytes)` 保留为兼容路径。
+- **重载与并发**：`ReloadPlugin(id)` 只重建该条目，清单中移除时保留不可用诊断行；空 id 或 `plugins.conf` 诊断行执行全量重新发现。每个宿主用生命周期锁串行创建/销毁、`invokeMutex` 串行调用、`shared_mutex` 保护句柄生命周期；`CancelCurrent()` 仍可从 UI 线程并发调用，不等待 invoke。新加入的 id 需要全量重载或重启。
+
 ---
 
 ## 进程与句柄模型
@@ -268,7 +280,7 @@ host ReadAll ──memcpy──▶ reply vector ──memcpy──▶ app 内存
 - **sandbox 侧**：`PayloadReader` 增量读（`SkipTo` / `Read` / `DrainRest`），配置和描述符先读，每个输入缓冲直接读进 `StagingArena` 的对应区域——插件拿到的指针就指向这块，切片本身就是零拷贝。RESULT 阶段直接从 arena `WriteExact` 回去，不再有第二份 result 缓冲。
 - **回程**：host 的 reader 线程通过 `IvpReplySink`（原子指针，`done` 由 `cvMutex` 保护）把 RESULT **直接 `RawRead` 进调用者的输出缓冲**。
 - **兼容协商**：沙箱在 HELLO_ACK 置 `IVP_ACK_FLAG_STREAM_OUTPUTS`，host 据此决定走新布局；旧沙箱不置位则退回旧布局（补零块）。
-- **超时自愈**：`TIMEOUT / IO_ERROR / PROTOCOL_ERROR` 时 client 直接 `ivp_host_destroy` 并复位 `host/available/initialized`，下次调用重新 spawn。
+- **超时自愈**：`TIMEOUT / IO_ERROR / PROTOCOL_ERROR` 时 client 退役并销毁当前宿主（保留其他插件），2 秒冷却后下次调用重新 spawn。
 
 `StagingArena` 的取舍：`new uint8_t[]` 分配（不零初始化）、高水位只增不减、64 字节对齐、进程内全局唯一。容量按本次调用的输入总长和输出总容量取最大值，重复调用不再分配。
 

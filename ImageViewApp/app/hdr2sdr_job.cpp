@@ -137,7 +137,7 @@ namespace Application
 
         // RGBA target, arena-backed when the sandbox exposes one: the plugin
         // writes the tone-mapped pixels in place and no copy follows.
-        Image::Mat output = AllocatePluginTarget(srcW, srcH);
+        Image::Mat output = AllocatePluginTargetForOp(IVP_OP_HDR2SDR, srcW, srcH);
         if (output.Empty())
         {
             Finish(JOB_STATUS_FAILED, std::string(),
