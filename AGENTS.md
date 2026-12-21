@@ -96,7 +96,7 @@ cmake --build build --target ImageViewApp --parallel 8
 多配置生成器必须用 `--config Debug|Release` 明确配置。不同生成器/架构使用独立
 构建目录，例如 `build`、`build-x64`、`build-arm64`、`build-linux`、`build-macos`。
 
-### macOS（AppleClang，本机或 CI `macos-14`）
+### macOS（AppleClang，本机或 CI `macos-15`）
 
 ```bash
 xcode-select --install                       # AppleClang / codesign / SDK

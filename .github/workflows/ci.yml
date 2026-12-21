@@ -71,7 +71,7 @@ jobs:
 
   macos:
     name: macOS / AppleClang arm64
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - name: Checkout (with submodules)
         uses: actions/checkout@v4
@@ -96,9 +96,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build-macos
-          key: macos-clang-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'ImageViewLib/**/CMakeLists.txt', 'ImageViewApp/CMakeLists.txt') }}
+          key: macos-15-clang-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'ImageViewLib/**/CMakeLists.txt', 'ImageViewApp/CMakeLists.txt') }}
           restore-keys: |
-            macos-clang-
+            macos-15-clang-
 
       - name: Configure
         run: cmake -S . -B build-macos -G Ninja -DCMAKE_BUILD_TYPE=Release

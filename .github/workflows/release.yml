@@ -125,7 +125,7 @@ jobs:
   macos-package:
     name: macOS ${{ matrix.arch }} package
     needs: verify-version
-    runs-on: macos-14
+    runs-on: macos-15
     strategy:
       fail-fast: false
       matrix:
@@ -150,9 +150,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build-macos-${{ matrix.arch }}
-          key: macos-clang-${{ matrix.arch }}-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'ImageViewLib/**/CMakeLists.txt', 'ImageViewApp/CMakeLists.txt') }}
+          key: macos-15-clang-${{ matrix.arch }}-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'ImageViewLib/**/CMakeLists.txt', 'ImageViewApp/CMakeLists.txt') }}
           restore-keys: |
-            macos-clang-${{ matrix.arch }}-
+            macos-15-clang-${{ matrix.arch }}-
 
       - name: Configure
         run: cmake -S . -B build-macos-${{ matrix.arch }} -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=${{ matrix.osx_arch }}
