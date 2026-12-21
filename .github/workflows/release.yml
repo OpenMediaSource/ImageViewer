@@ -1,6 +1,7 @@
-# Tag-triggered release: build the portable packages for every platform
-# (Windows zip, Linux tarball, macOS .app zip), attach them plus SHA256
-# checksums to a draft GitHub Release.
+# Tag-triggered release: build the portable packages for every supported
+# platform and architecture (Windows x64/ARM64 zip, Linux x64/ARM64 tarball,
+# macOS arm64/x64 zip), attach them plus SHA256 checksums to a draft GitHub
+# Release.
 #
 # Flow that this workflow enforces:
 #   1. bump IMAGEVIEWER_VERSION_* in ImageViewApp/app/version.h (the single
@@ -45,9 +46,19 @@ jobs:
           fi
 
   windows-package:
-    name: Windows portable package
+    name: Windows ${{ matrix.arch }} package
     needs: verify-version
     runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            cmake_arch: x64
+            run_tests: "true"
+          - arch: arm64
+            cmake_arch: ARM64
+            run_tests: "false"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,76 +72,70 @@ jobs:
       - name: Restore build tree
         uses: actions/cache@v4
         with:
-          path: build-x64
-          key: win-msvc-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'ImageViewLib/**/CMakeLists.txt', 'ImageViewApp/CMakeLists.txt') }}
+          path: build-${{ matrix.arch }}
+          key: win-msvc-${{ matrix.arch }}-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'ImageViewLib/**/CMakeLists.txt', 'ImageViewApp/CMakeLists.txt') }}
           restore-keys: |
-            win-msvc-
+            win-msvc-${{ matrix.arch }}-
 
       - name: Configure
-        run: cmake -S . -B build-x64 -G "Visual Studio 17 2022" -A x64
+        run: cmake -S . -B build-${{ matrix.arch }} -G "Visual Studio 17 2022" -A ${{ matrix.cmake_arch }}
 
       - name: Build
-        run: cmake --build build-x64 --config Release --parallel
+        run: cmake --build build-${{ matrix.arch }} --config Release --parallel
 
       - name: Test
-        run: ctest --test-dir build-x64 -C Release --output-on-failure
+        if: matrix.run_tests == 'true'
+        run: ctest --test-dir build-${{ matrix.arch }} -C Release --output-on-failure
 
       - name: Package
-        run: cmake --build build-x64 --config Release --target package_ImageViewApp_portable
+        run: cmake --build build-${{ matrix.arch }} --config Release --target package_ImageViewApp_portable
 
       - uses: actions/upload-artifact@v4
         with:
-          name: package-windows
-          path: build-x64/dist/*.zip
+          name: package-windows-${{ matrix.arch }}
+          path: build-${{ matrix.arch }}/dist/*.zip
           if-no-files-found: error
 
   linux-package:
-    name: Linux portable package
+    name: Linux ${{ matrix.bundle_arch }} package
     needs: verify-version
     runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            bundle_arch: linux-x64
+          - arch: arm64
+            bundle_arch: linux-arm64
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential cmake nasm perl pkg-config python3 file \
-            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev \
-            libxi-dev libxext-dev libgl1-mesa-dev
-
-      - name: Restore build tree
-        uses: actions/cache@v4
-        with:
-          path: build-linux
-          key: linux-gcc-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'ImageViewLib/**/CMakeLists.txt', 'ImageViewApp/CMakeLists.txt') }}
-          restore-keys: |
-            linux-gcc-
-
-      - name: Configure
-        run: cmake -S . -B build-linux -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
-
-      - name: Build
-        run: cmake --build build-linux --parallel
-
-      - name: Test
-        run: ctest --test-dir build-linux --output-on-failure
-
-      - name: Package
-        run: cmake --build build-linux --target package_ImageViewApp_portable --parallel
+      - name: Build and package in Docker
+        run: bash docker/build_linux.sh --arch ${{ matrix.arch }}
 
       - uses: actions/upload-artifact@v4
         with:
-          name: package-linux
-          path: build-linux/dist/*.tar.gz
+          name: package-${{ matrix.bundle_arch }}
+          path: build-docker-${{ matrix.arch }}/dist/ImageViewer-*-${{ matrix.bundle_arch }}-portable.tar.gz
           if-no-files-found: error
 
   macos-package:
-    name: macOS .app package
+    name: macOS ${{ matrix.arch }} package
     needs: verify-version
     runs-on: macos-14
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            osx_arch: arm64
+            run_tests: "true"
+          - arch: x64
+            osx_arch: x86_64
+            run_tests: "false"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -144,35 +149,36 @@ jobs:
       - name: Restore build tree
         uses: actions/cache@v4
         with:
-          path: build-macos
-          key: macos-clang-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'ImageViewLib/**/CMakeLists.txt', 'ImageViewApp/CMakeLists.txt') }}
+          path: build-macos-${{ matrix.arch }}
+          key: macos-clang-${{ matrix.arch }}-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'ImageViewLib/**/CMakeLists.txt', 'ImageViewApp/CMakeLists.txt') }}
           restore-keys: |
-            macos-clang-
+            macos-clang-${{ matrix.arch }}-
 
       - name: Configure
-        run: cmake -S . -B build-macos -G Ninja -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build-macos-${{ matrix.arch }} -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=${{ matrix.osx_arch }}
 
       - name: Build
-        run: cmake --build build-macos --parallel
+        run: cmake --build build-macos-${{ matrix.arch }} --parallel
 
       - name: Test
-        run: ctest --test-dir build-macos --output-on-failure
+        if: matrix.run_tests == 'true'
+        run: ctest --test-dir build-macos-${{ matrix.arch }} --output-on-failure
 
       - name: Package
-        run: cmake --build build-macos --target package_ImageViewApp_portable
+        run: cmake --build build-macos-${{ matrix.arch }} --target package_ImageViewApp_portable
 
       # The package is ad-hoc signed (no Developer ID). Verify the signature is
       # structurally valid before shipping the archive.
       - name: Verify ad-hoc signature
         run: |
           codesign --verify --deep --strict --verbose=2 \
-            "build-macos/dist/ImageViewer/ImageViewer.app"
-          codesign -dv "build-macos/dist/ImageViewer/ImageViewer.app" 2>&1
+            "build-macos-${{ matrix.arch }}/dist/ImageViewer/ImageViewer.app"
+          codesign -dv "build-macos-${{ matrix.arch }}/dist/ImageViewer/ImageViewer.app" 2>&1
 
       - uses: actions/upload-artifact@v4
         with:
-          name: package-macos
-          path: build-macos/dist/*.zip
+          name: package-macos-${{ matrix.arch }}
+          path: build-macos-${{ matrix.arch }}/dist/*.zip
           if-no-files-found: error
 
   publish:
@@ -187,10 +193,27 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: List and checksum artifacts
+      - name: Verify artifacts and checksum
         run: |
-          ls -l dist
-          cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+          version="${GITHUB_REF_NAME#v}"
+          expected=(
+            "ImageViewer-${version}-win64-portable.zip"
+            "ImageViewer-${version}-win-arm64-portable.zip"
+            "ImageViewer-${version}-linux-x64-portable.tar.gz"
+            "ImageViewer-${version}-linux-arm64-portable.tar.gz"
+            "ImageViewer-${version}-macos-arm64-portable.zip"
+            "ImageViewer-${version}-macos-x64-portable.zip"
+          )
+          for file in "${expected[@]}"; do
+            if [ ! -f "dist/${file}" ]; then
+              echo "::error::missing release artifact: ${file}"
+              ls -l dist
+              exit 1
+            fi
+          done
+          cd dist
+          sha256sum "${expected[@]}" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       # Draft on purpose: the maintainer adds the human-written highlights before
       # publishing. Auto notes cover "commits since last tag" only.
@@ -203,4 +226,4 @@ jobs:
             --title "ImageViewer ${GITHUB_REF_NAME}" \
             --generate-notes \
             --draft \
-            dist/*
+            dist/*.zip dist/*.tar.gz dist/SHA256SUMS.txt

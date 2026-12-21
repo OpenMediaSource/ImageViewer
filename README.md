@@ -211,7 +211,7 @@ cmake --build build --target ImageViewApp ivplugin-host --parallel 8
 
 Windows MSVC 构建使用静态 CRT，绿色包不依赖 `VCRUNTIME140.dll`、`MSVCP140.dll` 或 VC++ Redistributable；macOS 构建产出 `ImageViewer.app` bundle（资源与沙箱宿主在包内）。构建目标列表、工具链要求、各平台命令、可选功能、测试与打包见 [编译指南](doc/build-guide.md)。Linux 包也可在 WSL 2 中构建，步骤见 [WSL 构建 Linux 版本](doc/build-guide.md#wsl-构建-linux-版本)。
 
-CI 与发布：`.github/workflows/ci.yml` 在 push/PR 上执行 Windows MSVC x64、Linux GCC x64 与 macOS AppleClang arm64 的 configure/build/ctest；`.github/workflows/release.yml` 在推送 `vX.Y.Z` 标签时校验标签与 `app/version.h` 一致，并打包三平台绿色包。
+CI 与发布：`.github/workflows/ci.yml` 在 push/PR 上执行 Windows MSVC x64、Linux GCC x64 与 macOS AppleClang arm64 的 configure/build/ctest；`.github/workflows/release.yml` 在推送 `vX.Y.Z` 标签时校验标签与 `app/version.h` 一致，并打包 Windows x64/ARM64、Linux x64/ARM64 与 macOS arm64/x64 六种绿色包。
 
 ---
 

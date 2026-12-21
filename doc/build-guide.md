@@ -558,7 +558,7 @@ xattr -dr com.apple.quarantine /Applications/ImageViewer.app
 `IMAGEVIEWER_VERSION_MAJOR/MINOR/PATCH` 并传给 `project(... VERSION ...)`，以下三处因此
 不会各自漂移：
 
-- 产物名：`ImageViewer-<版本>-win64-portable.zip`、`ImageViewer-<版本>-linux-x64-portable.tar.gz`、`ImageViewer-<版本>-macos-arm64-portable.zip`；
+- 产物名：`ImageViewer-<版本>-win64-portable.zip`、`ImageViewer-<版本>-win-arm64-portable.zip`、`ImageViewer-<版本>-linux-x64-portable.tar.gz`、`ImageViewer-<版本>-linux-arm64-portable.tar.gz`、`ImageViewer-<版本>-macos-arm64-portable.zip`、`ImageViewer-<版本>-macos-x64-portable.zip`；
 - 程序内：窗口标题与“关于”窗口显示版本 + 短 commit（CMake 注入 `IMAGEVIEWER_GIT_COMMIT`）；
 - 标签：`.github/workflows/release.yml` 先校验 tag `vX.Y.Z` 与 `version.h` 一致，再打包发布。
 
@@ -566,12 +566,12 @@ xattr -dr com.apple.quarantine /Applications/ImageViewer.app
 
 1. 修改 `ImageViewApp/app/version.h` 中的三个数字；
 2. 提交，并在该提交上打 tag：`git tag vX.Y.Z && git push origin vX.Y.Z`；
-3. CI 构建三平台绿色包，附 `SHA256SUMS.txt` 生成 draft Release，人工补发行说明后发布。
+3. CI 构建六种平台/架构绿色包，附 `SHA256SUMS.txt` 生成 draft Release，人工补发行说明后发布。
 
 ### 持续集成
 
 - `.github/workflows/ci.yml`：push / PR 门禁，Windows MSVC x64、Linux GCC x64 与 macOS AppleClang arm64 各自执行 configure、build 与 `ctest`；`v*` 标签由发布流水线接管。
-- `.github/workflows/release.yml`：`v*` 标签触发，先校验标签与 `version.h` 一致，再打包 Windows x64、Linux x64 与 macOS arm64 绿色包（其他架构需本地按其构建步骤生成）。
+- `.github/workflows/release.yml`：`v*` 标签触发，先校验标签与 `version.h` 一致，再打包 Windows x64/ARM64、Linux x64/ARM64（Docker）与 macOS arm64/x64 六种绿色包。
 - 两条流水线都依赖子模块；修改 `.gitmodules` 或新增子模块时要同步更新 CI。
 
 ---

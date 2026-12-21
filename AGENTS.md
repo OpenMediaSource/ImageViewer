@@ -166,7 +166,8 @@ cd ImageViewTest/UnitTest/src
   VERSION；`version.h` 里的版本字符串也是由三个数字拼出来的）。
 - 短 commit 由 CMake 注入为 `IMAGEVIEWER_GIT_COMMIT`，用于“关于”窗口区分构建。
 - 发版：改 `version.h` → 提交 → 在该提交打 `vX.Y.Z` tag。`.github/workflows/release.yml`
-  会先校验 tag 与 `version.h` 一致再打包；`.github/workflows/ci.yml` 是 push/PR 门禁
+  会先校验 tag 与 `version.h` 一致，再构建 Windows x64/ARM64、Linux x64/ARM64 与
+  macOS arm64/x64 六种绿色包；`.github/workflows/ci.yml` 是 push/PR 门禁
   （Windows MSVC x64 + Linux GCC x64 + macOS AppleClang arm64，configure/build/ctest）。
   两个流水线都依赖子模块，修改 `.gitmodules` 或新增子模块时要同步考虑 CI。
 
