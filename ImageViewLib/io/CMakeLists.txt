@@ -65,6 +65,15 @@ if(APPLE)
     if(CMAKE_OSX_ARCHITECTURES)
         list(APPEND EP_APPLE_ARGS
             "-DCMAKE_OSX_ARCHITECTURES=${CMAKE_OSX_ARCHITECTURES}")
+        # CMAKE_OSX_ARCHITECTURES only changes the compiler target. Children
+        # that dispatch on CMAKE_SYSTEM_PROCESSOR (aom) still see the host
+        # architecture unless it is forwarded explicitly, so an x86_64 cross
+        # build on an arm64 runner would try to compile ARM NEON sources.
+        list(LENGTH CMAKE_OSX_ARCHITECTURES _ep_apple_arch_count)
+        if(_ep_apple_arch_count EQUAL 1)
+            list(APPEND EP_APPLE_ARGS
+                "-DCMAKE_SYSTEM_PROCESSOR=${CMAKE_OSX_ARCHITECTURES}")
+        endif()
     endif()
     if(CMAKE_OSX_DEPLOYMENT_TARGET)
         list(APPEND EP_APPLE_ARGS
@@ -310,8 +319,14 @@ if(WITH_LIBHEIF AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libheif/CMakeLists.txt")
                 # assembler, so the generic fallback must never trigger there
                 # (it would silently disable SIMD). Guard on the TARGET
                 # processor — a cross toolchain sets CMAKE_SYSTEM_PROCESSOR to
-                # the cross target (e.g. aarch64), even on an x86 host.
-                if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|i[3-6]86)$")
+                # the cross target (e.g. aarch64), even on an x86 host; on
+                # Apple the target is CMAKE_OSX_ARCHITECTURES because
+                # CMAKE_SYSTEM_PROCESSOR stays the host architecture.
+                set(_aom_target_processor "${CMAKE_SYSTEM_PROCESSOR}")
+                if(APPLE AND CMAKE_OSX_ARCHITECTURES)
+                    set(_aom_target_processor "${CMAKE_OSX_ARCHITECTURES}")
+                endif()
+                if(_aom_target_processor MATCHES "^(x86_64|AMD64|amd64|i[3-6]86)$")
                     find_program(AOM_YASM_EXECUTABLE yasm)
                     find_program(AOM_NASM_EXECUTABLE nasm)
                     if(AOM_YASM_EXECUTABLE)
