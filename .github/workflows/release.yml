@@ -224,6 +224,7 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" \
             --repo "${GITHUB_REPOSITORY}" \
             --title "ImageViewer ${GITHUB_REF_NAME}" \
+            --notes "**GPU 加速插件 / GPU Acceleration Plugin**：由独立的 [imagegl-plugin](https://github.com/OpenMediaSource/imagegl-plugin) 提供，请从 [插件 Releases](https://github.com/OpenMediaSource/imagegl-plugin/releases) 下载对应平台/架构的安装包。The GPU plugin is provided by the standalone [imagegl-plugin](https://github.com/OpenMediaSource/imagegl-plugin); download the matching platform/architecture bundle from [plugin Releases](https://github.com/OpenMediaSource/imagegl-plugin/releases)." \
             --generate-notes \
             --draft \
             dist/*.zip dist/*.tar.gz dist/SHA256SUMS.txt
