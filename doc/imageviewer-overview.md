@@ -151,7 +151,7 @@ ImageViewer/
 │   │   ├── textEditor/             # 文本编辑器
 │   │   └── ImGuiFD/                # 文件拖放回调
 │   └── plugins/                    # 进程外插件宿主（全部来自第三方仓库）
-│       ├── image-plugin-sdk/       # C ABI + 线协议契约（子模块，sdk-v1.1.0）
+│       ├── image-plugin-sdk/       # C ABI + 线协议契约（子模块，sdk-v1.2.0）
 │       ├── ivplugin-client/        # 客户端运行时 imageplugin_runtime（子模块）
 │       └── ivplugin-host/          # 沙箱 ivplugin-host 与 ivplugin-bench（子模块）
 │

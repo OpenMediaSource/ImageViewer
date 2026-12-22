@@ -595,6 +595,20 @@ Denoise runs before sharpen in one plugin pass.=去噪与锐化在同一次插�
 Failed to allocate plugin buffer=申请插件缓冲区失败
 Failed to convert post-processed image=后处理结果转换失败
 
+# ---- Plugin performance (IVP_OP_QUERY_PERF) ----
+Plugin performance=插件性能
+Op=操作
+Count=次数
+Avg (ms)=平均 (ms)
+Min (ms)=最小 (ms)
+Max (ms)=最大 (ms)
+GPU (ms)=GPU (ms)
+Failed=失败
+no calls recorded yet=暂无调用记录
+no snapshot yet=暂无性能快照
+This plugin does not report performance=该插件不上报性能
+sample ring was truncated=样本环被截断
+
 # ---- Plugin menu ----
 Plugin=插件
 Status: loaded=状态: 已加载

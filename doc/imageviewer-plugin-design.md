@@ -1,6 +1,6 @@
 # ImageViewer 插件方案设计（进程外插件与零拷贝图像传输）
 
-ImageViewer 的 GPU 加速能力（Anime4K 超分、Restore、格式转换等）不在主程序里，而是以**独立进程 + 动态库插件**的形式接入：主程序通过一根管道驱动一个沙箱进程，沙箱再加载插件 DLL 并调用它的 C ABI。本文说明这套方案的分层、契约、传输实现、线程与错误模型，以及 app 侧如何接入。
+ImageViewer 的 GPU 加速能力（Anime4K 超分、Restore、格式转换等）不在主程序里，而是以**独立进程 + 动态库插件**的形式接入：主程序通过一根管道驱动一个沙箱进程，沙箱再加载插件 DLL 并调用它的 C ABI。本文说明这套方案的分层、契约、传输实现、线程与错误模型、插件性能查询，以及 app 侧如何接入。
 
 ---
 
@@ -24,6 +24,14 @@ ImageViewer 的 GPU 加速能力（Anime4K 超分、Restore、格式转换等）
 - [内存与资源预算](#内存与资源预算)
 - [配置项与环境变量](#配置项与环境变量)
 - [性能实测](#性能实测)
+- [插件性能数据：查询而不是埋点](#插件性能数据查询而不是埋点)
+  - [契约扩展](#契约扩展)
+  - [插件侧实现](#插件侧实现)
+  - [客户端 API](#客户端-api)
+  - [应用侧接入](#应用侧接入)
+  - [线程、时序与开销](#线程时序与开销)
+  - [兼容性](#兼容性)
+  - [实施拆分与文件清单](#实施拆分与文件清单)
 - [诊断工具 ivplugin-bench](#诊断工具-ivplugin-bench)
 - [扩展指引](#扩展指引)
 - [兼容性与版本策略](#兼容性与版本策略)
@@ -87,7 +95,7 @@ imagegl_plugin.dll                   imagegl-plugin 仓库
 
 ```text
 ImageViewApp/plugins/
-├── image-plugin-sdk/            # 子模块 sdk-v1.1.0，C ABI + 线协议 + 扩展位
+├── image-plugin-sdk/            # 子模块 sdk-v1.2.0，C ABI + 线协议 + 扩展位 + 性能快照
 │   └── include/imageplugin/
 │       ├── types.h              # 状态码、角色、格式、opcode、描述符
 │       ├── process.h            # 帧头、消息类型、HELLO/INVOKE/RESULT/CANCEL 布局
@@ -710,6 +718,394 @@ Image::Mat AllocatePluginTarget(int width, int height) {
 
 ---
 
+## 插件性能数据：查询而不是埋点
+
+插件耗时**不在宿主侧埋点**：在 `ImagePluginClient` 包一个 `ScopedTimer` 只能量到"排队 + 管道 + 插件返回"的总时间，看不出插件内部与 GPU 各占多少，而且会把宿主与插件的两套时钟画进同一张图。`ImageUtils::PerfTrace*` 仍然只服务本仓库自己的算子，不参与插件链路。
+
+性能数据由**插件自己**采集，宿主通过一个新操作码按普通 INVOKE 取回结构化快照。三条路的取舍：
+
+| 方案 | 结论 |
+|------|------|
+| 宿主侧 `ScopedTimer` / Perfetto 埋点 | 只测到排队 + 管道 + 总耗时，GPU 与内部分段不可知 |
+| 新增 `IVP_MSG_QUERY` 帧 + 独立响应 | 要动 `process.h`、沙箱解析、host 读取线程、超时与取消语义，收益不抵复杂度 |
+| **复用 INVOKE + 新 opcode**（本方案） | 沙箱零改动，复用容量/流式/arena/超时/取消全部机制，插件侧只加一个分支 |
+
+### 通路
+
+```text
+ImageViewApp
+  └─ 插件性能面板（只读缓存，不阻塞 UI）
+        ▲ 1 Hz 轮询线程
+        │
+ImagePluginClient::QueryPerf()
+        │  INVOKE  opcode = IVP_OP_QUERY_PERF
+        │          config = IvpQueryPerfConfig
+        │          buffers = [OUTPUT, IVP_FORMAT_BYTES, 64 KiB 容量]
+        ▼
+ivplugin-host（沙箱，零改动：只搬运 opcode/config/buffers）
+        ▼  IvpPluginApi::invoke
+imagegl_plugin.dll
+  ├─ invoke 包装：steady_clock 计时 → PerfRegistry
+  ├─ 可选：GL timer query → gpu_us
+  └─ IVP_OP_QUERY_PERF 分支：聚合表 + 样本环序列化成 blob
+```
+
+关键点还是[线上协议](#线上协议)里那条既有语义：输出的 `desc.size` 表示插件实际写入的字节数。宿主给容量，插件回填实际长度，RESULT 只回真正的字节；配合已协商的 `IVP_BUFFER_FLAG_OMIT_DATA`，容量字节根本不上管道（沙箱在本地按容量分配约 20 KB）。
+
+缓冲描述符这样填：
+
+```c
+IvpHostBuffer out{};
+out.struct_size = sizeof(out);
+out.desc.struct_size = sizeof(IvpBufferDesc);
+out.desc.role     = IVP_ROLE_OUTPUT;
+out.desc.format   = IVP_FORMAT_BYTES;
+out.desc.width    = 1;
+out.desc.height   = 1;
+out.desc.channels = 1;          /* 显式给 1，别让格式表推导出 0 */
+out.desc.stride   = 0;
+out.desc.size     = 64 * 1024;  /* 容量 */
+out.output        = snapshotBuffer;
+```
+
+`ivp_host_invoke` 返回后，`imageplugin_host.cpp` 的 RESULT 解析会把 `out.desc.size` 改成实际字节数（`buffer.desc.size = actual`），客户端直接读它就知道快照多长。64 KiB 远小于协商的 `max_payload`，不会触发沙箱的容量校验。
+
+### 契约扩展
+
+三处契约一起追加，`IVP_PLUGIN_ABI_VERSION` 与 `IVP_PROTOCOL_VERSION` 都不变，`image-plugin-sdk` 版本从 `1.1.0` 升到 `1.2.0`。
+
+#### opcode 与能力位（`imageplugin/types.h`）
+
+```c
+enum
+{
+    IVP_OP_HDR2SDR = 9,
+    IVP_OP_QUERY_PERF = 10,     /* 读取插件性能快照 */
+    IVP_OP_VENDOR_BASE = 0x10000
+};
+
+IVP_CAP_QUERY_PERF = IVP_CAP_BIT(IVP_OP_QUERY_PERF)   /* 1u << 9 */
+
+/* 不透明字节块：无像素布局，channel/stride 无意义 */
+IVP_FORMAT_BYTES = 22
+```
+
+参考实现 `imagegl_plugin.dll` 的 capabilities 从 `0x000001ff` 变成 `0x000003ff`，`HasOp(IVP_OP_QUERY_PERF)` 就是界面上的唯一开关。用独立格式值而不是 `IVP_FORMAT_UNKNOWN`：沙箱与客户端都按格式表推导通道数，给"字节块"一个明确语义，避免以后加格式校验时误伤。
+
+#### 查询配置（`imageplugin/configs.h`）
+
+```c
+// IVP_CONFIG_QUERY_PERF = 10
+typedef struct IvpQueryPerfConfig
+{
+    uint32_t struct_size;
+    uint32_t flags;          /* IVP_PERF_QUERY_* */
+    uint32_t opcode_filter;  /* 0 = 全部 */
+    uint32_t max_samples;    /* 逐条样本预算，0 = 不设预算（带全部保留样本） */
+} IvpQueryPerfConfig;
+
+IVP_STATIC_ASSERT(sizeof(IvpQueryPerfConfig) == 16,
+    "IvpQueryPerfConfig must be 16 bytes");
+
+enum
+{
+    IVP_PERF_QUERY_INCLUDE_SAMPLES = 0x1,  /* 带上逐条样本 */
+    IVP_PERF_QUERY_RESET           = 0x2   /* 生成快照后清零计数与样本 */
+};
+```
+
+配置里**不放绝对时间**：插件的 `steady_clock` 与宿主不同源，`since_us` 只会制造伪精度。只要"最近 N 条"，时间线横轴由宿主按收到快照的时刻铺开。
+
+#### 快照布局（新头 `imageplugin/perf.h`）
+
+一次查询返回一个自描述 blob，顺序固定：`IvpPerfHeader` → `IvpPerfRecord[record_count]` → `IvpPerfSample[sample_count]`（按 `seq` 升序）。
+
+```c
+#define IVP_PERF_MAGIC    0x46505649u  /* 'IVPF' */
+#define IVP_PERF_VERSION  1u
+#define IVP_PERF_NAME_MAX 32
+#define IVP_MAX_PERF_RECORDS 32
+
+enum
+{
+    IVP_PERF_FLAG_TRUNCATED  = 0x1,  /* 样本超出容量被截断 */
+    IVP_PERF_FLAG_GPU_TIMING = 0x2   /* 插件确实采到了 GPU 时间 */
+};
+
+typedef struct IvpPerfHeader
+{
+    uint32_t magic;
+    uint32_t version;       /* IVP_PERF_VERSION */
+    uint32_t struct_size;   /* sizeof(IvpPerfHeader) */
+    uint32_t record_size;   /* sizeof(IvpPerfRecord)，前向兼容用 */
+    uint32_t record_count;
+    uint32_t sample_size;   /* sizeof(IvpPerfSample) */
+    uint32_t sample_count;
+    uint32_t flags;         /* IVP_PERF_FLAG_* */
+    uint64_t uptime_us;     /* 插件实例创建至今 */
+    uint64_t total_calls;
+    uint64_t dropped_samples;
+    uint32_t capabilities;  /* 预留：插件支持的高级采样能力 */
+    uint32_t reserved;
+} IvpPerfHeader;            /* 64 B */
+
+typedef struct IvpPerfRecord   /* 每个 opcode 一条聚合 */
+{
+    uint32_t struct_size;
+    uint32_t opcode;
+    uint64_t count;         /* 完成次数，含失败 */
+    uint64_t failures;
+    double   last_us;
+    double   min_us;
+    double   max_us;
+    double   total_us;
+    double   gpu_last_us;   /* 0 = 该 op 或该平台无 GPU 计时 */
+    double   gpu_total_us;
+    char     name[IVP_PERF_NAME_MAX];  /* "scale"、"sdr2hdr"…，未知为空 */
+} IvpPerfRecord;            /* 104 B */
+
+typedef struct IvpPerfSample   /* 逐条样本，环形保留最近 512 条 */
+{
+    uint32_t struct_size;
+    uint32_t opcode;
+    uint64_t seq;           /* 自创建单调递增，宿主用来判重 */
+    uint64_t start_us;      /* 插件 steady_clock，只用于算耗时 */
+    uint64_t duration_us;
+    uint64_t gpu_us;        /* 0 = 未知 */
+} IvpPerfSample;            /* 40 B */
+```
+
+`record_size` / `sample_size` 是前向兼容的关键：高版本插件追加字段时，旧宿主按自己知道的前缀解析，多余字节跳过。`avg_us` 不单独存（`total_us / count`），避免两份数据打架。
+
+容量预算：头部 64 B + 9～10 条聚合约 1 KB + 512 条样本 20 KB。宿主默认给 **64 KiB**，插件超出时按记录边界截断并置 `IVP_PERF_FLAG_TRUNCATED`。
+
+### 插件侧实现
+
+改动在 `imagegl-plugin` 仓库，本仓只做宿主接入。
+
+```cpp
+// src/perf_registry.h
+namespace ImageGL
+{
+    class PerfRegistry
+    {
+    public:
+        void Record(uint32_t opcode, double us, double gpuUs, bool ok);
+        size_t Serialize(void* dst, size_t capacity,
+            const IvpQueryPerfConfig& config);   // 返回实际字节数
+    private:
+        struct OpStat { uint64_t count, failures;
+                        double lastUs, minUs, maxUs, totalUs,
+                               gpuLastUs, gpuTotalUs; };
+        std::mutex mutex_;
+        std::array<OpStat, IVP_MAX_PERF_RECORDS> stats_{};
+        std::deque<IvpPerfSample> samples_;      // 上限 512，溢出丢最旧
+        uint64_t seq_ = 0;
+        uint64_t dropped_ = 0;
+        std::chrono::steady_clock::time_point epoch_ =
+            std::chrono::steady_clock::now();
+    };
+}
+```
+
+`invoke` 包装只做三件事：
+
+```cpp
+IvpStatus Api::Invoke(void* instance, const IvpInvokeRequest* request,
+                      IvpInvokeResponse* response)
+{
+    if (request->opcode == IVP_OP_QUERY_PERF)      // 查询自身不计时
+        return QueryPerf(instance, request, response);
+
+    const auto begin = std::chrono::steady_clock::now();
+    IvpStatus status = Dispatch(instance, request, response);
+    const double us = std::chrono::duration<double, std::micro>(
+        std::chrono::steady_clock::now() - begin).count();
+    perf_.Record(request->opcode, us, LastGpuUs(), status == IVP_STATUS_OK);
+    return status;
+}
+```
+
+- 两次 `steady_clock::now()` 加一次短锁，相对单次几十毫秒的 GPU 算子可忽略。
+- **失败也记**：`failures` 是排障第一现场（显存不足、着色器编译失败、参数非法）。
+- `gpu_us` 来自 GL timer query；不支持计时查询的平台返回 0 且不置 `IVP_PERF_FLAG_GPU_TIMING`，宿主据此隐藏 GPU 列，而不是显示一列 0。
+- 查询分支：校验 `config.kind/size`，在缓冲区里找第一个 `IVP_ROLE_OUTPUT`，`Serialize` 后把 `out->desc.size` 改成实际字节数；`IVP_PERF_QUERY_RESET` 清零计数与样本，但保留 `uptime_us` 与 `seq` 的单调性（`seq` 回退会让宿主时间线错乱）。
+
+### 沙箱与宿主运行时
+
+**`ivplugin-host` 零改动**。它已经把 `opcode + config blob + buffers` 原样转成 `IvpInvokeRequest`，并且 `buffer_count` 没有"必须为 2"的假设；`IVP_FORMAT_BYTES` 只是描述符字段，沙箱不解释格式；输出被标记 `OMIT_DATA` 时沙箱在本地按容量分配、回传实际字节。`ivp_host_invoke` 也无需改动：查询就是一次普通 invoke，共用 `invokeMutex`、超时、取消与退役逻辑。
+
+实现阶段只需验证两点（加测试，不改代码）：
+
+1. 单 buffer、64 KiB、`format = IVP_FORMAT_BYTES` 的 INVOKE 能完整往返；
+2. 插件写回 `desc.size < 容量` 时，宿主拿到的字节数与 `desc.size` 一致，不出现补零块。
+
+### 客户端 API
+
+```cpp
+struct PerfQueryOptions
+{
+    bool reset = false;
+    bool includeSamples = true;
+    uint32_t opcodeFilter = 0;   // 0 = 全部
+    uint32_t maxSamples = 0;     // 0 = 只要聚合
+    size_t capacityBytes = 64 * 1024;
+};
+
+struct PluginPerfOp
+{
+    uint32_t opcode = 0;
+    std::string name;
+    uint64_t count = 0, failures = 0;
+    double lastUs = 0, minUs = 0, maxUs = 0, totalUs = 0;
+    double gpuLastUs = 0, gpuTotalUs = 0;
+    double AverageUs() const { return count ? totalUs / count : 0.0; }
+};
+
+struct PluginPerfSample
+{
+    uint32_t opcode = 0;
+    uint64_t seq = 0, startUs = 0, durationUs = 0, gpuUs = 0;
+};
+
+struct PluginPerfSnapshot
+{
+    int64_t hostRecvMs = 0;      // 宿主收到快照的时刻，铺时间线用
+    uint64_t uptimeUs = 0, totalCalls = 0, droppedSamples = 0;
+    bool truncated = false;
+    bool gpuTiming = false;
+    std::vector<PluginPerfOp> ops;
+    std::vector<PluginPerfSample> samples;
+};
+
+bool QueryPerf(const PerfQueryOptions& options, PluginPerfSnapshot& out,
+    std::string& error, const std::string& pluginId = std::string());
+```
+
+实现要点：
+
+1. **先查能力位**再发请求；老插件直接返回 `false` + `"plugin does not report performance"`，不浪费一次往返。
+2. 查询固定发往该插件已选定的宿主，不参与 `priority` / `op.<name>` 调度。
+3. 现有 `InvokeOp` 写死 `buffer_count = 2`，需要补一个 `InvokeSingleOutput(...)`。
+4. 解析放在 `ivplugin-client/include/plugin_perf.h` 的纯函数里，便于单测：
+
+```cpp
+bool IvpParsePerfSnapshot(const void* data, size_t bytes,
+    PluginPerfSnapshot& out, std::string* error);
+```
+
+校验顺序：`bytes >= sizeof(header)` → `magic` → `version` → `record_size >= sizeof(IvpPerfRecord)` → `record_count <= IVP_MAX_PERF_RECORDS` → 各区段按 `record_size/sample_size` 步进且不越界。任何一步失败都返回 `false`，不部分采用。
+
+5. 客户端按 `pluginId` 缓存最近一次成功快照（`mutex + map`），UI 无锁读取；查询失败保留旧值并附 `LastError()`，面板不闪空。
+
+### 应用侧接入
+
+不新增窗口，在现有统计窗口（`PerfStat` 表格 + `Export to File` 追踪开关）里加一段：
+
+```text
+Plugin: imageviewer.gpu 1.2.0 (pid 21384)        [Reset] [Refresh]
+op              count   avg(ms)  min(ms)  max(ms)  gpu(ms)  fail
+scale              12    487.3    462.1    538.9    451.0     0
+sdr2hdr             3    118.7    112.4    130.2      —       0
+timeline (last 120 samples)  ▁▂▅▇▅▃▂▁▁▂▄▆▇▅▃ ...
+```
+
+- 数据来自 1 Hz 轮询线程写入的缓存；UI 只做快照拷贝 + `ImGui::PlotLines`，任何情况下不阻塞。
+- 没有 `IVP_CAP_QUERY_PERF` 时显示"该插件不上报性能"，不给 Reset 按钮。
+- `gpuTiming == false` 时该列显示 `—`，不伪造。
+- Reset 走 `PerfQueryOptions{ .reset = true }`；`Refresh` 只置 flag，下一次轮询取数。
+- 轮询线程先 `Join` 再走既有的 `Shutdown()` 顺序。
+
+文案按既有规则走 `_T()`，同步在 `ImageViewApp/res/i18n_zh_CN.lang` 增加：
+
+```ini
+Plugin performance=插件性能
+Reset=重置
+This plugin does not report performance=该插件不上报性能
+```
+
+### 线程、时序与开销
+
+```text
+UI 线程           轮询线程(1 Hz)              沙箱              插件
+  │ 读缓存            │                          │                 │
+  │                  │ QueryPerf → INVOKE ─────▶│ invoke ────────▶│ Serialize(snapshot)
+  │                  │◀──── RESULT (≈20 KB) ────│◀────────────────│
+  │                  │ 解析 + 写缓存             │                 │
+```
+
+- 查询与业务调用共用 `invokeMutex`，天然串行。20 KB 往返在微秒到毫秒级，但若正赶上一次 2 秒的 8K 超分就会排队——只有轮询线程在等，UI 不受影响。
+- 插件时间只用于算耗时差值；时间线横轴用宿主 `hostRecvMs` 递减铺开，不混用两套时钟。
+- 稳态开销：插件侧每次调用约 50 ns 计时 + 一次短锁；查询本身 1 Hz、20 KB。
+
+### 兼容性
+
+| 组合 | 行为 |
+|------|------|
+| 新宿主 + 老插件（`0x1ff`） | `hasPerfQuery == false`，面板提示不上报，不发请求 |
+| 新宿主 + 新插件 | 正常查询 |
+| 老宿主 + 新插件 | 老宿主不认识该 opcode，多一个能力位无影响 |
+| 新宿主 + 未来插件（`record_size` 更大） | 按 `record_size` 步进，只解析已知前缀，多余字段忽略 |
+| 快照被截断 | `IVP_PERF_FLAG_TRUNCATED` → `truncated = true`，面板提示样本可能不完整 |
+
+版本策略：协议版本不变（没有新帧、没有改布局）；插件 ABI 不变（opcode 与 config kind 是追加的枚举值，`IvpPluginApi` 一个字节没动）；`image-plugin-sdk` 升 `1.2.0`，`ImageViewApp/plugins/image-plugin-sdk` 子模块指针随之上移；`plugins.conf` 的 `op.<name>` 增加可选 `query_perf`（只影响调度键解析）。
+
+### 错误与健壮性
+
+| 场景 | 处理 |
+|------|------|
+| 插件不识别 opcode | 返回 `IVP_STATUS_UNSUPPORTED`，客户端转成 `"plugin does not support perf query"` |
+| 容量不足 | 按记录边界截断，置 `TRUNCATED`，仍然 `OK` |
+| `magic/version` 不匹配 | 解析失败，丢弃整块，保留上次缓存 |
+| `record_count` 超上限 / 段越界 | 视为协议错误，整体拒绝，不部分采用 |
+| 查询超时 / 沙箱退出 | 沿用既有退役逻辑，下次调用重新 spawn；面板显示错误并清缓存 |
+| Reset 与业务调用并发 | 同一个 `invokeMutex`，天然串行 |
+
+快照只含计数与耗时，不含路径、像素或用户名；`name` 由插件写定长 ASCII。
+
+### 测试计划
+
+- SDK：`static_assert` 覆盖 `IvpQueryPerfConfig(16)`、`IvpPerfHeader(64)`、`IvpPerfRecord(104)`、`IvpPerfSample(40)`；`IVP_CAP_QUERY_PERF == 1u << 9`。
+- `ivplugin-client`：新增 `tests/perf_snapshot_test.cpp`——正常解析、`record_size` 大于已知结构（前向兼容）、截断、魔数错误、`record_count` 越界、段越界全部返回 `false`；`client_smoke.cpp` 增加"无插件时 `QueryPerf` 干净失败"。
+- `ivplugin-host`：`bench/ivplugin_bench.cpp` 增加 `--perf`，迭代结束后打印一次快照（顺带验证单输出缓冲 + 64 KiB 容量 + `OMIT_DATA` 往返）。
+- `imagegl-plugin`：无 GL 上下文的单测覆盖 `PerfRegistry::Record/Serialize` 的计数、min/max、环形溢出、Reset 语义。
+- ImageViewer：手动跑一次 1080p→4K 超分，确认 `scale` 计数递增、avg 与 `ivplugin-bench` 同量级；`gpuTiming` 为真时 GPU 列有值；插件缺失时显示不上报。
+- 已完成的一次联调（Linux，`imagegl_plugin` 之外用一个只答 `IVP_OP_QUERY_PERF` 的桩插件）：`ivplugin-host` 沙箱原样编译，单输出缓冲声明 64 KiB / `IVP_FORMAT_BYTES`，插件返回 248 字节，RESULT 里 `desc.size = 248` 且不越界；`ImagePluginClient::QueryPerf` 解析出的 `ops[0].count=2`、`samples[0].durationUs=10`、`samples[1].durationUs=30` 与桩写入一致，`hasPerfQuery` 为真、`CachedPerf` 命中。这条链路同时验证了沙箱对未知 `IVP_FORMAT_*` 不做白名单校验（`ivplugin-host` 零改动成立）。
+
+### 实施拆分与文件清单
+
+**P0 — 契约、插件、宿主三端打通**
+
+| 仓库 | 文件 | 内容 |
+|------|------|------|
+| `image-plugin-sdk` | `include/imageplugin/types.h` | `IVP_OP_QUERY_PERF`、`IVP_CAP_QUERY_PERF`、`IVP_FORMAT_BYTES` |
+| | `include/imageplugin/configs.h` | `IvpQueryPerfConfig`、`IVP_CONFIG_QUERY_PERF`、`IVP_PERF_QUERY_*` |
+| | `include/imageplugin/perf.h` | 新增头：`IvpPerfHeader/Record/Sample`、`IVP_PERF_MAGIC/VERSION/FLAG_*`、静态断言 |
+| | `CMakeLists.txt` | 版本 `1.2.0` |
+| | `docs/plugin-contract-design.md` | opcode 表加一行，补"查询类 opcode"小节 |
+| `imagegl-plugin` | `src/perf_registry.h/.cpp` | 新增：聚合 + 样本环 + `Serialize` |
+| | `ivPluginGetApiV1` 所在实现文件 | `invoke` 包装计时、`IVP_OP_QUERY_PERF` 分支、capabilities 置位 |
+| | GL 后端实现文件 | 可选：GL timer query 汇总为 `gpu_us` |
+| | `tests/perf_registry_test.cpp` | 新增 |
+| `ivplugin-client` | `include/plugin_perf.h` | 新增：blob 解析 + `PluginPerfSnapshot` |
+| | `include/imageplugin_client.h` | `PerfQueryOptions`、`QueryPerf()`、`PluginInfo::hasPerfQuery` |
+| | `src/imageplugin_client.cpp` | `QueryPerf` 实现、`InvokeSingleOutput`、快照缓存 |
+| | `src/plugin_manifest.cpp` | `ParseOpcodeName` 支持 `query_perf` |
+| | `tests/perf_snapshot_test.cpp` | 新增 |
+| `ImageViewer` | `ImageViewApp/plugins/image-plugin-sdk` | 子模块指针 → `sdk-v1.2.0` |
+| | `ImageViewApp/app/app.cpp` | 统计窗口"插件性能"段、1 Hz 轮询线程、Reset |
+| | `ImageViewApp/res/i18n_zh_CN.lang` | 三条文案 |
+| | `doc/imageviewer-plugin-design.md` | 本章 + 契约/限制/文件索引更新 |
+
+**P1 — 体验与诊断**
+
+- 统计窗口时间线按 opcode 分色（`ImGui::PlotLines`）。
+- 插件内部分段计时（上传 / 计算 / 回读）：`IvpPerfRecord` 追加 `stage_*` 字段，`record_size` 变大，老宿主自然忽略。
+- `ivplugin-bench --perf` 输出表格化对比。
+- 直方图与 p95：`perf.h` 增加 `IvpPerfBucket` 区段，`version` 升 2。
+
+---
+
 ## 诊断工具 ivplugin-bench
 
 ```bash
@@ -784,6 +1180,10 @@ SDK 发布版本（`project(ImagePluginSdk VERSION)`）为 **1.1.0**：线协议
 
 ## 已知限制与后续方向
 
+- **插件性能只覆盖插件内部**：查询快照反映插件自报的 invoke 耗时与可选 GPU 计时，不含管道搬运与 arena 拷贝；宿主侧要看自己的往返成本，仍用 `PerfStat` 记 `plugin.roundtrip`，两者并排展示，互不冒充。
+- **性能查询与业务调用串行**：共用 `invokeMutex`，一次 8K 超分期间面板最多晚两秒刷新；要让查询插队得改沙箱与插件的线程模型，收益有限。
+- **GPU 计时依赖平台 timer query**：不支持时该列显示 `—`，不能用 CPU 墙钟冒充。
+- **样本环固定 512**：连拍场景会丢弃，`dropped_samples` 如实上报；后续可按 opcode 分环。
 - **GPU 纹理仍要上传/回读**：真正的端到端零拷贝需要跨进程共享 D3D11 texture + `WGL_NV_DX_interop2`（Windows）或 dmabuf + EGL（Linux），与驱动强相关，属于后续阶段；当前方案止步于"系统内存零拷贝"。
 - **Linux 没有共享内存**：POSIX 分支只有流式路径，未实现 `shm_open` + `mmap` 版本。
 - **取消不能打断在飞的 GL 调用**：见"取消的真实语义"，需要沙箱改成"工作线程跑 invoke、主线程读帧"。
@@ -800,6 +1200,7 @@ SDK 发布版本（`project(ImagePluginSdk VERSION)`）为 **1.1.0**：线协议
 |--------|------|
 | 协议/ABI/配置定义 | `ImageViewApp/plugins/image-plugin-sdk/include/imageplugin/{types,process,plugin,host,configs}.h`（子模块） |
 | 协议扩展位 | `ImageViewApp/plugins/image-plugin-sdk/include/imageplugin/wire_ext.h`（子模块） |
+| 性能快照契约 | `ImageViewApp/plugins/image-plugin-sdk/include/imageplugin/perf.h`（子模块，随 SDK 1.2.0 引入） |
 | 宿主运行库 | `ImageViewApp/plugins/ivplugin-client/src/imageplugin_host.cpp`（子模块） |
 | app 高层封装 | `ImageViewApp/plugins/ivplugin-client/include/imageplugin_client.h`、`src/imageplugin_client.cpp`（子模块） |
 | 沙箱 | `ImageViewApp/plugins/ivplugin-host/sandbox/ivplugin_host.cpp`（子模块） |
