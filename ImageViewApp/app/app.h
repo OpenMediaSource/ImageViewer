@@ -108,7 +108,7 @@ namespace Application
         std::vector<int> supportedFormats;
         std::vector<int> writableFormats;
     };
-    static void RenderWindowMenuBar(AppContext* appCtx);
+    void RenderWindowMenuBar(AppContext* appCtx);
     AppStatus RenderUi();
     void CleanUp();
     void Initialize();
@@ -128,7 +128,6 @@ namespace Application
     // Compare mode uses it to route a single file to the pane under the cursor.
     void HandleDropFiles(const std::vector<std::string>& paths,
         float dropX, float dropY);
-    static void OpenImageFile(AppContext* appCtx, const std::string& filePath);
-    static void AddToRecentFiles(AppContext* appCtx, const std::string& filePath);
+
 }; //namespace
 #endif
