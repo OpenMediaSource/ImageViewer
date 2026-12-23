@@ -172,7 +172,7 @@ formattrans / scale / rotate / imgproc ──> ImageView
 - **源文件收集**：App、核心库与插件运行时使用 `CONFIGURE_DEPENDS` glob；CLI 和测试使用 `aux_source_directory`，**新增 CLI/测试源文件后需重新执行一次 configure**。
 - **C++ 标准**：工程主体为 C++17；libheif 单独以 C++20 构建，不会提高主工程的 C++ 标准。
 - **静态库**：`ImageView` 为源码级静态库，没有跨模块导出宏。
-- **插件**：GPU 算子在 imagegl-plugin 仓库；插件的沙箱与客户端分别在 `plugins/ivplugin-host`、`plugins/ivplugin-client` 子模块，本仓库只接入与打包。插件运行时按 app 的日志落地编译（`IVPLUGIN_USE_EXTERNAL_LOG` → `log.h`），所以本仓库里的 `ivplugin-bench` 也连带链接 `ImageView` 以取到同一套日志符号；在 `ivplugin-host` 仓库里单独构建时没有这个依赖，日志走 stderr。本地自测可用 `-DIMAGEVIEWER_PLUGIN_DLL=... -DIMAGEVIEWER_PLUGIN_LICENSE=...` 把插件暂存到 `<app>/plugins/imagegl/`，打包时会删除并校验。
+- **插件**：GPU 算子在 imagegl-plugin 仓库；插件的沙箱与客户端分别在 `plugins/ivplugin-host`、`plugins/ivplugin-client` 子模块，本仓库只接入与打包。插件运行时按 app 的日志落地编译（`IVPLUGIN_USE_EXTERNAL_LOG` → `log.h`），所以本仓库里的 `ivplugin-bench` 也连带链接 `ImageView` 以取到同一套日志符号；在 `ivplugin-host` 仓库里单独构建时没有这个依赖，日志走 stderr。本地自测可用 `-DIMAGEVIEWER_PLUGIN_DLL=... -DIMAGEVIEWER_PLUGIN_LICENSE=...` 把插件暂存到 `<app>/plugins/imagegl/`（macOS 为 `ImageViewer.app` 同级的 `plugins/imagegl/`，库名为 `libimagegl_plugin.dylib`），打包时会删除并校验。
 
 ### 第三方库集成
 
@@ -503,7 +503,7 @@ IMAGEVIEW_RUN_GPU_TESTS=1 ctest --test-dir build -C Debug --output-on-failure
 
 不包含 `ImageViewTest`。Windows 打包脚本会检查包内是否混入 `MSVCP140`、`VCRUNTIME140`、`ucrtbase` 等运行库 DLL，发现时直接报错。
 
-**绿色包不包含插件及其许可证**：`imagegl_plugin.dll`、`imagegl_plugin.lic` 与插件清单由 `imagegl-plugin` 仓库独立发布，与本包互不干涉。打包脚本不复制 `<app>/plugins`，并会清理复用构建目录时残留的 `plugins/` 与 `*.lic`；若包里仍检出这两类内容会直接 `FATAL_ERROR`。开发期用 `-DIMAGEVIEWER_PLUGIN_DLL` / `-DIMAGEVIEWER_PLUGIN_LICENSE` 暂存到构建输出目录仅供本地自测，不影响发布包。
+**绿色包不包含插件及其许可证**：`imagegl_plugin.dll`、`imagegl_plugin.lic` 与插件清单由 `imagegl-plugin` 仓库独立发布，与本包互不干涉。打包脚本不复制 `<app>/plugins`，并会清理复用构建目录时残留的 `plugins/` 与 `*.lic`；若包里仍检出这两类内容会直接 `FATAL_ERROR`。开发期用 `-DIMAGEVIEWER_PLUGIN_DLL` / `-DIMAGEVIEWER_PLUGIN_LICENSE` 暂存到构建输出目录仅供本地自测，不影响发布包。macOS 的本地暂存位于 `.app` 同级 `plugins/imagegl/`（不修改 bundle 签名），发布包同样不带这些文件；macOS 插件包内的 `.dylib` 由插件仓库做 ad-hoc 签名，ImageViewer 自身的 bundle 与 CLI 也使用 ad-hoc 签名。
 
 ### Windows
 

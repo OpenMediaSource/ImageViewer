@@ -116,10 +116,10 @@ CPU 静态库，封装图像 I/O（含 Radiance HDR、SVG 栅格化与 10/12-bit
 GPU 相关功能不包含在本仓库的二进制中，由独立开源仓库 [imagegl-plugin](https://github.com/OpenMediaSource/imagegl-plugin) 发布，源码以 **GPL-3.0** 开放：
 
 - 下载：从 [imagegl-plugin Releases](https://github.com/OpenMediaSource/imagegl-plugin/releases) 获取对应平台/架构的 `imagegl-plugin-<arch>-<version>.zip`（Linux 为 `.tar.gz`），解包即得 `plugins/imagegl/` 下的插件与许可证。
-- 插件文件：`plugins/imagegl/imagegl_plugin.dll`（Linux 为 `libimagegl_plugin.so`），许可证 `imagegl_plugin.lic` 放在同级目录。
+- 插件文件：`plugins/imagegl/imagegl_plugin.dll`（Linux 为 `libimagegl_plugin.so`，macOS 为 `libimagegl_plugin.dylib`），许可证 `imagegl_plugin.lic` 放在同级目录。
 - 沙箱宿主：绿色包内自带 `ivplugin-host`（Windows 为 `ivplugin-host.exe`），负责以独立进程加载插件。
-- 查找顺序：`IMAGEVIEWER_PLUGIN_MANIFEST`（或 `<exe>/plugins/plugins.conf`）优先；无清单时回退旧版单插件探测 `<exe>/plugins/imagegl/` → `<exe>/plugins/` → `<exe>/` 及下一层子目录同名布局。清单可为每个插件配置优先级与逐算子优先级，`Image Accelerate` 与 `Plugin` 菜单会显示实际加载结果、优先级和失败原因。
-- 本地开发可用 `-DIMAGEVIEWER_PLUGIN_DLL=...` 与 `-DIMAGEVIEWER_PLUGIN_LICENSE=...` 在构建后暂存插件，仅用于自测；绿色包**不包含**插件与许可证，打包脚本会移除并校验。
+- 查找顺序：`IMAGEVIEWER_PLUGIN_MANIFEST`（或 `<exe>/plugins/plugins.conf`）优先；无清单时回退旧版单插件探测 `<exe>/plugins/imagegl/` → `<exe>/plugins/` → `<exe>/` 及下一层子目录同名布局。macOS 上 `.app` 默认从同级的 `<app 所在目录>/plugins/` 查找插件（清单在 `<app 所在目录>/plugins/plugins.conf`），插件不放进 `Contents/MacOS`。清单可为每个插件配置优先级与逐算子优先级，`Image Accelerate` 与 `Plugin` 菜单会显示实际加载结果、优先级和失败原因。
+- 本地开发可用 `-DIMAGEVIEWER_PLUGIN_DLL=...` 与 `-DIMAGEVIEWER_PLUGIN_LICENSE=...` 在构建后暂存插件，仅用于自测；Windows/Linux 暂存到 `<app>/plugins/imagegl/`，macOS 暂存到 `.app` 同级的 `plugins/imagegl/`；绿色包**不包含**插件与许可证，打包脚本会移除并校验。
 - 开源与运行许可证是两回事：GPL-3.0 只约束插件源码与衍生品；运行时校验的 `imagegl_plugin.lic` 由插件维护者签发，不随源码开放。用 `IMAGEGL_LICENSE_ENFORCE=OFF` 从源码自行构建可得到无许可门禁的自用版本，构建步骤见插件仓库 README。
 
 插件是否可用决定 `Image Accelerate`、`Batch > Batch Post-process` 以及图像窗口 `Operation > Deblur...` 是否可点；`Batch > Batch Watermark` 始终可用，插件不可用时自动回退 CPU。

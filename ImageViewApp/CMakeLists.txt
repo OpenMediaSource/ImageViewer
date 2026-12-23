@@ -62,13 +62,16 @@ include_directories(${UiToolsDir}/zoomableImage)
 set(ImagePluginSdkDir ${CMAKE_CURRENT_SOURCE_DIR}/plugins/image-plugin-sdk)
 add_subdirectory(${ImagePluginSdkDir} ${CMAKE_CURRENT_BINARY_DIR}/image-plugin-sdk EXCLUDE_FROM_ALL)
 
-# Optional imagegl_plugin.dll to stage next to the app for local testing. Set to
-# the build output of the imagegl-plugin repo, e.g.
+# Optional imagegl plugin library to stage for local testing. Set to the build
+# output of the imagegl-plugin repo, e.g.
 #   -DIMAGEVIEWER_PLUGIN_DLL=D:/.../imagegl-plugin/build/Release/imagegl_plugin.dll
-# Staging is a developer convenience only: the plugin and its license are
-# released by the plugin repo and are never copied into the portable package.
+# On Windows/Linux it lands under <app>/plugins/imagegl; on macOS the plugin
+# goes beside the signed .app (<app parent>/plugins/imagegl) so the bundle is
+# never modified. Staging is a developer convenience only: the plugin and its
+# license are released by the plugin repo and are never copied into the
+# portable package.
 set(IMAGEVIEWER_PLUGIN_DLL "" CACHE FILEPATH
-    "imagegl_plugin.dll to stage under <app>/plugins/imagegl (local testing only)")
+    "imagegl plugin library to stage for local testing only")
 
 # ---- Out-of-process plugin host: two third-party repositories ---------------
 # Both halves come from their own repositories, pinned as submodules:
@@ -190,30 +193,44 @@ target_compile_definitions(${TARGET} PRIVATE
 # PUBLIC headers and C++17 requirement for the out-of-process plugin contract.
 target_link_libraries(${TARGET} PRIVATE ImagePluginSdk imageplugin_runtime)
 
+if(APPLE)
+    set(_IMAGEVIEWER_PLUGIN_STAGE_DIR
+        "$<TARGET_FILE_DIR:${TARGET}>/../../../plugins/imagegl")
+    set(_IMAGEVIEWER_PLUGIN_FILE_NAME "libimagegl_plugin.dylib")
+elseif(WIN32)
+    set(_IMAGEVIEWER_PLUGIN_STAGE_DIR
+        "$<TARGET_FILE_DIR:${TARGET}>/plugins/imagegl")
+    set(_IMAGEVIEWER_PLUGIN_FILE_NAME "imagegl_plugin.dll")
+else()
+    set(_IMAGEVIEWER_PLUGIN_STAGE_DIR
+        "$<TARGET_FILE_DIR:${TARGET}>/plugins/imagegl")
+    set(_IMAGEVIEWER_PLUGIN_FILE_NAME "libimagegl_plugin.so")
+endif()
+
 if(IMAGEVIEWER_PLUGIN_DLL AND EXISTS "${IMAGEVIEWER_PLUGIN_DLL}")
     add_custom_command(TARGET ${TARGET} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory
-            "$<TARGET_FILE_DIR:${TARGET}>/plugins/imagegl"
+            "${_IMAGEVIEWER_PLUGIN_STAGE_DIR}"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${IMAGEVIEWER_PLUGIN_DLL}"
-            "$<TARGET_FILE_DIR:${TARGET}>/plugins/imagegl/imagegl_plugin.dll"
-        COMMENT "Staging imagegl_plugin.dll")
+            "${_IMAGEVIEWER_PLUGIN_STAGE_DIR}/${_IMAGEVIEWER_PLUGIN_FILE_NAME}"
+        COMMENT "Staging ${_IMAGEVIEWER_PLUGIN_FILE_NAME}")
 endif()
 
-# The imagegl plugin checks a licchk-signed license file next to its DLL and
+# The imagegl plugin checks a licchk-signed license file next to its library and
 # refuses every INVOKE without one (falling back to the CPU path). Point this at
-# the issued imagegl_plugin.lic so a locally staged plugin works. Both the DLL
-# and the license are published by the imagegl-plugin repo; the portable package
-# deliberately carries neither.
+# the issued imagegl_plugin.lic so a locally staged plugin works. Both the
+# plugin and the license are published by the imagegl-plugin repo; the portable
+# package deliberately carries neither.
 set(IMAGEVIEWER_PLUGIN_LICENSE "" CACHE FILEPATH
-    "imagegl_plugin.lic to stage next to the plugin DLL")
+    "imagegl_plugin.lic to stage next to the plugin library")
 if(IMAGEVIEWER_PLUGIN_LICENSE AND EXISTS "${IMAGEVIEWER_PLUGIN_LICENSE}")
     add_custom_command(TARGET ${TARGET} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory
-            "$<TARGET_FILE_DIR:${TARGET}>/plugins/imagegl"
+            "${_IMAGEVIEWER_PLUGIN_STAGE_DIR}"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${IMAGEVIEWER_PLUGIN_LICENSE}"
-            "$<TARGET_FILE_DIR:${TARGET}>/plugins/imagegl/imagegl_plugin.lic"
+            "${_IMAGEVIEWER_PLUGIN_STAGE_DIR}/imagegl_plugin.lic"
         COMMENT "Staging imagegl_plugin.lic")
 endif()
 

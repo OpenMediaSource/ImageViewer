@@ -132,7 +132,8 @@ file(GLOB STRAY_LICENSE_FILES
     "${PACKAGE_DIR}/*/*.lic"
     "${PACKAGE_DIR}/*/*/*.lic")
 if(DEFINED PACKAGED_APP_BUNDLE)
-    # A locally staged plugin lands in Contents/MacOS/plugins/imagegl.
+    # A locally staged plugin on macOS lands beside the .app (outside the
+    # bundle), so only the bundle's own Contents/MacOS is scrubbed here.
     file(REMOVE_RECURSE "${PACKAGED_APP_BUNDLE}/Contents/MacOS/plugins")
     file(GLOB_RECURSE BUNDLED_LICENSE_FILES
         "${PACKAGED_APP_BUNDLE}/Contents/MacOS/*.lic")
