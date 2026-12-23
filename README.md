@@ -1,5 +1,7 @@
 # ImageViewer
 
+[English](README.en.md) | 简体中文
+
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![C++ Standard](https://img.shields.io/badge/C%2B%2B-17-blue.svg)](https://en.cppreference.com/w/cpp/17)
 [![Build System](https://img.shields.io/badge/build-CMake-green.svg)](https://cmake.org/)
