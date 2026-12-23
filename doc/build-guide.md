@@ -574,6 +574,60 @@ xattr -dr com.apple.quarantine /Applications/ImageViewer.app
 - `.github/workflows/release.yml`：`v*` 标签触发，先校验标签与 `version.h` 一致，再打包 Windows x64/ARM64、Linux x64/ARM64（Docker）与 macOS arm64/x64 六种绿色包。
 - 两条流水线都依赖子模块；修改 `.gitmodules` 或新增子模块时要同步更新 CI。
 
+### Gitee 镜像发版
+
+国内镜像仓 <https://gitee.com/OpenMedia/ImageViewer> 的**代码**由 Gitee「仓库镜像管理」从
+GitHub 拉取（只同步分支、标签、提交，最短触发间隔 5 分钟）；**发行版与二进制包**镜像功能
+带不过来，由 `.github/workflows/release-gitee.yml` 在 GitHub Release **正式发布后**通过
+Gitee OpenAPI 推送。
+
+之所以挂在 `release: published` 而不是打 tag 的那一刻：`release.yml` 产出的是 draft，
+维护者补完发行说明点发布才对外；如果在 draft 阶段就推 Gitee，国内镜像会早于 GitHub 上线。
+
+流程：
+
+1. `release.yml` 构建六种平台包与 `SHA256SUMS.txt`，生成 draft Release；
+2. 人工补发行说明并 **Publish release**；
+3. `release-gitee.yml` 触发：运行同步脚本单元测试，`gh release download` 取回 7 个附件，
+   核对齐全后用 `sha256sum -c SHA256SUMS.txt` 验证下载包，再调同步脚本。
+
+同步脚本 `.github/scripts/sync_gitee_release.py` 只用标准库实现，GitHub Actions 与本地/
+云主机都能直接跑：
+
+| 步骤 | 行为 |
+|------|------|
+| 建 tag | 先等待 Gitee 镜像同步 tag（默认最多 300s）；仍未见时用 GitHub tag 指向的 commit 作 `target_commitish` 直接建发行版，必要时补建 tag |
+| 建发行版 | `GET /releases/tags/{tag}` 命中即复用，否则创建；正文 = GitHub 原文 + 固定尾注（附件说明、历史版本链接、“以 GitHub 为准”） |
+| 容量预留 | 上传前按“现有附件 + 本次预计附件”核算，超出 `--max-bytes`（默认 1 GB）时从最旧的非当前版本开始删除二进制腾空间；仍超限则上传前失败 |
+| 传附件 | 顺序逐个上传（Gitee 会限流），同名且 size 一致直接跳过，size 不符先 `DELETE` 再传；单文件失败退避重试 3 次（5/15/45s），超时按 900s 计 |
+| 校验 | 上传后重新列附件，核对数量与 size，任一不符即失败，避免留下残缺包 |
+| 归档 | 上传后按版本号保留最近 `--keep` 个版本的二进制，始终保护当前同步/回填的发行版；更老的删掉 `*.zip` / `*.tar.gz`，保留发行版本身并在正文追加“二进制请到 GitHub Releases 下载”。若保留版本仍超出容量预算，继续删除最旧的非当前版本 |
+| 并发 | workflow 使用全局 `gitee-mirror` 并发组，不同 tag 的回填/重试也串行，避免两次裁剪互相删错附件 |
+
+一次性配置：
+
+1. Gitee → 设置 → 私人令牌，勾选 `projects`（读写），令牌只在 GitHub 侧保存，不要提交进仓库；
+2. GitHub 仓库 → Settings → Secrets and variables → Actions，新增 secret `GITEE_TOKEN`；
+3. 可选：新增 variable `GITEE_KEEP`（默认 `5`）覆盖保留版本数。
+
+手工补跑与回填历史版本：
+
+```bash
+# 方式一：GitHub Actions → Gitee Mirror → Run workflow，填 tag（如 v1.1.0）
+# 方式二：先跑脚本单元测试，再本地看计划（不写 Gitee）后真正同步；脚本幂等，可反复重跑
+python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
+GITEE_TOKEN=xxx python .github/scripts/sync_gitee_release.py --tag v1.1.0 --keep 5 --dry-run
+GITEE_TOKEN=xxx python .github/scripts/sync_gitee_release.py --tag v1.1.0 --keep 5
+```
+
+容量与保留：Gitee 单个附件上限 100M、单仓附件总量上限 1G（推荐项目 5G；上限调整时可用
+`--max-bytes` 覆盖脚本默认的 1,000,000,000 字节预算）。当前一版 7 个文件约 **143.3MiB
+（150.3MB）**；Gitee 已有两版旧包约 **267.8MiB（280.8MB）**。`keep=5` 下到 `v1.4.0` 上传
+完成、裁剪前峰值约 **841MiB（882MB）**，低于 1G；裁剪掉两版旧包后稳定保留 5 版约
+**717MiB（751MB）**。单版长期超过约 200MB 时 5 版会触顶，脚本会先按容量预算清理，再按
+`keep` 归档；当前同步版本始终不会被删除，单版自身超过预算则上传前直接失败。再增长时把
+二进制拆到独立仓或对象存储，主仓始终以 GitHub 为准。
+
 ---
 
 ## 常见问题

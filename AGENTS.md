@@ -170,6 +170,11 @@ cd ImageViewTest/UnitTest/src
   macOS arm64/x64 六种绿色包；`.github/workflows/ci.yml` 是 push/PR 门禁
   （Windows MSVC x64 + Linux GCC x64 + macOS AppleClang arm64，configure/build/ctest）。
   两个流水线都依赖子模块，修改 `.gitmodules` 或新增子模块时要同步考虑 CI。
+- Gitee 镜像仓（`OpenMedia/ImageViewer`）只镜像代码：发行版与二进制由
+  `.github/workflows/release-gitee.yml` 在 GitHub release **published 之后**同步
+  （`.github/scripts/sync_gitee_release.py`，幂等；上传前按 1GB 预算腾空间，上传后保留最近
+  5 个版本的二进制并始终保护当前回填版本；工作流全局串行并校验 `SHA256SUMS.txt`）。
+  不要把这个同步挂到 draft 阶段，否则国内镜像会早于 GitHub 上线。
 
 ## 代码约定
 

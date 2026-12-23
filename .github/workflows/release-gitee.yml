@@ -1,0 +1,109 @@
+# Mirror every published GitHub Release (portable packages + SHA256SUMS) onto the
+# Gitee mirror repository https://gitee.com/OpenMedia/ImageViewer.
+#
+# The code mirror itself stays on Gitee's "仓库镜像管理"; that feature only syncs
+# branches/tags/commits and cannot carry release attachments, so the binaries are
+# pushed here through the Gitee OpenAPI instead.
+#
+# Triggers:
+#   * release published - normal path: tag push -> release.yml builds a draft ->
+#     a maintainer writes the highlights and publishes it -> this syncs Gitee.
+#     Deliberately not hooked on the draft stage, otherwise Gitee would go live
+#     before GitHub.
+#   * workflow_dispatch - backfill an older tag (e.g. v1.1.0) or retry a failed run.
+#
+# Required secret: GITEE_TOKEN — Gitee private token with "projects" (read+write).
+# Optional: GITEE_KEEP — how many releases keep their binaries on Gitee (default 5).
+name: Gitee Mirror
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to sync, e.g. v1.1.0"
+        required: true
+      keep:
+        description: "Releases that keep binaries on Gitee"
+        default: "5"
+      dry_run:
+        description: "Print the plan without touching Gitee"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  # 不同 tag 的同步也不能并行：两次 prune 同时读到旧列表会互相删错附件。
+  group: gitee-mirror
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync to Gitee
+    # 只在上游仓库跑：fork 里没有 GITEE_TOKEN，也没有镜像仓可写。
+    if: github.repository == 'OpenMediaSource/ImageViewer'
+    runs-on: ubuntu-22.04
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      KEEP: ${{ inputs.keep || vars.GITEE_KEEP || '5' }}
+      GITEE_OWNER: OpenMedia
+      GITEE_REPO: ImageViewer
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # 只需要同步脚本，不用拉子模块。
+      - uses: actions/checkout@v4
+
+      - name: Test sync script
+        run: python3 -m unittest discover -s .github/scripts -p "test_*.py" -v
+
+      - name: Check token
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+        run: |
+          if [ -z "${GITEE_TOKEN}" ]; then
+            echo "::error::缺少 secrets.GITEE_TOKEN（Gitee 私人令牌，需 projects 读写权限）"
+            exit 1
+          fi
+          echo "tag=${TAG} keep=${KEEP}"
+
+      - name: Download GitHub release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" --dir dist --clobber
+          # 六个平台包 + SHA256SUMS 是发布契约；缺任何一个都说明上游没发全，
+          # 不要往 Gitee 传残包（残包会以“校验失败”的形式暴露给下载用户）。
+          version="${TAG#v}"
+          expected=(
+            "ImageViewer-${version}-win64-portable.zip"
+            "ImageViewer-${version}-win-arm64-portable.zip"
+            "ImageViewer-${version}-linux-x64-portable.tar.gz"
+            "ImageViewer-${version}-linux-arm64-portable.tar.gz"
+            "ImageViewer-${version}-macos-arm64-portable.zip"
+            "ImageViewer-${version}-macos-x64-portable.zip"
+            "SHA256SUMS.txt"
+          )
+          for file in "${expected[@]}"; do
+            if [ ! -f "dist/${file}" ]; then
+              echo "::error::dist 缺少 ${file}"
+              ls -l dist
+              exit 1
+            fi
+          done
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          ls -l dist
+
+      - name: Sync release to Gitee
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 .github/scripts/sync_gitee_release.py \
+            --tag "${TAG}" \
+            --assets-dir dist \
+            --keep "${KEEP}" \
+            ${{ inputs.dry_run && '--dry-run' || '' }}
