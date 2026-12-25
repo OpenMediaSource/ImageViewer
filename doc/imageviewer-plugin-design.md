@@ -1106,6 +1106,66 @@ UI 线程           轮询线程(1 Hz)              沙箱              插件
 
 ---
 
+## 图像 AI（Operation > AI）
+
+AI 能力由独立仓库 `imageai-plugin` 提供，通过 SDK 1.5.0 的 AI opcode 接入，**不进
+`ImageViewLib`、不进 App 二进制**，也不并入 `imagegl-plugin`：推理需要的运行时与权重体积
+和 GPU 算子完全不同，发布节奏也不同（插件仓库自己出包，App 绿色包不带插件与权重）。
+
+### 契约侧（SDK 1.5.0）
+
+| 项 | 值 |
+|---|---|
+| opcode | `IVP_OP_AI_SUPERRES` 11、`AI_RESTORE` 12、`AI_DENOISE` 13、`AI_MATTING` 14、`AI_INPAINT` 15、`AI_SEGMENT` 16、`AI_CAPTION` 17、`IVP_OP_QUERY_MODELS` 18 |
+| config | `IvpAiConfig`(100 B)：model_id、scale、tile_size、overlap、backend、precision、max_vram_mb、flags |
+| 清单 | `IvpAiModelHeader`(48 B) + `IvpAiModelInfo`(440 B)，最多 `IVP_AI_MAX_MODELS`(32) 条 |
+| 能力位 | `IVP_CAP_BIT(op)`；`IVP_CAP_QUERY_MODELS` 用于选插件回答清单 |
+
+`ai.h` 的清单按 `header.record_size` 步进解析，记录长大时老宿主仍能读它认识的部分。
+
+### 分工：宿主分块，插件只管一块
+
+- **宿主（`app/ai_job.cpp`）**：决定块网格与重叠、从源图取**真实邻域像素**当 halo、逐块调用、
+  只把内部区域贴回目标图、进度与取消、格式转换与写盘。取消就是不再发下一块，协议无需新增。
+- **插件**：收到一块（已含 halo）后直接推理，返回同尺寸 × scale 的结果。
+  `overlap = -1` 表示"halo 已由调用方提供，不要再 padding"；`0` 用模型建议值；`>0` 用该值
+  （仍夹到 `min(w,h)/2` 以内）。插件自己 padding 时用边缘复制，因此宿主一旦给了真实 halo，
+  再让插件 padding 只会多一次无用放大。
+- 因此插件永远不知道图像有多大、第几块、邻居是谁，也不需要知道宿主的内存布局。
+
+### 宿主接入点
+
+| 文件 | 内容 |
+|---|---|
+| `plugins/ivplugin-client/include/imageplugin_client.h` | `AiParams`、`AiModelInfo`、`AiSuperres`/`AiDenoise`/`QueryAiModels` |
+| `plugins/ivplugin-client/src/imageplugin_client.cpp` | `FillAiConfig`（`tile_size` 固定 0）、`InvokeAiTile`、清单 blob 解析；`SelectHostForQuery` 由 `SelectHostForPerf` 抽出，错误文案不变 |
+| `plugins/ivplugin-client/src/plugin_manifest.cpp` | `op.<name>` 名称表增加 `ai_superres`/`ai_denoise`/… 与 `query_models` |
+| `app/ai_job.h` / `ai_job.cpp` | `AiJob`（每图 worker）+ `AiModelCatalog`（后台线程取清单，UI 不阻塞沙箱往返） |
+| `app/ai_window.h` / `ai_window.cpp` | Operation > AI 面板：算子、模型、倍率、块尺寸/重叠（实时块数）、后端、格式与目录 |
+| `app/image_loader.h` | `ImageContext` 的 AI 字段与 `AiModelCatalog` |
+| `app/image_window.cpp` | `Operation > AI` 子菜单、面板渲染、job 轮询收尾 toast |
+| `res/i18n_zh_CN.lang` | AI 相关中文文案 |
+
+门控与其它插件操作一致：`Available() && HasOp(IVP_OP_AI_*)` 为假则菜单项置灰，并把
+`LastError()` 与安装提示直接写在菜单/面板上，避免"点了没反应"。AI 无 CPU 回退实现，
+因此失败即 job 失败，不静默降级。
+
+### 运行时前提
+
+1. `plugins/plugins.conf` 里登记插件（`op.ai_superres=30` 按名或 `op.11=30` 按号）。
+2. `<app>/plugins/imageai/` 内要有 `imageai_plugin.dll` 与 `onnxruntime.dll`（插件从**模块目录**
+   加载运行时，沙箱工作目录不可信）。
+3. `models/models.conf` 与权重同目录；清单决定 `Operation > AI` 里能选到哪些模型。
+
+### 限制（P0）
+
+- 只接受 8 位源图；16 位/HDR 直接报错，不静默降位深。
+- 后端只有 ONNX Runtime CPU EP；DirectML / Core ML / Vulkan 在契约里占位，显式回
+  `IVP_STATUS_UNSUPPORTED`。
+- 块尺寸与重叠是手工参数，显存自适应留给 P1；批量 AI 模式尚未实现。
+
+---
+
 ## 诊断工具 ivplugin-bench
 
 ```bash

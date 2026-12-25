@@ -6,6 +6,7 @@
 #include "image_window.h"
 #include "denoise_window.h"
 #include "deblur_window.h"
+#include "ai_window.h"
 #include "fmt_trans_window.h"
 #include "rotate_window.h"
 #include "scale_window.h"
@@ -14,6 +15,35 @@ namespace Application
 {
     void RenderImageWindow(ImageContext* imgCtx)
     {
+        // Finalize a completed AI job even when its panel is closed.
+        AiResult aiDone;
+        if (imgCtx->ai.Poll(aiDone))
+        {
+            imgCtx->aiResult = aiDone;
+            char msg[600];
+            if (aiDone.status == JOB_STATUS_SUCCESS)
+            {
+                snprintf(msg, sizeof(msg), _T("AI result written to: %s"),
+                    aiDone.outputPath.c_str());
+                AppNoticeMessage(_T("Success"), msg,
+                    ImGuiToastType_Success, 3000);
+            }
+            else if (aiDone.status == JOB_STATUS_CANCELLED)
+            {
+                AppNoticeMessage(_T("Cancelled"), _T("AI run cancelled"),
+                    ImGuiToastType_Info, 2000);
+            }
+            else if (aiDone.status == JOB_STATUS_FAILED)
+            {
+                snprintf(msg, sizeof(msg), _T("AI run failed: %s"),
+                    aiDone.errorMessage.empty()
+                        ? _T("Unknown error")
+                        : aiDone.errorMessage.c_str());
+                AppNoticeMessage(_T("Failed"), msg,
+                    ImGuiToastType_Error, 5000);
+            }
+        }
+
         // Finalize a completed denoise job even when its panel is closed.
         DenoiseResult denoiseDone;
         if (imgCtx->denoise.Poll(denoiseDone))
@@ -260,6 +290,45 @@ namespace Application
                     ImGui::MenuItem(_T("Format Trans"), "", &imgCtx->formatTransOpen);
                     ImGui::MenuItem(_T("Denoise"), "", &imgCtx->denoiseOpen);
                     ImGui::MenuItem(_T("Deblur..."), "", &imgCtx->deblurOpen);
+                    if (ImGui::BeginMenu(_T("AI")))
+                    {
+                        IMGUI_APP_MARKER("Menu/Operation/AI");
+                        Plugins::ImagePluginClient& aiPlugin =
+                            Plugins::GetImagePluginClient();
+                        const bool aiReady = aiPlugin.Available();
+                        const bool superResReady =
+                            aiReady && aiPlugin.HasOp(IVP_OP_AI_SUPERRES);
+                        const bool aiDenoiseReady =
+                            aiReady && aiPlugin.HasOp(IVP_OP_AI_DENOISE);
+                        // A greyed entry with no reason reads as a broken
+                        // feature, so the discovery error is shown in place.
+                        if (!aiReady)
+                        {
+                            const std::string& why = aiPlugin.LastError();
+                            ImGui::TextDisabled("%s", why.empty()
+                                ? _T("AI plugin unavailable") : why.c_str());
+                            ImGui::TextDisabled("%s",
+                                _T("Put imageai_plugin in plugins/imageai and list it in plugins/plugins.conf"));
+                            ImGui::Separator();
+                        }
+                        if (ImGui::MenuItem(_T("Super Resolution..."), "",
+                                false, superResReady))
+                        {
+                            imgCtx->aiOp = IVP_OP_AI_SUPERRES;
+                            imgCtx->aiModelId.clear();
+                            imgCtx->aiModelsRequested = false;
+                            imgCtx->aiOpen = true;
+                        }
+                        if (ImGui::MenuItem(_T("Denoise..."), "", false,
+                                aiDenoiseReady))
+                        {
+                            imgCtx->aiOp = IVP_OP_AI_DENOISE;
+                            imgCtx->aiModelId.clear();
+                            imgCtx->aiModelsRequested = false;
+                            imgCtx->aiOpen = true;
+                        }
+                        ImGui::EndMenu();
+                    }
                     ImGui::MenuItem(_T("Scale"), "", &imgCtx->scaleOpen);
                     ImGui::MenuItem(_T("Rotate..."), "", &imgCtx->rotateOpen);
                     ImGui::MenuItem(_T("Split Frames..."), "", &imgCtx->splitOpen);
@@ -413,6 +482,9 @@ namespace Application
         }
         if (imgCtx->deblurOpen) {
             RenderDeblurWindow(imgCtx);
+        }
+        if (imgCtx->aiOpen) {
+            RenderAiWindow(imgCtx);
         }
         if (imgCtx->scaleOpen) {
             RenderScaleWindow(imgCtx);

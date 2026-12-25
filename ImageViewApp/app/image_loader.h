@@ -7,6 +7,7 @@
 #include <thread>
 #include <vector>
 
+#include "ai_job.h"                           // per-image AI worker + model catalog
 #include "image_job.h"                        // shared read/convert/write core
 #include "denoise_job.h"                      // per-image denoise worker
 #include "deblur_job.h"                       // per-image deblur worker (plugin-only)
@@ -195,6 +196,26 @@ namespace Application
         int deblurMode = IVP_DEBLUR_ORIGINAL;   // IVP_DEBLUR_*
         int deblurFormat = 0;                   // 0 = same as source
         std::string deblurOutDir;
+
+        // Per-image AI settings and worker (Operation > AI ...). The grid and
+        // the halo are host-side knobs on purpose: the plugin runs one tile per
+        // call and knows nothing about the image around it.
+        AiJob ai;
+        AiResult aiResult;
+        bool aiOpen = false;
+        int aiOp = IVP_OP_AI_SUPERRES;          // IVP_OP_AI_SUPERRES / _DENOISE
+        std::string aiModelId;                  // empty = plugin default
+        int aiScale = 0;                        // 0 = model's own factor
+        int aiTileSize = 256;                   // interior tile edge, source px
+        int aiOverlap = 16;                     // real neighbour halo, source px
+        int aiBackend = IVP_AI_BACKEND_AUTO;
+        int aiPrecision = IVP_AI_PRECISION_AUTO;
+        int aiFormat = 0;                       // 0 = same as source
+        int aiScope = FORMAT_SCOPE_NORMAL;
+        std::string aiOutDir;
+        // Manifest query runs off the UI thread; the panel renders its snapshot.
+        AiModelCatalog aiModels;
+        bool aiModelsRequested = false;
 
         // Per-image scale settings and worker (Operation > Scale).
         ScaleJob scale;
