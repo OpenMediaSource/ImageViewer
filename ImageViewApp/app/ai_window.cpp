@@ -277,6 +277,18 @@ namespace Application
                 }
             }
 
+            // The model knows the tile edge and halo it was trained for, so 0 and
+            // -1 mean "use the manifest" and the line underneath shows what that
+            // actually resolves to before the run starts.
+            const int modelTile = selectedModel != nullptr && selectedModel->tileSize > 0
+                ? static_cast<int>(selectedModel->tileSize) : kDefaultAiTileSize;
+            const int effectiveTile = imgCtx->aiTileSize > 0
+                ? imgCtx->aiTileSize : modelTile;
+            const int modelHalo = selectedModel != nullptr
+                ? static_cast<int>(selectedModel->overlap) : 0;
+            const int effectiveHalo = imgCtx->aiOverlap >= 0
+                ? imgCtx->aiOverlap : modelHalo;
+
             // Grid
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
@@ -286,10 +298,19 @@ namespace Application
             {
                 ImGui::SetNextItemWidth(-1.0f);
                 ImGui::InputInt("##aiTile", &imgCtx->aiTileSize, 32, 128);
-                imgCtx->aiTileSize = IM_CLAMP(imgCtx->aiTileSize, 64, 2048);
+                imgCtx->aiTileSize = imgCtx->aiTileSize <= 0
+                    ? 0 : IM_CLAMP(imgCtx->aiTileSize, 64, 2048);
                 const int tiles = AiTileCount(imgCtx->width, imgCtx->height,
-                    imgCtx->aiTileSize);
-                ImGui::TextColored(mutedColor, _T("%d tile(s)"), tiles);
+                    effectiveTile);
+                if (imgCtx->aiTileSize > 0)
+                {
+                    ImGui::TextColored(mutedColor, _T("%d tile(s)"), tiles);
+                }
+                else
+                {
+                    ImGui::TextColored(mutedColor, _T("Model default (%d px), %d tile(s)"),
+                        effectiveTile, tiles);
+                }
             }
 
             ImGui::TableNextRow();
@@ -300,10 +321,29 @@ namespace Application
             {
                 ImGui::SetNextItemWidth(-1.0f);
                 ImGui::InputInt("##aiOverlap", &imgCtx->aiOverlap, 4, 16);
-                imgCtx->aiOverlap = IM_CLAMP(imgCtx->aiOverlap, 0,
-                    imgCtx->aiTileSize / 2);
-                ImGui::TextColored(mutedColor, "%s",
-                    _T("Real neighbour pixels per side, cropped after inference"));
+                if (imgCtx->aiOverlap == 0)
+                {
+                    imgCtx->aiOverlap = 0;
+                }
+                else if (imgCtx->aiOverlap < 0)
+                {
+                    imgCtx->aiOverlap = -1;
+                }
+                else
+                {
+                    imgCtx->aiOverlap = IM_CLAMP(imgCtx->aiOverlap, 1,
+                        effectiveTile / 2);
+                }
+                if (imgCtx->aiOverlap < 0)
+                {
+                    ImGui::TextColored(mutedColor, _T("Model default (%d px per side)"),
+                        effectiveHalo);
+                }
+                else
+                {
+                    ImGui::TextColored(mutedColor, "%s",
+                        _T("Real neighbour pixels per side, cropped after inference"));
+                }
             }
 
             // Backend / precision
@@ -325,6 +365,61 @@ namespace Application
                 {
                     imgCtx->aiBackend = kBackendCodes[backendIndex];
                 }
+            }
+
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("Precision"));
+            ImGui::TableSetColumnIndex(1);
+            {
+                // FP16 is a GPU-provider feature; the CPU backend would reject it
+                // at run time, so it is offered but disabled until such a backend
+                // is actually compiled in.
+                static const char* const kPrecisionNames[] = {
+                    "Auto", "FP32", "FP16 (GPU only)"
+                };
+                static const int kPrecisionCodes[] = {
+                    IVP_AI_PRECISION_AUTO, IVP_AI_PRECISION_FP32,
+                    IVP_AI_PRECISION_FP16
+                };
+                int precisionIndex = 0;
+                for (int i = 0; i < IM_COUNTOF(kPrecisionCodes); ++i)
+                {
+                    if (kPrecisionCodes[i] == imgCtx->aiPrecision)
+                        precisionIndex = i;
+                }
+                ImGui::SetNextItemWidth(-1.0f);
+                if (ImGui::BeginCombo("##aiPrecision", kPrecisionNames[precisionIndex]))
+                {
+                    for (int i = 0; i < IM_COUNTOF(kPrecisionCodes); ++i)
+                    {
+                        const bool selectable =
+                            kPrecisionCodes[i] != IVP_AI_PRECISION_FP16;
+                        if (ImGui::Selectable(kPrecisionNames[i],
+                                i == precisionIndex,
+                                selectable ? 0 : ImGuiSelectableFlags_Disabled))
+                        {
+                            imgCtx->aiPrecision = kPrecisionCodes[i];
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+            }
+
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(_T("Max VRAM"));
+            ImGui::TableSetColumnIndex(1);
+            {
+                ImGui::SetNextItemWidth(-1.0f);
+                ImGui::InputInt("##aiVram", &imgCtx->aiMaxVramMb, 256, 1024);
+                imgCtx->aiMaxVramMb = IM_CLAMP(imgCtx->aiMaxVramMb, 0, 65536);
+                ImGui::TextColored(mutedColor, "%s",
+                    imgCtx->aiMaxVramMb > 0
+                        ? _T("Models that do not fit in this budget are refused")
+                        : _T("0 = let the plugin budget its own model cache"));
             }
 
             // Output
@@ -473,8 +568,21 @@ namespace Application
             ImGui::TextColored(warnColor, "%s",
                 progress.phaseKey.empty()
                     ? _T("Running AI...") : _T(progress.phaseKey.c_str()));
+            const AiTiming timing = imgCtx->ai.SnapshotTiming();
+            if (timing.tilesDone > 0)
+            {
+                ImGui::TextColored(mutedColor,
+                    _T("%d/%d tile(s), %.0f ms each, %.1f s total"),
+                    timing.tilesDone, timing.tilesTotal, timing.averageTileMs,
+                    timing.elapsedMs / 1000.0);
+            }
             if (ImGui::Button(_T("Cancel")))
+            {
                 imgCtx->ai.Cancel();
+                // The job stops between tiles; this aborts the tile already in
+                // flight, so one slow model call cannot hold up the cancel.
+                client.CancelCurrent();
+            }
         }
         else
         {
@@ -575,6 +683,17 @@ namespace Application
                 ImGui::TextUnformatted(_T("Size"));
                 ImGui::TableSetColumnIndex(1);
                 ImGui::TextUnformatted(sizeBuf);
+
+                const AiTiming done = imgCtx->ai.SnapshotTiming();
+                char timeBuf[96];
+                snprintf(timeBuf, sizeof(timeBuf), "%d, %.0f ms each, %.1f s",
+                    done.tilesDone, done.averageTileMs, done.elapsedMs / 1000.0);
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextUnformatted(_T("Tiles"));
+                ImGui::TableSetColumnIndex(1);
+                ImGui::TextUnformatted(timeBuf);
 
                 ImGui::EndTable();
             }

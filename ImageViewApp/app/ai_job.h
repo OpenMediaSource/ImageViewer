@@ -44,13 +44,31 @@ namespace Application
         std::string modelId;
         // 0 = the model's own factor (super-resolution only).
         int scale = 0;
-        // Interior tile edge in source pixels.
-        int tileSize = 256;
-        // Halo taken from the neighbours on each side.
-        int overlap = 16;
+        // Interior tile edge in source pixels. 0 defers to the model's
+        // recommendation from the manifest, then to kDefaultAiTileSize.
+        int tileSize = 0;
+        // Halo taken from the neighbours on each side. Negative defers to the
+        // model's receptive field; 0 means "no context", which is what a model
+        // with a 1-pixel footprint needs.
+        int overlap = -1;
         int backend = IVP_AI_BACKEND_AUTO;
         int precision = IVP_AI_PRECISION_AUTO;
+        // 0 = let the plugin pick its own session budget.
         int maxVramMb = 0;
+    };
+
+    // Tile edge used when neither the request nor the model names one.
+    constexpr int kDefaultAiTileSize = 256;
+
+    // What the run has actually done so far. The plugin reports its own timings
+    // through IVP_OP_QUERY_PERF; these are the host's numbers, which is what the
+    // progress bar and the "is this model usable at this tile size" question need.
+    struct AiTiming
+    {
+        int tilesDone = 0;
+        int tilesTotal = 0;
+        double averageTileMs = 0.0;
+        double elapsedMs = 0.0;
     };
 
     // Pure helper (unit-testable).
@@ -80,16 +98,22 @@ namespace Application
         }
 
         void Start(const AiSettings& settings, Image::Mat src, int srcFormat);
+        AiTiming SnapshotTiming() const;
 
     private:
         AiSettings runSettings_;
         Image::Mat runSrc_;
         int runSrcFormat_ = 0;
 
+        mutable std::mutex timingMutex_;
+        AiTiming timing_;
+
         void Run() override;
         void ResetRunState() override
         {
             runSrc_ = Image::Mat();
+            std::lock_guard<std::mutex> lock(timingMutex_);
+            timing_ = AiTiming();
         }
     };
 

@@ -11,6 +11,7 @@
 #include "log.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <utility>
 #include <vector>
@@ -31,7 +32,7 @@ namespace Application
         int ClampTileSize(int tileSize)
         {
             if (tileSize <= 0)
-                return 256;
+                return kDefaultAiTileSize;
             return std::clamp(tileSize, 64, 2048);
         }
     } // namespace
@@ -96,6 +97,12 @@ namespace Application
         if (!PrepareStart(std::move(fresh)))
             return;
         Launch();
+    }
+
+    AiTiming AiJob::SnapshotTiming() const
+    {
+        std::lock_guard<std::mutex> lock(timingMutex_);
+        return timing_;
     }
 
     void AiJob::Run()
@@ -168,15 +175,20 @@ namespace Application
             return;
         }
 
-        // A super-resolution run needs the model's own factor before it can size
-        // the destination, and the factor is a plugin fact: ask the manifest
-        // instead of guessing from the request.
+        // Three facts about a run belong to the plugin, not to the request: the
+        // upscale factor, the tile edge the model was trained for and its halo.
+        // Ask the manifest once whenever any of them is deferred to it.
+        const bool superRes = settings.opcode == IVP_OP_AI_SUPERRES;
         std::string modelId = settings.modelId;
-        int scale = settings.opcode == IVP_OP_AI_SUPERRES ? settings.scale : 1;
-        if (scale <= 0)
+        int scale = superRes ? settings.scale : 1;
+        const bool needsManifest = (superRes && scale <= 0) ||
+            settings.tileSize <= 0 || settings.overlap < 0;
+
+        std::vector<Plugins::AiModelInfo> models;
+        const Plugins::AiModelInfo* chosen = nullptr;
+        if (needsManifest)
         {
             SetPhase("Reading model list...", 8);
-            std::vector<Plugins::AiModelInfo> models;
             std::string manifestError;
             if (!client.QueryAiModels(models, manifestError,
                     IVP_CAP_BIT(settings.opcode), false))
@@ -188,7 +200,6 @@ namespace Application
                 return;
             }
 
-            const Plugins::AiModelInfo* chosen = nullptr;
             for (const Plugins::AiModelInfo& model : models)
             {
                 if (!model.usable)
@@ -209,7 +220,10 @@ namespace Application
             }
             if (modelId.empty())
                 modelId = chosen->id;
-            scale = chosen->scale;
+        }
+        if (superRes && scale <= 0)
+        {
+            scale = chosen != nullptr ? chosen->scale : 0;
             if (scale <= 0)
             {
                 Finish(JOB_STATUS_FAILED, std::string(),
@@ -247,8 +261,17 @@ namespace Application
             return;
         }
 
-        const int tileSize = ClampTileSize(settings.tileSize);
-        const int halo = std::clamp(settings.overlap, 0, tileSize / 2);
+        int tileSize = settings.tileSize;
+        if (tileSize <= 0)
+        {
+            tileSize = chosen != nullptr && chosen->tileSize > 0
+                ? static_cast<int>(chosen->tileSize) : kDefaultAiTileSize;
+        }
+        tileSize = ClampTileSize(tileSize);
+        int halo = settings.overlap;
+        if (halo < 0)
+            halo = chosen != nullptr ? static_cast<int>(chosen->overlap) : 0;
+        halo = std::clamp(halo, 0, tileSize / 2);
         const int totalTiles = AiTileCount(srcW, srcH, tileSize);
         const std::size_t dstStride = static_cast<std::size_t>(dstW) * 4;
         const std::size_t srcStride = static_cast<std::size_t>(srcW) * 4;
@@ -265,6 +288,16 @@ namespace Application
 
         std::vector<unsigned char> tileInput;
         std::vector<unsigned char> tileOutput;
+
+        {
+            std::lock_guard<std::mutex> lock(timingMutex_);
+            timing_ = AiTiming();
+            timing_.tilesTotal = totalTiles;
+        }
+        const std::chrono::steady_clock::time_point runStart =
+            std::chrono::steady_clock::now();
+        double tileMsTotal = 0.0;
+        int tilesDone = 0;
 
         for (int index = 0; index < totalTiles; ++index)
         {
@@ -301,6 +334,8 @@ namespace Application
             tileOutput.resize(static_cast<std::size_t>(outW) * outH * 4);
 
             std::string tileError;
+            const std::chrono::steady_clock::time_point tileStart =
+                std::chrono::steady_clock::now();
             const bool ran = settings.opcode == IVP_OP_AI_DENOISE
                 ? client.AiDenoise(tileInput.data(), tileW, tileH,
                     tileOutput.data(), params, tileError)
@@ -308,12 +343,30 @@ namespace Application
                     tileOutput.data(), outW, outH, params, tileError);
             if (!ran)
             {
+                // A cancel aborts the invoke in flight, so the failing call is
+                // usually the cancellation itself rather than a broken model.
+                if (Cancelled())
+                {
+                    Finish(JOB_STATUS_CANCELLED, std::string(), _T("Cancelled"),
+                        srcW, srcH, dstW, dstH, srcFormat, outFormat);
+                    return;
+                }
                 Finish(JOB_STATUS_FAILED, outPath,
                     tileError.empty() ? _T("AI inference failed") : tileError,
                     srcW, srcH, 0, 0, srcFormat, outFormat);
                 LOGE("ai: tile %d/%d failed: %s", index + 1, totalTiles,
                     tileError.c_str());
                 return;
+            }
+            tileMsTotal += std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - tileStart).count();
+            ++tilesDone;
+            {
+                std::lock_guard<std::mutex> lock(timingMutex_);
+                timing_.tilesDone = tilesDone;
+                timing_.averageTileMs = tileMsTotal / tilesDone;
+                timing_.elapsedMs = std::chrono::duration<double, std::milli>(
+                    std::chrono::steady_clock::now() - runStart).count();
             }
 
             // Paste only the interior: the halo is there to give the model

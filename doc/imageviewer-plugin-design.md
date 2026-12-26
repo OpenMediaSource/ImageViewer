@@ -95,7 +95,7 @@ imagegl_plugin.dll                   imagegl-plugin 仓库
 
 ```text
 ImageViewApp/plugins/
-├── image-plugin-sdk/            # 子模块 sdk-v1.2.0，C ABI + 线协议 + 扩展位 + 性能快照
+├── image-plugin-sdk/            # 子模块 sdk-v1.5.0，C ABI + 线协议 + 扩展位 + 性能快照
 │   └── include/imageplugin/
 │       ├── types.h              # 状态码、角色、格式、opcode、描述符
 │       ├── process.h            # 帧头、消息类型、HELLO/INVOKE/RESULT/CANCEL 布局
@@ -1092,7 +1092,7 @@ UI 线程           轮询线程(1 Hz)              沙箱              插件
 | | `src/imageplugin_client.cpp` | `QueryPerf` 实现、`InvokeSingleOutput`、快照缓存 |
 | | `src/plugin_manifest.cpp` | `ParseOpcodeName` 支持 `query_perf` |
 | | `tests/perf_snapshot_test.cpp` | 新增 |
-| `ImageViewer` | `ImageViewApp/plugins/image-plugin-sdk` | 子模块指针 → `sdk-v1.2.0` |
+| `ImageViewer` | `ImageViewApp/plugins/image-plugin-sdk` | 子模块指针 → `sdk-v1.5.0` |
 | | `ImageViewApp/app/app.cpp` | 统计窗口"插件性能"段、1 Hz 轮询线程、Reset |
 | | `ImageViewApp/res/i18n_zh_CN.lang` | 三条文案 |
 | | `doc/imageviewer-plugin-design.md` | 本章 + 契约/限制/文件索引更新 |
@@ -1162,7 +1162,22 @@ AI 能力由独立仓库 `imageai-plugin` 提供，通过 SDK 1.5.0 的 AI opcod
 - 只接受 8 位源图；16 位/HDR 直接报错，不静默降位深。
 - 后端只有 ONNX Runtime CPU EP；DirectML / Core ML / Vulkan 在契约里占位，显式回
   `IVP_STATUS_UNSUPPORTED`。
-- 块尺寸与重叠是手工参数，显存自适应留给 P1；批量 AI 模式尚未实现。
+- 批量 AI 模式尚未实现。
+
+### 参数默认值与执行边界（P0 收口）
+
+P0 第一轮把链路跑通，这一轮把默认值与边界收紧：
+
+| 项 | 变化 |
+|---|---|
+| 块尺寸 / 重叠 | 默认改为"跟随模型"：`tileSize = 0`、`overlap = -1`；`AiJob` 在需要时查一次 `IVP_OP_QUERY_MODELS`，用 `IvpAiModelInfo.tileSize/overlap` 作为生效值，兜底 `kDefaultAiTileSize`(256)。面板显示生效值与块数，而不是让人对着 256/16 猜 |
+| 取消 | 面板的 Cancel 除了让 job 停发下一块，还会 `ImagePluginClient::CancelCurrent()` 打断在飞的那一块；job 把这类失败按 `JOB_STATUS_CANCELLED` 收尾，不报成推理失败 |
+| 显存预算 | 面板新增 Max VRAM（0 = 插件自管）；`IvpAiConfig.max_vram_mb` 由插件落实为"权重会话个数上限"，权重本身放不下时回 `IVP_STATUS_OUT_OF_MEMORY` 并给出可读原因 |
+| 精度 | 面板新增 Precision；FP16 置灰，只有 GPU 后端编译进插件后才可选，避免"选了再报 UNSUPPORTED" |
+| 耗时 | job 记录块数/平均每块毫秒/总耗时（`AiJob::SnapshotTiming()`），面板显示；插件侧的 `QueryPerf` 面板本来就按 op 名遍历（`ai.superres` 等），无需改动 |
+
+后续若要把"每块耗时"用于自适应（超时降块、按显存挑块），应从 `AiTiming` 与
+`IvpAiModelInfo.vramBytes` 两条数据出发，不要在面板里另算一份。
 
 ---
 

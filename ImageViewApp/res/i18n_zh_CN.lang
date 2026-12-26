@@ -700,3 +700,11 @@ Failed to convert the AI result=AI 结果格式转换失败
 AI result written to: %s=AI 结果已写入：%s
 AI run cancelled=AI 处理已取消
 AI run failed: %s=AI 处理失败：%s
+Precision=精度
+Max VRAM=显存上限（MB）
+Model default (%d px), %d tile(s)=模型建议值（%d 像素），共 %d 块
+Model default (%d px per side)=模型建议值（每边 %d 像素）
+0 = let the plugin budget its own model cache=0 表示由插件自行管理模型缓存
+Models that do not fit in this budget are refused=超出该上限的模型会被拒绝加载
+%d/%d tile(s), %.0f ms each, %.1f s total=%d/%d 块，每块 %.0f ms，共 %.1f 秒
+Tiles=分块统计

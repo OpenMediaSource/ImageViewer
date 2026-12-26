@@ -206,10 +206,11 @@ namespace Application
         int aiOp = IVP_OP_AI_SUPERRES;          // IVP_OP_AI_SUPERRES / _DENOISE
         std::string aiModelId;                  // empty = plugin default
         int aiScale = 0;                        // 0 = model's own factor
-        int aiTileSize = 256;                   // interior tile edge, source px
-        int aiOverlap = 16;                     // real neighbour halo, source px
+        int aiTileSize = 0;                     // interior tile edge, source px (0 = model)
+        int aiOverlap = -1;                     // halo, source px (-1 = model, 0 = none)
         int aiBackend = IVP_AI_BACKEND_AUTO;
         int aiPrecision = IVP_AI_PRECISION_AUTO;
+        int aiMaxVramMb = 0;                    // 0 = plugin picks its own budget
         int aiFormat = 0;                       // 0 = same as source
         int aiScope = FORMAT_SCOPE_NORMAL;
         std::string aiOutDir;
